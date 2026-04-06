@@ -1,0 +1,18 @@
+services:
+  monura:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: monura-food-storage
+    environment:
+      MONURA_HOST: 0.0.0.0
+      MONURA_PORT: 8000
+      MONURA_DB_PATH: /app/data/food_storage.db
+    ports:
+      - "8000:8000"
+    volumes:
+      - monura-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  monura-data:
