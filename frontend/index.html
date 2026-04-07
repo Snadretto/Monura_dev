@@ -6,7 +6,7 @@
     <title>Monura</title>
     <meta
       name="description"
-      content="Monura helps users manage food storage with live pantry visibility, expiry tracking, and reserve alerts."
+      content="Monura helps users manage food storage with live pantry visibility, expiry tracking, reserve alerts, and module-based workspaces."
     />
     <link rel="icon" href="assets/monura_icon_dark.svg" media="(prefers-color-scheme: light)" />
     <link rel="icon" href="assets/monura_icon_light.svg" media="(prefers-color-scheme: dark)" />
@@ -17,120 +17,319 @@
     <div class="ambient ambient-b"></div>
 
     <main class="page-shell">
-      <header class="hero">
-        <div class="hero-copy">
-          <div class="brand-row">
-            <div class="brand-lockup">
-              <span class="brand-mark">
-                <img class="brand-mark-image brand-mark-image-dark" src="assets/monura_icon_dark.svg" alt="Monura logo" />
-                <img class="brand-mark-image brand-mark-image-light" src="assets/monura_icon_light.svg" alt="Monura logo" />
-              </span>
-              <div class="brand-copy">
-                <p class="eyebrow">Monura</p>
-                <p class="brand-caption">Food storage, without blind spots.</p>
-              </div>
-            </div>
-            <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle theme">
-              <span id="theme-toggle-label">Theme</span>
-            </button>
-          </div>
+      <header class="topbar">
+        <div class="topbar-start">
+          <button
+            class="launcher-button"
+            id="launcher-button"
+            type="button"
+            aria-label="Open module launcher"
+            aria-expanded="false"
+          >
+            <span class="launcher-grid-icon" aria-hidden="true">
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+              <span></span>
+            </span>
+          </button>
 
-          <h1>One place to manage what your kitchen actually has.</h1>
-          <p class="hero-text">
-            Monura tracks what you have, where it lives, and what should be used next. The board
-            highlights low stock, expiry pressure, and the zones that need attention.
-          </p>
-          <div class="hero-actions">
-            <button class="button button-primary" id="open-create-panel" type="button">Add item</button>
-            <button class="button button-secondary" id="seed-demo" type="button">Load sample stock</button>
+          <div class="brand-lockup">
+            <span class="brand-mark">
+              <img class="brand-mark-image brand-mark-image-dark" src="assets/monura_icon_dark.svg" alt="Monura logo" />
+              <img class="brand-mark-image brand-mark-image-light" src="assets/monura_icon_light.svg" alt="Monura logo" />
+            </span>
+            <div class="brand-copy">
+              <p class="eyebrow">Monura</p>
+              <p class="brand-caption" id="topbar-context">Module launcher</p>
+            </div>
           </div>
         </div>
 
-        <section class="hero-board">
-          <div class="panel-heading">
-            <div>
-              <p class="panel-kicker">Shelf focus</p>
-              <h2 id="focus-title">Everything is under control.</h2>
-            </div>
-            <span class="panel-badge" id="focus-badge">0 urgent</span>
-          </div>
-          <div class="highlight-list" id="hero-highlight-list"></div>
-        </section>
+        <nav class="module-pills" id="module-pills" aria-label="Modules"></nav>
+
+        <div class="topbar-actions">
+          <button class="button button-secondary" id="topbar-primary-action" type="button">Add pantry item</button>
+          <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle theme">
+            <span id="theme-toggle-label">Theme</span>
+          </button>
+        </div>
       </header>
 
-      <section class="stats-grid">
-        <article class="stat-card">
-          <p>Total items</p>
-          <strong id="stat-total">0</strong>
-          <span id="stat-zones">0 zones active</span>
-        </article>
-        <article class="stat-card stat-card-warning">
-          <p>Expiring soon</p>
-          <strong id="stat-expiring">0</strong>
-          <span>Use within 7 days</span>
-        </article>
-        <article class="stat-card stat-card-danger">
-          <p>Expired</p>
-          <strong id="stat-expired">0</strong>
-          <span>Needs immediate action</span>
-        </article>
-        <article class="stat-card stat-card-calm">
-          <p>Low stock</p>
-          <strong id="stat-low">0</strong>
-          <span>At or below reserve target</span>
-        </article>
+      <section class="launcher-panel hidden" id="launcher-panel" aria-label="Module launcher">
+        <div class="panel-heading">
+          <div>
+            <p class="panel-kicker">Module switcher</p>
+            <h2>Open a workspace</h2>
+          </div>
+          <span class="panel-badge" id="launcher-badge">5 destinations</span>
+        </div>
+        <div class="launcher-grid" id="launcher-grid"></div>
       </section>
 
-      <section class="control-strip">
-        <label class="search-field">
-          <span>Search</span>
-          <input id="search-input" type="search" placeholder="Find basil, oats, freezer..." />
-        </label>
-
-        <label class="select-field">
-          <span>Category</span>
-          <select id="category-filter">
-            <option value="all">All categories</option>
-          </select>
-        </label>
-
-        <label class="select-field">
-          <span>Storage zone</span>
-          <select id="location-filter">
-            <option value="all">All zones</option>
-          </select>
-        </label>
-      </section>
-
-      <nav class="status-tabs" aria-label="Inventory status filter">
-        <button class="status-tab is-active" data-status="all" type="button">All</button>
-        <button class="status-tab" data-status="low" type="button">Low stock</button>
-        <button class="status-tab" data-status="expiring" type="button">Expiring soon</button>
-        <button class="status-tab" data-status="expired" type="button">Expired</button>
-        <button class="status-tab" data-status="fresh" type="button">Fresh</button>
-      </nav>
-
-      <section class="workspace-grid">
-        <aside class="alert-panel">
-          <div class="panel-heading">
-            <div>
-              <p class="panel-kicker">Alert rail</p>
-              <h2>What needs action</h2>
+      <section class="module-view" id="module-home" data-module="home">
+        <header class="home-hero">
+          <div class="home-hero-copy">
+            <p class="eyebrow">Main page</p>
+            <h1>Switch between modules from one Monura home screen.</h1>
+            <p class="hero-text">
+              Use the 3x3 launcher on the left like Odoo: jump back home, open the pantry board,
+              review alerts, check storage zones, or prepare the next restock.
+            </p>
+            <div class="hero-actions">
+              <button class="button button-primary" data-module-target="pantry" type="button">Open pantry</button>
+              <button class="button button-secondary" id="open-launcher-home" type="button">Browse modules</button>
             </div>
           </div>
-          <div class="alert-list" id="alert-list"></div>
-        </aside>
 
-        <section class="inventory-panel">
-          <div class="panel-heading inventory-heading">
-            <div>
-              <p class="panel-kicker">Inventory</p>
-              <h2>Current stock</h2>
+          <section class="home-hero-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="panel-kicker">Today at a glance</p>
+                <h2>Inventory pulse</h2>
+              </div>
+              <span class="panel-badge" id="home-hero-badge">0 urgent</span>
             </div>
-            <span class="panel-badge" id="inventory-caption">0 items</span>
-          </div>
-          <div class="inventory-list" id="inventory-list"></div>
+
+            <div class="home-pulse-grid">
+              <article class="pulse-card">
+                <p>Tracked items</p>
+                <strong id="home-pulse-total">0</strong>
+                <span>Across every module view</span>
+              </article>
+              <article class="pulse-card">
+                <p>Urgent actions</p>
+                <strong id="home-pulse-urgent">0</strong>
+                <span>Expired, expiring, or low stock</span>
+              </article>
+              <article class="pulse-card">
+                <p>Storage zones</p>
+                <strong id="home-pulse-zones">0</strong>
+                <span>Fridge, shelves, freezer, and more</span>
+              </article>
+            </div>
+          </section>
+        </header>
+
+        <section class="module-card-grid" id="home-module-grid" aria-label="Available modules"></section>
+
+        <section class="home-summary-grid">
+          <article class="summary-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="panel-kicker">Alert preview</p>
+                <h2>Next actions</h2>
+              </div>
+            </div>
+            <div class="alert-list" id="home-alert-preview"></div>
+          </article>
+
+          <article class="summary-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="panel-kicker">Zone preview</p>
+                <h2>Storage map</h2>
+              </div>
+            </div>
+            <div class="zone-preview-list" id="home-zone-preview"></div>
+          </article>
         </section>
+      </section>
+
+      <section class="module-view hidden" id="module-pantry" data-module="pantry">
+        <header class="hero">
+          <div class="hero-copy">
+            <p class="eyebrow">Pantry module</p>
+            <h1>One place to manage what your kitchen actually has.</h1>
+            <p class="hero-text">
+              Monura tracks what you have, where it lives, and what should be used next. The board
+              highlights low stock, expiry pressure, and the zones that need attention.
+            </p>
+            <div class="hero-actions">
+              <button class="button button-primary" id="open-create-panel" type="button">Add item</button>
+              <button class="button button-secondary" id="seed-demo" type="button">Load sample stock</button>
+            </div>
+          </div>
+
+          <section class="hero-board">
+            <div class="panel-heading">
+              <div>
+                <p class="panel-kicker">Shelf focus</p>
+                <h2 id="focus-title">Everything is under control.</h2>
+              </div>
+              <span class="panel-badge" id="focus-badge">0 urgent</span>
+            </div>
+            <div class="highlight-list" id="hero-highlight-list"></div>
+          </section>
+        </header>
+
+        <section class="stats-grid">
+          <article class="stat-card">
+            <p>Total items</p>
+            <strong id="stat-total">0</strong>
+            <span id="stat-zones">0 zones active</span>
+          </article>
+          <article class="stat-card stat-card-warning">
+            <p>Expiring soon</p>
+            <strong id="stat-expiring">0</strong>
+            <span>Use within 7 days</span>
+          </article>
+          <article class="stat-card stat-card-danger">
+            <p>Expired</p>
+            <strong id="stat-expired">0</strong>
+            <span>Needs immediate action</span>
+          </article>
+          <article class="stat-card stat-card-calm">
+            <p>Low stock</p>
+            <strong id="stat-low">0</strong>
+            <span>At or below reserve target</span>
+          </article>
+        </section>
+
+        <section class="control-strip">
+          <label class="search-field">
+            <span>Search</span>
+            <input id="search-input" type="search" placeholder="Find basil, oats, freezer..." />
+          </label>
+
+          <label class="select-field">
+            <span>Category</span>
+            <select id="category-filter">
+              <option value="all">All categories</option>
+            </select>
+          </label>
+
+          <label class="select-field">
+            <span>Storage zone</span>
+            <select id="location-filter">
+              <option value="all">All zones</option>
+            </select>
+          </label>
+        </section>
+
+        <nav class="status-tabs" aria-label="Inventory status filter">
+          <button class="status-tab is-active" data-status="all" type="button">All</button>
+          <button class="status-tab" data-status="low" type="button">Low stock</button>
+          <button class="status-tab" data-status="expiring" type="button">Expiring soon</button>
+          <button class="status-tab" data-status="expired" type="button">Expired</button>
+          <button class="status-tab" data-status="fresh" type="button">Fresh</button>
+        </nav>
+
+        <section class="workspace-grid">
+          <aside class="alert-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="panel-kicker">Alert rail</p>
+                <h2>What needs action</h2>
+              </div>
+            </div>
+            <div class="alert-list" id="alert-list"></div>
+          </aside>
+
+          <section class="inventory-panel">
+            <div class="panel-heading inventory-heading">
+              <div>
+                <p class="panel-kicker">Inventory</p>
+                <h2>Current stock</h2>
+              </div>
+              <span class="panel-badge" id="inventory-caption">0 items</span>
+            </div>
+            <div class="inventory-list" id="inventory-list"></div>
+          </section>
+        </section>
+      </section>
+
+      <section class="module-view hidden" id="module-alerts" data-module="alerts">
+        <header class="module-header-card">
+          <div>
+            <p class="eyebrow">Alerts module</p>
+            <h1>Act on expiry and reserve signals before they become waste.</h1>
+            <p class="hero-text">
+              This module collects the most urgent stock situations in one workspace so you can
+              handle them without browsing the full pantry board.
+            </p>
+          </div>
+        </header>
+
+        <div class="module-two-column">
+          <section class="inventory-panel">
+            <div class="panel-heading inventory-heading">
+              <div>
+                <p class="panel-kicker">Action queue</p>
+                <h2>Priority items</h2>
+              </div>
+              <span class="panel-badge" id="alerts-module-badge">0 items</span>
+            </div>
+            <div class="alert-list" id="alerts-module-list"></div>
+          </section>
+
+          <aside class="alert-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="panel-kicker">Snapshot</p>
+                <h2>Module summary</h2>
+              </div>
+            </div>
+            <div class="highlight-list" id="alerts-summary-list"></div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="module-view hidden" id="module-zones" data-module="zones">
+        <header class="module-header-card">
+          <div>
+            <p class="eyebrow">Zones module</p>
+            <h1>See every shelf, drawer, and freezer as its own workspace.</h1>
+            <p class="hero-text">
+              Use this view to understand what is stored where, which zones carry the most risk,
+              and which locations are overloaded or understocked.
+            </p>
+          </div>
+        </header>
+
+        <section class="zones-grid" id="zones-grid"></section>
+      </section>
+
+      <section class="module-view hidden" id="module-planning" data-module="planning">
+        <header class="module-header-card">
+          <div>
+            <p class="eyebrow">Planning module</p>
+            <h1>Prepare the next shopping run and the next use-it-now decisions.</h1>
+            <p class="hero-text">
+              The planning view separates what should be restocked from what should be cooked or
+              consumed soon.
+            </p>
+          </div>
+        </header>
+
+        <div class="module-two-column planning-columns">
+          <section class="inventory-panel">
+            <div class="panel-heading inventory-heading">
+              <div>
+                <p class="panel-kicker">Restock next</p>
+                <h2>Reserve pressure</h2>
+              </div>
+              <span class="panel-badge" id="planning-restock-badge">0 items</span>
+            </div>
+            <div class="planning-list" id="planning-restock-list"></div>
+          </section>
+
+          <aside class="alert-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="panel-kicker">Use soon</p>
+                <h2>Expiry timeline</h2>
+              </div>
+              <span class="panel-badge" id="planning-expiry-badge">0 items</span>
+            </div>
+            <div class="planning-list" id="planning-expiry-list"></div>
+          </aside>
+        </div>
       </section>
     </main>
 
@@ -208,6 +407,6 @@
 
     <div class="toast hidden" id="toast"></div>
 
-    <script src="app.js"></script>
+    <script type="module" src="app.js"></script>
   </body>
 </html>

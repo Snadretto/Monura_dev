@@ -1,6 +1,6 @@
-# Monura Food Storage
+# Monura
 
-Monura is a lightweight pantry and food storage website for tracking what is in stock, which storage zone it lives in, and what should be used next.
+Monura is a lightweight food storage website for tracking what is in stock, which storage zone it lives in, and what should be used next.
 
 ## Features
 

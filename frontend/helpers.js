@@ -1,0 +1,312 @@
+export const moduleRegistry = [
+  {
+    id: "home",
+    label: "Home",
+    symbol: "HM",
+    caption: "Module launcher",
+    description: "Jump back here to open any Monura workspace.",
+  },
+  {
+    id: "pantry",
+    label: "Pantry",
+    symbol: "PN",
+    caption: "Live stock board",
+    description: "Track quantities, dates, reserve levels, and storage zones.",
+  },
+  {
+    id: "alerts",
+    label: "Alerts",
+    symbol: "AL",
+    caption: "Action queue",
+    description: "Review low stock and expiry pressure first.",
+  },
+  {
+    id: "zones",
+    label: "Zones",
+    symbol: "ZN",
+    caption: "Storage map",
+    description: "See what sits in every shelf, drawer, and freezer.",
+  },
+  {
+    id: "planning",
+    label: "Planning",
+    symbol: "PL",
+    caption: "Restock and use next",
+    description: "Prepare shopping and use-soon decisions.",
+  },
+];
+
+export function dateOffset(days) {
+  const nextDate = new Date();
+  nextDate.setHours(12, 0, 0, 0);
+  nextDate.setDate(nextDate.getDate() + days);
+  return nextDate.toISOString().slice(0, 10);
+}
+
+export const demoItems = [
+  {
+    name: "Brown Rice",
+    category: "Pantry",
+    storage_zone: "Dry Shelf",
+    quantity: 2,
+    unit: "bags",
+    minimum_quantity: 1,
+    best_before: dateOffset(165),
+    notes: "Use for weekday bowls.",
+  },
+  {
+    name: "Baby Spinach",
+    category: "Produce",
+    storage_zone: "Fridge Drawer",
+    quantity: 1,
+    unit: "bag",
+    minimum_quantity: 1,
+    best_before: dateOffset(1),
+    notes: "Good for wraps and omelettes.",
+  },
+  {
+    name: "Chicken Stock",
+    category: "Prepared",
+    storage_zone: "Cupboard",
+    quantity: 1,
+    unit: "carton",
+    minimum_quantity: 2,
+    best_before: dateOffset(210),
+    notes: "Restock before soup night.",
+  },
+  {
+    name: "Frozen Berries",
+    category: "Frozen",
+    storage_zone: "Freezer Left",
+    quantity: 3,
+    unit: "packs",
+    minimum_quantity: 1,
+    best_before: dateOffset(190),
+    notes: "Smoothies and overnight oats.",
+  },
+];
+
+export function getDefaultStats() {
+  return {
+    totalItems: 0,
+    expiredItems: 0,
+    expiringSoon: 0,
+    lowStockItems: 0,
+    urgentItems: 0,
+    storageZonesUsed: 0,
+  };
+}
+
+export function getModuleSummaries(stats) {
+  return moduleRegistry.map((module) => {
+    switch (module.id) {
+      case "home":
+        return { ...module, badge: `${stats.totalItems} tracked`, meta: [`${stats.urgentItems} urgent`, `${stats.storageZonesUsed} zones`] };
+      case "pantry":
+        return { ...module, badge: `${stats.totalItems} items`, meta: [`${stats.expiringSoon} expiring`, `${stats.lowStockItems} low stock`] };
+      case "alerts":
+        return { ...module, badge: `${stats.urgentItems} urgent`, meta: [`${stats.expiredItems} expired`, `${stats.expiringSoon} expiring`] };
+      case "zones":
+        return { ...module, badge: `${stats.storageZonesUsed} zones`, meta: [`${stats.totalItems} total items`, `${stats.lowStockItems} low stock`] };
+      case "planning":
+        return {
+          ...module,
+          badge: `${stats.lowStockItems} restock`,
+          meta: [`${stats.expiredItems + stats.expiringSoon} use soon`, `${stats.storageZonesUsed} zones`],
+        };
+      default:
+        return { ...module, badge: "0", meta: [] };
+    }
+  });
+}
+
+export function normalizeModuleId(value) {
+  const normalized = (value || "").trim().toLowerCase();
+  return moduleRegistry.some((module) => module.id === normalized) ? normalized : "home";
+}
+
+export function formatQuantity(quantity, unit) {
+  const displayQuantity = Number.isInteger(quantity) ? quantity.toString() : quantity.toFixed(2).replace(/\.00$/, "");
+  return `${displayQuantity} ${unit}`;
+}
+
+export function formatBestBefore(item) {
+  if (!item.bestBefore) {
+    return "No date";
+  }
+
+  const formatted = new Date(`${item.bestBefore}T00:00:00`).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+
+  if (item.expiryState === "expired") {
+    return `Expired ${formatted}`;
+  }
+  if (item.expiryState === "expiring") {
+    return `Use by ${formatted}`;
+  }
+  return `Best before ${formatted}`;
+}
+
+export function statusLabel(item) {
+  if (item.expiryState === "expired") {
+    return "Expired";
+  }
+  if (item.expiryState === "expiring") {
+    return "Expiring";
+  }
+  if (item.isLowStock) {
+    return "Low stock";
+  }
+  if (item.expiryState === "fresh") {
+    return "Fresh";
+  }
+  return "Tracked";
+}
+
+export function statusTone(item) {
+  if (item.expiryState === "expired") {
+    return "danger";
+  }
+  if (item.expiryState === "expiring") {
+    return "warning";
+  }
+  if (item.isLowStock) {
+    return "calm";
+  }
+  return "fresh";
+}
+
+export function quantityStep(unit) {
+  const normalized = (unit || "").trim().toLowerCase();
+  if (normalized === "kg" || normalized === "l") {
+    return 0.25;
+  }
+  if (normalized === "g" || normalized === "ml") {
+    return 100;
+  }
+  return 1;
+}
+
+export function escapeHtml(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+export function escapeAttribute(value) {
+  return escapeHtml(value).replaceAll("'", "&#39;");
+}
+
+function priorityRank(item) {
+  if (item.expiryState === "expired") {
+    return 0;
+  }
+  if (item.expiryState === "expiring") {
+    return 1;
+  }
+  if (item.isLowStock) {
+    return 2;
+  }
+  return 3;
+}
+
+export function comparePriorityItems(left, right) {
+  const rankDelta = priorityRank(left) - priorityRank(right);
+  if (rankDelta !== 0) {
+    return rankDelta;
+  }
+
+  const leftDate = left.daysUntilExpiry ?? Number.POSITIVE_INFINITY;
+  const rightDate = right.daysUntilExpiry ?? Number.POSITIVE_INFINITY;
+  if (leftDate !== rightDate) {
+    return leftDate - rightDate;
+  }
+
+  return left.name.localeCompare(right.name);
+}
+
+export function buildZoneSummaries(items) {
+  const grouped = new Map();
+
+  items.forEach((item) => {
+    const key = item.storageZone || "Unassigned";
+    const zone = grouped.get(key) || {
+      name: key,
+      items: [],
+      categories: new Set(),
+      expired: 0,
+      expiring: 0,
+      low: 0,
+    };
+
+    zone.items.push(item);
+    zone.categories.add(item.category);
+    if (item.expiryState === "expired") {
+      zone.expired += 1;
+    }
+    if (item.expiryState === "expiring") {
+      zone.expiring += 1;
+    }
+    if (item.isLowStock) {
+      zone.low += 1;
+    }
+
+    grouped.set(key, zone);
+  });
+
+  return Array.from(grouped.values())
+    .map((zone) => ({
+      name: zone.name,
+      items: [...zone.items].sort(comparePriorityItems),
+      total: zone.items.length,
+      categories: zone.categories.size,
+      expired: zone.expired,
+      expiring: zone.expiring,
+      low: zone.low,
+      tone: zone.expired ? "danger" : zone.expiring ? "warning" : zone.low ? "calm" : "fresh",
+    }))
+    .sort((left, right) => {
+      const urgencyDelta = right.expired + right.expiring + right.low - (left.expired + left.expiring + left.low);
+      if (urgencyDelta !== 0) {
+        return urgencyDelta;
+      }
+      return left.name.localeCompare(right.name);
+    });
+}
+
+export function buildItemAlertDetail(item) {
+  if (item.expiryState === "expired") {
+    return `${item.name} is stored in ${item.storageZone} and is already past its date.`;
+  }
+  if (item.expiryState === "expiring") {
+    return `${item.name} should be used ${item.daysUntilExpiry === 0 ? "today" : `in ${item.daysUntilExpiry} day${item.daysUntilExpiry === 1 ? "" : "s"}`} from ${item.storageZone}.`;
+  }
+  return `${item.name} is at ${formatQuantity(item.quantity, item.unit)} with a reserve target of ${formatQuantity(item.minimumQuantity, item.unit)}.`;
+}
+
+export function buildRestockDetail(item) {
+  return `${formatQuantity(item.quantity, item.unit)} left in ${item.storageZone}; target is ${formatQuantity(item.minimumQuantity, item.unit)}.`;
+}
+
+export function buildExpiryDetail(item) {
+  if (item.expiryState === "expired") {
+    return `${item.name} is expired and should be handled immediately.`;
+  }
+
+  const days = item.daysUntilExpiry ?? 0;
+  return `${item.name} should be used ${days === 0 ? "today" : `in ${days} day${days === 1 ? "" : "s"}`}.`;
+}
+
+export function emptyStateMarkup(title, detail) {
+  return `
+    <article class="empty-state">
+      <strong>${escapeHtml(title)}</strong>
+      <p>${escapeHtml(detail)}</p>
+    </article>
+  `;
+}
