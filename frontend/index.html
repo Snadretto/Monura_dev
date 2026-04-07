@@ -3,11 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Monura | Food Storage Manager</title>
+    <title>Monura</title>
     <meta
       name="description"
-      content="Track pantry items, expiry dates, low-stock alerts, and storage zones in one focused food storage dashboard."
+      content="Monura helps users manage food storage with live pantry visibility, expiry tracking, and reserve alerts."
     />
+    <link rel="icon" href="assets/monura_icon_dark.svg" media="(prefers-color-scheme: light)" />
+    <link rel="icon" href="assets/monura_icon_light.svg" media="(prefers-color-scheme: dark)" />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -17,11 +19,26 @@
     <main class="page-shell">
       <header class="hero">
         <div class="hero-copy">
-          <p class="eyebrow">MONURA FOOD STORAGE</p>
-          <h1>Keep your pantry visible before ingredients disappear into the back of a shelf.</h1>
+          <div class="brand-row">
+            <div class="brand-lockup">
+              <span class="brand-mark">
+                <img class="brand-mark-image brand-mark-image-dark" src="assets/monura_icon_dark.svg" alt="Monura logo" />
+                <img class="brand-mark-image brand-mark-image-light" src="assets/monura_icon_light.svg" alt="Monura logo" />
+              </span>
+              <div class="brand-copy">
+                <p class="eyebrow">Monura</p>
+                <p class="brand-caption">Food storage, without blind spots.</p>
+              </div>
+            </div>
+            <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle theme">
+              <span id="theme-toggle-label">Theme</span>
+            </button>
+          </div>
+
+          <h1>One place to manage what your kitchen actually has.</h1>
           <p class="hero-text">
-            Track what you have, where it lives, and what should be used next. The board highlights
-            low stock, expiry pressure, and the zones that need attention.
+            Monura tracks what you have, where it lives, and what should be used next. The board
+            highlights low stock, expiry pressure, and the zones that need attention.
           </p>
           <div class="hero-actions">
             <button class="button button-primary" id="open-create-panel" type="button">Add item</button>

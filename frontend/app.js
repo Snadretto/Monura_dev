@@ -64,6 +64,8 @@ const demoItems = [
 const elements = {
   openCreatePanel: document.getElementById("open-create-panel"),
   seedDemo: document.getElementById("seed-demo"),
+  themeToggle: document.getElementById("theme-toggle"),
+  themeToggleLabel: document.getElementById("theme-toggle-label"),
   focusTitle: document.getElementById("focus-title"),
   focusBadge: document.getElementById("focus-badge"),
   heroHighlightList: document.getElementById("hero-highlight-list"),
@@ -99,6 +101,48 @@ const elements = {
   zoneOptions: document.getElementById("zone-options"),
   toast: document.getElementById("toast"),
 };
+
+function readStoredTheme() {
+  try {
+    return window.localStorage.getItem("monura-theme");
+  } catch {
+    return null;
+  }
+}
+
+function storeTheme(theme) {
+  try {
+    window.localStorage.setItem("monura-theme", theme);
+  } catch {
+    return;
+  }
+}
+
+function getPreferredTheme() {
+  const storedTheme = readStoredTheme();
+  if (storedTheme === "light" || storedTheme === "dark") {
+    return storedTheme;
+  }
+
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function applyTheme(theme, persist = false) {
+  document.documentElement.dataset.theme = theme;
+
+  if (elements.themeToggle && elements.themeToggleLabel) {
+    const currentLabel = `${theme.charAt(0).toUpperCase()}${theme.slice(1)} mode`;
+    const nextTheme = theme === "dark" ? "light" : "dark";
+    elements.themeToggleLabel.textContent = currentLabel;
+    elements.themeToggle.setAttribute("title", `Switch to ${nextTheme} mode`);
+    elements.themeToggle.setAttribute("aria-label", `Switch to ${nextTheme} mode`);
+    elements.themeToggle.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
+  }
+
+  if (persist) {
+    storeTheme(theme);
+  }
+}
 
 async function fetchJson(url, options = {}) {
   const response = await fetch(url, {
@@ -577,6 +621,10 @@ function handleInventoryClick(event) {
 function bindEvents() {
   elements.openCreatePanel.addEventListener("click", () => openEditor());
   elements.seedDemo.addEventListener("click", () => void loadDemoItems());
+  elements.themeToggle.addEventListener("click", () => {
+    const currentTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+    applyTheme(currentTheme === "dark" ? "light" : "dark", true);
+  });
   elements.closeEditor.addEventListener("click", closeEditor);
   elements.cancelEditor.addEventListener("click", closeEditor);
   elements.drawerBackdrop.addEventListener("click", closeEditor);
@@ -608,6 +656,7 @@ function bindEvents() {
 }
 
 async function initialize() {
+  applyTheme(getPreferredTheme());
   bindEvents();
   elements.itemQuantity.value = "1";
   elements.itemUnit.value = "pcs";
