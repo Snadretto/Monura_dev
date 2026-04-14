@@ -3,7 +3,6 @@ import {
   renderAlertsModule,
   renderChrome,
   renderDataError,
-  renderHome,
   renderItems,
   renderOverview,
   renderPlanningModule,
@@ -11,6 +10,8 @@ import {
 } from "./renderers.js";
 
 const state = {
+  session: null,
+  zones: [],
   items: [],
   allItems: [],
   overview: null,
@@ -23,6 +24,7 @@ const state = {
     status: "all",
   },
   editingItem: null,
+  editingZone: null,
   toastTimeout: null,
 };
 
@@ -33,16 +35,11 @@ const elements = {
   launcherBadge: document.getElementById("launcher-badge"),
   topbarContext: document.getElementById("topbar-context"),
   modulePills: document.getElementById("module-pills"),
+  sessionSummary: document.getElementById("session-summary"),
+  logoutLink: document.getElementById("logout-link"),
   topbarPrimaryAction: document.getElementById("topbar-primary-action"),
-  openLauncherHome: document.getElementById("open-launcher-home"),
   moduleViews: Array.from(document.querySelectorAll(".module-view")),
-  homeHeroBadge: document.getElementById("home-hero-badge"),
-  homePulseTotal: document.getElementById("home-pulse-total"),
-  homePulseUrgent: document.getElementById("home-pulse-urgent"),
-  homePulseZones: document.getElementById("home-pulse-zones"),
   homeModuleGrid: document.getElementById("home-module-grid"),
-  homeAlertPreview: document.getElementById("home-alert-preview"),
-  homeZonePreview: document.getElementById("home-zone-preview"),
   openCreatePanel: document.getElementById("open-create-panel"),
   seedDemo: document.getElementById("seed-demo"),
   themeToggle: document.getElementById("theme-toggle"),
@@ -65,7 +62,17 @@ const elements = {
   alertsModuleBadge: document.getElementById("alerts-module-badge"),
   alertsModuleList: document.getElementById("alerts-module-list"),
   alertsSummaryList: document.getElementById("alerts-summary-list"),
+  zonesTotalBadge: document.getElementById("zones-total-badge"),
   zonesGrid: document.getElementById("zones-grid"),
+  zoneFormKicker: document.getElementById("zone-form-kicker"),
+  zoneFormTitle: document.getElementById("zone-form-title"),
+  zoneForm: document.getElementById("zone-form"),
+  zoneName: document.getElementById("zone-name"),
+  zoneFloor: document.getElementById("zone-floor"),
+  zoneRoom: document.getElementById("zone-room"),
+  zoneDetails: document.getElementById("zone-details"),
+  cancelZoneEdit: document.getElementById("cancel-zone-edit"),
+  submitZone: document.getElementById("submit-zone"),
   planningRestockBadge: document.getElementById("planning-restock-badge"),
   planningRestockList: document.getElementById("planning-restock-list"),
   planningExpiryBadge: document.getElementById("planning-expiry-badge"),
@@ -87,7 +94,6 @@ const elements = {
   itemBestBefore: document.getElementById("item-best-before"),
   itemNotes: document.getElementById("item-notes"),
   categoryOptions: document.getElementById("category-options"),
-  zoneOptions: document.getElementById("zone-options"),
   toast: document.getElementById("toast"),
 };
 
@@ -143,6 +149,12 @@ async function fetchJson(url, options = {}) {
   const contentType = response.headers.get("content-type") || "";
   const payload = contentType.includes("application/json") ? await response.json() : null;
 
+  if (response.status === 401) {
+    const nextPath = `${window.location.pathname}${window.location.hash}`;
+    window.location.href = `/login?next=${encodeURIComponent(nextPath || "/")}`;
+    throw new Error(payload && payload.error ? payload.error : "Authentication required.");
+  }
+
   if (!response.ok) {
     throw new Error(payload && payload.error ? payload.error : "Request failed.");
   }
@@ -163,7 +175,22 @@ function buildItemPayload() {
   };
 }
 
+function buildZonePayload() {
+  return {
+    name: elements.zoneName.value.trim(),
+    floor: elements.zoneFloor.value.trim(),
+    room: elements.zoneRoom.value.trim(),
+    details: elements.zoneDetails.value.trim(),
+  };
+}
+
 function openEditor(item = null) {
+  if (!item && !state.zones.length) {
+    setActiveModule("zones");
+    showToast("Create a zone before adding pantry items.");
+    return;
+  }
+
   state.editingItem = item;
 
   if (item) {
@@ -183,6 +210,7 @@ function openEditor(item = null) {
     elements.drawerTitle.textContent = "Add a storage item";
     elements.submitItem.textContent = "Save item";
     elements.itemForm.reset();
+    elements.itemStorageZone.value = "";
     elements.itemQuantity.value = "1";
     elements.itemUnit.value = "pcs";
     elements.itemMinimumQuantity.value = "0";
@@ -199,6 +227,28 @@ function closeEditor() {
   elements.drawerBackdrop.classList.add("hidden");
   elements.editorDrawer.classList.add("hidden");
   elements.editorDrawer.setAttribute("aria-hidden", "true");
+}
+
+function resetZoneForm() {
+  state.editingZone = null;
+  elements.zoneForm.reset();
+  elements.zoneFormKicker.textContent = "Add zone";
+  elements.zoneFormTitle.textContent = "Create a storage zone";
+  elements.submitZone.textContent = "Save zone";
+  elements.cancelZoneEdit.classList.add("hidden");
+}
+
+function startZoneEdit(zone) {
+  state.editingZone = zone;
+  elements.zoneFormKicker.textContent = "Update zone";
+  elements.zoneFormTitle.textContent = `Edit ${zone.name}`;
+  elements.submitZone.textContent = "Save changes";
+  elements.cancelZoneEdit.classList.remove("hidden");
+  elements.zoneName.value = zone.name;
+  elements.zoneFloor.value = zone.floor || "";
+  elements.zoneRoom.value = zone.room || "";
+  elements.zoneDetails.value = zone.details || "";
+  elements.zoneName.focus();
 }
 
 function showToast(message) {
@@ -218,7 +268,6 @@ function renderAll() {
   renderChrome(elements, state);
   renderOverview(elements, state);
   renderItems(elements, state);
-  renderHome(elements, state);
   renderAlertsModule(elements, state);
   renderZonesModule(elements, state);
   renderPlanningModule(elements, state);
@@ -241,6 +290,15 @@ function toggleLauncher(force) {
 
 async function refreshOverview() {
   state.overview = await fetchJson("/api/overview");
+}
+
+async function refreshSession() {
+  state.session = await fetchJson("/api/session");
+}
+
+async function refreshZones() {
+  const payload = await fetchJson("/api/zones");
+  state.zones = payload.zones;
 }
 
 async function refreshAllItems() {
@@ -278,7 +336,7 @@ async function refreshFilteredItems() {
 }
 
 async function refreshPage() {
-  await Promise.all([refreshOverview(), refreshAllItems(), refreshItems()]);
+  await Promise.all([refreshOverview(), refreshZones(), refreshAllItems(), refreshItems()]);
   renderAll();
 }
 
@@ -289,6 +347,11 @@ async function saveItem(event) {
   if (!payload.name) {
     showToast("Name is required.");
     elements.itemName.focus();
+    return;
+  }
+  if (!payload.storage_zone) {
+    showToast("Select a storage zone.");
+    elements.itemStorageZone.focus();
     return;
   }
 
@@ -307,6 +370,37 @@ async function saveItem(event) {
     closeEditor();
     await refreshPage();
     showToast(editingItem ? "Item updated." : "Item added.");
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+async function saveZone(event) {
+  event.preventDefault();
+  const payload = buildZonePayload();
+  const editingZone = state.editingZone;
+
+  if (!payload.name) {
+    showToast("Zone name is required.");
+    elements.zoneName.focus();
+    return;
+  }
+
+  try {
+    if (editingZone) {
+      await fetchJson(`/api/zones/${editingZone.id}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      });
+    } else {
+      await fetchJson("/api/zones", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    }
+    resetZoneForm();
+    await refreshPage();
+    showToast(editingZone ? "Zone updated." : "Zone added.");
   } catch (error) {
     showToast(error.message);
   }
@@ -339,8 +433,43 @@ async function deleteItemById(id) {
   }
 }
 
+async function deleteZoneById(id) {
+  if (!window.confirm("Delete this zone?")) {
+    return;
+  }
+
+  try {
+    await fetchJson(`/api/zones/${id}`, { method: "DELETE" });
+    if (state.editingZone?.id === id) {
+      resetZoneForm();
+    }
+    await refreshPage();
+    showToast("Zone deleted.");
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+async function ensureDemoZones() {
+  await refreshZones();
+  const existingZoneNames = new Set(state.zones.map((zone) => zone.name.toLowerCase()));
+  const missingZoneNames = [...new Set(demoItems.map((item) => item.storage_zone))].filter(
+    (zoneName) => !existingZoneNames.has(zoneName.toLowerCase()),
+  );
+
+  await Promise.all(
+    missingZoneNames.map((zoneName) =>
+      fetchJson("/api/zones", {
+        method: "POST",
+        body: JSON.stringify({ name: zoneName }),
+      }),
+    ),
+  );
+}
+
 async function loadDemoItems() {
   try {
+    await ensureDemoZones();
     await Promise.all(
       demoItems.map((item) =>
         fetchJson("/api/items", {
@@ -387,12 +516,33 @@ function handleInventoryClick(event) {
   }
 }
 
+function handleZoneClick(event) {
+  const target = event.target.closest("[data-zone-action]");
+  if (!target) {
+    return;
+  }
+
+  const zoneId = Number(target.dataset.id);
+  const zone = state.zones.find((entry) => entry.id === zoneId);
+  if (!zone) {
+    return;
+  }
+
+  if (target.dataset.zoneAction === "edit") {
+    startZoneEdit(zone);
+    return;
+  }
+
+  if (target.dataset.zoneAction === "delete") {
+    void deleteZoneById(zoneId);
+  }
+}
+
 function bindEvents() {
   elements.launcherButton.addEventListener("click", (event) => {
     event.stopPropagation();
     toggleLauncher();
   });
-  elements.openLauncherHome.addEventListener("click", () => toggleLauncher(true));
   elements.topbarPrimaryAction.addEventListener("click", () => openEditor());
   elements.openCreatePanel.addEventListener("click", () => openEditor());
   elements.seedDemo.addEventListener("click", () => void loadDemoItems());
@@ -405,6 +555,9 @@ function bindEvents() {
   elements.drawerBackdrop.addEventListener("click", closeEditor);
   elements.itemForm.addEventListener("submit", (event) => void saveItem(event));
   elements.inventoryList.addEventListener("click", handleInventoryClick);
+  elements.zoneForm.addEventListener("submit", (event) => void saveZone(event));
+  elements.cancelZoneEdit.addEventListener("click", resetZoneForm);
+  elements.zonesGrid.addEventListener("click", handleZoneClick);
 
   document.addEventListener("click", (event) => {
     const moduleTarget = event.target.closest("[data-module-target]");
@@ -463,6 +616,7 @@ function bindEvents() {
 async function initialize() {
   applyTheme(getPreferredTheme());
   bindEvents();
+  resetZoneForm();
   state.activeModule = normalizeModuleId(window.location.hash.slice(1) || "home");
   renderAll();
   setActiveModule(state.activeModule);
@@ -472,6 +626,7 @@ async function initialize() {
   elements.itemMinimumQuantity.value = "0";
 
   try {
+    await refreshSession();
     await refreshPage();
   } catch (error) {
     renderDataError(elements, error.message);

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Monura Sign In</title>
+    <meta
+      name="description"
+      content="Monura sign-in entry point for the mounted Keycloak authentication experience."
+    />
+    <link rel="icon" href="/assets/monura_icon_dark.svg" media="(prefers-color-scheme: light)" />
+    <link rel="icon" href="/assets/monura_icon_light.svg" media="(prefers-color-scheme: dark)" />
+    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/login.css" />
+  </head>
+  <body class="auth-page">
+    <div class="ambient ambient-a"></div>
+    <div class="ambient ambient-b"></div>
+
+    <main class="auth-shell">
+      <section class="auth-layout">
+        <article class="auth-hero-panel">
+          <div class="auth-topbar">
+            <div class="brand-lockup">
+              <span class="brand-mark">
+                <img class="brand-mark-image brand-mark-image-dark" src="/assets/monura_icon_dark.svg" alt="Monura logo" />
+                <img class="brand-mark-image brand-mark-image-light" src="/assets/monura_icon_light.svg" alt="Monura logo" />
+              </span>
+              <div class="brand-copy">
+                <p class="eyebrow">Monura</p>
+                <p class="brand-caption">Secure sign-in</p>
+              </div>
+            </div>
+
+            <button class="theme-toggle" id="auth-theme-toggle" type="button" aria-label="Toggle theme">
+              <span id="auth-theme-toggle-label">Theme</span>
+            </button>
+          </div>
+
+          <div class="auth-hero-copy">
+            <p class="eyebrow">Identity</p>
+            <h1>Sign in to Monura with the mounted Keycloak login.</h1>
+            <p class="hero-text">
+              This route now forwards directly into the real Keycloak login form. Monura stays
+              locked until that sign-in flow completes and the backend creates an application
+              session.
+            </p>
+
+            <div class="auth-chip-row">
+              <span class="mini-chip fresh" id="auth-realm-badge">Realm: monura</span>
+              <span class="mini-chip calm" id="auth-client-badge">Client: monura-web</span>
+            </div>
+
+            <div class="hero-actions">
+              <a class="button button-primary" id="login-primary-action" href="/auth/login">
+                Continue to secure login
+              </a>
+              <a class="button button-outline" href="/">Back to pantry</a>
+            </div>
+          </div>
+
+          <article class="auth-status-card" id="auth-status-card" data-tone="calm">
+            <p class="panel-kicker" id="auth-status-kicker">Redirect</p>
+            <h2 id="auth-status-title">Preparing the Keycloak sign-in screen.</h2>
+            <p id="auth-status-detail">
+              If you are not redirected automatically, use the action button to open the live login
+              form.
+            </p>
+          </article>
+        </article>
+
+        <section class="auth-form-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="panel-kicker">Flow</p>
+              <h2>How sign-in works</h2>
+            </div>
+            <span class="panel-badge">Keycloak theme</span>
+          </div>
+
+          <div class="auth-steps">
+            <article class="auth-step-card">
+              <strong>1. Open Keycloak</strong>
+              <p>The button on this page starts the OAuth login flow and opens the live mounted form.</p>
+            </article>
+            <article class="auth-step-card">
+              <strong>2. Enter credentials</strong>
+              <p>Use the actual Keycloak screen to enter your username and password.</p>
+            </article>
+            <article class="auth-step-card">
+              <strong>3. Return to Monura</strong>
+              <p>After sign-in, Monura creates the session cookie that unlocks the protected app.</p>
+            </article>
+          </div>
+
+          <a class="button button-primary auth-submit-link" id="login-secondary-action" href="/auth/login">
+            Open live login form
+          </a>
+
+          <p class="auth-panel-note">
+            Demo credentials after the realm import: `chef` / `monura-demo`
+          </p>
+        </section>
+
+        <aside class="auth-side-panel">
+          <div class="panel-heading">
+            <div>
+              <p class="panel-kicker">Setup</p>
+              <h2>Local auth wiring</h2>
+            </div>
+          </div>
+
+          <div class="auth-feature-list">
+            <article class="auth-feature-card">
+              <strong>Docker service</strong>
+              <p>Keycloak runs on port 8080 with an imported `monura` realm and a mounted theme.</p>
+            </article>
+            <article class="auth-feature-card">
+              <strong>Website route</strong>
+              <p>The Monura backend uses `/login` as the application entry route, then forwards into Keycloak.</p>
+            </article>
+            <article class="auth-feature-card">
+              <strong>Redirect target</strong>
+              <p>Successful Keycloak redirects land on the backend callback, which creates the session that unlocks Monura.</p>
+            </article>
+          </div>
+        </aside>
+      </section>
+    </main>
+
+    <script src="/login.js"></script>
+  </body>
+</html>

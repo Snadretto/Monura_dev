@@ -230,19 +230,39 @@ export function comparePriorityItems(left, right) {
   return left.name.localeCompare(right.name);
 }
 
-export function buildZoneSummaries(items) {
+export function buildZoneSummaries(zones, items) {
   const grouped = new Map();
 
-  items.forEach((item) => {
-    const key = item.storageZone || "Unassigned";
-    const zone = grouped.get(key) || {
-      name: key,
+  zones.forEach((zone) => {
+    grouped.set(zone.name.toLowerCase(), {
+      id: zone.id,
+      name: zone.name,
+      floor: zone.floor || "",
+      room: zone.room || "",
+      details: zone.details || "",
       items: [],
       categories: new Set(),
       expired: 0,
       expiring: 0,
       low: 0,
-    };
+    });
+  });
+
+  items.forEach((item) => {
+    const key = (item.storageZone || "Unassigned").toLowerCase();
+    const zone =
+      grouped.get(key) || {
+        id: null,
+        name: item.storageZone || "Unassigned",
+        floor: "",
+        room: "",
+        details: "",
+        items: [],
+        categories: new Set(),
+        expired: 0,
+        expiring: 0,
+        low: 0,
+      };
 
     zone.items.push(item);
     zone.categories.add(item.category);
@@ -261,7 +281,11 @@ export function buildZoneSummaries(items) {
 
   return Array.from(grouped.values())
     .map((zone) => ({
+      id: zone.id,
       name: zone.name,
+      floor: zone.floor,
+      room: zone.room,
+      details: zone.details,
       items: [...zone.items].sort(comparePriorityItems),
       total: zone.items.length,
       categories: zone.categories.size,

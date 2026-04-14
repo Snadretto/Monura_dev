@@ -61,30 +61,6 @@ function renderAlertCards(container, alerts, fallbackTitle, fallbackDetail) {
     .join("");
 }
 
-function renderZonePreview(container, zones) {
-  if (!zones.length) {
-    container.innerHTML = emptyStateMarkup("No storage zones yet.", "Add a pantry item to create the first zone.");
-    return;
-  }
-
-  container.innerHTML = zones
-    .slice(0, 4)
-    .map(
-      (zone) => `
-        <article class="zone-preview-card">
-          <span class="zone-count">${escapeHtml(zone.name)}</span>
-          <strong>${zone.total} item${zone.total === 1 ? "" : "s"}</strong>
-          <p>${zone.categories} categor${zone.categories === 1 ? "y" : "ies"} across this zone.</p>
-          <div class="zone-chip-row">
-            <span class="mini-chip ${escapeAttribute(zone.tone)}">${zone.expired + zone.expiring + zone.low} signals</span>
-            <span class="mini-chip fresh">${zone.categories} categories</span>
-          </div>
-        </article>
-      `,
-    )
-    .join("");
-}
-
 function populateOptions(select, values, label, state, key) {
   const previousValue = select.value || "all";
   select.innerHTML = `<option value="all">${label}</option>`;
@@ -103,6 +79,23 @@ function populateOptions(select, values, label, state, key) {
 
   select.value = "all";
   state.filters[key] = "all";
+}
+
+function populateRequiredOptions(select, values, placeholder, preferredValue = "") {
+  const previousValue = preferredValue || select.value || "";
+  const normalizedValues = previousValue && !values.includes(previousValue) ? [previousValue, ...values] : values;
+
+  select.innerHTML = [
+    `<option value="">${escapeHtml(placeholder)}</option>`,
+    ...normalizedValues.map((value) => `<option value="${escapeAttribute(value)}">${escapeHtml(value)}</option>`),
+  ].join("");
+
+  if (normalizedValues.includes(previousValue)) {
+    select.value = previousValue;
+    return;
+  }
+
+  select.value = "";
 }
 
 function populateDatalist(list, values) {
@@ -133,16 +126,40 @@ function moduleCardMarkup(module, active, headingTag) {
   `;
 }
 
+function homeModuleCardMarkup(module, active) {
+  return `
+    <article class="module-card${active ? " is-active" : ""}">
+      <div class="module-card-top">
+        <span class="module-symbol">${escapeHtml(module.symbol)}</span>
+      </div>
+      <div>
+        <span class="module-label">${escapeHtml(module.caption)}</span>
+        <h2>${escapeHtml(module.label)}</h2>
+        <p>${escapeHtml(module.description)}</p>
+      </div>
+      <button class="module-jump" type="button" data-module-target="${escapeAttribute(module.id)}">
+        ${active ? "Current module" : "Open module"}
+      </button>
+    </article>
+  `;
+}
+
 export function renderChrome(elements, state) {
   const stats = state.overview?.stats ?? getDefaultStats();
   const modules = getModuleSummaries(stats);
   const activeModule = modules.find((module) => module.id === state.activeModule) || modules[0];
+  const user = state.session?.user || null;
 
   elements.topbarContext.textContent = activeModule.caption;
   elements.topbarPrimaryAction.textContent = "Add pantry item";
   elements.launcherBadge.textContent = `${modules.length} destinations`;
   elements.launcherButton.setAttribute("aria-expanded", state.launcherOpen ? "true" : "false");
   elements.launcherPanel.classList.toggle("hidden", !state.launcherOpen);
+  elements.sessionSummary.classList.toggle("hidden", !user);
+  elements.sessionSummary.innerHTML = user
+    ? `<span>Signed in</span><strong>${escapeHtml(user.displayName || user.username)}</strong>`
+    : "";
+  elements.logoutLink.classList.toggle("hidden", !user);
 
   elements.modulePills.innerHTML = modules
     .map(
@@ -157,7 +174,7 @@ export function renderChrome(elements, state) {
   elements.launcherGrid.innerHTML = modules.map((module) => moduleCardMarkup(module, module.id === state.activeModule, "h3")).join("");
   elements.homeModuleGrid.innerHTML = modules
     .filter((module) => module.id !== "home")
-    .map((module) => moduleCardMarkup(module, module.id === state.activeModule, "h2"))
+    .map((module) => homeModuleCardMarkup(module, module.id === state.activeModule))
     .join("");
 
   elements.moduleViews.forEach((view) => {
@@ -171,8 +188,9 @@ export function renderOverview(elements, state) {
   }
 
   const stats = state.overview.stats;
+  const zoneNames = state.zones.map((zone) => zone.name);
   elements.statTotal.textContent = stats.totalItems;
-  elements.statZones.textContent = `${stats.storageZonesUsed} zone${stats.storageZonesUsed === 1 ? "" : "s"} active`;
+  elements.statZones.textContent = `${stats.storageZonesUsed} zone${stats.storageZonesUsed === 1 ? "" : "s"} configured`;
   elements.statExpiring.textContent = stats.expiringSoon;
   elements.statExpired.textContent = stats.expiredItems;
   elements.statLow.textContent = stats.lowStockItems;
@@ -199,9 +217,9 @@ export function renderOverview(elements, state) {
   );
 
   populateOptions(elements.categoryFilter, state.overview.categories, "All categories", state, "category");
-  populateOptions(elements.locationFilter, state.overview.storageZones, "All zones", state, "location");
+  populateOptions(elements.locationFilter, zoneNames, "All zones", state, "location");
   populateDatalist(elements.categoryOptions, state.overview.categories);
-  populateDatalist(elements.zoneOptions, state.overview.storageZones);
+  populateRequiredOptions(elements.itemStorageZone, zoneNames, "Select zone", state.editingItem?.storageZone || "");
 }
 
 export function renderItems(elements, state) {
@@ -267,24 +285,6 @@ export function renderItems(elements, state) {
     .join("");
 }
 
-export function renderHome(elements, state) {
-  const stats = state.overview?.stats ?? getDefaultStats();
-  const zones = buildZoneSummaries(state.allItems);
-
-  elements.homeHeroBadge.textContent = `${stats.urgentItems} urgent`;
-  elements.homePulseTotal.textContent = stats.totalItems;
-  elements.homePulseUrgent.textContent = stats.urgentItems;
-  elements.homePulseZones.textContent = stats.storageZonesUsed;
-
-  renderAlertCards(
-    elements.homeAlertPreview,
-    (state.overview?.alerts || []).slice(0, 3),
-    "No urgent actions.",
-    "Monura will surface the next action here as your pantry changes.",
-  );
-  renderZonePreview(elements.homeZonePreview, zones);
-}
-
 export function renderAlertsModule(elements, state) {
   const priorityItems = state.allItems
     .filter((item) => item.expiryState === "expired" || item.expiryState === "expiring" || item.isLowStock)
@@ -321,25 +321,41 @@ export function renderAlertsModule(elements, state) {
 }
 
 export function renderZonesModule(elements, state) {
-  const zones = buildZoneSummaries(state.allItems);
+  const zones = buildZoneSummaries(state.zones, state.allItems);
+  elements.zonesTotalBadge.textContent = `${zones.length} zone${zones.length === 1 ? "" : "s"}`;
+
   if (!zones.length) {
     elements.zonesGrid.innerHTML = emptyStateMarkup(
       "No storage zones yet.",
-      "Add some pantry items and this module will organize them by location.",
+      "Create your first zone here before assigning pantry items to it.",
     );
     return;
   }
 
   elements.zonesGrid.innerHTML = zones
     .map(
-      (zone) => `
+      (zone) => {
+        const metadata = [
+          zone.floor ? `Floor: ${zone.floor}` : "",
+          zone.room ? `Room: ${zone.room}` : "",
+          zone.details || "",
+        ].filter(Boolean);
+
+        return `
         <article class="zone-card" data-tone="${escapeAttribute(zone.tone)}">
           <div class="zone-card-header">
             <div>
-              <span class="zone-count">${escapeHtml(zone.name)}</span>
-              <h2>${zone.total} item${zone.total === 1 ? "" : "s"}</h2>
+              <span class="zone-count">${escapeHtml(zone.room || "Zone")}</span>
+              <h2>${escapeHtml(zone.name)}</h2>
             </div>
-            <span class="zone-chip ${escapeAttribute(zone.tone)}">${zone.expired + zone.expiring + zone.low} signals</span>
+            <span class="zone-chip ${escapeAttribute(zone.tone)}">${zone.total} item${zone.total === 1 ? "" : "s"}</span>
+          </div>
+          <div class="zone-metadata-list">
+            ${
+              metadata.length
+                ? metadata.map((entry) => `<span>${escapeHtml(entry)}</span>`).join("")
+                : '<span>No location metadata yet.</span>'
+            }
           </div>
           <div class="zone-inline-list">
             <span>${zone.categories} categor${zone.categories === 1 ? "y" : "ies"}</span>
@@ -348,23 +364,48 @@ export function renderZonesModule(elements, state) {
             <span>${zone.low} low stock</span>
           </div>
           <div class="zone-item-list">
-            ${zone.items
-              .slice(0, 4)
-              .map(
-                (item) => `
-                  <div class="zone-item-row">
-                    <div>
-                      <strong>${escapeHtml(item.name)}</strong>
-                      <span>${escapeHtml(item.category)}</span>
-                    </div>
-                    <span>${escapeHtml(formatQuantity(item.quantity, item.unit))}</span>
-                  </div>
-                `,
-              )
-              .join("")}
+            ${
+              zone.items.length
+                ? zone.items
+                    .slice(0, 4)
+                    .map(
+                      (item) => `
+                        <div class="zone-item-row">
+                          <div>
+                            <strong>${escapeHtml(item.name)}</strong>
+                            <span>${escapeHtml(item.category)}</span>
+                          </div>
+                          <span>${escapeHtml(formatQuantity(item.quantity, item.unit))}</span>
+                        </div>
+                      `,
+                    )
+                    .join("")
+                : '<p class="zone-card-empty">No pantry items are assigned to this zone yet.</p>'
+            }
           </div>
+          ${
+            zone.id
+              ? `
+                <div class="item-actions zone-actions">
+                  <button class="action-chip" type="button" data-zone-action="edit" data-id="${zone.id}">
+                    Edit
+                  </button>
+                  <button
+                    class="action-chip"
+                    type="button"
+                    data-zone-action="delete"
+                    data-id="${zone.id}"
+                    ${zone.total ? "disabled" : ""}
+                  >
+                    ${zone.total ? "In use" : "Delete"}
+                  </button>
+                </div>
+              `
+              : ""
+          }
         </article>
-      `,
+      `;
+      },
     )
     .join("");
 }
@@ -424,8 +465,6 @@ export function renderPlanningModule(elements, state) {
 export function renderDataError(elements, message) {
   const markup = emptyStateMarkup("Could not load Monura.", message);
   elements.inventoryList.innerHTML = markup;
-  elements.homeAlertPreview.innerHTML = markup;
-  elements.homeZonePreview.innerHTML = markup;
   elements.alertsModuleList.innerHTML = markup;
   elements.alertsSummaryList.innerHTML = markup;
   elements.zonesGrid.innerHTML = markup;

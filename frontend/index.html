@@ -54,6 +54,8 @@
         <nav class="module-pills" id="module-pills" aria-label="Modules"></nav>
 
         <div class="topbar-actions">
+          <div class="session-summary" id="session-summary" aria-live="polite"></div>
+          <a class="button button-outline" id="logout-link" href="/auth/logout">Sign out</a>
           <button class="button button-secondary" id="topbar-primary-action" type="button">Add pantry item</button>
           <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle theme">
             <span id="theme-toggle-label">Theme</span>
@@ -73,72 +75,7 @@
       </section>
 
       <section class="module-view" id="module-home" data-module="home">
-        <header class="home-hero">
-          <div class="home-hero-copy">
-            <p class="eyebrow">Main page</p>
-            <h1>Switch between modules from one Monura home screen.</h1>
-            <p class="hero-text">
-              Use the 3x3 launcher on the left like Odoo: jump back home, open the pantry board,
-              review alerts, check storage zones, or prepare the next restock.
-            </p>
-            <div class="hero-actions">
-              <button class="button button-primary" data-module-target="pantry" type="button">Open pantry</button>
-              <button class="button button-secondary" id="open-launcher-home" type="button">Browse modules</button>
-            </div>
-          </div>
-
-          <section class="home-hero-panel">
-            <div class="panel-heading">
-              <div>
-                <p class="panel-kicker">Today at a glance</p>
-                <h2>Inventory pulse</h2>
-              </div>
-              <span class="panel-badge" id="home-hero-badge">0 urgent</span>
-            </div>
-
-            <div class="home-pulse-grid">
-              <article class="pulse-card">
-                <p>Tracked items</p>
-                <strong id="home-pulse-total">0</strong>
-                <span>Across every module view</span>
-              </article>
-              <article class="pulse-card">
-                <p>Urgent actions</p>
-                <strong id="home-pulse-urgent">0</strong>
-                <span>Expired, expiring, or low stock</span>
-              </article>
-              <article class="pulse-card">
-                <p>Storage zones</p>
-                <strong id="home-pulse-zones">0</strong>
-                <span>Fridge, shelves, freezer, and more</span>
-              </article>
-            </div>
-          </section>
-        </header>
-
         <section class="module-card-grid" id="home-module-grid" aria-label="Available modules"></section>
-
-        <section class="home-summary-grid">
-          <article class="summary-panel">
-            <div class="panel-heading">
-              <div>
-                <p class="panel-kicker">Alert preview</p>
-                <h2>Next actions</h2>
-              </div>
-            </div>
-            <div class="alert-list" id="home-alert-preview"></div>
-          </article>
-
-          <article class="summary-panel">
-            <div class="panel-heading">
-              <div>
-                <p class="panel-kicker">Zone preview</p>
-                <h2>Storage map</h2>
-              </div>
-            </div>
-            <div class="zone-preview-list" id="home-zone-preview"></div>
-          </article>
-        </section>
       </section>
 
       <section class="module-view hidden" id="module-pantry" data-module="pantry">
@@ -292,7 +229,59 @@
           </div>
         </header>
 
-        <section class="zones-grid" id="zones-grid"></section>
+        <div class="zone-manager-layout">
+          <section class="alert-panel zone-editor-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="panel-kicker" id="zone-form-kicker">Add zone</p>
+                <h2 id="zone-form-title">Create a storage zone</h2>
+              </div>
+              <span class="panel-badge" id="zones-total-badge">0 zones</span>
+            </div>
+            <p class="zone-editor-copy">
+              Define the zone location with structured metadata like floor, room, and position details.
+            </p>
+
+            <form id="zone-form" class="zone-form">
+              <div class="form-grid">
+                <label>
+                  <span>Zone name</span>
+                  <input id="zone-name" name="name" type="text" maxlength="60" required />
+                </label>
+
+                <label>
+                  <span>Floor</span>
+                  <input id="zone-floor" name="floor" type="text" maxlength="40" />
+                </label>
+
+                <label>
+                  <span>Room</span>
+                  <input id="zone-room" name="room" type="text" maxlength="60" />
+                </label>
+
+                <label class="notes-field">
+                  <span>Position details</span>
+                  <textarea id="zone-details" name="details" rows="4" maxlength="160"></textarea>
+                </label>
+              </div>
+
+              <div class="drawer-actions">
+                <button class="button button-secondary hidden" id="cancel-zone-edit" type="button">Cancel</button>
+                <button class="button button-primary" id="submit-zone" type="submit">Save zone</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="inventory-panel zones-panel">
+            <div class="panel-heading inventory-heading">
+              <div>
+                <p class="panel-kicker">Managed zones</p>
+                <h2>Location registry</h2>
+              </div>
+            </div>
+            <section class="zones-grid" id="zones-grid"></section>
+          </section>
+        </div>
       </section>
 
       <section class="module-view hidden" id="module-planning" data-module="planning">
@@ -360,7 +349,9 @@
 
           <label>
             <span>Storage zone</span>
-            <input id="item-storage-zone" name="storage_zone" type="text" list="zone-options" />
+            <select id="item-storage-zone" name="storage_zone" required>
+              <option value="">Select zone</option>
+            </select>
           </label>
 
           <label>
@@ -403,7 +394,6 @@
     </aside>
 
     <datalist id="category-options"></datalist>
-    <datalist id="zone-options"></datalist>
 
     <div class="toast hidden" id="toast"></div>
 

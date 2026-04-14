@@ -9,6 +9,8 @@ Monura is a lightweight food storage website for tracking what is in stock, whic
 - Track reserve thresholds and best-before dates
 - Dashboard cards for expiring, expired, and low-stock items
 - Persistent SQLite storage through a Docker volume
+- Local Keycloak stack with an imported `monura` realm and a mounted Monura login theme
+- Website login preview at `/login` with a required Keycloak-backed session before the app shell or pantry API can be used
 
 ## Run With Docker
 
@@ -17,6 +19,16 @@ docker compose up --build
 ```
 
 Open `http://localhost:8000`.
+
+## Keycloak
+
+- Monura app: `http://localhost:8000`
+- Login preview: `http://localhost:8000/login`
+- Keycloak: `http://localhost:8080`
+- Local admin credentials: `admin` / `admin`
+- Local demo user: `chef` / `monura-demo`
+
+The Docker stack imports the realm definition from `keycloak/realm/monura-realm.json` and mounts the theme from `keycloak/themes/monura/login/`.
 
 ## Local Run
 

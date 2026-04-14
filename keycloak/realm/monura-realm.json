@@ -1,0 +1,52 @@
+{
+  "realm": "monura",
+  "enabled": true,
+  "displayName": "Monura",
+  "loginTheme": "monura",
+  "rememberMe": true,
+  "resetPasswordAllowed": true,
+  "registrationAllowed": false,
+  "clients": [
+    {
+      "clientId": "monura-web",
+      "name": "Monura Web",
+      "description": "Local Monura website client used for Keycloak login preview redirects.",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "baseUrl": "http://localhost:8000/",
+      "rootUrl": "http://localhost:8000",
+      "redirectUris": [
+        "http://localhost:8000/auth/callback",
+        "http://localhost:8000/login"
+      ],
+      "webOrigins": [
+        "http://localhost:8000"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "chef",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Monura",
+      "lastName": "Chef",
+      "email": "chef@monura.local",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "monura-demo",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}
