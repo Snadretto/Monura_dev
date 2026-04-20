@@ -22,7 +22,7 @@ const state = {
   filters: {
     search: "",
     category: "all",
-    location: "all",
+    location: "",
     status: "all",
   },
   editingItem: null,
@@ -57,8 +57,11 @@ const elements = {
   searchInput: document.getElementById("search-input"),
   categoryFilter: document.getElementById("category-filter"),
   locationFilter: document.getElementById("location-filter"),
+  pantryZoneNote: document.getElementById("pantry-zone-note"),
   statusTabs: Array.from(document.querySelectorAll(".status-tab")),
   alertList: document.getElementById("alert-list"),
+  pantryAlertTitle: document.getElementById("pantry-alert-title"),
+  inventoryTitle: document.getElementById("inventory-title"),
   inventoryCaption: document.getElementById("inventory-caption"),
   inventoryList: document.getElementById("inventory-list"),
   alertsModuleBadge: document.getElementById("alerts-module-badge"),
@@ -244,6 +247,12 @@ function openEditor(item = null) {
     return;
   }
 
+  if (!item && state.activeModule === "pantry" && !state.filters.location) {
+    elements.locationFilter.focus();
+    showToast("Choose a pantry zone before adding items.");
+    return;
+  }
+
   state.editingItem = item;
 
   if (item) {
@@ -260,10 +269,12 @@ function openEditor(item = null) {
     elements.itemNotes.value = item.notes || "";
   } else {
     elements.drawerKicker.textContent = "New pantry record";
-    elements.drawerTitle.textContent = "Add a storage item";
+    elements.drawerTitle.textContent = state.filters.location
+      ? `Add a storage item to ${state.filters.location}`
+      : "Add a storage item";
     elements.submitItem.textContent = "Save item";
     elements.itemForm.reset();
-    elements.itemStorageZone.value = "";
+    elements.itemStorageZone.value = state.filters.location || "";
     elements.itemQuantity.value = "1";
     elements.itemUnit.value = "pcs";
     elements.itemMinimumQuantity.value = "0";
@@ -366,6 +377,11 @@ async function refreshShoppingLists() {
 }
 
 async function refreshItems() {
+  if (!state.filters.location) {
+    state.items = [];
+    return;
+  }
+
   const params = new URLSearchParams();
   if (state.filters.search) {
     params.set("search", state.filters.search);
@@ -388,6 +404,8 @@ async function refreshItems() {
 async function refreshFilteredItems() {
   try {
     await refreshItems();
+    renderChrome(elements, state);
+    renderOverview(elements, state);
     renderItems(elements, state);
   } catch (error) {
     showToast(error.message);
@@ -807,6 +825,8 @@ function bindEvents() {
 
   elements.locationFilter.addEventListener("change", () => {
     state.filters.location = elements.locationFilter.value;
+    state.filters.category = "all";
+    elements.categoryFilter.value = "all";
     void refreshFilteredItems();
   });
 

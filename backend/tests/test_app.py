@@ -111,6 +111,30 @@ class BackendAppTests(unittest.TestCase):
         self.assertEqual(len(expired_items), 1)
         self.assertEqual(expired_items[0]["name"], "Spinach")
 
+    def test_fetch_items_full_text_search_matches_unit_and_best_before(self) -> None:
+        best_before = (date.today() + timedelta(days=12)).isoformat()
+        self.create_zone("Fridge", floor="Ground", room="Kitchen")
+        app.create_item(
+            {
+                "name": "Tomato Passata",
+                "category": "Prepared",
+                "storage_zone": "Fridge",
+                "quantity": 1.5,
+                "unit": "cartons",
+                "minimum_quantity": 1,
+                "best_before": best_before,
+                "notes": "For pasta night",
+            }
+        )
+
+        unit_matches = app.fetch_items({"search": "carton"})
+        date_matches = app.fetch_items({"search": best_before})
+
+        self.assertEqual(len(unit_matches), 1)
+        self.assertEqual(unit_matches[0]["name"], "Tomato Passata")
+        self.assertEqual(len(date_matches), 1)
+        self.assertEqual(date_matches[0]["name"], "Tomato Passata")
+
     def test_update_item_changes_existing_record(self) -> None:
         self.create_zone("Cupboard", floor="Ground", room="Kitchen")
         created = app.create_item(

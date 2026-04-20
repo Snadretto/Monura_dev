@@ -910,9 +910,20 @@ def fetch_items(filters: dict[str, str] | None = None) -> list[dict[str, Any]]:
     if search:
         search_pattern = f"%{search}%"
         clauses.append(
-            "(LOWER(name) LIKE ? OR LOWER(category) LIKE ? OR LOWER(storage_zone) LIKE ? OR LOWER(notes) LIKE ?)"
+            """
+            (
+                LOWER(name) LIKE ?
+                OR LOWER(category) LIKE ?
+                OR LOWER(storage_zone) LIKE ?
+                OR LOWER(unit) LIKE ?
+                OR LOWER(notes) LIKE ?
+                OR LOWER(COALESCE(best_before, '')) LIKE ?
+                OR LOWER(CAST(quantity AS TEXT)) LIKE ?
+                OR LOWER(CAST(minimum_quantity AS TEXT)) LIKE ?
+            )
+            """
         )
-        parameters.extend([search_pattern] * 4)
+        parameters.extend([search_pattern] * 8)
 
     if category and category != "all":
         clauses.append("LOWER(category) = ?")
