@@ -31,6 +31,25 @@ class BackendAppTests(unittest.TestCase):
         }
         return app.create_zone(payload)
 
+    def create_shopping_list(self, name: str, **overrides: str) -> dict[str, str]:
+        payload = {
+            "name": name,
+            "notes": overrides.get("notes", ""),
+        }
+        return app.create_shopping_list(payload)
+
+    def create_shopping_item(self, shopping_list_id: int, name: str, **overrides: str) -> dict[str, str] | None:
+        payload = {
+            "name": name,
+            "amount": overrides.get("amount", ""),
+            "unit": overrides.get("unit", ""),
+            "details": overrides.get("details", ""),
+            "notes": overrides.get("notes", ""),
+        }
+        if "is_checked" in overrides:
+            payload["is_checked"] = overrides["is_checked"]
+        return app.create_shopping_list_item(shopping_list_id, payload)
+
     def tearDown(self) -> None:
         self.connection.close()
         app.get_connection = self.original_get_connection
@@ -165,6 +184,61 @@ class BackendAppTests(unittest.TestCase):
             app.delete_zone(zone["id"])
 
         self.assertEqual(context.exception.message, "Zone cannot be deleted while pantry items are assigned to it.")
+
+    def test_create_shopping_list_supports_flexible_optional_item_fields(self) -> None:
+        shopping_list = self.create_shopping_list("Weekend Grill", notes="Saturday butcher stop")
+        minimal_item = self.create_shopping_item(shopping_list["id"], "Steak")
+        detailed_item = self.create_shopping_item(
+            shopping_list["id"],
+            "Potatoes",
+            amount="800",
+            unit="g",
+            details="Firm waxy type",
+            notes="Enough for four people",
+        )
+
+        assert minimal_item is not None
+        assert detailed_item is not None
+
+        lists = app.fetch_shopping_lists()
+
+        self.assertEqual(len(lists), 1)
+        self.assertEqual(lists[0]["name"], "Weekend Grill")
+        self.assertEqual(lists[0]["notes"], "Saturday butcher stop")
+        self.assertEqual(lists[0]["totalItems"], 2)
+        self.assertEqual(lists[0]["pendingItems"], 2)
+        self.assertEqual(minimal_item["amount"], "")
+        self.assertEqual(minimal_item["unit"], "")
+        self.assertEqual(detailed_item["amount"], "800")
+        self.assertEqual(detailed_item["unit"], "g")
+        self.assertEqual(detailed_item["details"], "Firm waxy type")
+
+    def test_update_shopping_item_marks_it_checked_and_updates_counts(self) -> None:
+        shopping_list = self.create_shopping_list("Weekly run")
+        shopping_item = self.create_shopping_item(shopping_list["id"], "Milk", amount="2", unit="pcs")
+        assert shopping_item is not None
+
+        updated_item = app.update_shopping_list_item(
+            shopping_item["id"],
+            {"is_checked": True, "notes": "Semi-skimmed"},
+        )
+        refreshed_list = app.get_shopping_list(shopping_list["id"])
+
+        assert updated_item is not None
+        assert refreshed_list is not None
+        self.assertTrue(updated_item["isChecked"])
+        self.assertEqual(updated_item["notes"], "Semi-skimmed")
+        self.assertEqual(refreshed_list["checkedItems"], 1)
+        self.assertEqual(refreshed_list["pendingItems"], 0)
+
+    def test_delete_shopping_list_removes_it_from_results(self) -> None:
+        shopping_list = self.create_shopping_list("Bulk store")
+        self.create_shopping_item(shopping_list["id"], "Rice", amount="5", unit="kg")
+
+        deleted = app.delete_shopping_list(shopping_list["id"])
+
+        self.assertTrue(deleted)
+        self.assertEqual(app.fetch_shopping_lists(), [])
 
     def test_build_auth_config_generates_local_keycloak_login_url(self) -> None:
         app.KEYCLOAK_URL = "http://localhost:8080"

@@ -14,9 +14,11 @@ const state = {
   zones: [],
   items: [],
   allItems: [],
+  shoppingLists: [],
   overview: null,
   activeModule: "home",
   launcherOpen: false,
+  activeShoppingListId: null,
   filters: {
     search: "",
     category: "all",
@@ -77,6 +79,21 @@ const elements = {
   planningRestockList: document.getElementById("planning-restock-list"),
   planningExpiryBadge: document.getElementById("planning-expiry-badge"),
   planningExpiryList: document.getElementById("planning-expiry-list"),
+  planningShoppingBadge: document.getElementById("planning-shopping-badge"),
+  shoppingListForm: document.getElementById("shopping-list-form"),
+  shoppingListName: document.getElementById("shopping-list-name"),
+  shoppingListNotes: document.getElementById("shopping-list-notes"),
+  shoppingLists: document.getElementById("shopping-lists"),
+  shoppingActiveListTitle: document.getElementById("shopping-active-list-title"),
+  shoppingActiveListMeta: document.getElementById("shopping-active-list-meta"),
+  shoppingDeleteList: document.getElementById("shopping-delete-list"),
+  shoppingEntryForm: document.getElementById("shopping-entry-form"),
+  shoppingEntryName: document.getElementById("shopping-entry-name"),
+  shoppingEntryAmount: document.getElementById("shopping-entry-amount"),
+  shoppingEntryUnit: document.getElementById("shopping-entry-unit"),
+  shoppingEntryDetails: document.getElementById("shopping-entry-details"),
+  shoppingEntryNotes: document.getElementById("shopping-entry-notes"),
+  shoppingEntryList: document.getElementById("shopping-entry-list"),
   drawerBackdrop: document.getElementById("drawer-backdrop"),
   editorDrawer: document.getElementById("editor-drawer"),
   closeEditor: document.getElementById("close-editor"),
@@ -182,6 +199,42 @@ function buildZonePayload() {
     room: elements.zoneRoom.value.trim(),
     details: elements.zoneDetails.value.trim(),
   };
+}
+
+function buildShoppingListPayload() {
+  return {
+    name: elements.shoppingListName.value.trim(),
+    notes: elements.shoppingListNotes.value.trim(),
+  };
+}
+
+function buildShoppingEntryPayload() {
+  return {
+    name: elements.shoppingEntryName.value.trim(),
+    amount: elements.shoppingEntryAmount.value.trim(),
+    unit: elements.shoppingEntryUnit.value.trim(),
+    details: elements.shoppingEntryDetails.value.trim(),
+    notes: elements.shoppingEntryNotes.value.trim(),
+  };
+}
+
+function getActiveShoppingList() {
+  return state.shoppingLists.find((entry) => entry.id === state.activeShoppingListId) || null;
+}
+
+function syncActiveShoppingList() {
+  if (!state.shoppingLists.length) {
+    state.activeShoppingListId = null;
+    return null;
+  }
+
+  const activeList = getActiveShoppingList();
+  if (activeList) {
+    return activeList;
+  }
+
+  state.activeShoppingListId = state.shoppingLists[0].id;
+  return state.shoppingLists[0];
 }
 
 function openEditor(item = null) {
@@ -306,6 +359,12 @@ async function refreshAllItems() {
   state.allItems = payload.items;
 }
 
+async function refreshShoppingLists() {
+  const payload = await fetchJson("/api/shopping-lists");
+  state.shoppingLists = payload.lists;
+  syncActiveShoppingList();
+}
+
 async function refreshItems() {
   const params = new URLSearchParams();
   if (state.filters.search) {
@@ -336,7 +395,7 @@ async function refreshFilteredItems() {
 }
 
 async function refreshPage() {
-  await Promise.all([refreshOverview(), refreshZones(), refreshAllItems(), refreshItems()]);
+  await Promise.all([refreshOverview(), refreshZones(), refreshAllItems(), refreshItems(), refreshShoppingLists()]);
   renderAll();
 }
 
@@ -406,6 +465,62 @@ async function saveZone(event) {
   }
 }
 
+async function saveShoppingList(event) {
+  event.preventDefault();
+  const payload = buildShoppingListPayload();
+
+  if (!payload.name) {
+    showToast("List name is required.");
+    elements.shoppingListName.focus();
+    return;
+  }
+
+  try {
+    const response = await fetchJson("/api/shopping-lists", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    elements.shoppingListForm.reset();
+    state.activeShoppingListId = response.list.id;
+    await refreshShoppingLists();
+    renderPlanningModule(elements, state);
+    showToast("Shopping list created.");
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+async function saveShoppingEntry(event) {
+  event.preventDefault();
+  const payload = buildShoppingEntryPayload();
+  const activeList = getActiveShoppingList();
+
+  if (!activeList) {
+    showToast("Create a shopping list first.");
+    elements.shoppingListName.focus();
+    return;
+  }
+
+  if (!payload.name) {
+    showToast("Item name is required.");
+    elements.shoppingEntryName.focus();
+    return;
+  }
+
+  try {
+    await fetchJson(`/api/shopping-lists/${activeList.id}/items`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    elements.shoppingEntryForm.reset();
+    await refreshShoppingLists();
+    renderPlanningModule(elements, state);
+    showToast("Shopping item added.");
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
 async function adjustItem(id, delta) {
   try {
     await fetchJson(`/api/items/${id}/adjust`, {
@@ -445,6 +560,55 @@ async function deleteZoneById(id) {
     }
     await refreshPage();
     showToast("Zone deleted.");
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+async function deleteActiveShoppingList() {
+  const activeList = getActiveShoppingList();
+  if (!activeList) {
+    return;
+  }
+
+  if (!window.confirm(`Delete the shopping list "${activeList.name}"?`)) {
+    return;
+  }
+
+  try {
+    await fetchJson(`/api/shopping-lists/${activeList.id}`, { method: "DELETE" });
+    await refreshShoppingLists();
+    renderPlanningModule(elements, state);
+    showToast("Shopping list deleted.");
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+async function toggleShoppingItem(id, isChecked) {
+  try {
+    await fetchJson(`/api/shopping-items/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ is_checked: !isChecked }),
+    });
+    await refreshShoppingLists();
+    renderPlanningModule(elements, state);
+    showToast(isChecked ? "Shopping item reopened." : "Shopping item marked as picked.");
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+async function deleteShoppingItem(id) {
+  if (!window.confirm("Delete this shopping item?")) {
+    return;
+  }
+
+  try {
+    await fetchJson(`/api/shopping-items/${id}`, { method: "DELETE" });
+    await refreshShoppingLists();
+    renderPlanningModule(elements, state);
+    showToast("Shopping item deleted.");
   } catch (error) {
     showToast(error.message);
   }
@@ -538,6 +702,43 @@ function handleZoneClick(event) {
   }
 }
 
+function handleShoppingListClick(event) {
+  const target = event.target.closest("[data-shopping-list-action]");
+  if (!target) {
+    return;
+  }
+
+  if (target.dataset.shoppingListAction !== "select") {
+    return;
+  }
+
+  state.activeShoppingListId = Number(target.dataset.id);
+  renderPlanningModule(elements, state);
+}
+
+function handleShoppingItemClick(event) {
+  const target = event.target.closest("[data-shopping-item-action]");
+  if (!target) {
+    return;
+  }
+
+  const shoppingItemId = Number(target.dataset.id);
+  const activeList = getActiveShoppingList();
+  const shoppingItem = activeList?.items.find((entry) => entry.id === shoppingItemId);
+  if (!shoppingItem) {
+    return;
+  }
+
+  if (target.dataset.shoppingItemAction === "toggle") {
+    void toggleShoppingItem(shoppingItemId, shoppingItem.isChecked);
+    return;
+  }
+
+  if (target.dataset.shoppingItemAction === "delete") {
+    void deleteShoppingItem(shoppingItemId);
+  }
+}
+
 function bindEvents() {
   elements.launcherButton.addEventListener("click", (event) => {
     event.stopPropagation();
@@ -558,6 +759,11 @@ function bindEvents() {
   elements.zoneForm.addEventListener("submit", (event) => void saveZone(event));
   elements.cancelZoneEdit.addEventListener("click", resetZoneForm);
   elements.zonesGrid.addEventListener("click", handleZoneClick);
+  elements.shoppingListForm.addEventListener("submit", (event) => void saveShoppingList(event));
+  elements.shoppingLists.addEventListener("click", handleShoppingListClick);
+  elements.shoppingDeleteList.addEventListener("click", () => void deleteActiveShoppingList());
+  elements.shoppingEntryForm.addEventListener("submit", (event) => void saveShoppingEntry(event));
+  elements.shoppingEntryList.addEventListener("click", handleShoppingItemClick);
 
   document.addEventListener("click", (event) => {
     const moduleTarget = event.target.closest("[data-module-target]");

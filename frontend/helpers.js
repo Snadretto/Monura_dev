@@ -32,7 +32,7 @@ export const moduleRegistry = [
     label: "Planning",
     symbol: "PL",
     caption: "Restock and use next",
-    description: "Prepare shopping and use-soon decisions.",
+    description: "Prepare shopping lists, restocks, and use-soon decisions.",
   },
 ];
 

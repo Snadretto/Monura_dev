@@ -290,11 +290,123 @@
             <p class="eyebrow">Planning module</p>
             <h1>Prepare the next shopping run and the next use-it-now decisions.</h1>
             <p class="hero-text">
-              The planning view separates what should be restocked from what should be cooked or
-              consumed soon.
+              The planning view separates what should be restocked, what should be cooked or
+              consumed soon, and what belongs on the next shopping trip.
             </p>
           </div>
         </header>
+
+        <section class="inventory-panel shopping-panel">
+          <div class="panel-heading inventory-heading">
+            <div>
+              <p class="panel-kicker">Shopping lists</p>
+              <h2>Plan the next trip</h2>
+            </div>
+            <span class="panel-badge" id="planning-shopping-badge">0 lists</span>
+          </div>
+
+          <div class="shopping-layout">
+            <aside class="shopping-sidebar">
+              <form id="shopping-list-form" class="shopping-form">
+                <div class="form-grid shopping-form-grid">
+                  <label>
+                    <span>List name</span>
+                    <input id="shopping-list-name" name="name" type="text" maxlength="80" required />
+                  </label>
+
+                  <label class="notes-field">
+                    <span>Notes</span>
+                    <textarea
+                      id="shopping-list-notes"
+                      name="notes"
+                      rows="3"
+                      maxlength="240"
+                      placeholder="Optional trip notes, store, or occasion"
+                    ></textarea>
+                  </label>
+                </div>
+
+                <div class="drawer-actions shopping-form-actions">
+                  <button class="button button-primary" id="submit-shopping-list" type="submit">Create list</button>
+                </div>
+              </form>
+
+              <div class="planning-list shopping-list-stack" id="shopping-lists"></div>
+            </aside>
+
+            <section class="shopping-detail">
+              <div class="panel-heading shopping-detail-heading">
+                <div>
+                  <p class="panel-kicker">Active list</p>
+                  <h2 id="shopping-active-list-title">Create a list to start</h2>
+                  <p class="hero-text shopping-detail-copy" id="shopping-active-list-meta">
+                    Shopping items stay flexible, so amount, unit, details, and notes are all optional.
+                  </p>
+                </div>
+                <button class="action-chip hidden" id="shopping-delete-list" type="button">Delete list</button>
+              </div>
+
+              <form id="shopping-entry-form" class="shopping-form hidden">
+                <div class="form-grid shopping-form-grid">
+                  <label>
+                    <span>Item</span>
+                    <input id="shopping-entry-name" name="name" type="text" maxlength="120" required />
+                  </label>
+
+                  <label>
+                    <span>Amount</span>
+                    <input
+                      id="shopping-entry-amount"
+                      name="amount"
+                      type="text"
+                      maxlength="40"
+                      placeholder="500 or 2-3"
+                    />
+                  </label>
+
+                  <label>
+                    <span>Unit</span>
+                    <input
+                      id="shopping-entry-unit"
+                      name="unit"
+                      type="text"
+                      maxlength="30"
+                      placeholder="g, pcs, kg"
+                    />
+                  </label>
+
+                  <label>
+                    <span>Details</span>
+                    <input
+                      id="shopping-entry-details"
+                      name="details"
+                      type="text"
+                      maxlength="120"
+                      placeholder="Optional cut, size, brand, or type"
+                    />
+                  </label>
+
+                  <label class="notes-field">
+                    <span>Notes</span>
+                    <textarea
+                      id="shopping-entry-notes"
+                      name="notes"
+                      rows="3"
+                      maxlength="400"
+                      placeholder="Optional notes for this item"
+                    ></textarea>
+                  </label>
+                </div>
+
+                <div class="drawer-actions shopping-form-actions">
+                  <button class="button button-primary" id="submit-shopping-entry" type="submit">Add item</button>
+                </div>
+              </form>
+
+              <div class="planning-list shopping-entry-list" id="shopping-entry-list"></div>
+            </section>
+          </div>
+        </section>
 
         <div class="module-two-column planning-columns">
           <section class="inventory-panel">

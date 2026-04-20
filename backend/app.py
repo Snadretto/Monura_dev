@@ -37,6 +37,11 @@ MAX_ZONE_NAME_LENGTH = 60
 MAX_ZONE_FLOOR_LENGTH = 40
 MAX_ZONE_ROOM_LENGTH = 60
 MAX_ZONE_DETAILS_LENGTH = 160
+MAX_SHOPPING_LIST_NAME_LENGTH = 80
+MAX_SHOPPING_LIST_NOTE_LENGTH = 240
+MAX_SHOPPING_ENTRY_AMOUNT_LENGTH = 40
+MAX_SHOPPING_ENTRY_UNIT_LENGTH = 30
+MAX_SHOPPING_ENTRY_DETAILS_LENGTH = 120
 SESSION_COOKIE_NAME = "monura_session"
 AUTH_STATE_TTL_SECONDS = 600
 SESSION_REFRESH_SKEW_SECONDS = 30
@@ -434,7 +439,37 @@ def ensure_database() -> None:
             )
             """
         )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS shopping_lists (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                notes TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS shopping_list_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                shopping_list_id INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                amount TEXT NOT NULL DEFAULT '',
+                unit TEXT NOT NULL DEFAULT '',
+                details TEXT NOT NULL DEFAULT '',
+                notes TEXT NOT NULL DEFAULT '',
+                is_checked INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
         connection.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_zones_name_nocase ON zones(name COLLATE NOCASE)")
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_shopping_list_items_list_id ON shopping_list_items(shopping_list_id)"
+        )
 
         now = current_timestamp()
         rows = connection.execute(
@@ -486,6 +521,22 @@ def parse_best_before(value: Any) -> str | None:
         return date.fromisoformat(str(value)).isoformat()
     except ValueError as error:
         raise ValidationError("best_before must use YYYY-MM-DD format.") from error
+
+
+def parse_boolean(value: Any, field_name: str) -> bool:
+    if isinstance(value, bool):
+        return value
+
+    if isinstance(value, int) and value in {0, 1}:
+        return bool(value)
+
+    normalized = str(value).strip().lower()
+    if normalized in {"true", "1", "yes", "on"}:
+        return True
+    if normalized in {"false", "0", "no", "off"}:
+        return False
+
+    raise ValidationError(f"{field_name} must be a boolean.")
 
 
 def normalize_category(value: Any) -> str:
@@ -580,6 +631,81 @@ def normalize_zone_payload(payload: dict[str, Any], *, partial: bool = False) ->
     return normalized
 
 
+def normalize_shopping_list_payload(payload: dict[str, Any], *, partial: bool = False) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise ValidationError("Request body must be a JSON object.")
+
+    allowed_fields = {"name", "notes"}
+    unexpected = sorted(set(payload) - allowed_fields)
+    if unexpected:
+        names = ", ".join(unexpected)
+        raise ValidationError(f"Unexpected field(s): {names}.")
+
+    normalized: dict[str, Any] = {}
+
+    if not partial or "name" in payload:
+        normalized["name"] = clean_text(
+            payload.get("name"),
+            "name",
+            required=True,
+            max_length=MAX_SHOPPING_LIST_NAME_LENGTH,
+        )
+
+    if not partial or "notes" in payload:
+        normalized["notes"] = clean_text(
+            payload.get("notes") or "",
+            "notes",
+            max_length=MAX_SHOPPING_LIST_NOTE_LENGTH,
+        )
+
+    return normalized
+
+
+def normalize_shopping_list_entry_payload(payload: dict[str, Any], *, partial: bool = False) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise ValidationError("Request body must be a JSON object.")
+
+    allowed_fields = {"name", "amount", "unit", "details", "notes", "is_checked"}
+    unexpected = sorted(set(payload) - allowed_fields)
+    if unexpected:
+        names = ", ".join(unexpected)
+        raise ValidationError(f"Unexpected field(s): {names}.")
+
+    normalized: dict[str, Any] = {}
+
+    if not partial or "name" in payload:
+        normalized["name"] = clean_text(payload.get("name"), "name", required=True)
+
+    if not partial or "amount" in payload:
+        normalized["amount"] = clean_text(
+            payload.get("amount") or "",
+            "amount",
+            max_length=MAX_SHOPPING_ENTRY_AMOUNT_LENGTH,
+        )
+
+    if not partial or "unit" in payload:
+        normalized["unit"] = clean_text(
+            payload.get("unit") or "",
+            "unit",
+            max_length=MAX_SHOPPING_ENTRY_UNIT_LENGTH,
+        )
+
+    if not partial or "details" in payload:
+        normalized["details"] = clean_text(
+            payload.get("details") or "",
+            "details",
+            max_length=MAX_SHOPPING_ENTRY_DETAILS_LENGTH,
+        )
+
+    if not partial or "notes" in payload:
+        normalized["notes"] = clean_text(payload.get("notes") or "", "notes", max_length=MAX_NOTE_LENGTH)
+
+    if not partial or "is_checked" in payload:
+        normalized["is_checked"] = parse_boolean(payload.get("is_checked", False), "is_checked")
+
+    return normalized
+
+
 def resolve_storage_zone(connection: sqlite3.Connection, zone_name: str) -> str:
     row = connection.execute(
         "SELECT name FROM zones WHERE LOWER(name) = LOWER(?)",
@@ -641,6 +767,36 @@ def row_to_item(row: sqlite3.Row) -> dict[str, Any]:
     }
 
 
+def row_to_shopping_list_item(row: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "id": row["id"],
+        "shoppingListId": row["shopping_list_id"],
+        "name": row["name"],
+        "amount": row["amount"],
+        "unit": row["unit"],
+        "details": row["details"],
+        "notes": row["notes"],
+        "isChecked": bool(row["is_checked"]),
+        "createdAt": row["created_at"],
+        "updatedAt": row["updated_at"],
+    }
+
+
+def build_shopping_list_payload(row: sqlite3.Row, items: list[dict[str, Any]]) -> dict[str, Any]:
+    checked_items = sum(1 for item in items if item["isChecked"])
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "notes": row["notes"],
+        "createdAt": row["created_at"],
+        "updatedAt": row["updated_at"],
+        "totalItems": len(items),
+        "checkedItems": checked_items,
+        "pendingItems": len(items) - checked_items,
+        "items": items,
+    }
+
+
 def get_zone(zone_id: int) -> dict[str, Any] | None:
     with get_connection() as connection:
         row = connection.execute("SELECT * FROM zones WHERE id = ?", (zone_id,)).fetchone()
@@ -657,6 +813,73 @@ def get_item(item_id: int) -> dict[str, Any] | None:
     with get_connection() as connection:
         row = connection.execute("SELECT * FROM items WHERE id = ?", (item_id,)).fetchone()
     return row_to_item(row) if row else None
+
+
+def fetch_shopping_list_items_map(
+    connection: sqlite3.Connection, shopping_list_ids: list[int]
+) -> dict[int, list[dict[str, Any]]]:
+    if not shopping_list_ids:
+        return {}
+
+    placeholders = ", ".join("?" for _ in shopping_list_ids)
+    rows = connection.execute(
+        f"""
+        SELECT *
+        FROM shopping_list_items
+        WHERE shopping_list_id IN ({placeholders})
+        ORDER BY is_checked ASC, updated_at DESC, LOWER(name) ASC
+        """,
+        shopping_list_ids,
+    ).fetchall()
+
+    grouped: dict[int, list[dict[str, Any]]] = {shopping_list_id: [] for shopping_list_id in shopping_list_ids}
+    for row in rows:
+        grouped[int(row["shopping_list_id"])].append(row_to_shopping_list_item(row))
+    return grouped
+
+
+def get_shopping_list(shopping_list_id: int) -> dict[str, Any] | None:
+    with get_connection() as connection:
+        row = connection.execute(
+            "SELECT * FROM shopping_lists WHERE id = ?",
+            (shopping_list_id,),
+        ).fetchone()
+        if row is None:
+            return None
+
+        items = fetch_shopping_list_items_map(connection, [shopping_list_id]).get(shopping_list_id, [])
+    return build_shopping_list_payload(row, items)
+
+
+def fetch_shopping_lists() -> list[dict[str, Any]]:
+    with get_connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT *
+            FROM shopping_lists
+            ORDER BY updated_at DESC, created_at DESC, LOWER(name) ASC
+            """
+        ).fetchall()
+        shopping_list_ids = [int(row["id"]) for row in rows]
+        items_by_list = fetch_shopping_list_items_map(connection, shopping_list_ids)
+
+    return [build_shopping_list_payload(row, items_by_list.get(int(row["id"]), [])) for row in rows]
+
+
+def get_shopping_list_item(shopping_item_id: int) -> dict[str, Any] | None:
+    with get_connection() as connection:
+        row = connection.execute(
+            "SELECT * FROM shopping_list_items WHERE id = ?",
+            (shopping_item_id,),
+        ).fetchone()
+    return row_to_shopping_list_item(row) if row else None
+
+
+def touch_shopping_list(connection: sqlite3.Connection, shopping_list_id: int, timestamp: str) -> None:
+    connection.execute(
+        "UPDATE shopping_lists SET updated_at = ? WHERE id = ?",
+        (timestamp, shopping_list_id),
+    )
 
 
 def matches_status(item: dict[str, Any], status: str) -> bool:
@@ -912,6 +1135,160 @@ def delete_zone(zone_id: int) -> bool:
     return cursor.rowcount > 0
 
 
+def create_shopping_list(payload: dict[str, Any]) -> dict[str, Any]:
+    shopping_list = normalize_shopping_list_payload(payload)
+    now = current_timestamp()
+
+    with get_connection() as connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO shopping_lists (name, notes, created_at, updated_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (shopping_list["name"], shopping_list["notes"], now, now),
+        )
+        connection.commit()
+        shopping_list_id = int(cursor.lastrowid)
+
+    created_list = get_shopping_list(shopping_list_id)
+    if created_list is None:
+        raise RuntimeError("Failed to load the created shopping list.")
+    return created_list
+
+
+def update_shopping_list(shopping_list_id: int, payload: dict[str, Any]) -> dict[str, Any] | None:
+    updates = normalize_shopping_list_payload(payload, partial=True)
+    if not updates:
+        raise ValidationError("Provide at least one field to update.")
+
+    updates["updated_at"] = current_timestamp()
+
+    with get_connection() as connection:
+        assignments = ", ".join(f"{column} = ?" for column in updates)
+        parameters = list(updates.values()) + [shopping_list_id]
+        cursor = connection.execute(
+            f"UPDATE shopping_lists SET {assignments} WHERE id = ?",
+            parameters,
+        )
+        connection.commit()
+
+    if cursor.rowcount == 0:
+        return None
+    return get_shopping_list(shopping_list_id)
+
+
+def delete_shopping_list(shopping_list_id: int) -> bool:
+    with get_connection() as connection:
+        connection.execute(
+            "DELETE FROM shopping_list_items WHERE shopping_list_id = ?",
+            (shopping_list_id,),
+        )
+        cursor = connection.execute(
+            "DELETE FROM shopping_lists WHERE id = ?",
+            (shopping_list_id,),
+        )
+        connection.commit()
+    return cursor.rowcount > 0
+
+
+def create_shopping_list_item(shopping_list_id: int, payload: dict[str, Any]) -> dict[str, Any] | None:
+    shopping_item = normalize_shopping_list_entry_payload(payload)
+    now = current_timestamp()
+
+    with get_connection() as connection:
+        shopping_list_row = connection.execute(
+            "SELECT id FROM shopping_lists WHERE id = ?",
+            (shopping_list_id,),
+        ).fetchone()
+        if shopping_list_row is None:
+            return None
+
+        cursor = connection.execute(
+            """
+            INSERT INTO shopping_list_items (
+                shopping_list_id,
+                name,
+                amount,
+                unit,
+                details,
+                notes,
+                is_checked,
+                created_at,
+                updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                shopping_list_id,
+                shopping_item["name"],
+                shopping_item["amount"],
+                shopping_item["unit"],
+                shopping_item["details"],
+                shopping_item["notes"],
+                int(shopping_item["is_checked"]),
+                now,
+                now,
+            ),
+        )
+        touch_shopping_list(connection, shopping_list_id, now)
+        connection.commit()
+        shopping_item_id = int(cursor.lastrowid)
+
+    created_item = get_shopping_list_item(shopping_item_id)
+    if created_item is None:
+        raise RuntimeError("Failed to load the created shopping list item.")
+    return created_item
+
+
+def update_shopping_list_item(shopping_item_id: int, payload: dict[str, Any]) -> dict[str, Any] | None:
+    updates = normalize_shopping_list_entry_payload(payload, partial=True)
+    if not updates:
+        raise ValidationError("Provide at least one field to update.")
+
+    updated_at = current_timestamp()
+
+    with get_connection() as connection:
+        current_item = connection.execute(
+            "SELECT shopping_list_id FROM shopping_list_items WHERE id = ?",
+            (shopping_item_id,),
+        ).fetchone()
+        if current_item is None:
+            return None
+
+        updates["updated_at"] = updated_at
+        assignments = ", ".join(f"{column} = ?" for column in updates)
+        parameters = list(updates.values()) + [shopping_item_id]
+        connection.execute(
+            f"UPDATE shopping_list_items SET {assignments} WHERE id = ?",
+            parameters,
+        )
+        touch_shopping_list(connection, int(current_item["shopping_list_id"]), updated_at)
+        connection.commit()
+
+    return get_shopping_list_item(shopping_item_id)
+
+
+def delete_shopping_list_item(shopping_item_id: int) -> bool:
+    updated_at = current_timestamp()
+
+    with get_connection() as connection:
+        current_item = connection.execute(
+            "SELECT shopping_list_id FROM shopping_list_items WHERE id = ?",
+            (shopping_item_id,),
+        ).fetchone()
+        if current_item is None:
+            return False
+
+        cursor = connection.execute(
+            "DELETE FROM shopping_list_items WHERE id = ?",
+            (shopping_item_id,),
+        )
+        touch_shopping_list(connection, int(current_item["shopping_list_id"]), updated_at)
+        connection.commit()
+
+    return cursor.rowcount > 0
+
+
 def compute_overview(items: list[dict[str, Any]]) -> dict[str, Any]:
     total_items = len(items)
     expired_items = [item for item in items if item["expiryState"] == "expired"]
@@ -1155,6 +1532,10 @@ class MonuraRequestHandler(BaseHTTPRequestHandler):
             self.send_json(HTTPStatus.OK, {"zones": fetch_zones()})
             return
 
+        if path == "/api/shopping-lists":
+            self.send_json(HTTPStatus.OK, {"lists": fetch_shopping_lists()})
+            return
+
         if path == "/api/overview":
             self.send_json(HTTPStatus.OK, compute_overview(fetch_items()))
             return
@@ -1180,6 +1561,23 @@ class MonuraRequestHandler(BaseHTTPRequestHandler):
             payload = self.read_json_body()
             created_zone = create_zone(payload)
             self.send_json(HTTPStatus.CREATED, {"zone": created_zone})
+            return
+
+        if path_parts == ["api", "shopping-lists"]:
+            payload = self.read_json_body()
+            created_list = create_shopping_list(payload)
+            self.send_json(HTTPStatus.CREATED, {"list": created_list})
+            return
+
+        if len(path_parts) == 4 and path_parts[:2] == ["api", "shopping-lists"] and path_parts[3] == "items":
+            shopping_list_id = self.parse_shopping_list_id(path_parts[2])
+            payload = self.read_json_body()
+            created_item = create_shopping_list_item(shopping_list_id, payload)
+            if created_item is None:
+                self.send_json(HTTPStatus.NOT_FOUND, {"error": "Shopping list not found."})
+                return
+
+            self.send_json(HTTPStatus.CREATED, {"item": created_item})
             return
 
         if len(path_parts) == 4 and path_parts[:2] == ["api", "items"] and path_parts[3] == "adjust":
@@ -1240,6 +1638,26 @@ class MonuraRequestHandler(BaseHTTPRequestHandler):
             self.send_json(HTTPStatus.OK, {"deleted": True})
             return
 
+        if len(path_parts) == 3 and path_parts[:2] == ["api", "shopping-lists"]:
+            shopping_list_id = self.parse_shopping_list_id(path_parts[2])
+            deleted = delete_shopping_list(shopping_list_id)
+            if not deleted:
+                self.send_json(HTTPStatus.NOT_FOUND, {"error": "Shopping list not found."})
+                return
+
+            self.send_json(HTTPStatus.OK, {"deleted": True})
+            return
+
+        if len(path_parts) == 3 and path_parts[:2] == ["api", "shopping-items"]:
+            shopping_item_id = self.parse_shopping_item_id(path_parts[2])
+            deleted = delete_shopping_list_item(shopping_item_id)
+            if not deleted:
+                self.send_json(HTTPStatus.NOT_FOUND, {"error": "Shopping item not found."})
+                return
+
+            self.send_json(HTTPStatus.OK, {"deleted": True})
+            return
+
         self.send_json(HTTPStatus.NOT_FOUND, {"error": "Route not found."})
 
     def handle_one_request(self) -> None:
@@ -1278,6 +1696,28 @@ class MonuraRequestHandler(BaseHTTPRequestHandler):
             self.send_json(HTTPStatus.OK, {"zone": zone})
             return
 
+        if len(path_parts) == 3 and path_parts[:2] == ["api", "shopping-lists"]:
+            shopping_list_id = self.parse_shopping_list_id(path_parts[2])
+            payload = self.read_json_body()
+            shopping_list = update_shopping_list(shopping_list_id, payload)
+            if shopping_list is None:
+                self.send_json(HTTPStatus.NOT_FOUND, {"error": "Shopping list not found."})
+                return
+
+            self.send_json(HTTPStatus.OK, {"list": shopping_list})
+            return
+
+        if len(path_parts) == 3 and path_parts[:2] == ["api", "shopping-items"]:
+            shopping_item_id = self.parse_shopping_item_id(path_parts[2])
+            payload = self.read_json_body()
+            shopping_item = update_shopping_list_item(shopping_item_id, payload)
+            if shopping_item is None:
+                self.send_json(HTTPStatus.NOT_FOUND, {"error": "Shopping item not found."})
+                return
+
+            self.send_json(HTTPStatus.OK, {"item": shopping_item})
+            return
+
         self.send_json(HTTPStatus.NOT_FOUND, {"error": "Route not found."})
 
     def parse_item_id(self, raw_value: str) -> int:
@@ -1297,6 +1737,24 @@ class MonuraRequestHandler(BaseHTTPRequestHandler):
         if zone_id <= 0:
             raise ValidationError("Zone id must be positive.")
         return zone_id
+
+    def parse_shopping_list_id(self, raw_value: str) -> int:
+        try:
+            shopping_list_id = int(raw_value)
+        except ValueError as error:
+            raise ValidationError("Shopping list id must be an integer.") from error
+        if shopping_list_id <= 0:
+            raise ValidationError("Shopping list id must be positive.")
+        return shopping_list_id
+
+    def parse_shopping_item_id(self, raw_value: str) -> int:
+        try:
+            shopping_item_id = int(raw_value)
+        except ValueError as error:
+            raise ValidationError("Shopping item id must be an integer.") from error
+        if shopping_item_id <= 0:
+            raise ValidationError("Shopping item id must be positive.")
+        return shopping_item_id
 
     def read_json_body(self) -> dict[str, Any]:
         content_length = int(self.headers.get("Content-Length", "0"))

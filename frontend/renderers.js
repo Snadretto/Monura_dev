@@ -61,6 +61,58 @@ function renderAlertCards(container, alerts, fallbackTitle, fallbackDetail) {
     .join("");
 }
 
+function formatTimestampLabel(value) {
+  if (!value) {
+    return "";
+  }
+
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return "";
+  }
+
+  return parsed.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function buildShoppingAmount(item) {
+  return [item.amount, item.unit].filter(Boolean).join(" ");
+}
+
+function buildShoppingListDetail(list) {
+  if (list.notes) {
+    return list.notes;
+  }
+  if (!list.totalItems) {
+    return "No items added yet.";
+  }
+  if (!list.pendingItems) {
+    return "Everything on this list is already picked.";
+  }
+  return `${list.pendingItems} item${list.pendingItems === 1 ? "" : "s"} still to pick up.`;
+}
+
+function buildActiveShoppingListMeta(list) {
+  const summary = `${list.pendingItems} pending, ${list.checkedItems} picked.`;
+  return list.notes ? `${summary} ${list.notes}` : summary;
+}
+
+function buildShoppingItemDetail(item) {
+  const details = [item.details, item.notes].filter(Boolean);
+  if (details.length) {
+    return details.join(" · ");
+  }
+
+  const amount = buildShoppingAmount(item);
+  if (amount) {
+    return `Planned amount: ${amount}.`;
+  }
+
+  return "Flexible item entry with no extra details yet.";
+}
+
 function populateOptions(select, values, label, state, key) {
   const previousValue = select.value || "all";
   select.innerHTML = `<option value="all">${label}</option>`;
@@ -411,13 +463,102 @@ export function renderZonesModule(elements, state) {
 }
 
 export function renderPlanningModule(elements, state) {
+  const shoppingLists = state.shoppingLists || [];
+  const activeShoppingList =
+    shoppingLists.find((shoppingList) => shoppingList.id === state.activeShoppingListId) || null;
   const restockItems = state.allItems.filter((item) => item.isLowStock || item.quantity === 0).sort(comparePriorityItems);
   const expiryItems = state.allItems
     .filter((item) => item.expiryState === "expired" || item.expiryState === "expiring")
     .sort(comparePriorityItems);
 
+  elements.planningShoppingBadge.textContent = `${shoppingLists.length} list${shoppingLists.length === 1 ? "" : "s"}`;
   elements.planningRestockBadge.textContent = `${restockItems.length} item${restockItems.length === 1 ? "" : "s"}`;
   elements.planningExpiryBadge.textContent = `${expiryItems.length} item${expiryItems.length === 1 ? "" : "s"}`;
+
+  elements.shoppingLists.innerHTML = shoppingLists.length
+    ? shoppingLists
+        .map((shoppingList) => {
+          const isActive = activeShoppingList?.id === shoppingList.id;
+          const chipLabel = shoppingList.pendingItems
+            ? `${shoppingList.pendingItems} pending`
+            : shoppingList.totalItems
+              ? "Picked"
+              : "Empty";
+
+          return `
+            <button
+              class="shopping-list-card${isActive ? " is-active" : ""}"
+              type="button"
+              data-shopping-list-action="select"
+              data-id="${shoppingList.id}"
+            >
+              <div class="shopping-card-top">
+                <div>
+                  <strong>${escapeHtml(shoppingList.name)}</strong>
+                  <p>${escapeHtml(buildShoppingListDetail(shoppingList))}</p>
+                </div>
+                <span class="mini-chip ${shoppingList.pendingItems ? "calm" : "fresh"}">${escapeHtml(chipLabel)}</span>
+              </div>
+              <div class="planning-meta">
+                <span>${shoppingList.totalItems} item${shoppingList.totalItems === 1 ? "" : "s"}</span>
+                <span>${shoppingList.checkedItems} picked</span>
+                <span>${escapeHtml(`Updated ${formatTimestampLabel(shoppingList.updatedAt) || "recently"}`)}</span>
+              </div>
+            </button>
+          `;
+        })
+        .join("")
+    : emptyStateMarkup(
+        "No shopping lists yet.",
+        "Create a list above to plan a store run, barbecue, or pantry refill.",
+      );
+
+  elements.shoppingDeleteList.classList.toggle("hidden", !activeShoppingList);
+  elements.shoppingEntryForm.classList.toggle("hidden", !activeShoppingList);
+  elements.shoppingActiveListTitle.textContent = activeShoppingList ? activeShoppingList.name : "Create a list to start";
+  elements.shoppingActiveListMeta.textContent = activeShoppingList
+    ? buildActiveShoppingListMeta(activeShoppingList)
+    : "Shopping items stay flexible, so amount, unit, details, and notes are all optional.";
+
+  elements.shoppingEntryList.innerHTML = activeShoppingList
+    ? activeShoppingList.items.length
+      ? activeShoppingList.items
+          .map((shoppingItem) => {
+            const meta = [
+              buildShoppingAmount(shoppingItem),
+              `Updated ${formatTimestampLabel(shoppingItem.updatedAt) || "recently"}`,
+            ].filter(Boolean);
+
+            return `
+              <article class="planning-card shopping-entry-card${shoppingItem.isChecked ? " is-checked" : ""}" data-tone="${shoppingItem.isChecked ? "fresh" : "calm"}">
+                <div class="planning-card-header">
+                  <strong>${escapeHtml(shoppingItem.name)}</strong>
+                  <span class="mini-chip ${shoppingItem.isChecked ? "fresh" : "calm"}">${shoppingItem.isChecked ? "Picked" : "Pending"}</span>
+                </div>
+                <p>${escapeHtml(buildShoppingItemDetail(shoppingItem))}</p>
+                <div class="planning-meta">
+                  ${meta.map((entry) => `<span>${escapeHtml(entry)}</span>`).join("")}
+                </div>
+                <div class="item-actions">
+                  <button class="action-chip" type="button" data-shopping-item-action="toggle" data-id="${shoppingItem.id}">
+                    ${shoppingItem.isChecked ? "Need again" : "Mark picked"}
+                  </button>
+                  <button class="action-chip" type="button" data-shopping-item-action="delete" data-id="${shoppingItem.id}">
+                    Delete
+                  </button>
+                </div>
+              </article>
+            `;
+          })
+          .join("")
+      : emptyStateMarkup(
+          "No items on this list yet.",
+          "Add an ingredient name and fill in amount, unit, or notes only when they help.",
+        )
+    : emptyStateMarkup(
+        "No list selected.",
+        "Choose a shopping list or create one to start adding items.",
+      );
 
   elements.planningRestockList.innerHTML = restockItems.length
     ? restockItems
@@ -468,6 +609,10 @@ export function renderDataError(elements, message) {
   elements.alertsModuleList.innerHTML = markup;
   elements.alertsSummaryList.innerHTML = markup;
   elements.zonesGrid.innerHTML = markup;
+  elements.shoppingLists.innerHTML = markup;
+  elements.shoppingEntryList.innerHTML = markup;
+  elements.shoppingDeleteList.classList.add("hidden");
+  elements.shoppingEntryForm.classList.add("hidden");
   elements.planningRestockList.innerHTML = markup;
   elements.planningExpiryList.innerHTML = markup;
 }
