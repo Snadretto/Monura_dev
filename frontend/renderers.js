@@ -1,4 +1,5 @@
 import {
+  buildPantryStats,
   buildExpiryDetail,
   buildItemAlertDetail,
   buildRestockDetail,
@@ -9,6 +10,7 @@ import {
   escapeHtml,
   formatBestBefore,
   formatQuantity,
+  getItemsForLocation,
   getDefaultStats,
   getModuleSummaries,
   quantityStep,
@@ -155,19 +157,19 @@ function populateDatalist(list, values) {
 }
 
 function populateZoneOptions(select, zones, state) {
-  const previousValue = state.filters.location || select.value || "";
+  const previousValue = state.filters.location || select.value || "all";
   select.innerHTML = [
-    '<option value="">Choose a zone</option>',
+    '<option value="all">All zones</option>',
     ...zones.map((zone) => `<option value="${escapeAttribute(zone)}">${escapeHtml(zone)}</option>`),
   ].join("");
 
-  if (zones.includes(previousValue)) {
+  if (previousValue === "all" || zones.includes(previousValue)) {
     select.value = previousValue;
     return;
   }
 
-  select.value = "";
-  state.filters.location = "";
+  select.value = "all";
+  state.filters.location = "all";
 }
 
 function matchesLocation(left, right) {
@@ -175,7 +177,7 @@ function matchesLocation(left, right) {
 }
 
 function getSelectedZone(state) {
-  if (!state.filters.location) {
+  if (!state.filters.location || state.filters.location === "all") {
     return null;
   }
 
@@ -185,32 +187,10 @@ function getSelectedZone(state) {
 function getSelectedZoneItems(state) {
   const selectedZone = getSelectedZone(state);
   if (!selectedZone) {
-    return [];
+    return state.allItems;
   }
 
-  return state.allItems.filter((item) => matchesLocation(item.storageZone, selectedZone.name));
-}
-
-function buildPantryStats(items, selectedZone) {
-  if (!selectedZone) {
-    return null;
-  }
-
-  const expiredItems = items.filter((item) => item.expiryState === "expired").length;
-  const expiringSoon = items.filter((item) => item.expiryState === "expiring").length;
-  const lowStockItems = items.filter((item) => item.isLowStock).length;
-  const urgentItems = items.filter(
-    (item) => item.expiryState === "expired" || item.expiryState === "expiring" || item.isLowStock,
-  ).length;
-
-  return {
-    totalItems: items.length,
-    expiredItems,
-    expiringSoon,
-    lowStockItems,
-    urgentItems,
-    storageZonesUsed: items.length ? 1 : 0,
-  };
+  return getItemsForLocation(state.allItems, selectedZone.name);
 }
 
 function buildPantryAlerts(items) {
@@ -272,8 +252,7 @@ export function renderChrome(elements, state) {
   const modules = getModuleSummaries(stats);
   const activeModule = modules.find((module) => module.id === state.activeModule) || modules[0];
   const user = state.session?.user || null;
-  const hasPantryZoneSelection = Boolean(state.filters.location);
-  const requiresPantryZoneSelection = state.activeModule === "pantry" && state.zones.length > 0 && !hasPantryZoneSelection;
+  const selectedPantryZone = state.filters.location && state.filters.location !== "all" ? state.filters.location : "";
 
   elements.topbarContext.textContent = activeModule.caption;
   elements.topbarPrimaryAction.textContent = "Add pantry item";
@@ -285,11 +264,11 @@ export function renderChrome(elements, state) {
     ? `<span>Signed in</span><strong>${escapeHtml(user.displayName || user.username)}</strong>`
     : "";
   elements.logoutLink.classList.toggle("hidden", !user);
-  elements.topbarPrimaryAction.disabled = requiresPantryZoneSelection;
-  elements.topbarPrimaryAction.title = requiresPantryZoneSelection
-    ? "Choose a pantry zone first."
-    : hasPantryZoneSelection
-      ? `Add an item to ${state.filters.location}`
+  elements.topbarPrimaryAction.disabled = !state.zones.length;
+  elements.topbarPrimaryAction.title = !state.zones.length
+    ? "Create a pantry zone first."
+    : selectedPantryZone
+      ? `Add an item to ${selectedPantryZone}`
       : "Add pantry item";
 
   elements.modulePills.innerHTML = modules
@@ -321,73 +300,110 @@ export function renderOverview(elements, state) {
   const zoneNames = state.zones.map((zone) => zone.name);
   const selectedZone = getSelectedZone(state);
   const selectedZoneItems = getSelectedZoneItems(state);
-  const pantryStats = buildPantryStats(selectedZoneItems, selectedZone);
+  const pantryStats = selectedZone ? buildPantryStats(selectedZoneItems) : state.overview.stats;
   const pantryAlerts = buildPantryAlerts(selectedZoneItems);
-  const pantryCategories = [...new Set(selectedZoneItems.map((item) => item.category))].sort((left, right) => left.localeCompare(right));
-  const controlsEnabled = Boolean(selectedZone);
+  const pantryCategories = (selectedZone ? [...new Set(selectedZoneItems.map((item) => item.category))] : state.overview.categories).sort((left, right) =>
+    left.localeCompare(right),
+  );
+  const controlsEnabled = Boolean(state.zones.length);
+  const isAllZones = !selectedZone;
+  const hasGlobalSearch = Boolean((state.filters.globalSearch || "").trim());
+
+  populateOptions(elements.categoryFilter, pantryCategories, "All categories", state, "category");
+  populateZoneOptions(elements.locationFilter, zoneNames, state);
+  populateDatalist(elements.categoryOptions, state.overview.categories);
+  populateRequiredOptions(elements.itemStorageZone, zoneNames, "Select zone", state.editingItem?.storageZone || "");
+
+  if (state.filters.category === "all" && state.filters.categorySearch) {
+    state.filters.categorySearch = "";
+  }
+
+  const categorySearchEnabled = controlsEnabled && state.filters.category !== "all";
 
   elements.searchInput.disabled = !controlsEnabled;
+  elements.globalSearchInput.disabled = !controlsEnabled;
   elements.categoryFilter.disabled = !controlsEnabled;
+  elements.categorySearchInput.disabled = !categorySearchEnabled;
+  elements.categorySearchInput.value = state.filters.categorySearch;
+  elements.categorySearchInput.placeholder =
+    state.filters.category === "all"
+      ? "Choose a category first, then search inside it..."
+      : `Search inside ${state.filters.category}...`;
   elements.statusTabs.forEach((tab) => {
     tab.disabled = !controlsEnabled;
   });
-  elements.openCreatePanel.disabled = state.zones.length > 0 && !controlsEnabled;
-  elements.openCreatePanel.title = elements.openCreatePanel.disabled
-    ? "Choose a pantry zone first."
+  elements.statCards.forEach((card) => {
+    const isActive = card.dataset.statFilter === state.filters.status || (card.dataset.statFilter === "all" && state.filters.status === "all");
+    card.classList.toggle("is-active", isActive);
+    card.disabled = !controlsEnabled;
+    card.setAttribute("aria-pressed", isActive ? "true" : "false");
+  });
+  elements.openCreatePanel.disabled = !state.zones.length;
+  elements.openCreatePanel.title = !state.zones.length
+    ? "Create a pantry zone first."
     : selectedZone
       ? `Add an item to ${selectedZone.name}`
       : "Add item";
-  elements.inventoryTitle.textContent = selectedZone ? `${selectedZone.name} stock` : "Current stock";
+  elements.inventoryTitle.textContent = hasGlobalSearch
+    ? "All-zone search results"
+    : selectedZone
+      ? `${selectedZone.name} stock`
+      : "Current stock";
   elements.pantryAlertTitle.textContent = selectedZone ? `${selectedZone.name} actions` : "What needs action";
   elements.pantryZoneNote.textContent = !state.zones.length
     ? "Create a zone first, then choose it here to browse that storage area."
-    : !selectedZone
-      ? "Choose a zone to browse what is stored there."
-      : `${selectedZone.name} has ${selectedZoneItems.length} item${selectedZoneItems.length === 1 ? "" : "s"} in view.`;
+    : hasGlobalSearch
+      ? `Searching across all zones for "${state.filters.globalSearch.trim()}".`
+      : isAllZones
+        ? "Showing inventory across all zones."
+        : `${selectedZone.name} is selected. Switch back to All zones any time.`;
 
-  if (!selectedZone || !pantryStats) {
-    elements.statTotal.textContent = "—";
-    elements.statZones.textContent = state.zones.length
-      ? "Choose a zone to load inventory."
-      : "Create a zone to start browsing.";
-    elements.statExpiring.textContent = "—";
-    elements.statExpired.textContent = "—";
-    elements.statLow.textContent = "—";
-    elements.focusBadge.textContent = state.zones.length ? "Choose zone" : "No zones";
-    elements.focusTitle.textContent = state.zones.length
-      ? "Pick a storage zone to inspect it."
-      : "Create a storage zone before tracking inventory.";
+  elements.statTotal.textContent = pantryStats.totalItems;
+  elements.statZones.textContent = isAllZones ? `${pantryStats.storageZonesUsed} zones active` : `Viewing ${selectedZone.name}`;
+  elements.statExpiring.textContent = pantryStats.expiringSoon;
+  elements.statExpired.textContent = pantryStats.expiredItems;
+  elements.statLow.textContent = pantryStats.lowStockItems;
+  elements.focusBadge.textContent = `${pantryStats.urgentItems} urgent`;
+  elements.focusTitle.textContent =
+    pantryStats.urgentItems === 0
+      ? isAllZones
+        ? "Everything is under control."
+        : `${selectedZone.name} is under control.`
+      : pantryStats.urgentItems === 1
+        ? isAllZones
+          ? "One ingredient needs a decision."
+          : `One item in ${selectedZone.name} needs a decision.`
+        : isAllZones
+          ? `${pantryStats.urgentItems} items need attention next.`
+          : `${pantryStats.urgentItems} items in ${selectedZone.name} need attention.`;
 
+  if (!state.zones.length) {
     renderHighlightCards(
       elements.heroHighlightList,
       [],
-      state.zones.length ? "Zone selection required." : "No zones configured yet.",
-      state.zones.length
-        ? "Choose a zone above to see what needs attention there."
-        : "Create a zone first so pantry items can be stored somewhere.",
+      "No zones configured yet.",
+      "Create a zone first so pantry items can be stored somewhere.",
     );
     renderAlertCards(
       elements.alertList,
       [],
-      state.zones.length ? "Choose a zone first." : "No pantry zone available yet.",
-      state.zones.length
-        ? "The alert rail becomes zone-specific after you pick a storage location."
-        : "Create a zone before adding and reviewing pantry items.",
+      "No pantry zone available yet.",
+      "Create a zone before adding and reviewing pantry items.",
+    );
+  } else if (isAllZones) {
+    renderHighlightCards(
+      elements.heroHighlightList,
+      state.overview.alerts,
+      "No urgent shelf pressure.",
+      "Your current inventory has no expiry or reserve alarms.",
+    );
+    renderAlertCards(
+      elements.alertList,
+      state.overview.alerts,
+      "Nothing critical right now.",
+      "Add some items or wait for the inventory to change.",
     );
   } else {
-    elements.statTotal.textContent = pantryStats.totalItems;
-    elements.statZones.textContent = `Viewing ${selectedZone.name}`;
-    elements.statExpiring.textContent = pantryStats.expiringSoon;
-    elements.statExpired.textContent = pantryStats.expiredItems;
-    elements.statLow.textContent = pantryStats.lowStockItems;
-    elements.focusBadge.textContent = `${pantryStats.urgentItems} urgent`;
-    elements.focusTitle.textContent =
-      pantryStats.urgentItems === 0
-        ? `${selectedZone.name} is under control.`
-        : pantryStats.urgentItems === 1
-          ? `One item in ${selectedZone.name} needs a decision.`
-          : `${pantryStats.urgentItems} items in ${selectedZone.name} need attention.`;
-
     renderHighlightCards(
       elements.heroHighlightList,
       pantryAlerts,
@@ -402,30 +418,15 @@ export function renderOverview(elements, state) {
     );
   }
 
-  populateOptions(elements.categoryFilter, pantryCategories, "All categories", state, "category");
-  populateZoneOptions(elements.locationFilter, zoneNames, state);
-  populateDatalist(elements.categoryOptions, state.overview.categories);
-  populateRequiredOptions(elements.itemStorageZone, zoneNames, "Select zone", state.editingItem?.storageZone || "");
 }
 
 export function renderItems(elements, state) {
-  if (!state.filters.location) {
-    elements.inventoryCaption.textContent = state.zones.length ? "Choose zone" : "No zones";
-    elements.inventoryList.innerHTML = emptyStateMarkup(
-      state.zones.length ? "Choose a zone first." : "No storage zones yet.",
-      state.zones.length
-        ? "Select a zone above to browse only what is stored there."
-        : "Create a zone in the Zones module before adding pantry items.",
-    );
-    return;
-  }
-
   elements.inventoryCaption.textContent = `${state.items.length} item${state.items.length === 1 ? "" : "s"}`;
 
   if (!state.items.length) {
     elements.inventoryList.innerHTML = emptyStateMarkup(
       "No items match this view.",
-      "Adjust the search, category, or status filters, or add a new ingredient to this zone.",
+      "Adjust the search, zone, category, or status filters, or add a new ingredient to start tracking.",
     );
     return;
   }

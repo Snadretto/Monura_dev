@@ -794,11 +794,15 @@ textarea {
 }
 
 .stat-card {
+  appearance: none;
   border-radius: var(--radius-lg);
+  display: block;
   min-height: 154px;
   overflow: hidden;
   padding: 22px;
   position: relative;
+  text-align: left;
+  width: 100%;
 }
 
 .stat-card::after {
@@ -829,6 +833,29 @@ textarea {
   z-index: 1;
 }
 
+.stat-card-button {
+  cursor: pointer;
+  transition:
+    transform 140ms ease,
+    box-shadow 140ms ease,
+    border-color 140ms ease;
+}
+
+.stat-card-button:hover {
+  transform: translateY(-1px);
+}
+
+.stat-card-button.is-active {
+  border-color: rgba(var(--brand-rgb), 0.42);
+  box-shadow: inset 0 0 0 1px rgba(var(--brand-rgb), 0.14), var(--panel-frame), var(--shadow), var(--panel-highlight);
+}
+
+.stat-card-button:focus-visible {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 4px rgba(var(--brand-rgb), 0.14);
+  outline: none;
+}
+
 .stat-card-warning,
 .stat-card-danger,
 .stat-card-calm {
@@ -846,7 +873,7 @@ textarea {
   border-radius: var(--radius-lg);
   display: grid;
   gap: 16px;
-  grid-template-columns: minmax(220px, 1fr) minmax(260px, 1.6fr) minmax(180px, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   margin-bottom: 10px;
   padding: 18px;
 }
@@ -943,6 +970,7 @@ textarea:disabled {
 
 .button:disabled,
 .icon-button:disabled,
+.stat-card-button:disabled,
 .status-tab:disabled,
 .theme-toggle:disabled,
 .action-chip:disabled {

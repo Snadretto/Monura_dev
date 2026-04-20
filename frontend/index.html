@@ -101,39 +101,44 @@
         </header>
 
         <section class="stats-grid">
-          <article class="stat-card">
+          <button class="stat-card stat-card-button" data-stat-filter="all" type="button">
             <p>Total items</p>
             <strong id="stat-total">0</strong>
             <span id="stat-zones">0 zones active</span>
-          </article>
-          <article class="stat-card stat-card-warning">
+          </button>
+          <button class="stat-card stat-card-button stat-card-warning" data-stat-filter="expiring" type="button">
             <p>Expiring soon</p>
             <strong id="stat-expiring">0</strong>
             <span>Use within 7 days</span>
-          </article>
-          <article class="stat-card stat-card-danger">
+          </button>
+          <button class="stat-card stat-card-button stat-card-danger" data-stat-filter="expired" type="button">
             <p>Expired</p>
             <strong id="stat-expired">0</strong>
             <span>Needs immediate action</span>
-          </article>
-          <article class="stat-card stat-card-calm">
+          </button>
+          <button class="stat-card stat-card-button stat-card-calm" data-stat-filter="low" type="button">
             <p>Low stock</p>
             <strong id="stat-low">0</strong>
             <span>At or below reserve target</span>
-          </article>
+          </button>
         </section>
 
         <section class="control-strip">
           <label class="select-field">
             <span>Zone</span>
             <select id="location-filter">
-              <option value="">Choose a zone</option>
+              <option value="all">All zones</option>
             </select>
           </label>
 
           <label class="search-field">
-            <span>Full-text search</span>
-            <input id="search-input" type="search" placeholder="Search names, notes, units, dates, or quantities..." />
+            <span>Search in current view</span>
+            <input id="search-input" type="search" placeholder="Search in the selected zone or current filter..." />
+          </label>
+
+          <label class="search-field">
+            <span>Search all zones</span>
+            <input id="global-search-input" type="search" placeholder="Search everywhere, across every zone..." />
           </label>
 
           <label class="select-field">
@@ -142,8 +147,17 @@
               <option value="all">All categories</option>
             </select>
           </label>
+
+          <label class="search-field">
+            <span>Search in selected category</span>
+            <input
+              id="category-search-input"
+              type="search"
+              placeholder="Choose a category first, then search inside it..."
+            />
+          </label>
         </section>
-        <p class="control-note" id="pantry-zone-note">Choose a zone to browse what is stored there.</p>
+        <p class="control-note" id="pantry-zone-note">Showing inventory across all zones.</p>
 
         <nav class="status-tabs" aria-label="Inventory status filter">
           <button class="status-tab is-active" data-status="all" type="button">All</button>

@@ -326,6 +326,107 @@ export function buildExpiryDetail(item) {
   return `${item.name} should be used ${days === 0 ? "today" : `in ${days} day${days === 1 ? "" : "s"}`}.`;
 }
 
+function normalizeText(value) {
+  return String(value || "").trim().toLowerCase();
+}
+
+function buildItemSearchIndex(item) {
+  return [
+    item.name,
+    item.category,
+    item.storageZone,
+    item.unit,
+    item.notes || "",
+    item.bestBefore || "",
+    String(item.quantity ?? ""),
+    String(item.minimumQuantity ?? ""),
+  ]
+    .join(" ")
+    .toLowerCase();
+}
+
+export function matchesItemSearch(item, value) {
+  const query = normalizeText(value);
+  if (!query) {
+    return true;
+  }
+
+  return buildItemSearchIndex(item).includes(query);
+}
+
+export function matchesItemStatus(item, status) {
+  const normalizedStatus = normalizeText(status) || "all";
+  if (normalizedStatus === "all") {
+    return true;
+  }
+  if (normalizedStatus === "low") {
+    return item.isLowStock;
+  }
+  if (normalizedStatus === "expired") {
+    return item.expiryState === "expired";
+  }
+  if (normalizedStatus === "expiring") {
+    return item.expiryState === "expiring";
+  }
+  if (normalizedStatus === "fresh") {
+    return item.expiryState === "fresh" && !item.isLowStock;
+  }
+  return true;
+}
+
+export function getItemsForLocation(items, location) {
+  const normalizedLocation = normalizeText(location) || "all";
+  if (normalizedLocation === "all") {
+    return items;
+  }
+
+  return items.filter((item) => normalizeText(item.storageZone) === normalizedLocation);
+}
+
+export function filterPantryItems(items, filters) {
+  const normalizedLocation = normalizeText(filters.location) || "all";
+  const normalizedCategory = normalizeText(filters.category) || "all";
+  const localSearch = filters.search || "";
+  const globalSearch = filters.globalSearch || "";
+  const categorySearch = filters.category !== "all" ? filters.categorySearch || "" : "";
+  const ignoreLocation = Boolean(normalizeText(globalSearch)) || normalizedLocation === "all";
+
+  return items.filter((item) => {
+    if (!ignoreLocation && normalizeText(item.storageZone) !== normalizedLocation) {
+      return false;
+    }
+    if (normalizedCategory !== "all" && normalizeText(item.category) !== normalizedCategory) {
+      return false;
+    }
+    if (!matchesItemSearch(item, localSearch)) {
+      return false;
+    }
+    if (!matchesItemSearch(item, globalSearch)) {
+      return false;
+    }
+    if (!matchesItemSearch(item, categorySearch)) {
+      return false;
+    }
+    if (!matchesItemStatus(item, filters.status)) {
+      return false;
+    }
+    return true;
+  });
+}
+
+export function buildPantryStats(items) {
+  return {
+    totalItems: items.length,
+    expiredItems: items.filter((item) => item.expiryState === "expired").length,
+    expiringSoon: items.filter((item) => item.expiryState === "expiring").length,
+    lowStockItems: items.filter((item) => item.isLowStock).length,
+    urgentItems: items.filter(
+      (item) => item.expiryState === "expired" || item.expiryState === "expiring" || item.isLowStock,
+    ).length,
+    storageZonesUsed: new Set(items.map((item) => item.storageZone)).size,
+  };
+}
+
 export function emptyStateMarkup(title, detail) {
   return `
     <article class="empty-state">

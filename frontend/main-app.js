@@ -1,4 +1,4 @@
-import { demoItems, normalizeModuleId } from "./helpers.js";
+import { demoItems, filterPantryItems, normalizeModuleId } from "./helpers.js";
 import {
   renderAlertsModule,
   renderChrome,
@@ -21,8 +21,10 @@ const state = {
   activeShoppingListId: null,
   filters: {
     search: "",
+    globalSearch: "",
+    categorySearch: "",
     category: "all",
-    location: "",
+    location: "all",
     status: "all",
   },
   editingItem: null,
@@ -54,7 +56,10 @@ const elements = {
   statExpiring: document.getElementById("stat-expiring"),
   statExpired: document.getElementById("stat-expired"),
   statLow: document.getElementById("stat-low"),
+  statCards: Array.from(document.querySelectorAll("[data-stat-filter]")),
   searchInput: document.getElementById("search-input"),
+  globalSearchInput: document.getElementById("global-search-input"),
+  categorySearchInput: document.getElementById("category-search-input"),
   categoryFilter: document.getElementById("category-filter"),
   locationFilter: document.getElementById("location-filter"),
   pantryZoneNote: document.getElementById("pantry-zone-note"),
@@ -247,12 +252,6 @@ function openEditor(item = null) {
     return;
   }
 
-  if (!item && state.activeModule === "pantry" && !state.filters.location) {
-    elements.locationFilter.focus();
-    showToast("Choose a pantry zone before adding items.");
-    return;
-  }
-
   state.editingItem = item;
 
   if (item) {
@@ -269,12 +268,12 @@ function openEditor(item = null) {
     elements.itemNotes.value = item.notes || "";
   } else {
     elements.drawerKicker.textContent = "New pantry record";
-    elements.drawerTitle.textContent = state.filters.location
+    elements.drawerTitle.textContent = state.filters.location !== "all"
       ? `Add a storage item to ${state.filters.location}`
       : "Add a storage item";
     elements.submitItem.textContent = "Save item";
     elements.itemForm.reset();
-    elements.itemStorageZone.value = state.filters.location || "";
+    elements.itemStorageZone.value = state.filters.location !== "all" ? state.filters.location : "";
     elements.itemQuantity.value = "1";
     elements.itemUnit.value = "pcs";
     elements.itemMinimumQuantity.value = "0";
@@ -376,36 +375,16 @@ async function refreshShoppingLists() {
   syncActiveShoppingList();
 }
 
-async function refreshItems() {
-  if (!state.filters.location) {
-    state.items = [];
-    return;
-  }
-
-  const params = new URLSearchParams();
-  if (state.filters.search) {
-    params.set("search", state.filters.search);
-  }
-  if (state.filters.category !== "all") {
-    params.set("category", state.filters.category);
-  }
-  if (state.filters.location !== "all") {
-    params.set("location", state.filters.location);
-  }
-  if (state.filters.status !== "all") {
-    params.set("status", state.filters.status);
-  }
-
-  const query = params.toString();
-  const payload = await fetchJson(`/api/items${query ? `?${query}` : ""}`);
-  state.items = payload.items;
+function refreshItems() {
+  state.items = filterPantryItems(state.allItems, state.filters);
 }
 
 async function refreshFilteredItems() {
   try {
-    await refreshItems();
+    refreshItems();
     renderChrome(elements, state);
     renderOverview(elements, state);
+    refreshItems();
     renderItems(elements, state);
   } catch (error) {
     showToast(error.message);
@@ -413,8 +392,26 @@ async function refreshFilteredItems() {
 }
 
 async function refreshPage() {
-  await Promise.all([refreshOverview(), refreshZones(), refreshAllItems(), refreshItems(), refreshShoppingLists()]);
+  await Promise.all([refreshOverview(), refreshZones(), refreshAllItems(), refreshShoppingLists()]);
+  refreshItems();
   renderAll();
+  refreshItems();
+  renderItems(elements, state);
+}
+
+function resetPantrySearches() {
+  state.filters.search = "";
+  state.filters.globalSearch = "";
+  state.filters.categorySearch = "";
+  elements.searchInput.value = "";
+  elements.globalSearchInput.value = "";
+  elements.categorySearchInput.value = "";
+}
+
+function applyStatusFilter(status) {
+  state.filters.status = status;
+  elements.statusTabs.forEach((entry) => entry.classList.toggle("is-active", entry.dataset.status === status));
+  void refreshFilteredItems();
 }
 
 async function saveItem(event) {
@@ -818,23 +815,42 @@ function bindEvents() {
     void refreshFilteredItems();
   });
 
+  elements.globalSearchInput.addEventListener("input", () => {
+    state.filters.globalSearch = elements.globalSearchInput.value.trim();
+    void refreshFilteredItems();
+  });
+
+  elements.categorySearchInput.addEventListener("input", () => {
+    state.filters.categorySearch = elements.categorySearchInput.value.trim();
+    void refreshFilteredItems();
+  });
+
   elements.categoryFilter.addEventListener("change", () => {
     state.filters.category = elements.categoryFilter.value;
+    if (state.filters.category === "all") {
+      state.filters.categorySearch = "";
+      elements.categorySearchInput.value = "";
+    }
     void refreshFilteredItems();
   });
 
   elements.locationFilter.addEventListener("change", () => {
     state.filters.location = elements.locationFilter.value;
-    state.filters.category = "all";
-    elements.categoryFilter.value = "all";
     void refreshFilteredItems();
   });
 
   elements.statusTabs.forEach((tab) => {
     tab.addEventListener("click", () => {
-      state.filters.status = tab.dataset.status;
-      elements.statusTabs.forEach((entry) => entry.classList.toggle("is-active", entry === tab));
-      void refreshFilteredItems();
+      applyStatusFilter(tab.dataset.status);
+    });
+  });
+
+  elements.statCards.forEach((card) => {
+    card.addEventListener("click", () => {
+      resetPantrySearches();
+      state.filters.category = "all";
+      elements.categoryFilter.value = "all";
+      applyStatusFilter(card.dataset.statFilter);
     });
   });
 }
