@@ -3,9 +3,13 @@
   "enabled": true,
   "displayName": "Monura",
   "loginTheme": "monura",
+  "sslRequired": "none",
   "rememberMe": true,
   "resetPasswordAllowed": true,
   "registrationAllowed": false,
+  "browserSecurityHeaders": {
+    "strictTransportSecurity": ""
+  },
   "clients": [
     {
       "clientId": "monura-web",
@@ -17,14 +21,14 @@
       "directAccessGrantsEnabled": false,
       "implicitFlowEnabled": false,
       "serviceAccountsEnabled": false,
-      "baseUrl": "http://snadro.ddns.net:8000/",
-      "rootUrl": "http://snadro.ddns.net:8000",
+      "baseUrl": "http://monura.snadro.ddns.net/",
+      "rootUrl": "http://monura.snadro.ddns.net",
       "redirectUris": [
-        "http://snadro.ddns.net:8000/auth/callback",
-        "http://snadro.ddns.net:8000/login"
+        "http://monura.snadro.ddns.net/auth/callback",
+        "http://monura.snadro.ddns.net/login"
       ],
       "webOrigins": [
-        "http://snadro.ddns.net:8000"
+        "http://monura.snadro.ddns.net"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",

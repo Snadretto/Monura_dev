@@ -18,7 +18,7 @@ Monura is a lightweight food storage website for tracking what is in stock, whic
 docker compose up --build
 ```
 
-Open `http://snadro.ddns.net:8000`.
+Open `http://monura.snadro.ddns.net`.
 
 This starts three data services:
 
@@ -28,9 +28,9 @@ This starts three data services:
 
 ## Keycloak
 
-- Monura app: `http://snadro.ddns.net:8000`
-- Login preview: `http://snadro.ddns.net:8000/login`
-- Keycloak: `http://snadro.ddns.net:8080`
+- Monura app: `http://monura.snadro.ddns.net`
+- Login preview: `http://monura.snadro.ddns.net/login`
+- Keycloak: `http://keycloak.snadro.ddns.net`
 - Local admin credentials: `admin` / `admin`
 - Local demo user: `chef` / `monura-demo`
 
@@ -52,7 +52,7 @@ The backend now expects PostgreSQL. By default it connects to:
 
 You can override that with `MONURA_DB_HOST`, `MONURA_DB_PORT`, `MONURA_DB_NAME`, `MONURA_DB_USER`, `MONURA_DB_PASSWORD`, `MONURA_DB_SSLMODE`, or `MONURA_DB_DSN`.
 
-Open `http://snadro.ddns.net:8000`.
+Open `http://monura.snadro.ddns.net`.
 
 ## Tests
 
