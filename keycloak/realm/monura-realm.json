@@ -10,21 +10,21 @@
     {
       "clientId": "monura-web",
       "name": "Monura Web",
-      "description": "Local Monura website client used for Keycloak login preview redirects.",
+      "description": "Monura website client used for Keycloak login preview redirects.",
       "enabled": true,
       "publicClient": true,
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "implicitFlowEnabled": false,
       "serviceAccountsEnabled": false,
-      "baseUrl": "http://localhost:8000/",
-      "rootUrl": "http://localhost:8000",
+      "baseUrl": "http://snadro.ddns.net:8000/",
+      "rootUrl": "http://snadro.ddns.net:8000",
       "redirectUris": [
-        "http://localhost:8000/auth/callback",
-        "http://localhost:8000/login"
+        "http://snadro.ddns.net:8000/auth/callback",
+        "http://snadro.ddns.net:8000/login"
       ],
       "webOrigins": [
-        "http://localhost:8000"
+        "http://snadro.ddns.net:8000"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",

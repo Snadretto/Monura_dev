@@ -32,11 +32,11 @@ services:
       MONURA_DB_USER: monura
       MONURA_DB_PASSWORD: monura
       MONURA_DB_SSLMODE: disable
-      MONURA_KEYCLOAK_URL: http://localhost:8080
+      MONURA_KEYCLOAK_URL: http://snadro.ddns.net:8080
       MONURA_KEYCLOAK_INTERNAL_URL: http://keycloak:8080
       MONURA_KEYCLOAK_REALM: monura
       MONURA_KEYCLOAK_CLIENT_ID: monura-web
-      MONURA_KEYCLOAK_REDIRECT_URI: http://localhost:8000/auth/callback
+      MONURA_KEYCLOAK_REDIRECT_URI: http://snadro.ddns.net:8000/auth/callback
     ports:
       - "8000:8000"
     restart: unless-stopped
