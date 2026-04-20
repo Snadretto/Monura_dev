@@ -6,7 +6,6 @@ import mimetypes
 import os
 import secrets
 import hashlib
-import sqlite3
 import threading
 import time
 from dataclasses import dataclass
@@ -20,10 +19,23 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, unquote, urlencode, urlparse
 from urllib.request import Request, urlopen
 
+try:
+    from backend.db import (
+        DatabaseConnection,
+        DatabaseRow,
+        ensure_database as initialize_database,
+        get_connection as open_database_connection,
+    )
+except ModuleNotFoundError:
+    from db import (  # type: ignore[no-redef]
+        DatabaseConnection,
+        DatabaseRow,
+        ensure_database as initialize_database,
+        get_connection as open_database_connection,
+    )
+
 ROOT_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = ROOT_DIR / "frontend"
-DEFAULT_DB_PATH = ROOT_DIR / "data" / "food_storage.db"
-DB_PATH = Path(os.environ.get("MONURA_DB_PATH", str(DEFAULT_DB_PATH)))
 HOST = os.environ.get("MONURA_HOST", "0.0.0.0")
 PORT = int(os.environ.get("MONURA_PORT", "8000"))
 KEYCLOAK_URL = os.environ.get("MONURA_KEYCLOAK_URL", "http://localhost:8080").rstrip("/")
@@ -76,6 +88,14 @@ class ValidationError(Exception):
 @dataclass
 class AuthenticationError(Exception):
     message: str
+
+
+def get_connection() -> DatabaseConnection:
+    return open_database_connection()
+
+
+def ensure_database() -> None:
+    initialize_database(connection_factory=get_connection)
 
 
 def current_timestamp() -> str:
@@ -399,96 +419,6 @@ def get_active_session(session_id: str | None) -> tuple[str | None, dict[str, An
 
     return session_id, update_session(session_id, refreshed_tokens, session)
 
-
-def get_connection() -> sqlite3.Connection:
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(DB_PATH)
-    connection.row_factory = sqlite3.Row
-    return connection
-
-
-def ensure_database() -> None:
-    with get_connection() as connection:
-        connection.execute(
-            """
-            CREATE TABLE IF NOT EXISTS items (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL,
-                category TEXT NOT NULL,
-                storage_zone TEXT NOT NULL,
-                quantity REAL NOT NULL,
-                unit TEXT NOT NULL,
-                minimum_quantity REAL NOT NULL DEFAULT 0,
-                best_before TEXT,
-                notes TEXT NOT NULL DEFAULT '',
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            )
-            """
-        )
-        connection.execute(
-            """
-            CREATE TABLE IF NOT EXISTS zones (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL,
-                floor TEXT NOT NULL DEFAULT '',
-                room TEXT NOT NULL DEFAULT '',
-                details TEXT NOT NULL DEFAULT '',
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            )
-            """
-        )
-        connection.execute(
-            """
-            CREATE TABLE IF NOT EXISTS shopping_lists (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT NOT NULL,
-                notes TEXT NOT NULL DEFAULT '',
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            )
-            """
-        )
-        connection.execute(
-            """
-            CREATE TABLE IF NOT EXISTS shopping_list_items (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                shopping_list_id INTEGER NOT NULL,
-                name TEXT NOT NULL,
-                amount TEXT NOT NULL DEFAULT '',
-                unit TEXT NOT NULL DEFAULT '',
-                details TEXT NOT NULL DEFAULT '',
-                notes TEXT NOT NULL DEFAULT '',
-                is_checked INTEGER NOT NULL DEFAULT 0,
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            )
-            """
-        )
-        connection.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_zones_name_nocase ON zones(name COLLATE NOCASE)")
-        connection.execute(
-            "CREATE INDEX IF NOT EXISTS idx_shopping_list_items_list_id ON shopping_list_items(shopping_list_id)"
-        )
-
-        now = current_timestamp()
-        rows = connection.execute(
-            """
-            SELECT DISTINCT TRIM(storage_zone) AS name
-            FROM items
-            WHERE TRIM(storage_zone) <> ''
-            """
-        ).fetchall()
-        connection.executemany(
-            """
-            INSERT OR IGNORE INTO zones (name, floor, room, details, created_at, updated_at)
-            VALUES (?, '', '', '', ?, ?)
-            """,
-            [(str(row["name"]), now, now) for row in rows],
-        )
-        connection.commit()
-
-
 def parse_positive_number(value: Any, field_name: str) -> float:
     if value in (None, ""):
         raise ValidationError(f"{field_name} is required.")
@@ -706,7 +636,7 @@ def normalize_shopping_list_entry_payload(payload: dict[str, Any], *, partial: b
     return normalized
 
 
-def resolve_storage_zone(connection: sqlite3.Connection, zone_name: str) -> str:
+def resolve_storage_zone(connection: DatabaseConnection, zone_name: str) -> str:
     row = connection.execute(
         "SELECT name FROM zones WHERE LOWER(name) = LOWER(?)",
         (zone_name,),
@@ -716,7 +646,7 @@ def resolve_storage_zone(connection: sqlite3.Connection, zone_name: str) -> str:
     return str(row["name"])
 
 
-def row_to_zone(row: sqlite3.Row) -> dict[str, Any]:
+def row_to_zone(row: DatabaseRow) -> dict[str, Any]:
     return {
         "id": row["id"],
         "name": row["name"],
@@ -728,7 +658,7 @@ def row_to_zone(row: sqlite3.Row) -> dict[str, Any]:
     }
 
 
-def row_to_item(row: sqlite3.Row) -> dict[str, Any]:
+def row_to_item(row: DatabaseRow) -> dict[str, Any]:
     today = date.today()
     best_before = row["best_before"]
     expiry_state = "none"
@@ -767,7 +697,7 @@ def row_to_item(row: sqlite3.Row) -> dict[str, Any]:
     }
 
 
-def row_to_shopping_list_item(row: sqlite3.Row) -> dict[str, Any]:
+def row_to_shopping_list_item(row: DatabaseRow) -> dict[str, Any]:
     return {
         "id": row["id"],
         "shoppingListId": row["shopping_list_id"],
@@ -782,7 +712,7 @@ def row_to_shopping_list_item(row: sqlite3.Row) -> dict[str, Any]:
     }
 
 
-def build_shopping_list_payload(row: sqlite3.Row, items: list[dict[str, Any]]) -> dict[str, Any]:
+def build_shopping_list_payload(row: DatabaseRow, items: list[dict[str, Any]]) -> dict[str, Any]:
     checked_items = sum(1 for item in items if item["isChecked"])
     return {
         "id": row["id"],
@@ -816,7 +746,7 @@ def get_item(item_id: int) -> dict[str, Any] | None:
 
 
 def fetch_shopping_list_items_map(
-    connection: sqlite3.Connection, shopping_list_ids: list[int]
+    connection: DatabaseConnection, shopping_list_ids: list[int]
 ) -> dict[int, list[dict[str, Any]]]:
     if not shopping_list_ids:
         return {}
@@ -875,7 +805,7 @@ def get_shopping_list_item(shopping_item_id: int) -> dict[str, Any] | None:
     return row_to_shopping_list_item(row) if row else None
 
 
-def touch_shopping_list(connection: sqlite3.Connection, shopping_list_id: int, timestamp: str) -> None:
+def touch_shopping_list(connection: DatabaseConnection, shopping_list_id: int, timestamp: str) -> None:
     connection.execute(
         "UPDATE shopping_lists SET updated_at = ? WHERE id = ?",
         (timestamp, shopping_list_id),

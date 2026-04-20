@@ -8,7 +8,7 @@ Monura is a lightweight food storage website for tracking what is in stock, whic
 - Filter by search term, category, zone, and stock status
 - Track reserve thresholds and best-before dates
 - Dashboard cards for expiring, expired, and low-stock items
-- Persistent SQLite storage through a Docker volume
+- Persistent PostgreSQL storage through a dedicated Docker container
 - Local Keycloak stack with an imported `monura` realm and a mounted Monura login theme
 - Website login preview at `/login` with a required Keycloak-backed session before the app shell or pantry API can be used
 
@@ -19,6 +19,12 @@ docker compose up --build
 ```
 
 Open `http://localhost:8000`.
+
+This starts three data services:
+
+- `monura-db` for the Monura application data
+- `keycloak-db` for Keycloak
+- `keycloak` for authentication
 
 ## Keycloak
 
@@ -33,8 +39,18 @@ The Docker stack imports the realm definition from `keycloak/realm/monura-realm.
 ## Local Run
 
 ```bash
-python backend/app.py
+python -m backend.app
 ```
+
+The backend now expects PostgreSQL. By default it connects to:
+
+- host: `localhost`
+- port: `5432`
+- database: `monura`
+- user: `monura`
+- password: `monura`
+
+You can override that with `MONURA_DB_HOST`, `MONURA_DB_PORT`, `MONURA_DB_NAME`, `MONURA_DB_USER`, `MONURA_DB_PASSWORD`, `MONURA_DB_SSLMODE`, or `MONURA_DB_DSN`.
 
 Open `http://localhost:8000`.
 

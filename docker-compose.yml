@@ -1,13 +1,37 @@
 services:
+  monura-db:
+    image: postgres:16-alpine
+    container_name: monura-db
+    environment:
+      POSTGRES_DB: monura
+      POSTGRES_USER: monura
+      POSTGRES_PASSWORD: monura
+    volumes:
+      - monura-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U monura -d monura"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
   monura:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: monura-food-storage
+    depends_on:
+      monura-db:
+        condition: service_healthy
     environment:
       MONURA_HOST: 0.0.0.0
       MONURA_PORT: 8000
-      MONURA_DB_PATH: /app/data/food_storage.db
+      MONURA_DB_HOST: monura-db
+      MONURA_DB_PORT: 5432
+      MONURA_DB_NAME: monura
+      MONURA_DB_USER: monura
+      MONURA_DB_PASSWORD: monura
+      MONURA_DB_SSLMODE: disable
       MONURA_KEYCLOAK_URL: http://localhost:8080
       MONURA_KEYCLOAK_INTERNAL_URL: http://keycloak:8080
       MONURA_KEYCLOAK_REALM: monura
@@ -15,8 +39,6 @@ services:
       MONURA_KEYCLOAK_REDIRECT_URI: http://localhost:8000/auth/callback
     ports:
       - "8000:8000"
-    volumes:
-      - monura-data:/app/data
     restart: unless-stopped
 
   keycloak-db:
@@ -60,5 +82,5 @@ services:
     restart: unless-stopped
 
 volumes:
-  monura-data:
+  monura-db-data:
   keycloak-db-data:
