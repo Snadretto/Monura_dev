@@ -1,0 +1,58 @@
+function readIntegerEnv(name: string, fallback: number): number {
+  const value = process.env[name];
+  if (!value) {
+    return fallback;
+  }
+
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+export const HOST = process.env.MONURA_HOST?.trim() || "0.0.0.0";
+export const PORT = readIntegerEnv("MONURA_PORT", 8000);
+
+export const DB_HOST = process.env.MONURA_DB_HOST?.trim() || "localhost";
+export const DB_PORT = readIntegerEnv("MONURA_DB_PORT", 5432);
+export const DB_NAME = process.env.MONURA_DB_NAME?.trim() || "monura";
+export const DB_USER = process.env.MONURA_DB_USER?.trim() || "monura";
+export const DB_PASSWORD = process.env.MONURA_DB_PASSWORD ?? "monura";
+export const DB_SSLMODE = process.env.MONURA_DB_SSLMODE?.trim() || "prefer";
+export const DB_CONNECT_TIMEOUT = readIntegerEnv("MONURA_DB_CONNECT_TIMEOUT", 10);
+export const DB_DSN = process.env.MONURA_DB_DSN?.trim() || "";
+
+export const KEYCLOAK_URL =
+  process.env.MONURA_KEYCLOAK_URL?.trim().replace(/\/+$/, "") || "http://keycloak.snadro.ddns.net";
+export const KEYCLOAK_INTERNAL_URL =
+  process.env.MONURA_KEYCLOAK_INTERNAL_URL?.trim().replace(/\/+$/, "") || KEYCLOAK_URL;
+export const KEYCLOAK_REALM = process.env.MONURA_KEYCLOAK_REALM?.trim() || "monura";
+export const KEYCLOAK_CLIENT_ID = process.env.MONURA_KEYCLOAK_CLIENT_ID?.trim() || "monura-web";
+export const KEYCLOAK_REDIRECT_URI =
+  process.env.MONURA_KEYCLOAK_REDIRECT_URI?.trim() || "http://monura.snadro.ddns.net/auth/callback";
+
+export const EXPIRY_WARNING_DAYS = 7;
+export const MAX_NOTE_LENGTH = 400;
+export const MAX_ZONE_NAME_LENGTH = 60;
+export const MAX_ZONE_FLOOR_LENGTH = 40;
+export const MAX_ZONE_ROOM_LENGTH = 60;
+export const MAX_ZONE_DETAILS_LENGTH = 160;
+export const MAX_SHOPPING_LIST_NAME_LENGTH = 80;
+export const MAX_SHOPPING_LIST_NOTE_LENGTH = 240;
+export const MAX_SHOPPING_ENTRY_AMOUNT_LENGTH = 40;
+export const MAX_SHOPPING_ENTRY_UNIT_LENGTH = 30;
+export const MAX_SHOPPING_ENTRY_DETAILS_LENGTH = 120;
+export const SESSION_COOKIE_NAME = "monura_session";
+export const AUTH_STATE_TTL_SECONDS = 600;
+export const SESSION_REFRESH_SKEW_SECONDS = 30;
+export const COOKIE_SECURE = KEYCLOAK_REDIRECT_URI.startsWith("https://");
+
+export const ALLOWED_CATEGORIES = new Set([
+  "Produce",
+  "Dairy",
+  "Protein",
+  "Pantry",
+  "Frozen",
+  "Prepared",
+  "Beverage",
+  "Snacks",
+  "General"
+]);

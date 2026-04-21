@@ -1,0 +1,33 @@
+import { NextResponse, type NextRequest } from "next/server";
+
+import { requireApiSession } from "@/lib/server/auth";
+import { handleRouteError, parsePositiveInteger, readJsonBody } from "@/lib/server/http";
+import { createShoppingListItem } from "@/lib/server/monura-service";
+
+export const dynamic = "force-dynamic";
+
+type RouteContext = {
+  params: Promise<{ id: string }>;
+};
+
+export async function POST(request: NextRequest, context: RouteContext): Promise<NextResponse> {
+  try {
+    const authResult = await requireApiSession(request);
+    if ("response" in authResult) {
+      return authResult.response;
+    }
+
+    const { id } = await context.params;
+    const item = await createShoppingListItem(
+      parsePositiveInteger(id, "Shopping list id"),
+      await readJsonBody(request)
+    );
+    if (!item) {
+      return NextResponse.json({ error: "Shopping list not found." }, { status: 404 });
+    }
+
+    return NextResponse.json({ item }, { status: 201 });
+  } catch (error) {
+    return handleRouteError(error);
+  }
+}

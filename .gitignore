@@ -8,3 +8,5 @@ backend/tests/.tmp/
 backend/tests/test-food-storage.db
 backend/tests/test-food-storage.db-journal
 Input/
+node_modules/
+.next/

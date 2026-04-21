@@ -1,0 +1,2041 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+
+import {
+  buildExpiryDetail,
+  buildItemAlertDetail,
+  buildPantryStats,
+  buildRestockDetail,
+  buildZoneSummaries,
+  comparePriorityItems,
+  demoItems,
+  filterPantryItems,
+  formatBestBefore,
+  formatQuantity,
+  getDefaultStats,
+  getItemsForLocation,
+  getModuleSummaries,
+  normalizeModuleId,
+  quantityStep,
+  statusLabel,
+  statusTone,
+  type ModuleId
+} from "@/lib/client/helpers";
+import type {
+  OverviewAlert,
+  OverviewPayload,
+  PantryItem,
+  SessionPayload,
+  ShoppingList,
+  ShoppingListItem,
+  UserProfile,
+  Zone
+} from "@/lib/types";
+
+type Filters = {
+  search: string;
+  globalSearch: string;
+  categorySearch: string;
+  category: string;
+  location: string;
+  status: string;
+};
+
+type ItemFormState = {
+  name: string;
+  category: string;
+  storage_zone: string;
+  quantity: string;
+  unit: string;
+  minimum_quantity: string;
+  best_before: string;
+  notes: string;
+};
+
+type ZoneFormState = {
+  name: string;
+  floor: string;
+  room: string;
+  details: string;
+};
+
+type ShoppingListFormState = {
+  name: string;
+  notes: string;
+};
+
+type ShoppingEntryFormState = {
+  name: string;
+  amount: string;
+  unit: string;
+  details: string;
+  notes: string;
+};
+
+type MonuraAppProps = {
+  initialUser: UserProfile;
+};
+
+const DEFAULT_FILTERS: Filters = {
+  search: "",
+  globalSearch: "",
+  categorySearch: "",
+  category: "all",
+  location: "all",
+  status: "all"
+};
+
+const DEFAULT_ITEM_FORM: ItemFormState = {
+  name: "",
+  category: "",
+  storage_zone: "",
+  quantity: "1",
+  unit: "pcs",
+  minimum_quantity: "0",
+  best_before: "",
+  notes: ""
+};
+
+const DEFAULT_ZONE_FORM: ZoneFormState = {
+  name: "",
+  floor: "",
+  room: "",
+  details: ""
+};
+
+const DEFAULT_SHOPPING_LIST_FORM: ShoppingListFormState = {
+  name: "",
+  notes: ""
+};
+
+const DEFAULT_SHOPPING_ENTRY_FORM: ShoppingEntryFormState = {
+  name: "",
+  amount: "",
+  unit: "",
+  details: "",
+  notes: ""
+};
+
+function EmptyState({ title, detail }: { title: string; detail: string }) {
+  return (
+    <article className="empty-state">
+      <strong>{title}</strong>
+      <p>{detail}</p>
+    </article>
+  );
+}
+
+function HighlightCards({
+  alerts,
+  fallbackTitle,
+  fallbackDetail
+}: {
+  alerts: Array<{ tone: string; label?: string; title: string; detail: string }>;
+  fallbackTitle: string;
+  fallbackDetail: string;
+}) {
+  if (!alerts.length) {
+    return (
+      <article className="highlight-card">
+        <small>steady state</small>
+        <strong>{fallbackTitle}</strong>
+        <p>{fallbackDetail}</p>
+      </article>
+    );
+  }
+
+  return alerts.slice(0, 3).map((alert) => (
+    <article className="highlight-card" key={`${alert.title}-${alert.detail}`}>
+      <small>{alert.label || alert.tone}</small>
+      <strong>{alert.title}</strong>
+      <p>{alert.detail}</p>
+    </article>
+  ));
+}
+
+function AlertCards({
+  alerts,
+  fallbackTitle,
+  fallbackDetail
+}: {
+  alerts: Array<{ tone: string; label?: string; title: string; detail: string }>;
+  fallbackTitle: string;
+  fallbackDetail: string;
+}) {
+  if (!alerts.length) {
+    return <EmptyState title={fallbackTitle} detail={fallbackDetail} />;
+  }
+
+  return alerts.map((alert) => (
+    <article className="alert-card" data-tone={alert.tone} key={`${alert.title}-${alert.detail}`}>
+      <small>{alert.label || alert.tone}</small>
+      <strong>{alert.title}</strong>
+      <p>{alert.detail}</p>
+    </article>
+  ));
+}
+
+function formatTimestampLabel(value: string | null | undefined): string {
+  if (!value) {
+    return "";
+  }
+
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return "";
+  }
+
+  return parsed.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric"
+  });
+}
+
+function buildShoppingAmount(item: ShoppingListItem): string {
+  return [item.amount, item.unit].filter(Boolean).join(" ");
+}
+
+function buildShoppingListDetail(list: ShoppingList): string {
+  if (list.notes) {
+    return list.notes;
+  }
+  if (!list.totalItems) {
+    return "No items added yet.";
+  }
+  if (!list.pendingItems) {
+    return "Everything on this list is already picked.";
+  }
+  return `${list.pendingItems} item${list.pendingItems === 1 ? "" : "s"} still to pick up.`;
+}
+
+function buildActiveShoppingListMeta(list: ShoppingList): string {
+  const summary = `${list.pendingItems} pending, ${list.checkedItems} picked.`;
+  return list.notes ? `${summary} ${list.notes}` : summary;
+}
+
+function buildShoppingItemDetail(item: ShoppingListItem): string {
+  const details = [item.details, item.notes].filter(Boolean);
+  if (details.length) {
+    return details.join(" · ");
+  }
+
+  const amount = buildShoppingAmount(item);
+  if (amount) {
+    return `Planned amount: ${amount}.`;
+  }
+
+  return "Flexible item entry with no extra details yet.";
+}
+
+function chooseActiveShoppingListId(
+  lists: ShoppingList[],
+  preferredId: number | null
+): number | null {
+  if (!lists.length) {
+    return null;
+  }
+
+  if (preferredId && lists.some((entry) => entry.id === preferredId)) {
+    return preferredId;
+  }
+
+  return lists[0].id;
+}
+
+function readStoredTheme(): "light" | "dark" | null {
+  try {
+    const value = window.localStorage.getItem("monura-theme");
+    return value === "light" || value === "dark" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function getPreferredTheme(): "light" | "dark" {
+  const storedTheme = readStoredTheme();
+  if (storedTheme) {
+    return storedTheme;
+  }
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function storeTheme(theme: "light" | "dark"): void {
+  try {
+    window.localStorage.setItem("monura-theme", theme);
+  } catch {
+    return;
+  }
+}
+
+export function MonuraApp({ initialUser }: MonuraAppProps) {
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [session, setSession] = useState<SessionPayload>({
+    authenticated: true,
+    user: initialUser,
+    logoutUrl: "/auth/logout"
+  });
+  const [zones, setZones] = useState<Zone[]>([]);
+  const [allItems, setAllItems] = useState<PantryItem[]>([]);
+  const [shoppingLists, setShoppingLists] = useState<ShoppingList[]>([]);
+  const [overview, setOverview] = useState<OverviewPayload | null>(null);
+  const [activeModule, setActiveModuleState] = useState<ModuleId>("home");
+  const [launcherOpen, setLauncherOpen] = useState(false);
+  const [activeShoppingListId, setActiveShoppingListId] = useState<number | null>(null);
+  const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
+  const [editingItem, setEditingItem] = useState<PantryItem | null>(null);
+  const [editingZone, setEditingZone] = useState<Zone | null>(null);
+  const [itemForm, setItemForm] = useState<ItemFormState>(DEFAULT_ITEM_FORM);
+  const [zoneForm, setZoneForm] = useState<ZoneFormState>(DEFAULT_ZONE_FORM);
+  const [shoppingListForm, setShoppingListForm] =
+    useState<ShoppingListFormState>(DEFAULT_SHOPPING_LIST_FORM);
+  const [shoppingEntryForm, setShoppingEntryForm] =
+    useState<ShoppingEntryFormState>(DEFAULT_SHOPPING_ENTRY_FORM);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [dataError, setDataError] = useState<string | null>(null);
+
+  const launcherButtonRef = useRef<HTMLButtonElement | null>(null);
+  const launcherPanelRef = useRef<HTMLElement | null>(null);
+  const toastTimeoutRef = useRef<number | null>(null);
+
+  const items = filterPantryItems(allItems, filters);
+  const selectedZone =
+    filters.location && filters.location !== "all"
+      ? zones.find((zone) => zone.name.toLowerCase() === filters.location.toLowerCase()) || null
+      : null;
+  const selectedZoneItems = selectedZone ? getItemsForLocation(allItems, selectedZone.name) : allItems;
+  const pantryStats = selectedZone ? buildPantryStats(selectedZoneItems) : overview?.stats || getDefaultStats();
+  const pantryAlerts = selectedZoneItems
+    .filter((item) => item.expiryState === "expired" || item.expiryState === "expiring" || item.isLowStock)
+    .sort(comparePriorityItems)
+    .map((item) => ({
+      tone: statusTone(item),
+      label: statusLabel(item),
+      title: item.name,
+      detail: buildItemAlertDetail(item)
+    }));
+  const pantryCategories = (
+    selectedZone ? [...new Set(selectedZoneItems.map((item) => item.category))] : overview?.categories || []
+  ).sort((left, right) => left.localeCompare(right));
+  const controlsEnabled = Boolean(zones.length);
+  const isAllZones = !selectedZone;
+  const hasGlobalSearch = Boolean(filters.globalSearch.trim());
+  const activeShoppingList = shoppingLists.find((entry) => entry.id === activeShoppingListId) || null;
+  const restockItems = allItems
+    .filter((item) => item.isLowStock || item.quantity === 0)
+    .sort(comparePriorityItems);
+  const expiryItems = allItems
+    .filter((item) => item.expiryState === "expired" || item.expiryState === "expiring")
+    .sort(comparePriorityItems);
+  const priorityItems = allItems
+    .filter((item) => item.expiryState === "expired" || item.expiryState === "expiring" || item.isLowStock)
+    .sort(comparePriorityItems);
+  const zoneSummaries = buildZoneSummaries(zones, allItems);
+  const modules = getModuleSummaries(overview?.stats || getDefaultStats());
+
+  function showToast(message: string) {
+    setToastMessage(message);
+    if (toastTimeoutRef.current) {
+      window.clearTimeout(toastTimeoutRef.current);
+    }
+    toastTimeoutRef.current = window.setTimeout(() => {
+      setToastMessage(null);
+    }, 2600);
+  }
+
+  function setActiveModule(moduleId: string, options: { updateHash?: boolean } = {}) {
+    const normalizedModuleId = normalizeModuleId(moduleId);
+    setActiveModuleState(normalizedModuleId);
+    setLauncherOpen(false);
+
+    if (options.updateHash !== false) {
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${window.location.search}#${normalizedModuleId}`
+      );
+    }
+  }
+
+  async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> {
+    const response = await fetch(url, {
+      headers: {
+        "Content-Type": "application/json",
+        ...(options.headers || {})
+      },
+      cache: "no-store",
+      ...options
+    });
+
+    const contentType = response.headers.get("content-type") || "";
+    const payload = contentType.includes("application/json") ? await response.json() : null;
+
+    if (response.status === 401) {
+      const nextPath = `${window.location.pathname}${window.location.hash}`;
+      window.location.href = `/login?next=${encodeURIComponent(nextPath || "/")}`;
+      throw new Error(payload?.error || "Authentication required.");
+    }
+
+    if (!response.ok) {
+      throw new Error(payload?.error || "Request failed.");
+    }
+
+    return payload as T;
+  }
+
+  async function refreshOverview() {
+    setOverview(await fetchJson<OverviewPayload>("/api/overview"));
+  }
+
+  async function refreshSession() {
+    setSession(await fetchJson<SessionPayload>("/api/session"));
+  }
+
+  async function refreshZones() {
+    const payload = await fetchJson<{ zones: Zone[] }>("/api/zones");
+    setZones(payload.zones);
+    return payload.zones;
+  }
+
+  async function refreshAllItems() {
+    const payload = await fetchJson<{ items: PantryItem[] }>("/api/items");
+    setAllItems(payload.items);
+    return payload.items;
+  }
+
+  async function refreshShoppingLists(preferredId: number | null = activeShoppingListId) {
+    const payload = await fetchJson<{ lists: ShoppingList[] }>("/api/shopping-lists");
+    setShoppingLists(payload.lists);
+    setActiveShoppingListId(chooseActiveShoppingListId(payload.lists, preferredId));
+    return payload.lists;
+  }
+
+  async function refreshPage(preferredShoppingListId: number | null = activeShoppingListId) {
+    await Promise.all([
+      refreshOverview(),
+      refreshZones(),
+      refreshAllItems(),
+      refreshShoppingLists(preferredShoppingListId)
+    ]);
+  }
+
+  function resetPantrySearches() {
+    setFilters((current) => ({
+      ...current,
+      search: "",
+      globalSearch: "",
+      categorySearch: ""
+    }));
+  }
+
+  function openEditor(item: PantryItem | null = null) {
+    if (!item && !zones.length) {
+      setActiveModule("zones");
+      showToast("Create a zone before adding pantry items.");
+      return;
+    }
+
+    setEditingItem(item);
+
+    if (item) {
+      setItemForm({
+        name: item.name,
+        category: item.category,
+        storage_zone: item.storageZone,
+        quantity: String(item.quantity),
+        unit: item.unit,
+        minimum_quantity: String(item.minimumQuantity),
+        best_before: item.bestBefore || "",
+        notes: item.notes || ""
+      });
+    } else {
+      setItemForm({
+        ...DEFAULT_ITEM_FORM,
+        storage_zone: filters.location !== "all" ? filters.location : ""
+      });
+    }
+
+    setDrawerOpen(true);
+  }
+
+  function closeEditor() {
+    setEditingItem(null);
+    setDrawerOpen(false);
+  }
+
+  function resetZoneForm() {
+    setEditingZone(null);
+    setZoneForm(DEFAULT_ZONE_FORM);
+  }
+
+  function startZoneEdit(zone: Zone) {
+    setEditingZone(zone);
+    setZoneForm({
+      name: zone.name,
+      floor: zone.floor || "",
+      room: zone.room || "",
+      details: zone.details || ""
+    });
+  }
+
+  async function saveItem(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!itemForm.name.trim()) {
+      showToast("Name is required.");
+      return;
+    }
+    if (!itemForm.storage_zone.trim()) {
+      showToast("Select a storage zone.");
+      return;
+    }
+
+    try {
+      if (editingItem) {
+        await fetchJson(`/api/items/${editingItem.id}`, {
+          method: "PATCH",
+          body: JSON.stringify(itemForm)
+        });
+      } else {
+        await fetchJson("/api/items", {
+          method: "POST",
+          body: JSON.stringify(itemForm)
+        });
+      }
+      closeEditor();
+      await refreshPage(activeShoppingListId);
+      showToast(editingItem ? "Item updated." : "Item added.");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Request failed.");
+    }
+  }
+
+  async function saveZone(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!zoneForm.name.trim()) {
+      showToast("Zone name is required.");
+      return;
+    }
+
+    try {
+      if (editingZone) {
+        await fetchJson(`/api/zones/${editingZone.id}`, {
+          method: "PATCH",
+          body: JSON.stringify(zoneForm)
+        });
+      } else {
+        await fetchJson("/api/zones", {
+          method: "POST",
+          body: JSON.stringify(zoneForm)
+        });
+      }
+      resetZoneForm();
+      await refreshPage(activeShoppingListId);
+      showToast(editingZone ? "Zone updated." : "Zone added.");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Request failed.");
+    }
+  }
+
+  async function saveShoppingList(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!shoppingListForm.name.trim()) {
+      showToast("List name is required.");
+      return;
+    }
+
+    try {
+      const response = await fetchJson<{ list: ShoppingList }>("/api/shopping-lists", {
+        method: "POST",
+        body: JSON.stringify(shoppingListForm)
+      });
+      setShoppingListForm(DEFAULT_SHOPPING_LIST_FORM);
+      await refreshShoppingLists(response.list.id);
+      showToast("Shopping list created.");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Request failed.");
+    }
+  }
+
+  async function saveShoppingEntry(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!activeShoppingList) {
+      showToast("Create a shopping list first.");
+      return;
+    }
+    if (!shoppingEntryForm.name.trim()) {
+      showToast("Item name is required.");
+      return;
+    }
+
+    try {
+      await fetchJson(`/api/shopping-lists/${activeShoppingList.id}/items`, {
+        method: "POST",
+        body: JSON.stringify(shoppingEntryForm)
+      });
+      setShoppingEntryForm(DEFAULT_SHOPPING_ENTRY_FORM);
+      await refreshShoppingLists(activeShoppingList.id);
+      showToast("Shopping item added.");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Request failed.");
+    }
+  }
+
+  async function adjustItem(id: number, delta: number) {
+    try {
+      await fetchJson(`/api/items/${id}/adjust`, {
+        method: "POST",
+        body: JSON.stringify({ delta })
+      });
+      await refreshPage(activeShoppingListId);
+      showToast(delta > 0 ? "Item restocked." : "Quantity updated.");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Request failed.");
+    }
+  }
+
+  async function deleteItemById(id: number) {
+    if (!window.confirm("Delete this storage item?")) {
+      return;
+    }
+
+    try {
+      await fetchJson(`/api/items/${id}`, { method: "DELETE" });
+      await refreshPage(activeShoppingListId);
+      showToast("Item deleted.");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Request failed.");
+    }
+  }
+
+  async function deleteZoneById(id: number) {
+    if (!window.confirm("Delete this zone?")) {
+      return;
+    }
+
+    try {
+      await fetchJson(`/api/zones/${id}`, { method: "DELETE" });
+      if (editingZone?.id === id) {
+        resetZoneForm();
+      }
+      await refreshPage(activeShoppingListId);
+      showToast("Zone deleted.");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Request failed.");
+    }
+  }
+
+  async function deleteActiveShoppingList() {
+    if (!activeShoppingList) {
+      return;
+    }
+
+    if (!window.confirm(`Delete the shopping list "${activeShoppingList.name}"?`)) {
+      return;
+    }
+
+    try {
+      await fetchJson(`/api/shopping-lists/${activeShoppingList.id}`, {
+        method: "DELETE"
+      });
+      await refreshShoppingLists(null);
+      showToast("Shopping list deleted.");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Request failed.");
+    }
+  }
+
+  async function toggleShoppingItem(id: number, isChecked: boolean) {
+    try {
+      await fetchJson(`/api/shopping-items/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ is_checked: !isChecked })
+      });
+      await refreshShoppingLists(activeShoppingListId);
+      showToast(isChecked ? "Shopping item reopened." : "Shopping item marked as picked.");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Request failed.");
+    }
+  }
+
+  async function deleteShoppingItem(id: number) {
+    if (!window.confirm("Delete this shopping item?")) {
+      return;
+    }
+
+    try {
+      await fetchJson(`/api/shopping-items/${id}`, { method: "DELETE" });
+      await refreshShoppingLists(activeShoppingListId);
+      showToast("Shopping item deleted.");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Request failed.");
+    }
+  }
+
+  async function ensureDemoZones() {
+    const existingZoneNames = new Set(zones.map((zone) => zone.name.toLowerCase()));
+    const missingZoneNames = [...new Set(demoItems.map((item) => item.storage_zone))].filter(
+      (zoneName) => !existingZoneNames.has(zoneName.toLowerCase())
+    );
+
+    await Promise.all(
+      missingZoneNames.map((zoneName) =>
+        fetchJson("/api/zones", {
+          method: "POST",
+          body: JSON.stringify({ name: zoneName })
+        })
+      )
+    );
+  }
+
+  async function loadDemoItems() {
+    try {
+      await ensureDemoZones();
+      await Promise.all(
+        demoItems.map((item) =>
+          fetchJson("/api/items", {
+            method: "POST",
+            body: JSON.stringify(item)
+          })
+        )
+      );
+      await refreshPage(activeShoppingListId);
+      showToast("Sample pantry loaded.");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Request failed.");
+    }
+  }
+
+  useEffect(() => {
+    setTheme(getPreferredTheme());
+    const hashModule = normalizeModuleId(window.location.hash.slice(1) || "home");
+    setActiveModuleState(hashModule);
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${window.location.search}#${hashModule}`
+    );
+
+    const handleHashChange = () => {
+      setActiveModule(window.location.hash.slice(1) || "home", { updateHash: false });
+    };
+
+    window.addEventListener("hashchange", handleHashChange);
+
+    return () => {
+      window.removeEventListener("hashchange", handleHashChange);
+      if (toastTimeoutRef.current) {
+        window.clearTimeout(toastTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleDocumentClick = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (
+        launcherOpen &&
+        launcherPanelRef.current &&
+        launcherButtonRef.current &&
+        !launcherPanelRef.current.contains(target) &&
+        !launcherButtonRef.current.contains(target)
+      ) {
+        setLauncherOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") {
+        return;
+      }
+      if (drawerOpen) {
+        closeEditor();
+        return;
+      }
+      if (launcherOpen) {
+        setLauncherOpen(false);
+      }
+    };
+
+    document.addEventListener("click", handleDocumentClick);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("click", handleDocumentClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [drawerOpen, launcherOpen]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    storeTheme(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function initialize() {
+      try {
+        setLoading(true);
+        setDataError(null);
+        await refreshSession();
+        await refreshPage(null);
+      } catch (error) {
+        if (!cancelled) {
+          setDataError(error instanceof Error ? error.message : "Could not load Monura.");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void initialize();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (filters.category === "all" && filters.categorySearch) {
+      setFilters((current) => ({
+        ...current,
+        categorySearch: ""
+      }));
+    }
+  }, [filters.category, filters.categorySearch]);
+
+  useEffect(() => {
+    if (filters.location !== "all" && !zones.some((zone) => zone.name === filters.location)) {
+      setFilters((current) => ({
+        ...current,
+        location: "all"
+      }));
+    }
+  }, [filters.location, zones]);
+
+  useEffect(() => {
+    if (filters.category !== "all" && !pantryCategories.includes(filters.category)) {
+      setFilters((current) => ({
+        ...current,
+        category: "all",
+        categorySearch: ""
+      }));
+    }
+  }, [filters.category, pantryCategories]);
+
+  const topbarPrimaryTitle = !zones.length
+    ? "Create a pantry zone first."
+    : selectedZone
+      ? `Add an item to ${selectedZone.name}`
+      : "Add pantry item";
+
+  const focusTitle =
+    pantryStats.urgentItems === 0
+      ? isAllZones
+        ? "Everything is under control."
+        : `${selectedZone?.name} is under control.`
+      : pantryStats.urgentItems === 1
+        ? isAllZones
+          ? "One ingredient needs a decision."
+          : `One item in ${selectedZone?.name} needs a decision.`
+        : isAllZones
+          ? `${pantryStats.urgentItems} items need attention next.`
+          : `${pantryStats.urgentItems} items in ${selectedZone?.name} need attention.`;
+
+  const pantryZoneNote = !zones.length
+    ? "Create a zone first, then choose it here to browse that storage area."
+    : hasGlobalSearch
+      ? `Searching across all zones for "${filters.globalSearch.trim()}".`
+      : isAllZones
+        ? "Showing inventory across all zones."
+        : `${selectedZone?.name} is selected. Switch back to All zones any time.`;
+
+  const errorState = dataError ? (
+    <EmptyState title="Could not load Monura." detail={dataError} />
+  ) : loading ? (
+    <EmptyState title="Loading Monura..." detail="Fetching the current pantry, zones, shopping lists, and alerts." />
+  ) : null;
+
+  return (
+    <>
+      <div className="ambient ambient-a"></div>
+      <div className="ambient ambient-b"></div>
+
+      <main className="page-shell">
+        <header className="topbar">
+          <div className="topbar-start">
+            <button
+              ref={launcherButtonRef}
+              className="launcher-button"
+              id="launcher-button"
+              type="button"
+              aria-label="Open module launcher"
+              aria-expanded={launcherOpen}
+              onClick={(event) => {
+                event.stopPropagation();
+                setLauncherOpen((current) => !current);
+              }}
+            >
+              <span className="launcher-grid-icon" aria-hidden="true">
+                {Array.from({ length: 9 }).map((_, index) => (
+                  <span key={index}></span>
+                ))}
+              </span>
+            </button>
+
+            <div className="brand-lockup">
+              <span className="brand-mark">
+                <img
+                  className="brand-mark-image brand-mark-image-dark"
+                  src="/assets/monura_icon_dark.svg"
+                  alt="Monura logo"
+                />
+                <img
+                  className="brand-mark-image brand-mark-image-light"
+                  src="/assets/monura_icon_light.svg"
+                  alt="Monura logo"
+                />
+              </span>
+              <div className="brand-copy">
+                <p className="eyebrow">Monura</p>
+                <p className="brand-caption">
+                  {modules.find((module) => module.id === activeModule)?.caption || "Module launcher"}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <nav className="module-pills" aria-label="Modules">
+            {modules.map((module) => (
+              <button
+                className={`module-pill${module.id === activeModule ? " is-active" : ""}`}
+                key={module.id}
+                type="button"
+                onClick={() => setActiveModule(module.id)}
+              >
+                {module.label}
+              </button>
+            ))}
+          </nav>
+
+          <div className="topbar-actions">
+            <div className={`session-summary${session?.user ? "" : " hidden"}`} aria-live="polite">
+              {session?.user ? (
+                <>
+                  <span>Signed in</span>
+                  <strong>{session.user.displayName || session.user.username}</strong>
+                </>
+              ) : null}
+            </div>
+            <a className={`button button-outline${session?.user ? "" : " hidden"}`} href={session.logoutUrl}>
+              Sign out
+            </a>
+            <button
+              className="button button-secondary"
+              type="button"
+              onClick={() => openEditor()}
+              disabled={!zones.length}
+              title={topbarPrimaryTitle}
+            >
+              Add pantry item
+            </button>
+            <button
+              className="theme-toggle"
+              type="button"
+              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+              aria-pressed={theme === "dark"}
+              title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+              onClick={() => setTheme((current) => (current === "dark" ? "light" : "dark"))}
+            >
+              <span>{theme === "dark" ? "Dark mode" : "Light mode"}</span>
+            </button>
+          </div>
+        </header>
+
+        <section
+          ref={launcherPanelRef}
+          className={`launcher-panel${launcherOpen ? "" : " hidden"}`}
+          aria-label="Module launcher"
+        >
+          <div className="panel-heading">
+            <div>
+              <p className="panel-kicker">Module switcher</p>
+              <h2>Open a workspace</h2>
+            </div>
+            <span className="panel-badge">{modules.length} destinations</span>
+          </div>
+          <div className="launcher-grid">
+            {modules.map((module) => (
+              <article className={`launcher-card${module.id === activeModule ? " is-active" : ""}`} key={module.id}>
+                <div className="module-card-top">
+                  <span className="module-symbol">{module.symbol}</span>
+                  <span className="panel-badge">{module.badge}</span>
+                </div>
+                <div>
+                  <span className="module-label">{module.caption}</span>
+                  <h3>{module.label}</h3>
+                  <p>{module.description}</p>
+                </div>
+                <div className="module-card-meta">
+                  {module.meta.map((entry) => (
+                    <span key={entry}>{entry}</span>
+                  ))}
+                </div>
+                <button className="module-jump" type="button" onClick={() => setActiveModule(module.id)}>
+                  {module.id === activeModule ? "Current module" : module.id === "home" ? "Go home" : "Open module"}
+                </button>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className={`module-view${activeModule === "home" ? "" : " hidden"}`} data-module="home">
+          <section className="module-card-grid" aria-label="Available modules">
+            {modules
+              .filter((module) => module.id !== "home")
+              .map((module) => (
+                <article className={`module-card${module.id === activeModule ? " is-active" : ""}`} key={module.id}>
+                  <div className="module-card-top">
+                    <span className="module-symbol">{module.symbol}</span>
+                  </div>
+                  <div>
+                    <span className="module-label">{module.caption}</span>
+                    <h2>{module.label}</h2>
+                    <p>{module.description}</p>
+                  </div>
+                  <button className="module-jump" type="button" onClick={() => setActiveModule(module.id)}>
+                    Open module
+                  </button>
+                </article>
+              ))}
+          </section>
+        </section>
+
+        <section className={`module-view${activeModule === "pantry" ? "" : " hidden"}`} data-module="pantry">
+          <header className="hero">
+            <div className="hero-copy">
+              <p className="eyebrow">Pantry module</p>
+              <div className="hero-actions">
+                <button
+                  className="button button-primary"
+                  type="button"
+                  onClick={() => openEditor()}
+                  disabled={!zones.length}
+                  title={!zones.length ? "Create a pantry zone first." : "Add item"}
+                >
+                  Add item
+                </button>
+                <button className="button button-secondary" type="button" onClick={() => void loadDemoItems()}>
+                  Load sample stock
+                </button>
+              </div>
+            </div>
+
+            <section className="hero-board">
+              <div className="panel-heading">
+                <div>
+                  <p className="panel-kicker">Shelf focus</p>
+                  <h2>{focusTitle}</h2>
+                </div>
+                <span className="panel-badge">{pantryStats.urgentItems} urgent</span>
+              </div>
+              <div className="highlight-list">
+                {errorState ? (
+                  errorState
+                ) : !zones.length ? (
+                  <HighlightCards
+                    alerts={[]}
+                    fallbackTitle="No zones configured yet."
+                    fallbackDetail="Create a zone first so pantry items can be stored somewhere."
+                  />
+                ) : isAllZones ? (
+                  <HighlightCards
+                    alerts={overview?.alerts || []}
+                    fallbackTitle="No urgent shelf pressure."
+                    fallbackDetail="Your current inventory has no expiry or reserve alarms."
+                  />
+                ) : (
+                  <HighlightCards
+                    alerts={pantryAlerts}
+                    fallbackTitle={`No urgent pressure in ${selectedZone?.name}.`}
+                    fallbackDetail="This zone has no expiry or reserve alarms right now."
+                  />
+                )}
+              </div>
+            </section>
+          </header>
+
+          <section className="stats-grid">
+            <button className={`stat-card stat-card-button${filters.status === "all" ? " is-active" : ""}`} type="button" disabled={!controlsEnabled} onClick={() => {
+              resetPantrySearches();
+              setFilters((current) => ({ ...current, category: "all", status: "all" }));
+            }}>
+              <p>Total items</p>
+              <strong>{pantryStats.totalItems}</strong>
+              <span>{isAllZones ? `${pantryStats.storageZonesUsed} zones active` : `Viewing ${selectedZone?.name}`}</span>
+            </button>
+            <button className={`stat-card stat-card-button stat-card-warning${filters.status === "expiring" ? " is-active" : ""}`} type="button" disabled={!controlsEnabled} onClick={() => {
+              resetPantrySearches();
+              setFilters((current) => ({ ...current, category: "all", status: "expiring" }));
+            }}>
+              <p>Expiring soon</p>
+              <strong>{pantryStats.expiringSoon}</strong>
+              <span>Use within 7 days</span>
+            </button>
+            <button className={`stat-card stat-card-button stat-card-danger${filters.status === "expired" ? " is-active" : ""}`} type="button" disabled={!controlsEnabled} onClick={() => {
+              resetPantrySearches();
+              setFilters((current) => ({ ...current, category: "all", status: "expired" }));
+            }}>
+              <p>Expired</p>
+              <strong>{pantryStats.expiredItems}</strong>
+              <span>Needs immediate action</span>
+            </button>
+            <button className={`stat-card stat-card-button stat-card-calm${filters.status === "low" ? " is-active" : ""}`} type="button" disabled={!controlsEnabled} onClick={() => {
+              resetPantrySearches();
+              setFilters((current) => ({ ...current, category: "all", status: "low" }));
+            }}>
+              <p>Low stock</p>
+              <strong>{pantryStats.lowStockItems}</strong>
+              <span>At or below reserve target</span>
+            </button>
+          </section>
+
+          <section className="control-strip">
+            <label className="select-field">
+              <span>Zone</span>
+              <select
+                value={filters.location}
+                onChange={(event) => setFilters((current) => ({ ...current, location: event.target.value }))}
+              >
+                <option value="all">All zones</option>
+                {zones.map((zone) => (
+                  <option key={zone.id} value={zone.name}>
+                    {zone.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="search-field">
+              <span>Search in current view</span>
+              <input
+                type="search"
+                placeholder="Search in the selected zone or current filter..."
+                value={filters.search}
+                disabled={!controlsEnabled}
+                onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value.trim() }))}
+              />
+            </label>
+
+            <label className="search-field">
+              <span>Search all zones</span>
+              <input
+                type="search"
+                placeholder="Search everywhere, across every zone..."
+                value={filters.globalSearch}
+                disabled={!controlsEnabled}
+                onChange={(event) =>
+                  setFilters((current) => ({ ...current, globalSearch: event.target.value.trim() }))
+                }
+              />
+            </label>
+
+            <label className="select-field">
+              <span>Category</span>
+              <select
+                value={filters.category}
+                disabled={!controlsEnabled}
+                onChange={(event) =>
+                  setFilters((current) => ({
+                    ...current,
+                    category: event.target.value,
+                    categorySearch: event.target.value === "all" ? "" : current.categorySearch
+                  }))
+                }
+              >
+                <option value="all">All categories</option>
+                {pantryCategories.map((category) => (
+                  <option key={category} value={category}>
+                    {category}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="search-field">
+              <span>Search in selected category</span>
+              <input
+                type="search"
+                placeholder={
+                  filters.category === "all"
+                    ? "Choose a category first, then search inside it..."
+                    : `Search inside ${filters.category}...`
+                }
+                value={filters.categorySearch}
+                disabled={!controlsEnabled || filters.category === "all"}
+                onChange={(event) =>
+                  setFilters((current) => ({ ...current, categorySearch: event.target.value.trim() }))
+                }
+              />
+            </label>
+          </section>
+
+          <p className="control-note">{pantryZoneNote}</p>
+
+          <nav className="status-tabs" aria-label="Inventory status filter">
+            {[
+              { label: "All", value: "all" },
+              { label: "Low stock", value: "low" },
+              { label: "Expiring soon", value: "expiring" },
+              { label: "Expired", value: "expired" },
+              { label: "Fresh", value: "fresh" }
+            ].map((status) => (
+              <button
+                className={`status-tab${filters.status === status.value ? " is-active" : ""}`}
+                key={status.value}
+                type="button"
+                disabled={!controlsEnabled}
+                onClick={() => setFilters((current) => ({ ...current, status: status.value }))}
+              >
+                {status.label}
+              </button>
+            ))}
+          </nav>
+
+          <section className="workspace-grid">
+            <aside className="alert-panel">
+              <div className="panel-heading">
+                <div>
+                  <p className="panel-kicker">Alert rail</p>
+                  <h2>{selectedZone ? `${selectedZone.name} actions` : "What needs action"}</h2>
+                </div>
+              </div>
+              <div className="alert-list">
+                {errorState ? (
+                  errorState
+                ) : !zones.length ? (
+                  <AlertCards
+                    alerts={[]}
+                    fallbackTitle="No pantry zone available yet."
+                    fallbackDetail="Create a zone before adding and reviewing pantry items."
+                  />
+                ) : isAllZones ? (
+                  <AlertCards
+                    alerts={overview?.alerts || []}
+                    fallbackTitle="Nothing critical right now."
+                    fallbackDetail="Add some items or wait for the inventory to change."
+                  />
+                ) : (
+                  <AlertCards
+                    alerts={pantryAlerts}
+                    fallbackTitle={`Nothing critical in ${selectedZone.name}.`}
+                    fallbackDetail="This zone has no active alerts at the moment."
+                  />
+                )}
+              </div>
+            </aside>
+
+            <section className="inventory-panel">
+              <div className="panel-heading inventory-heading">
+                <div>
+                  <p className="panel-kicker">Inventory</p>
+                  <h2>
+                    {hasGlobalSearch
+                      ? "All-zone search results"
+                      : selectedZone
+                        ? `${selectedZone.name} stock`
+                        : "Current stock"}
+                  </h2>
+                </div>
+                <span className="panel-badge">
+                  {items.length} item{items.length === 1 ? "" : "s"}
+                </span>
+              </div>
+              <div className="inventory-list">
+                {errorState ? (
+                  errorState
+                ) : !items.length ? (
+                  <EmptyState
+                    title="No items match this view."
+                    detail="Adjust the search, zone, category, or status filters, or add a new ingredient to start tracking."
+                  />
+                ) : (
+                  items.map((item) => {
+                    const tone = statusTone(item);
+                    const reserveBase = Math.max(item.quantity, item.minimumQuantity * 2, 1);
+                    const reserveWidth = Math.max(12, Math.min(100, (item.quantity / reserveBase) * 100));
+                    const step = quantityStep(item.unit);
+
+                    return (
+                      <article className="item-card" data-tone={tone} key={item.id}>
+                        <div className="item-top">
+                          <div>
+                            <p className="item-category">{item.category}</p>
+                            <h3>{item.name}</h3>
+                          </div>
+                          <span className={`status-pill ${tone === "calm" ? "low" : tone}`}>
+                            {statusLabel(item)}
+                          </span>
+                        </div>
+
+                        <div className="item-meta">
+                          <span>{formatQuantity(item.quantity, item.unit)}</span>
+                          <span>{item.storageZone}</span>
+                          <span>{formatBestBefore(item)}</span>
+                        </div>
+
+                        <div>
+                          <div className="reserve-chip">
+                            Reserve target: {formatQuantity(item.minimumQuantity, item.unit)}
+                          </div>
+                          <div className="stock-bar" aria-hidden="true">
+                            <span style={{ width: `${reserveWidth}%` }}></span>
+                          </div>
+                        </div>
+
+                        <p>{item.notes || "No notes recorded."}</p>
+
+                        <div className="item-actions">
+                          <button className="action-chip" type="button" onClick={() => void adjustItem(item.id, -step)}>
+                            Use {step}
+                          </button>
+                          <button className="action-chip" type="button" onClick={() => void adjustItem(item.id, step)}>
+                            Restock {step}
+                          </button>
+                          <button className="action-chip" type="button" onClick={() => openEditor(item)}>
+                            Edit
+                          </button>
+                          <button className="action-chip" type="button" onClick={() => void deleteItemById(item.id)}>
+                            Delete
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })
+                )}
+              </div>
+            </section>
+          </section>
+        </section>
+
+        <section className={`module-view${activeModule === "alerts" ? "" : " hidden"}`} data-module="alerts">
+          <header className="module-header-card">
+            <div>
+              <p className="eyebrow">Alerts module</p>
+            </div>
+          </header>
+
+          <div className="module-two-column">
+            <section className="inventory-panel">
+              <div className="panel-heading inventory-heading">
+                <div>
+                  <p className="panel-kicker">Action queue</p>
+                  <h2>Priority items</h2>
+                </div>
+                <span className="panel-badge">
+                  {priorityItems.length} item{priorityItems.length === 1 ? "" : "s"}
+                </span>
+              </div>
+              <div className="alert-list">
+                {errorState ? (
+                  errorState
+                ) : !priorityItems.length ? (
+                  <EmptyState
+                    title="No active alerts."
+                    detail="This module will fill up when something is expiring, expired, or below reserve."
+                  />
+                ) : (
+                  priorityItems.slice(0, 10).map((item) => (
+                    <article className="alert-card" data-tone={statusTone(item)} key={item.id}>
+                      <small>{statusLabel(item)}</small>
+                      <strong>{item.name}</strong>
+                      <p>{buildItemAlertDetail(item)}</p>
+                    </article>
+                  ))
+                )}
+              </div>
+            </section>
+
+            <aside className="alert-panel">
+              <div className="panel-heading">
+                <div>
+                  <p className="panel-kicker">Snapshot</p>
+                  <h2>Module summary</h2>
+                </div>
+              </div>
+              <div className="highlight-list">
+                {errorState ? (
+                  errorState
+                ) : (
+                  <HighlightCards
+                    alerts={(overview?.alerts || []) as OverviewAlert[]}
+                    fallbackTitle="No module pressure."
+                    fallbackDetail="Nothing needs immediate action right now."
+                  />
+                )}
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <section className={`module-view${activeModule === "zones" ? "" : " hidden"}`} data-module="zones">
+          <header className="module-header-card">
+            <div>
+              <p className="eyebrow">Zones module</p>
+            </div>
+          </header>
+
+          <div className="zone-manager-layout">
+            <section className="alert-panel zone-editor-panel">
+              <div className="panel-heading">
+                <div>
+                  <p className="panel-kicker">{editingZone ? "Update zone" : "Add zone"}</p>
+                  <h2>{editingZone ? `Edit ${editingZone.name}` : "Create a storage zone"}</h2>
+                </div>
+                <span className="panel-badge">
+                  {zoneSummaries.length} zone{zoneSummaries.length === 1 ? "" : "s"}
+                </span>
+              </div>
+              <p className="zone-editor-copy">
+                Define the zone location with structured metadata like floor, room, and position details.
+              </p>
+
+              <form className="zone-form" onSubmit={(event) => void saveZone(event)}>
+                <div className="form-grid">
+                  <label>
+                    <span>Zone name</span>
+                    <input
+                      type="text"
+                      maxLength={60}
+                      required
+                      value={zoneForm.name}
+                      onChange={(event) => setZoneForm((current) => ({ ...current, name: event.target.value }))}
+                    />
+                  </label>
+
+                  <label>
+                    <span>Floor</span>
+                    <input
+                      type="text"
+                      maxLength={40}
+                      value={zoneForm.floor}
+                      onChange={(event) => setZoneForm((current) => ({ ...current, floor: event.target.value }))}
+                    />
+                  </label>
+
+                  <label>
+                    <span>Room</span>
+                    <input
+                      type="text"
+                      maxLength={60}
+                      value={zoneForm.room}
+                      onChange={(event) => setZoneForm((current) => ({ ...current, room: event.target.value }))}
+                    />
+                  </label>
+
+                  <label className="notes-field">
+                    <span>Position details</span>
+                    <textarea
+                      rows={4}
+                      maxLength={160}
+                      value={zoneForm.details}
+                      onChange={(event) =>
+                        setZoneForm((current) => ({ ...current, details: event.target.value }))
+                      }
+                    ></textarea>
+                  </label>
+                </div>
+
+                <div className="drawer-actions">
+                  <button
+                    className={`button button-secondary${editingZone ? "" : " hidden"}`}
+                    type="button"
+                    onClick={resetZoneForm}
+                  >
+                    Cancel
+                  </button>
+                  <button className="button button-primary" type="submit">
+                    {editingZone ? "Save changes" : "Save zone"}
+                  </button>
+                </div>
+              </form>
+            </section>
+
+            <section className="inventory-panel zones-panel">
+              <div className="panel-heading inventory-heading">
+                <div>
+                  <p className="panel-kicker">Managed zones</p>
+                  <h2>Location registry</h2>
+                </div>
+              </div>
+              <section className="zones-grid">
+                {errorState ? (
+                  errorState
+                ) : !zoneSummaries.length ? (
+                  <EmptyState
+                    title="No storage zones yet."
+                    detail="Create your first zone here before assigning pantry items to it."
+                  />
+                ) : (
+                  zoneSummaries.map((zone) => {
+                    const metadata = [
+                      zone.floor ? `Floor: ${zone.floor}` : "",
+                      zone.room ? `Room: ${zone.room}` : "",
+                      zone.details || ""
+                    ].filter(Boolean);
+
+                    return (
+                      <article className="zone-card" data-tone={zone.tone} key={zone.name}>
+                        <div className="zone-card-header">
+                          <div>
+                            <span className="zone-count">{zone.room || "Zone"}</span>
+                            <h2>{zone.name}</h2>
+                          </div>
+                          <span className={`zone-chip ${zone.tone}`}>
+                            {zone.total} item{zone.total === 1 ? "" : "s"}
+                          </span>
+                        </div>
+
+                        <div className="zone-metadata-list">
+                          {metadata.length ? metadata.map((entry) => <span key={entry}>{entry}</span>) : <span>No location metadata yet.</span>}
+                        </div>
+
+                        <div className="zone-inline-list">
+                          <span>
+                            {zone.categories} categor{zone.categories === 1 ? "y" : "ies"}
+                          </span>
+                          <span>{zone.expired} expired</span>
+                          <span>{zone.expiring} expiring</span>
+                          <span>{zone.low} low stock</span>
+                        </div>
+
+                        <div className="zone-item-list">
+                          {zone.items.length ? (
+                            zone.items.slice(0, 4).map((item) => (
+                              <div className="zone-item-row" key={item.id}>
+                                <div>
+                                  <strong>{item.name}</strong>
+                                  <span>{item.category}</span>
+                                </div>
+                                <span>{formatQuantity(item.quantity, item.unit)}</span>
+                              </div>
+                            ))
+                          ) : (
+                            <p className="zone-card-empty">No pantry items are assigned to this zone yet.</p>
+                          )}
+                        </div>
+
+                        {zone.id ? (
+                          <div className="item-actions zone-actions">
+                            <button
+                              className="action-chip"
+                              type="button"
+                              onClick={() => {
+                                const fullZone = zones.find((entry) => entry.id === zone.id);
+                                if (fullZone) {
+                                  startZoneEdit(fullZone);
+                                }
+                              }}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              className="action-chip"
+                              type="button"
+                              disabled={zone.total > 0}
+                              onClick={() => void deleteZoneById(zone.id as number)}
+                            >
+                              {zone.total ? "In use" : "Delete"}
+                            </button>
+                          </div>
+                        ) : null}
+                      </article>
+                    );
+                  })
+                )}
+              </section>
+            </section>
+          </div>
+        </section>
+
+        <section className={`module-view${activeModule === "planning" ? "" : " hidden"}`} data-module="planning">
+          <header className="module-header-card">
+            <div>
+              <p className="eyebrow">Planning module</p>
+            </div>
+          </header>
+
+          <section className="inventory-panel shopping-panel">
+            <div className="panel-heading inventory-heading">
+              <div>
+                <p className="panel-kicker">Shopping lists</p>
+                <h2>Plan the next trip</h2>
+              </div>
+              <span className="panel-badge">
+                {shoppingLists.length} list{shoppingLists.length === 1 ? "" : "s"}
+              </span>
+            </div>
+
+            <div className="shopping-layout">
+              <aside className="shopping-sidebar">
+                <form className="shopping-form" onSubmit={(event) => void saveShoppingList(event)}>
+                  <div className="form-grid shopping-form-grid">
+                    <label>
+                      <span>List name</span>
+                      <input
+                        type="text"
+                        maxLength={80}
+                        required
+                        value={shoppingListForm.name}
+                        onChange={(event) =>
+                          setShoppingListForm((current) => ({ ...current, name: event.target.value }))
+                        }
+                      />
+                    </label>
+
+                    <label className="notes-field">
+                      <span>Notes</span>
+                      <textarea
+                        rows={3}
+                        maxLength={240}
+                        placeholder="Optional trip notes, store, or occasion"
+                        value={shoppingListForm.notes}
+                        onChange={(event) =>
+                          setShoppingListForm((current) => ({ ...current, notes: event.target.value }))
+                        }
+                      ></textarea>
+                    </label>
+                  </div>
+
+                  <div className="drawer-actions shopping-form-actions">
+                    <button className="button button-primary" type="submit">
+                      Create list
+                    </button>
+                  </div>
+                </form>
+
+                <div className="planning-list shopping-list-stack">
+                  {errorState ? (
+                    errorState
+                  ) : shoppingLists.length ? (
+                    shoppingLists.map((shoppingList) => {
+                      const isActive = activeShoppingList?.id === shoppingList.id;
+                      const chipLabel = shoppingList.pendingItems
+                        ? `${shoppingList.pendingItems} pending`
+                        : shoppingList.totalItems
+                          ? "Picked"
+                          : "Empty";
+
+                      return (
+                        <button
+                          className={`shopping-list-card${isActive ? " is-active" : ""}`}
+                          key={shoppingList.id}
+                          type="button"
+                          onClick={() => setActiveShoppingListId(shoppingList.id)}
+                        >
+                          <div className="shopping-card-top">
+                            <div>
+                              <strong>{shoppingList.name}</strong>
+                              <p>{buildShoppingListDetail(shoppingList)}</p>
+                            </div>
+                            <span className={`mini-chip ${shoppingList.pendingItems ? "calm" : "fresh"}`}>
+                              {chipLabel}
+                            </span>
+                          </div>
+                          <div className="planning-meta">
+                            <span>
+                              {shoppingList.totalItems} item{shoppingList.totalItems === 1 ? "" : "s"}
+                            </span>
+                            <span>{shoppingList.checkedItems} picked</span>
+                            <span>{`Updated ${formatTimestampLabel(shoppingList.updatedAt) || "recently"}`}</span>
+                          </div>
+                        </button>
+                      );
+                    })
+                  ) : (
+                    <EmptyState
+                      title="No shopping lists yet."
+                      detail="Create a list above to plan a store run, barbecue, or pantry refill."
+                    />
+                  )}
+                </div>
+              </aside>
+
+              <section className="shopping-detail">
+                <div className="panel-heading shopping-detail-heading">
+                  <div>
+                    <p className="panel-kicker">Active list</p>
+                    <h2>{activeShoppingList ? activeShoppingList.name : "Create a list to start"}</h2>
+                    <p className="hero-text shopping-detail-copy">
+                      {activeShoppingList
+                        ? buildActiveShoppingListMeta(activeShoppingList)
+                        : "Shopping items stay flexible, so amount, unit, details, and notes are all optional."}
+                    </p>
+                  </div>
+                  <button
+                    className={`action-chip${activeShoppingList ? "" : " hidden"}`}
+                    type="button"
+                    onClick={() => void deleteActiveShoppingList()}
+                  >
+                    Delete list
+                  </button>
+                </div>
+
+                <form
+                  className={`shopping-form${activeShoppingList ? "" : " hidden"}`}
+                  onSubmit={(event) => void saveShoppingEntry(event)}
+                >
+                  <div className="form-grid shopping-form-grid">
+                    <label>
+                      <span>Item</span>
+                      <input
+                        type="text"
+                        maxLength={120}
+                        required
+                        value={shoppingEntryForm.name}
+                        onChange={(event) =>
+                          setShoppingEntryForm((current) => ({ ...current, name: event.target.value }))
+                        }
+                      />
+                    </label>
+
+                    <label>
+                      <span>Amount</span>
+                      <input
+                        type="text"
+                        maxLength={40}
+                        placeholder="500 or 2-3"
+                        value={shoppingEntryForm.amount}
+                        onChange={(event) =>
+                          setShoppingEntryForm((current) => ({ ...current, amount: event.target.value }))
+                        }
+                      />
+                    </label>
+
+                    <label>
+                      <span>Unit</span>
+                      <input
+                        type="text"
+                        maxLength={30}
+                        placeholder="g, pcs, kg"
+                        value={shoppingEntryForm.unit}
+                        onChange={(event) =>
+                          setShoppingEntryForm((current) => ({ ...current, unit: event.target.value }))
+                        }
+                      />
+                    </label>
+
+                    <label>
+                      <span>Details</span>
+                      <input
+                        type="text"
+                        maxLength={120}
+                        placeholder="Optional cut, size, brand, or type"
+                        value={shoppingEntryForm.details}
+                        onChange={(event) =>
+                          setShoppingEntryForm((current) => ({ ...current, details: event.target.value }))
+                        }
+                      />
+                    </label>
+
+                    <label className="notes-field">
+                      <span>Notes</span>
+                      <textarea
+                        rows={3}
+                        maxLength={400}
+                        placeholder="Optional notes for this item"
+                        value={shoppingEntryForm.notes}
+                        onChange={(event) =>
+                          setShoppingEntryForm((current) => ({ ...current, notes: event.target.value }))
+                        }
+                      ></textarea>
+                    </label>
+                  </div>
+
+                  <div className="drawer-actions shopping-form-actions">
+                    <button className="button button-primary" type="submit">
+                      Add item
+                    </button>
+                  </div>
+                </form>
+
+                <div className="planning-list shopping-entry-list">
+                  {errorState ? (
+                    errorState
+                  ) : activeShoppingList ? (
+                    activeShoppingList.items.length ? (
+                      activeShoppingList.items.map((shoppingItem) => {
+                        const meta = [
+                          buildShoppingAmount(shoppingItem),
+                          `Updated ${formatTimestampLabel(shoppingItem.updatedAt) || "recently"}`
+                        ].filter(Boolean);
+
+                        return (
+                          <article
+                            className={`planning-card shopping-entry-card${shoppingItem.isChecked ? " is-checked" : ""}`}
+                            data-tone={shoppingItem.isChecked ? "fresh" : "calm"}
+                            key={shoppingItem.id}
+                          >
+                            <div className="planning-card-header">
+                              <strong>{shoppingItem.name}</strong>
+                              <span className={`mini-chip ${shoppingItem.isChecked ? "fresh" : "calm"}`}>
+                                {shoppingItem.isChecked ? "Picked" : "Pending"}
+                              </span>
+                            </div>
+                            <p>{buildShoppingItemDetail(shoppingItem)}</p>
+                            <div className="planning-meta">
+                              {meta.map((entry) => (
+                                <span key={entry}>{entry}</span>
+                              ))}
+                            </div>
+                            <div className="item-actions">
+                              <button
+                                className="action-chip"
+                                type="button"
+                                onClick={() => void toggleShoppingItem(shoppingItem.id, shoppingItem.isChecked)}
+                              >
+                                {shoppingItem.isChecked ? "Need again" : "Mark picked"}
+                              </button>
+                              <button
+                                className="action-chip"
+                                type="button"
+                                onClick={() => void deleteShoppingItem(shoppingItem.id)}
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          </article>
+                        );
+                      })
+                    ) : (
+                      <EmptyState
+                        title="No items on this list yet."
+                        detail="Add an ingredient name and fill in amount, unit, or notes only when they help."
+                      />
+                    )
+                  ) : (
+                    <EmptyState
+                      title="No list selected."
+                      detail="Choose a shopping list or create one to start adding items."
+                    />
+                  )}
+                </div>
+              </section>
+            </div>
+          </section>
+
+          <div className="module-two-column planning-columns">
+            <section className="inventory-panel">
+              <div className="panel-heading inventory-heading">
+                <div>
+                  <p className="panel-kicker">Restock next</p>
+                  <h2>Reserve pressure</h2>
+                </div>
+                <span className="panel-badge">
+                  {restockItems.length} item{restockItems.length === 1 ? "" : "s"}
+                </span>
+              </div>
+              <div className="planning-list">
+                {errorState ? (
+                  errorState
+                ) : restockItems.length ? (
+                  restockItems.slice(0, 8).map((item) => (
+                    <article className="planning-card" data-tone={statusTone(item)} key={item.id}>
+                      <div className="planning-card-header">
+                        <strong>{item.name}</strong>
+                        <span className="mini-chip calm">Restock</span>
+                      </div>
+                      <p>{buildRestockDetail(item)}</p>
+                      <div className="planning-meta">
+                        <span>{item.storageZone}</span>
+                        <span>{formatQuantity(item.quantity, item.unit)}</span>
+                      </div>
+                    </article>
+                  ))
+                ) : (
+                  <EmptyState title="No restock pressure." detail="Reserve targets are currently covered." />
+                )}
+              </div>
+            </section>
+
+            <aside className="alert-panel">
+              <div className="panel-heading">
+                <div>
+                  <p className="panel-kicker">Use soon</p>
+                  <h2>Expiry timeline</h2>
+                </div>
+                <span className="panel-badge">
+                  {expiryItems.length} item{expiryItems.length === 1 ? "" : "s"}
+                </span>
+              </div>
+              <div className="planning-list">
+                {errorState ? (
+                  errorState
+                ) : expiryItems.length ? (
+                  expiryItems.slice(0, 8).map((item) => (
+                    <article className="planning-card" data-tone={statusTone(item)} key={item.id}>
+                      <div className="planning-card-header">
+                        <strong>{item.name}</strong>
+                        <span className={`mini-chip ${statusTone(item)}`}>{statusLabel(item)}</span>
+                      </div>
+                      <p>{buildExpiryDetail(item)}</p>
+                      <div className="planning-meta">
+                        <span>{item.storageZone}</span>
+                        <span>{formatBestBefore(item)}</span>
+                      </div>
+                    </article>
+                  ))
+                ) : (
+                  <EmptyState title="No expiry pressure." detail="Nothing is expiring soon." />
+                )}
+              </div>
+            </aside>
+          </div>
+        </section>
+      </main>
+
+      <div
+        className={`drawer-backdrop${drawerOpen ? "" : " hidden"}`}
+        onClick={() => closeEditor()}
+      ></div>
+
+      <aside className={`editor-drawer${drawerOpen ? "" : " hidden"}`} aria-hidden={!drawerOpen}>
+        <div className="drawer-header">
+          <div>
+            <p className="panel-kicker">{editingItem ? "Update pantry record" : "New pantry record"}</p>
+            <h2>
+              {editingItem
+                ? `Edit ${editingItem.name}`
+                : filters.location !== "all"
+                  ? `Add a storage item to ${filters.location}`
+                  : "Add a storage item"}
+            </h2>
+          </div>
+          <button className="icon-button" type="button" aria-label="Close editor" onClick={() => closeEditor()}>
+            ✕
+          </button>
+        </div>
+
+        <form className="item-form" onSubmit={(event) => void saveItem(event)}>
+          <div className="form-grid">
+            <label>
+              <span>Name</span>
+              <input
+                type="text"
+                maxLength={120}
+                required
+                value={itemForm.name}
+                onChange={(event) => setItemForm((current) => ({ ...current, name: event.target.value }))}
+              />
+            </label>
+
+            <label>
+              <span>Category</span>
+              <input
+                type="text"
+                list="category-options"
+                value={itemForm.category}
+                onChange={(event) => setItemForm((current) => ({ ...current, category: event.target.value }))}
+              />
+            </label>
+
+            <label>
+              <span>Storage zone</span>
+              <select
+                required
+                value={itemForm.storage_zone}
+                onChange={(event) =>
+                  setItemForm((current) => ({ ...current, storage_zone: event.target.value }))
+                }
+              >
+                <option value="">Select zone</option>
+                {zones.map((zone) => (
+                  <option key={zone.id} value={zone.name}>
+                    {zone.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label>
+              <span>Quantity</span>
+              <input
+                type="number"
+                min="0"
+                step="0.25"
+                required
+                value={itemForm.quantity}
+                onChange={(event) => setItemForm((current) => ({ ...current, quantity: event.target.value }))}
+              />
+            </label>
+
+            <label>
+              <span>Unit</span>
+              <input
+                type="text"
+                maxLength={20}
+                value={itemForm.unit}
+                onChange={(event) => setItemForm((current) => ({ ...current, unit: event.target.value }))}
+              />
+            </label>
+
+            <label>
+              <span>Reserve target</span>
+              <input
+                type="number"
+                min="0"
+                step="0.25"
+                value={itemForm.minimum_quantity}
+                onChange={(event) =>
+                  setItemForm((current) => ({ ...current, minimum_quantity: event.target.value }))
+                }
+              />
+            </label>
+
+            <label>
+              <span>Best before</span>
+              <input
+                type="date"
+                value={itemForm.best_before}
+                onChange={(event) =>
+                  setItemForm((current) => ({ ...current, best_before: event.target.value }))
+                }
+              />
+            </label>
+
+            <label className="notes-field">
+              <span>Notes</span>
+              <textarea
+                rows={4}
+                maxLength={400}
+                value={itemForm.notes}
+                onChange={(event) => setItemForm((current) => ({ ...current, notes: event.target.value }))}
+              ></textarea>
+            </label>
+          </div>
+
+          <div className="drawer-actions">
+            <button className="button button-secondary" type="button" onClick={() => closeEditor()}>
+              Cancel
+            </button>
+            <button className="button button-primary" type="submit">
+              {editingItem ? "Save changes" : "Save item"}
+            </button>
+          </div>
+        </form>
+      </aside>
+
+      <datalist id="category-options">
+        {(overview?.categories || []).map((category) => (
+          <option key={category} value={category}></option>
+        ))}
+      </datalist>
+
+      <div className={`toast${toastMessage ? "" : " hidden"}`}>{toastMessage}</div>
+    </>
+  );
+}

@@ -5,3 +5,6 @@ __pycache__/
 *.db
 *.sqlite3
 data/
+node_modules/
+.next/
+npm-debug.log*

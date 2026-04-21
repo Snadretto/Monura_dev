@@ -16,6 +16,7 @@ services:
     restart: unless-stopped
 
   monura:
+    image: monura-food-storage:latest
     build:
       context: .
       dockerfile: Dockerfile
@@ -24,6 +25,8 @@ services:
       monura-db:
         condition: service_healthy
     environment:
+      HOSTNAME: 0.0.0.0
+      PORT: 8000
       MONURA_HOST: 0.0.0.0
       MONURA_PORT: 8000
       MONURA_DB_HOST: monura-db

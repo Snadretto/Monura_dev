@@ -1,22 +1,36 @@
-FROM python:3.12-slim
+FROM node:24-alpine AS deps
 
 WORKDIR /app
 
-COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+COPY package.json package-lock.json ./
+RUN npm ci
 
-COPY backend ./backend
-COPY frontend ./frontend
+FROM node:24-alpine AS builder
 
-ENV MONURA_HOST=0.0.0.0
-ENV MONURA_PORT=8000
-ENV MONURA_DB_HOST=monura-db
-ENV MONURA_DB_PORT=5432
-ENV MONURA_DB_NAME=monura
-ENV MONURA_DB_USER=monura
-ENV MONURA_DB_PASSWORD=monura
-ENV MONURA_DB_SSLMODE=disable
+WORKDIR /app
+
+COPY --from=deps /app/node_modules ./node_modules
+COPY package.json package-lock.json ./
+COPY next.config.mjs tsconfig.json next-env.d.ts ./
+COPY app ./app
+COPY components ./components
+COPY lib ./lib
+COPY public ./public
+
+RUN npm run build
+
+FROM node:24-alpine AS runner
+
+WORKDIR /app
+
+ENV NODE_ENV=production
+ENV HOSTNAME=0.0.0.0
+ENV PORT=8000
+
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
+COPY --from=builder /app/public ./public
 
 EXPOSE 8000
 
-CMD ["python", "-m", "backend.app"]
+CMD ["node", "server.js"]

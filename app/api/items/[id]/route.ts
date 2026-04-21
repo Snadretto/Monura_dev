@@ -1,0 +1,51 @@
+import { NextResponse, type NextRequest } from "next/server";
+
+import { requireApiSession } from "@/lib/server/auth";
+import { handleRouteError, parsePositiveInteger, readJsonBody } from "@/lib/server/http";
+import { deleteItem, updateItem } from "@/lib/server/monura-service";
+
+export const dynamic = "force-dynamic";
+
+type RouteContext = {
+  params: Promise<{ id: string }>;
+};
+
+export async function PATCH(request: NextRequest, context: RouteContext): Promise<NextResponse> {
+  try {
+    const authResult = await requireApiSession(request);
+    if ("response" in authResult) {
+      return authResult.response;
+    }
+
+    const { id } = await context.params;
+    const item = await updateItem(parsePositiveInteger(id, "Item id"), await readJsonBody(request));
+    if (!item) {
+      return NextResponse.json({ error: "Item not found." }, { status: 404 });
+    }
+
+    return NextResponse.json({ item });
+  } catch (error) {
+    return handleRouteError(error);
+  }
+}
+
+export { PATCH as PUT };
+
+export async function DELETE(request: NextRequest, context: RouteContext): Promise<NextResponse> {
+  try {
+    const authResult = await requireApiSession(request);
+    if ("response" in authResult) {
+      return authResult.response;
+    }
+
+    const { id } = await context.params;
+    const deleted = await deleteItem(parsePositiveInteger(id, "Item id"));
+    if (!deleted) {
+      return NextResponse.json({ error: "Item not found." }, { status: 404 });
+    }
+
+    return NextResponse.json({ deleted: true });
+  } catch (error) {
+    return handleRouteError(error);
+  }
+}
