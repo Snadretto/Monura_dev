@@ -191,6 +191,16 @@ async function initializeDatabase(): Promise<void> {
   `);
 
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS budget_periods (
+      id SERIAL PRIMARY KEY,
+      month_key TEXT NOT NULL,
+      start_date TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
+
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS budget_items (
       id SERIAL PRIMARY KEY,
       name TEXT NOT NULL,
@@ -202,11 +212,17 @@ async function initializeDatabase(): Promise<void> {
       start_date TEXT NOT NULL,
       end_date TEXT,
       payment_method TEXT NOT NULL DEFAULT '',
+      auto_book BOOLEAN NOT NULL DEFAULT FALSE,
       is_active BOOLEAN NOT NULL DEFAULT TRUE,
       notes TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )
+  `);
+
+  await pool.query(`
+    ALTER TABLE budget_items
+    ADD COLUMN IF NOT EXISTS auto_book BOOLEAN NOT NULL DEFAULT FALSE
   `);
 
   await pool.query(`
@@ -327,6 +343,10 @@ async function initializeDatabase(): Promise<void> {
   await pool.query(`
     CREATE UNIQUE INDEX IF NOT EXISTS idx_budget_category_plans_category_scenario
     ON budget_category_plans(category_id, scenario)
+  `);
+  await pool.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_budget_periods_month_key
+    ON budget_periods(month_key)
   `);
   await pool.query(`
     CREATE UNIQUE INDEX IF NOT EXISTS idx_budget_transactions_occurrence_key

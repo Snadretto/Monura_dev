@@ -932,18 +932,20 @@ textarea:focus,
 .budget-subtitle, .budget-panel-copy, .budget-transaction p, .budget-goal-card p, .budget-creditor p, .budget-controls p { color: var(--text-soft); margin: 0; }
 .budget-topbar-actions, .budget-scenario-toggle, .budget-inline-form, .budget-category-heading, .budget-category-meta, .budget-transaction, .budget-goal-card > div:first-child { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; }
 .budget-topbar-actions { justify-content: flex-end; }
-.budget-controls { align-items: end; border-radius: var(--radius-lg); display: grid; gap: 16px; grid-template-columns: auto auto minmax(0, 1fr); margin-bottom: 18px; padding: 16px 20px; }
+.budget-controls { align-items: end; border-radius: var(--radius-lg); display: grid; gap: 16px; grid-template-columns: auto auto minmax(300px, auto) minmax(0, 1fr); margin-bottom: 18px; padding: 16px 20px; }
 .budget-controls label, .budget-form label, .budget-inline-form label { display: grid; gap: 7px; }
 .budget-controls label span, .budget-form label span, .budget-inline-form label { color: var(--text-soft); font-size: 0.85rem; font-weight: 700; }
+.budget-period-control { align-items: flex-end; display: flex; gap: 8px; }
 .budget-scenario-toggle button { background: rgba(var(--paper-rgb), 0.78); border: 1px solid var(--line); border-radius: 999px; color: var(--text); cursor: pointer; padding: 11px 14px; }
 :root[data-theme="dark"] .budget-scenario-toggle button { background: rgba(var(--paper-rgb), 0.08); }
 .budget-scenario-toggle button.is-active { background: var(--brand); border-color: var(--brand); color: var(--paper); }
-.budget-summary-grid { display: grid; gap: 18px; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 18px; }
+.budget-summary-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom: 18px; }
 .budget-stat { border-radius: var(--radius-lg); display: grid; gap: 10px; min-height: 154px; padding: 20px; }
 .budget-stat span, .budget-stat small { color: var(--text-soft); }
 .budget-stat strong { font-size: clamp(1.7rem, 3vw, 2.4rem); }
 .budget-stat.is-danger { border-color: rgba(var(--brand-rgb), 0.5); }
 .budget-stat.is-calm { border-color: rgba(var(--calm-accent-rgb), 0.45); }
+.budget-stat.is-income { border-color: rgba(var(--calm-accent-rgb), 0.55); }
 .budget-layout-main, .budget-layout-secondary { display: grid; gap: 18px; margin-bottom: 18px; }
 .budget-layout-main { grid-template-columns: minmax(0, 1.32fr) minmax(320px, 0.68fr); }
 .budget-layout-secondary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -951,6 +953,12 @@ textarea:focus,
 .budget-panel-heading { align-items: flex-start; display: flex; gap: 16px; justify-content: space-between; margin-bottom: 18px; }
 .budget-panel-heading h2 { margin: 0; }
 .budget-category-list, .budget-transaction-list, .budget-creditor-list, .budget-goal-grid { display: grid; gap: 12px; }
+.budget-salary-card { background: linear-gradient(135deg, rgba(var(--calm-accent-rgb), 0.14), rgba(var(--paper-rgb), 0.72)); border: 1px solid rgba(var(--calm-accent-rgb), 0.42); border-radius: var(--radius-lg); display: grid; gap: 14px; margin-bottom: 24px; padding: 18px; }
+.budget-salary-card h2 { margin: 2px 0 6px; }
+.budget-salary-card p { color: var(--text-soft); margin: 0; }
+.budget-salary-fields { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.budget-salary-fields label { display: grid; gap: 7px; }
+.budget-salary-fields label span { color: var(--text-soft); font-size: 0.85rem; font-weight: 700; }
 .budget-category-card, .budget-goal-card, .budget-creditor, .budget-transaction { background: var(--card-surface); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--card-frame), var(--card-shadow), var(--card-highlight); padding: 14px; }
 .budget-category-card[data-tone="yellow"] { border-color: rgba(var(--soft-accent-rgb), 0.72); }
 .budget-category-card[data-tone="red"] { border-color: rgba(var(--brand-rgb), 0.64); }
@@ -969,6 +977,17 @@ textarea:focus,
 .budget-table { border-collapse: collapse; font-size: 0.9rem; min-width: 620px; width: 100%; }
 .budget-table th, .budget-table td { border-bottom: 1px solid var(--line); padding: 10px 8px; text-align: left; }
 .budget-table th { color: var(--text-soft); font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.budget-rules-table td:first-child small { color: var(--text-soft); display: block; margin-top: 4px; }
+.budget-rule-settings { align-items: flex-end; display: flex; flex-wrap: wrap; gap: 8px; min-width: 320px; }
+.budget-rule-settings label { display: grid; gap: 4px; }
+.budget-rule-settings label > span { color: var(--text-soft); font-size: 0.78rem; font-weight: 700; }
+.budget-rule-settings input[type="number"] { max-width: 76px; padding: 9px; }
+.budget-checkbox { align-items: center; display: flex !important; grid-template-columns: auto 1fr; }
+.budget-checkbox input[type="checkbox"] { accent-color: var(--brand); height: 18px; min-width: 18px; padding: 0; width: 18px; }
+.budget-rule-kind { margin-top: 16px; }
+.budget-entry-kind { border-radius: 999px; display: inline-block; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; margin-bottom: 6px; padding: 5px 8px; text-transform: uppercase; }
+.budget-entry-kind.is-income { background: rgba(var(--calm-accent-rgb), 0.15); color: var(--calm-accent); }
+.budget-entry-kind.is-expense { background: rgba(var(--brand-rgb), 0.14); color: var(--brand); }
 .budget-details { color: var(--text); margin-top: 16px; }
 .budget-details summary { cursor: pointer; font-weight: 700; }
 .budget-transaction { align-items: flex-start; justify-content: space-between; }
@@ -977,6 +996,8 @@ textarea:focus,
 .budget-transaction-value > strong { color: var(--brand); }
 .budget-transaction-value > strong.is-income { color: var(--calm-accent); }
 .budget-transaction-value span { color: var(--text-soft); font-size: 0.78rem; }
+.budget-transaction-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 7px; justify-content: flex-end; }
+.budget-remove-booking { color: var(--brand); }
 .budget-goal-grid { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
 .budget-goal-card > div:first-child { justify-content: space-between; margin-bottom: 10px; }
 .budget-goal-card span, .budget-creditor span { color: var(--text-soft); font-size: 0.85rem; }
@@ -1092,6 +1113,10 @@ textarea:focus,
   }
 
   .budget-form {
+    grid-template-columns: 1fr;
+  }
+
+  .budget-salary-fields {
     grid-template-columns: 1fr;
   }
 

@@ -3,6 +3,7 @@ import {
   type DatabaseConnection,
   type DatabaseExecutor,
   type DatabaseRow,
+  getDatabasePool,
   queryDatabase,
   withTransaction
 } from "@/lib/server/db";
@@ -15,6 +16,7 @@ import type {
   BudgetFrequency,
   BudgetGoal,
   BudgetItem,
+  BudgetPeriod,
   BudgetReceipt,
   BudgetReceiptLineItem,
   BudgetScenario,
@@ -52,6 +54,7 @@ type BudgetItemPayload = {
   start_date: string;
   end_date: string | null;
   payment_method: string;
+  auto_book: boolean;
   is_active: boolean;
   notes: string;
 };
@@ -204,6 +207,22 @@ function monthRange(month: string): { start: string; end: string; year: number; 
   return { start: `${month}-01`, end: `${month}-${String(lastDay).padStart(2, "0")}`, year, monthIndex };
 }
 
+function shiftMonth(month: string, offset: number): string {
+  const [yearText, monthText] = month.split("-");
+  const shifted = new Date(Number(yearText), Number(monthText) - 1 + offset, 1);
+  return `${shifted.getFullYear()}-${String(shifted.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function defaultPeriodStart(month: string): string {
+  return `${month}-25`;
+}
+
+function previousDate(value: string): string {
+  const date = new Date(`${value}T12:00:00`);
+  date.setDate(date.getDate() - 1);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
 function assertAllowed<T extends string>(value: unknown, values: readonly T[], fieldName: string): T {
   const normalized = String(value ?? "").trim() as T;
   if (!values.includes(normalized)) {
@@ -264,7 +283,7 @@ function normalizeCategory(payload: unknown, partial = false): Partial<CategoryP
 
 function normalizeBudgetItem(payload: unknown, partial = false): Partial<BudgetItemPayload> {
   const input = requireObject(payload);
-  rejectUnexpected(input, ["name", "category_id", "amount", "frequency", "due_day", "due_month", "start_date", "end_date", "payment_method", "is_active", "notes"]);
+  rejectUnexpected(input, ["name", "category_id", "amount", "frequency", "due_day", "due_month", "start_date", "end_date", "payment_method", "auto_book", "is_active", "notes"]);
   const result: Partial<BudgetItemPayload> = {};
   if (!partial || "name" in input) result.name = cleanText(input.name, "name", { required: true });
   if (!partial || "category_id" in input) result.category_id = parsePositiveInteger(input.category_id, "category_id");
@@ -275,6 +294,7 @@ function normalizeBudgetItem(payload: unknown, partial = false): Partial<BudgetI
   if (!partial || "start_date" in input) result.start_date = parseDate(input.start_date, "start_date")!;
   if (!partial || "end_date" in input) result.end_date = parseDate(input.end_date, "end_date", false);
   if (!partial || "payment_method" in input) result.payment_method = cleanText(input.payment_method || "", "payment_method", { maxLength: 50 });
+  if (!partial || "auto_book" in input) result.auto_book = parseBoolean(input.auto_book ?? false, "auto_book");
   if (!partial || "is_active" in input) result.is_active = parseBoolean(input.is_active ?? true, "is_active");
   if (!partial || "notes" in input) result.notes = cleanText(input.notes || "", "notes", { maxLength: 800 });
   return result;
@@ -347,11 +367,13 @@ function rowToCategory(row: DatabaseRow): BudgetCategory {
 function rowToBudgetItem(row: DatabaseRow): BudgetItem {
   return {
     id: asNumber(row.id), name: String(row.name), categoryId: asNumber(row.category_id),
-    categoryName: String(row.category_name), amountRappen: asNumber(row.amount_rappen),
+    categoryName: String(row.category_name), categoryKind: String(row.category_kind) as BudgetCategoryKind,
+    amountRappen: asNumber(row.amount_rappen),
     frequency: String(row.frequency) as BudgetFrequency, dueDay: row.due_day == null ? null : asNumber(row.due_day),
     dueMonth: row.due_month == null ? null : asNumber(row.due_month), startDate: String(row.start_date),
     endDate: row.end_date == null ? null : String(row.end_date), paymentMethod: String(row.payment_method),
-    isActive: isBoolean(row.is_active), notes: String(row.notes), createdAt: String(row.created_at), updatedAt: String(row.updated_at)
+    autoBook: isBoolean(row.auto_book), isActive: isBoolean(row.is_active), notes: String(row.notes),
+    createdAt: String(row.created_at), updatedAt: String(row.updated_at)
   };
 }
 
@@ -437,6 +459,8 @@ async function seedBudgetData(): Promise<void> {
     const marker = await connection.query("SELECT value FROM budget_settings WHERE key = 'seed_version'");
     if (marker.rows[0]) return;
 
+    const now = timestamp();
+
     const roots: Array<{ name: string; kind: BudgetCategoryKind; current: number; target: number }> = [
       { name: "Einkommen", kind: "income", current: 720000, target: 720000 },
       { name: "Wohnen", kind: "expense", current: 255940, target: 255940 },
@@ -519,7 +543,6 @@ async function seedBudgetData(): Promise<void> {
       ["Steuern", "Steuer-Rückstellung", "Steuer-Rückstellung", 100000, "monthly", "2026-01-01", null, "Rücklage"],
       ["Sparen & Rücklagen", "Notgroschen", "Notgroschen-Sparrate", 25000, "monthly", "2026-01-01", null, "Rücklage"]
     ];
-    const now = timestamp();
     for (const [root, sub, name, amount, frequency, startDate, endDate, paymentMethod] of recurring) {
       await connection.query(
         `INSERT INTO budget_items (name, category_id, amount_rappen, frequency, due_day, due_month, start_date, end_date, payment_method, is_active, notes, created_at, updated_at)
@@ -553,8 +576,51 @@ async function seedBudgetData(): Promise<void> {
   });
 }
 
+const budgetReadyPromises = new WeakMap<object, Promise<void>>();
+
 async function ensureBudgetReady(): Promise<void> {
-  await seedBudgetData();
+  const pool = getDatabasePool();
+  const existing = budgetReadyPromises.get(pool);
+  if (existing) {
+    await existing;
+    return;
+  }
+
+  const initialization = (async () => {
+    await seedBudgetData();
+    await migrateBudgetRulesV2();
+  })().catch((error) => {
+    budgetReadyPromises.delete(pool);
+    throw error;
+  });
+  budgetReadyPromises.set(pool, initialization);
+  await initialization;
+}
+
+async function migrateBudgetRulesV2(): Promise<void> {
+  await withTransaction(async (connection) => {
+    const marker = await connection.query(
+      "SELECT value FROM budget_settings WHERE key = 'budget_rules_version'"
+    );
+    if (marker.rows[0] && Number(marker.rows[0].value) >= 2) {
+      return;
+    }
+
+    await connection.query(
+      `UPDATE budget_items
+       SET auto_book = TRUE
+       WHERE category_id IN (
+         SELECT id FROM budget_categories WHERE kind <> 'income'
+       )`
+    );
+    const now = timestamp();
+    await connection.query(
+      `INSERT INTO budget_settings (key, value, created_at, updated_at)
+       VALUES ('budget_rules_version', '2', $1, $1)
+       ON CONFLICT (key) DO UPDATE SET value = '2', updated_at = $1`,
+      [now]
+    );
+  });
 }
 
 function isDueInMonth(item: BudgetItem, month: string): boolean {
@@ -574,6 +640,59 @@ function dueDate(item: BudgetItem, month: string): string {
   const range = monthRange(month);
   const day = Math.min(item.dueDay || Number(item.startDate.slice(8, 10)), Number(range.end.slice(8, 10)));
   return `${month}-${String(day).padStart(2, "0")}`;
+}
+
+export async function getBudgetPeriod(monthValue?: string | null): Promise<BudgetPeriod> {
+  await ensureBudgetReady();
+  const month = parseMonth(monthValue);
+  const nextMonth = shiftMonth(month, 1);
+  const result = await queryDatabase<{ month_key: string; start_date: string }>(
+    "SELECT month_key, start_date FROM budget_periods WHERE month_key IN ($1, $2)",
+    [month, nextMonth]
+  );
+  const starts = new Map(
+    result.rows.map((row) => [String(row.month_key), String(row.start_date)])
+  );
+  const startDate = starts.get(month) || defaultPeriodStart(month);
+  const nextStartDate = starts.get(nextMonth) || defaultPeriodStart(nextMonth);
+  return {
+    month,
+    startDate,
+    endDate: previousDate(nextStartDate)
+  };
+}
+
+export async function updateBudgetPeriod(
+  monthValue: string | null | undefined,
+  payload: unknown
+): Promise<BudgetPeriod> {
+  await ensureBudgetReady();
+  const month = parseMonth(monthValue);
+  const input = requireObject(payload);
+  rejectUnexpected(input, ["start_date"]);
+  const startDate = parseDate(input.start_date, "start_date")!;
+  if (!startDate.startsWith(`${month}-`)) {
+    throw new ValidationError("start_date must be inside the selected budget month.");
+  }
+  const now = timestamp();
+  await queryDatabase(
+    `INSERT INTO budget_periods (month_key, start_date, created_at, updated_at)
+     VALUES ($1, $2, $3, $3)
+     ON CONFLICT (month_key)
+     DO UPDATE SET start_date = $2, updated_at = $3`,
+    [month, startDate, now]
+  );
+  return getBudgetPeriod(month);
+}
+
+async function ensureBudgetPeriodTransactions(period: BudgetPeriod): Promise<void> {
+  const calendarMonths = new Set([
+    period.startDate.slice(0, 7),
+    period.endDate.slice(0, 7)
+  ]);
+  for (const calendarMonth of calendarMonths) {
+    await ensureBudgetMonth(calendarMonth);
+  }
 }
 
 export async function fetchBudgetCategories(): Promise<BudgetCategory[]> {
@@ -652,7 +771,10 @@ export async function deleteBudgetCategory(categoryId: number): Promise<boolean>
 export async function fetchBudgetItems(): Promise<BudgetItem[]> {
   await ensureBudgetReady();
   const result = await queryDatabase(
-    `SELECT i.*, c.name AS category_name FROM budget_items i JOIN budget_categories c ON c.id = i.category_id ORDER BY i.is_active DESC, i.start_date ASC, LOWER(i.name) ASC`
+    `SELECT i.*, c.name AS category_name, c.kind AS category_kind
+     FROM budget_items i
+     JOIN budget_categories c ON c.id = i.category_id
+     ORDER BY i.is_active DESC, i.start_date ASC, LOWER(i.name) ASC`
   );
   return result.rows.map(rowToBudgetItem);
 }
@@ -665,13 +787,17 @@ export async function createBudgetItem(payload: unknown): Promise<BudgetItem> {
   return withTransaction(async (connection) => {
     await categoryExists(connection, item.category_id);
     const created = await connection.query(
-      `INSERT INTO budget_items (name, category_id, amount_rappen, frequency, due_day, due_month, start_date, end_date, payment_method, is_active, notes, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12) RETURNING *`,
-      [item.name, item.category_id, item.amount, item.frequency, item.due_day, item.due_month, item.start_date, item.end_date, item.payment_method, item.is_active, item.notes, now]
+      `INSERT INTO budget_items (name, category_id, amount_rappen, frequency, due_day, due_month, start_date, end_date, payment_method, auto_book, is_active, notes, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13) RETURNING *`,
+      [item.name, item.category_id, item.amount, item.frequency, item.due_day, item.due_month, item.start_date, item.end_date, item.payment_method, item.auto_book, item.is_active, item.notes, now]
     );
     const row = created.rows[0]!;
-    const category = await connection.query("SELECT name FROM budget_categories WHERE id = $1", [item.category_id]);
-    return rowToBudgetItem({ ...row, category_name: category.rows[0]!.name });
+    const category = await connection.query("SELECT name, kind FROM budget_categories WHERE id = $1", [item.category_id]);
+    return rowToBudgetItem({
+      ...row,
+      category_name: category.rows[0]!.name,
+      category_kind: category.rows[0]!.kind
+    });
   });
 }
 
@@ -692,7 +818,13 @@ export async function updateBudgetItem(itemId: number, payload: unknown): Promis
     const assignments = columns.map((column, index) => `${column} = $${index + 1}`).join(", ");
     const now = timestamp();
     await connection.query(`UPDATE budget_items SET ${assignments}, updated_at = $${values.length + 1} WHERE id = $${values.length + 2}`, [...values, now, itemId]);
-    const result = await connection.query(`SELECT i.*, c.name AS category_name FROM budget_items i JOIN budget_categories c ON c.id = i.category_id WHERE i.id = $1`, [itemId]);
+    const result = await connection.query(
+      `SELECT i.*, c.name AS category_name, c.kind AS category_kind
+       FROM budget_items i
+       JOIN budget_categories c ON c.id = i.category_id
+       WHERE i.id = $1`,
+      [itemId]
+    );
     return result.rows[0] ? rowToBudgetItem(result.rows[0]) : null;
   });
 }
@@ -709,15 +841,59 @@ export async function ensureBudgetMonth(monthValue?: string | null): Promise<voi
   const items = await fetchBudgetItems();
   await withTransaction(async (connection) => {
     for (const item of items.filter((entry) => isDueInMonth(entry, month))) {
-      const category = await connection.query<{ kind: string }>("SELECT kind FROM budget_categories WHERE id = $1", [item.categoryId]);
+      const occurrenceDate = dueDate(item, month);
+      const generatedStatus: BudgetTransactionStatus =
+        item.autoBook && occurrenceDate <= today() ? "paid" : "planned";
       const now = timestamp();
+      const occurrenceKey = `${item.id}:${month}`;
+      const existing = await connection.query<{ id: number; status: string }>(
+        "SELECT id, status FROM budget_transactions WHERE occurrence_key = $1",
+        [occurrenceKey]
+      );
+
+      if (existing.rows[0]) {
+        if (existing.rows[0].status === "planned") {
+          await connection.query(
+            `UPDATE budget_transactions
+             SET occurred_on = $1,
+                 amount_rappen = $2,
+                 category_id = $3,
+                 merchant = $4,
+                 payment_method = $5,
+                 description = $4,
+                 status = $6,
+                 updated_at = $7
+             WHERE id = $8`,
+            [
+              occurrenceDate,
+              item.amountRappen,
+              item.categoryId,
+              item.name,
+              item.paymentMethod,
+              generatedStatus,
+              now,
+              existing.rows[0].id
+            ]
+          );
+        }
+        continue;
+      }
+
       await connection.query(
         `INSERT INTO budget_transactions (occurred_on, amount_rappen, category_id, budget_item_id, merchant, payment_method, source, description, notes, status, is_budget_relevant, is_tax_relevant, receipt_id, occurrence_key, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, 'recurring', $5, '', 'planned', TRUE, FALSE, NULL, $7, $8, $8)
-         ON CONFLICT (occurrence_key) DO NOTHING`,
-        [dueDate(item, month), item.amountRappen, item.categoryId, item.id, item.name, item.paymentMethod, `${item.id}:${month}`, now]
+         VALUES ($1, $2, $3, $4, $5, $6, 'recurring', $5, '', $7, TRUE, FALSE, NULL, $8, $9, $9)`,
+        [
+          occurrenceDate,
+          item.amountRappen,
+          item.categoryId,
+          item.id,
+          item.name,
+          item.paymentMethod,
+          generatedStatus,
+          occurrenceKey,
+          now
+        ]
       );
-      if (!category.rows[0]) throw new Error("Budget item category is missing.");
     }
   });
 }
@@ -725,13 +901,13 @@ export async function ensureBudgetMonth(monthValue?: string | null): Promise<voi
 export async function fetchBudgetTransactions(options: { month?: string | null; status?: BudgetTransactionStatus | null } = {}): Promise<BudgetTransaction[]> {
   await ensureBudgetReady();
   const month = options.month ? parseMonth(options.month) : null;
-  if (month) await ensureBudgetMonth(month);
+  const period = month ? await getBudgetPeriod(month) : null;
+  if (period) await ensureBudgetPeriodTransactions(period);
   const clauses: string[] = [];
   const parameters: unknown[] = [];
-  if (month) {
-    const range = monthRange(month);
+  if (period) {
     clauses.push(`t.occurred_on >= $${parameters.length + 1} AND t.occurred_on <= $${parameters.length + 2}`);
-    parameters.push(range.start, range.end);
+    parameters.push(period.startDate, period.endDate);
   }
   if (options.status) {
     clauses.push(`t.status = $${parameters.length + 1}`);
@@ -780,8 +956,54 @@ export async function updateBudgetTransaction(transactionId: number, payload: un
 
 export async function deleteBudgetTransaction(transactionId: number): Promise<boolean> {
   await ensureBudgetReady();
-  const result = await queryDatabase("DELETE FROM budget_transactions WHERE id = $1", [transactionId]);
-  return (result.rowCount || 0) > 0;
+  return withTransaction(async (connection) => {
+    const transactionResult = await connection.query(
+      "SELECT id, receipt_id FROM budget_transactions WHERE id = $1",
+      [transactionId]
+    );
+    const transaction = transactionResult.rows[0];
+    if (!transaction) return false;
+
+    const creditorPaymentResult = await connection.query(
+      `SELECT p.id, p.creditor_id, p.amount_rappen, c.original_rappen, c.open_rappen
+       FROM budget_creditor_payments p
+       JOIN budget_creditors c ON c.id = p.creditor_id
+       WHERE p.transaction_id = $1`,
+      [transactionId]
+    );
+    const creditorPayment = creditorPaymentResult.rows[0];
+    if (creditorPayment) {
+      const restoredOpen = Math.min(
+        asNumber(creditorPayment.original_rappen),
+        asNumber(creditorPayment.open_rappen) + asNumber(creditorPayment.amount_rappen)
+      );
+      const restoredStatus =
+        restoredOpen >= asNumber(creditorPayment.original_rappen) ? "open" : "partial";
+      await connection.query("DELETE FROM budget_creditor_payments WHERE id = $1", [
+        creditorPayment.id
+      ]);
+      await connection.query(
+        `UPDATE budget_creditors
+         SET open_rappen = $1, status = $2, updated_at = $3
+         WHERE id = $4`,
+        [restoredOpen, restoredStatus, timestamp(), creditorPayment.creditor_id]
+      );
+    }
+
+    if (transaction.receipt_id != null) {
+      await connection.query(
+        `UPDATE budget_receipts
+         SET status = 'parsed', transaction_id = NULL, updated_at = $1
+         WHERE id = $2`,
+        [timestamp(), transaction.receipt_id]
+      );
+    }
+
+    const deleted = await connection.query("DELETE FROM budget_transactions WHERE id = $1", [
+      transactionId
+    ]);
+    return (deleted.rowCount || 0) > 0;
+  });
 }
 
 export async function fetchBudgetGoals(): Promise<BudgetGoal[]> {
@@ -996,8 +1218,8 @@ export async function getBudgetDashboard(monthValue?: string | null, scenario: B
   await ensureBudgetReady();
   const month = parseMonth(monthValue);
   if (!["current", "target"].includes(scenario)) throw new ValidationError("scenario must be current or target.");
-  await ensureBudgetMonth(month);
-  const range = monthRange(month);
+  const period = await getBudgetPeriod(month);
+  await ensureBudgetPeriodTransactions(period);
   const [categoriesResult, planResult, transactionResult, goals, creditors] = await Promise.all([
     queryDatabase("SELECT * FROM budget_categories WHERE active = TRUE ORDER BY sort_order ASC, LOWER(name) ASC"),
     queryDatabase(
@@ -1006,7 +1228,7 @@ export async function getBudgetDashboard(monthValue?: string | null, scenario: B
     ),
     queryDatabase(
       `SELECT t.*, c.name AS category_name, c.kind AS category_kind FROM budget_transactions t JOIN budget_categories c ON c.id = t.category_id WHERE t.occurred_on >= $1 AND t.occurred_on <= $2 AND t.status <> 'cancelled' ORDER BY t.occurred_on DESC, t.id DESC`,
-      [range.start, range.end]
+      [period.startDate, period.endDate]
     ),
     fetchBudgetGoals(),
     fetchBudgetCreditors()
@@ -1020,14 +1242,22 @@ export async function getBudgetDashboard(monthValue?: string | null, scenario: B
   const plannedByRoot = new Map<number, number>();
   const actualByRoot = new Map<number, number>();
   let fixedPlannedRappen = 0;
-  let variableIncomeRappen = 0;
+  let plannedRevenueRappen = 0;
+  let actualRevenueRappen = 0;
   for (const transaction of transactions) {
     const rootId = rootFor.get(transaction.categoryId) ?? transaction.categoryId;
     if (transaction.categoryKind === "income") {
-      if (transaction.status === "paid") variableIncomeRappen += transaction.amountRappen;
+      if (transaction.source === "recurring" && transaction.isBudgetRelevant) {
+        plannedRevenueRappen += transaction.amountRappen;
+      }
+      if (transaction.status === "paid" && transaction.isBudgetRelevant) {
+        actualRevenueRappen += transaction.amountRappen;
+      }
       continue;
     }
-    if (transaction.source === "recurring" && transaction.status === "planned" && transaction.isBudgetRelevant) fixedPlannedRappen += transaction.amountRappen;
+    if (transaction.source === "recurring" && transaction.isBudgetRelevant) {
+      fixedPlannedRappen += transaction.amountRappen;
+    }
     if (transaction.status === "planned" && transaction.isBudgetRelevant) plannedByRoot.set(rootId, (plannedByRoot.get(rootId) || 0) + transaction.amountRappen);
     if (transaction.status === "paid" && transaction.isBudgetRelevant) actualByRoot.set(rootId, (actualByRoot.get(rootId) || 0) + transaction.amountRappen);
   }
@@ -1041,13 +1271,51 @@ export async function getBudgetDashboard(monthValue?: string | null, scenario: B
   const safeIncomeRappen = roots.filter((root) => root.kind === "income").reduce((sum, root) => sum + (plans.get(root.id) || 0), 0);
   const plannedBudgetRappen = summaries.reduce((sum, summary) => sum + summary.budgetRappen, 0);
   const spentRappen = summaries.reduce((sum, summary) => sum + summary.actualRappen, 0);
-  return { month, scenario, currency: CURRENCY, safeIncomeRappen, plannedBudgetRappen, fixedPlannedRappen, spentRappen, budgetRemainingRappen: plannedBudgetRappen - spentRappen, unallocatedRappen: safeIncomeRappen - plannedBudgetRappen, budgetProgressPercent: plannedBudgetRappen ? Math.round((spentRappen / plannedBudgetRappen) * 1000) / 10 : 0, variableIncomeRappen, categories: summaries, goals, creditors, recentTransactions: transactions.slice(0, 8) };
+  return {
+    month,
+    periodStart: period.startDate,
+    periodEnd: period.endDate,
+    scenario,
+    currency: CURRENCY,
+    safeIncomeRappen,
+    plannedBudgetRappen,
+    fixedPlannedRappen,
+    spentRappen,
+    budgetRemainingRappen: plannedBudgetRappen - spentRappen,
+    unallocatedRappen: safeIncomeRappen - plannedBudgetRappen,
+    budgetProgressPercent: plannedBudgetRappen
+      ? Math.round((spentRappen / plannedBudgetRappen) * 1000) / 10
+      : 0,
+    plannedRevenueRappen,
+    actualRevenueRappen,
+    actualBalanceRappen: actualRevenueRappen - spentRappen,
+    categories: summaries,
+    goals,
+    creditors,
+    recentTransactions: transactions.slice(0, 8)
+  };
 }
 
 export async function buildBudgetExport(): Promise<Record<string, unknown>> {
   await ensureBudgetReady();
-  const [categories, items, transactions, goals, creditors] = await Promise.all([fetchBudgetCategories(), fetchBudgetItems(), fetchBudgetTransactions(), fetchBudgetGoals(), fetchBudgetCreditors()]);
-  return { exportedAt: timestamp(), currency: CURRENCY, categories, budgetItems: items, transactions, goals, creditors };
+  const [categories, items, transactions, goals, creditors, periods] = await Promise.all([
+    fetchBudgetCategories(),
+    fetchBudgetItems(),
+    fetchBudgetTransactions(),
+    fetchBudgetGoals(),
+    fetchBudgetCreditors(),
+    queryDatabase("SELECT month_key, start_date FROM budget_periods ORDER BY month_key ASC")
+  ]);
+  return {
+    exportedAt: timestamp(),
+    currency: CURRENCY,
+    categories,
+    budgetItems: items,
+    budgetPeriods: periods.rows,
+    transactions,
+    goals,
+    creditors
+  };
 }
 
 export const budgetMoney = { fromRappen };

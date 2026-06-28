@@ -107,6 +107,12 @@ export type BudgetTransactionStatus = "planned" | "paid" | "cancelled";
 export type BudgetTransactionSource = "manual" | "recurring" | "receipt_ocr" | "import";
 export type BudgetScenario = "current" | "target";
 
+export type BudgetPeriod = {
+  month: string;
+  startDate: string;
+  endDate: string;
+};
+
 export type BudgetCategory = {
   id: number;
   name: string;
@@ -125,6 +131,7 @@ export type BudgetItem = {
   name: string;
   categoryId: number;
   categoryName: string;
+  categoryKind: BudgetCategoryKind;
   amountRappen: number;
   frequency: BudgetFrequency;
   dueDay: number | null;
@@ -132,6 +139,7 @@ export type BudgetItem = {
   startDate: string;
   endDate: string | null;
   paymentMethod: string;
+  autoBook: boolean;
   isActive: boolean;
   notes: string;
   createdAt: string;
@@ -234,6 +242,8 @@ export type BudgetCategorySummary = {
 
 export type BudgetDashboard = {
   month: string;
+  periodStart: string;
+  periodEnd: string;
   scenario: BudgetScenario;
   currency: "CHF";
   safeIncomeRappen: number;
@@ -243,7 +253,9 @@ export type BudgetDashboard = {
   budgetRemainingRappen: number;
   unallocatedRappen: number;
   budgetProgressPercent: number;
-  variableIncomeRappen: number;
+  plannedRevenueRappen: number;
+  actualRevenueRappen: number;
+  actualBalanceRappen: number;
   categories: BudgetCategorySummary[];
   goals: BudgetGoal[];
   creditors: BudgetCreditor[];
