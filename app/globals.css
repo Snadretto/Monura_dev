@@ -1036,6 +1036,8 @@ textarea:focus,
 
   .topbar {
     grid-template-columns: 1fr;
+    position: relative;
+    top: auto;
   }
 
   .topbar-actions {

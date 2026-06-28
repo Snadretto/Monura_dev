@@ -30,6 +30,7 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Route helpers | `lib/server/http.ts`, `lib/server/errors.ts` | JSON body parsing, id/number parsing, standard error responses. |
 | Shared types | `lib/types.ts` | DTOs used by UI and route/service layers. |
 | Styling/assets | `app/globals.css`, `public/assets/*` | Shared app/login styling and icons. |
+| Android client | `android-app/` | Stateless Android WebView shell. Uses the public Monura/Keycloak routes, keeps the selected instance URL in memory only, and clears WebView state between sessions. |
 
 Do not start with `backend/` or `frontend/` unless the task explicitly mentions the legacy implementation.
 
@@ -44,6 +45,7 @@ Do not start with `backend/` or `frontend/` unless the task explicitly mentions 
 | TypeScript/Vitest tests | `npm test` |
 | Docker stack | `docker compose up --build` |
 | Legacy Python tests | `python -m unittest backend.tests.test_app` |
+| Android debug APK | `cd android-app; .\gradlew.bat assembleDebug` (requires JDK 17 and Android SDK 35) |
 
 `package.json` uses Next `^15.3.0`, React `^19.0.0`, TypeScript `^5.7.2`, `pg`, `vitest`, and `pg-mem`. Docker uses Node `24-alpine` and Next standalone output.
 
@@ -203,6 +205,10 @@ Modules:
 
 Client fetch helper behavior: a `401` redirects to `/login?next=<current path + hash>`. Mutations refresh page data afterward using `refreshPage()` or `refreshShoppingLists()`.
 
+- The shared top bar is sticky on desktop. At viewport widths up to `1180px`, it returns to normal
+  document flow so the stacked mobile/tablet navigation scrolls away instead of covering the module.
+- The 3x3 launcher button toggles the module launcher independently of the top bar's sticky state.
+
 ### Budget Module Details
 
 - `lib/client/helpers.ts` registers `budget` beside Pantry, Alerts, Zones, and Planning. The launcher and top module pills are generated from this registry.
@@ -242,6 +248,30 @@ Keycloak realm and theme:
 | Theme | `keycloak/themes/monura/login/*` | Custom login FTL, CSS, theme toggle JS, and icons. Mounted by Docker Compose. |
 
 The app cookie is `monura_session`, `httpOnly`, `sameSite=lax`, secure only when redirect URI starts with `https://`.
+
+## Android Client
+
+The native client under `android-app/` intentionally contains no duplicate pantry or budget logic. It
+hosts the responsive Next.js application in a secured `WebView`, including the normal Keycloak
+redirect flow.
+
+- The documented public URL is pre-filled, and the user can enter another Monura instance.
+- The URL is held in activity memory only; there are no preferences, native databases, analytics, or
+  offline data.
+- Authentication cookies exist only while the in-app WebView session is active. Cookies, cache, form
+  data, and WebView storage are cleared at startup, when changing servers, and during normal teardown.
+- Alternate instances must use HTTPS. Cleartext is allowlisted only for the currently documented
+  `monura.snadro.ddns.net` and `keycloak.snadro.ddns.net` compatibility hosts.
+- Non-web URL schemes, mixed content, file access, popups, untrusted TLS certificates, backups, and
+  screenshots are blocked.
+- Receipt files use Android's document picker. Explicit budget exports stream to a user-selected
+  external document and are not retained in app storage.
+- The Android APK contains only the WebView shell. Responsive UI changes come from the deployed
+  Next.js service; rebuild/restart `monura` with `docker compose up -d --build monura`, then relaunch
+  or clear the Android WebView data if an old stylesheet remains cached.
+
+The current HTTP deployment sends credentials without transport encryption. Production deployment
+should move both Monura and Keycloak to HTTPS, then remove the cleartext compatibility allowlist.
 
 ## Database And Docker
 

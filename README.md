@@ -91,3 +91,12 @@ npm test
 ```bash
 npm run build
 ```
+
+## Android App
+
+`android-app/` contains a stateless Android client that opens the public Monura application without
+using the phone's browser. It supports an in-memory public URL for another Monura instance and does
+not persist the selected URL or Monura data.
+
+See [`android-app/README.md`](android-app/README.md) for privacy behavior, network policy, and build
+instructions.

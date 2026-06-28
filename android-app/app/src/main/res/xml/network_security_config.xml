@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+
+    <!-- Compatibility for the two HTTP hosts documented by CODEX_CONTEXT.md. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">monura.snadro.ddns.net</domain>
+        <domain includeSubdomains="false">keycloak.snadro.ddns.net</domain>
+    </domain-config>
+</network-security-config>
