@@ -1,6 +1,6 @@
 import type { OverviewStats, PantryItem, Zone } from "@/lib/types";
 
-export type ModuleId = "home" | "pantry" | "alerts" | "zones" | "planning";
+export type ModuleId = "home" | "pantry" | "alerts" | "zones" | "planning" | "budget";
 
 export type ModuleRegistryEntry = {
   id: ModuleId;
@@ -45,6 +45,13 @@ export const moduleRegistry: ModuleRegistryEntry[] = [
     symbol: "PL",
     caption: "Restock and use next",
     description: "Prepare shopping lists, restocks, and use-soon decisions."
+  },
+  {
+    id: "budget",
+    label: "Budget",
+    symbol: "BG",
+    caption: "Personal finance cockpit",
+    description: "Plan fixed costs, record spending, and track reserves and annual goals."
   }
 ];
 
@@ -144,6 +151,12 @@ export function getModuleSummaries(stats: OverviewStats) {
             `${stats.expiredItems + stats.expiringSoon} use soon`,
             `${stats.storageZonesUsed} zones`
           ]
+        };
+      case "budget":
+        return {
+          ...module,
+          badge: "CHF",
+          meta: ["monthly plan", "goals and reserves"]
         };
       default:
         return { ...module, badge: "0", meta: [] };

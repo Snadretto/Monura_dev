@@ -1,0 +1,28 @@
+import { NextResponse, type NextRequest } from "next/server";
+
+import { requireApiSession } from "@/lib/server/auth";
+import { createBudgetTransaction, fetchBudgetTransactions } from "@/lib/server/budget-service";
+import { handleRouteError, readJsonBody } from "@/lib/server/http";
+import type { BudgetTransactionStatus } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  try {
+    const auth = await requireApiSession(request);
+    if ("response" in auth) return auth.response;
+    return NextResponse.json({ transactions: await fetchBudgetTransactions({ month: request.nextUrl.searchParams.get("month"), status: (request.nextUrl.searchParams.get("status") || undefined) as BudgetTransactionStatus | undefined }) });
+  } catch (error) {
+    return handleRouteError(error);
+  }
+}
+
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  try {
+    const auth = await requireApiSession(request);
+    if ("response" in auth) return auth.response;
+    return NextResponse.json({ transaction: await createBudgetTransaction(await readJsonBody(request)) }, { status: 201 });
+  } catch (error) {
+    return handleRouteError(error);
+  }
+}

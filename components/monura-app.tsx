@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { BudgetApp } from "@/components/budget-app";
+
 import {
   buildExpiryDetail,
   buildItemAlertDetail,
@@ -1895,6 +1897,10 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
               </div>
             </aside>
           </div>
+        </section>
+
+        <section className={`module-view${activeModule === "budget" ? "" : " hidden"}`} data-module="budget">
+          {activeModule === "budget" ? <BudgetApp initialUser={initialUser} embedded /> : null}
         </section>
       </main>
 

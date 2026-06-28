@@ -154,6 +154,189 @@ async function initializeDatabase(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_shopping_list_items_list_id ON shopping_list_items(shopping_list_id)
   `);
 
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS budget_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS budget_categories (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      parent_id INTEGER REFERENCES budget_categories(id) ON DELETE RESTRICT,
+      kind TEXT NOT NULL,
+      monthly_budget_rappen INTEGER NOT NULL DEFAULT 0,
+      yearly_budget_rappen INTEGER NOT NULL DEFAULT 0,
+      active BOOLEAN NOT NULL DEFAULT TRUE,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS budget_category_plans (
+      id SERIAL PRIMARY KEY,
+      category_id INTEGER NOT NULL REFERENCES budget_categories(id) ON DELETE CASCADE,
+      scenario TEXT NOT NULL,
+      monthly_budget_rappen INTEGER NOT NULL DEFAULT 0,
+      yearly_budget_rappen INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS budget_items (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      category_id INTEGER NOT NULL REFERENCES budget_categories(id) ON DELETE RESTRICT,
+      amount_rappen INTEGER NOT NULL,
+      frequency TEXT NOT NULL,
+      due_day INTEGER,
+      due_month INTEGER,
+      start_date TEXT NOT NULL,
+      end_date TEXT,
+      payment_method TEXT NOT NULL DEFAULT '',
+      is_active BOOLEAN NOT NULL DEFAULT TRUE,
+      notes TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS budget_receipts (
+      id SERIAL PRIMARY KEY,
+      merchant TEXT NOT NULL DEFAULT '',
+      receipt_date TEXT,
+      total_rappen INTEGER,
+      payment_method TEXT NOT NULL DEFAULT '',
+      raw_text TEXT NOT NULL DEFAULT '',
+      file_name TEXT NOT NULL DEFAULT '',
+      ocr_confidence DOUBLE PRECISION NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'uploaded',
+      transaction_id INTEGER,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS budget_transactions (
+      id SERIAL PRIMARY KEY,
+      occurred_on TEXT NOT NULL,
+      amount_rappen INTEGER NOT NULL,
+      category_id INTEGER NOT NULL REFERENCES budget_categories(id) ON DELETE RESTRICT,
+      budget_item_id INTEGER REFERENCES budget_items(id) ON DELETE SET NULL,
+      merchant TEXT NOT NULL DEFAULT '',
+      payment_method TEXT NOT NULL DEFAULT '',
+      source TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'planned',
+      is_budget_relevant BOOLEAN NOT NULL DEFAULT TRUE,
+      is_tax_relevant BOOLEAN NOT NULL DEFAULT FALSE,
+      receipt_id INTEGER REFERENCES budget_receipts(id) ON DELETE SET NULL,
+      occurrence_key TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS budget_goals (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      target_rappen INTEGER NOT NULL,
+      initial_rappen INTEGER NOT NULL DEFAULT 0,
+      target_date TEXT,
+      priority INTEGER NOT NULL DEFAULT 3,
+      funding_source TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'active',
+      notes TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS budget_goal_contributions (
+      id SERIAL PRIMARY KEY,
+      goal_id INTEGER NOT NULL REFERENCES budget_goals(id) ON DELETE CASCADE,
+      transaction_id INTEGER REFERENCES budget_transactions(id) ON DELETE SET NULL,
+      amount_rappen INTEGER NOT NULL,
+      contributed_on TEXT NOT NULL,
+      notes TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS budget_creditors (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      creditor_name TEXT NOT NULL DEFAULT '',
+      original_rappen INTEGER NOT NULL,
+      open_rappen INTEGER NOT NULL,
+      monthly_payment_rappen INTEGER,
+      is_budgeted BOOLEAN NOT NULL DEFAULT FALSE,
+      start_date TEXT,
+      status TEXT NOT NULL DEFAULT 'open',
+      notes TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS budget_creditor_payments (
+      id SERIAL PRIMARY KEY,
+      creditor_id INTEGER NOT NULL REFERENCES budget_creditors(id) ON DELETE CASCADE,
+      transaction_id INTEGER REFERENCES budget_transactions(id) ON DELETE SET NULL,
+      amount_rappen INTEGER NOT NULL,
+      paid_on TEXT NOT NULL,
+      notes TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS budget_receipt_line_items (
+      id SERIAL PRIMARY KEY,
+      receipt_id INTEGER NOT NULL REFERENCES budget_receipts(id) ON DELETE CASCADE,
+      raw_text TEXT NOT NULL DEFAULT '',
+      name TEXT NOT NULL DEFAULT '',
+      quantity DOUBLE PRECISION,
+      unit_price_rappen INTEGER,
+      total_price_rappen INTEGER,
+      suggested_category_id INTEGER REFERENCES budget_categories(id) ON DELETE SET NULL,
+      confirmed_category_id INTEGER REFERENCES budget_categories(id) ON DELETE SET NULL,
+      confidence DOUBLE PRECISION NOT NULL DEFAULT 0,
+      is_food BOOLEAN NOT NULL DEFAULT FALSE,
+      is_household BOOLEAN NOT NULL DEFAULT FALSE,
+      is_health BOOLEAN NOT NULL DEFAULT FALSE,
+      notes TEXT NOT NULL DEFAULT ''
+    )
+  `);
+
+  await pool.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_budget_category_plans_category_scenario
+    ON budget_category_plans(category_id, scenario)
+  `);
+  await pool.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_budget_transactions_occurrence_key
+    ON budget_transactions(occurrence_key)
+  `);
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS idx_budget_transactions_month
+    ON budget_transactions(occurred_on)
+  `);
+
   const zoneBackfillRows = await pool.query<{ storage_zone: string }>(`
     SELECT DISTINCT storage_zone
     FROM items

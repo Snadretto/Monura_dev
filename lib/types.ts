@@ -100,3 +100,152 @@ export type AuthConfigPayload = {
   appUrl: string;
   user: UserProfile | null;
 };
+
+export type BudgetCategoryKind = "income" | "expense" | "saving" | "liability";
+export type BudgetFrequency = "monthly" | "yearly" | "semiannual" | "quarterly" | "one_time";
+export type BudgetTransactionStatus = "planned" | "paid" | "cancelled";
+export type BudgetTransactionSource = "manual" | "recurring" | "receipt_ocr" | "import";
+export type BudgetScenario = "current" | "target";
+
+export type BudgetCategory = {
+  id: number;
+  name: string;
+  parentId: number | null;
+  kind: BudgetCategoryKind;
+  monthlyBudgetRappen: number;
+  yearlyBudgetRappen: number;
+  active: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type BudgetItem = {
+  id: number;
+  name: string;
+  categoryId: number;
+  categoryName: string;
+  amountRappen: number;
+  frequency: BudgetFrequency;
+  dueDay: number | null;
+  dueMonth: number | null;
+  startDate: string;
+  endDate: string | null;
+  paymentMethod: string;
+  isActive: boolean;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type BudgetTransaction = {
+  id: number;
+  occurredOn: string;
+  amountRappen: number;
+  categoryId: number;
+  categoryName: string;
+  categoryKind: BudgetCategoryKind;
+  budgetItemId: number | null;
+  merchant: string;
+  paymentMethod: string;
+  source: BudgetTransactionSource;
+  description: string;
+  notes: string;
+  status: BudgetTransactionStatus;
+  isBudgetRelevant: boolean;
+  isTaxRelevant: boolean;
+  receiptId: number | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type BudgetGoal = {
+  id: number;
+  name: string;
+  targetRappen: number;
+  initialRappen: number;
+  currentRappen: number;
+  targetDate: string | null;
+  priority: number;
+  fundingSource: string;
+  status: "active" | "paused" | "completed";
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type BudgetCreditor = {
+  id: number;
+  name: string;
+  creditorName: string;
+  originalRappen: number;
+  openRappen: number;
+  monthlyPaymentRappen: number | null;
+  isBudgeted: boolean;
+  startDate: string | null;
+  status: "open" | "partial" | "settled";
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type BudgetReceiptLineItem = {
+  id: number;
+  receiptId: number;
+  rawText: string;
+  name: string;
+  quantity: number | null;
+  unitPriceRappen: number | null;
+  totalPriceRappen: number | null;
+  suggestedCategoryId: number | null;
+  confirmedCategoryId: number | null;
+  confidence: number;
+  isFood: boolean;
+  isHousehold: boolean;
+  isHealth: boolean;
+  notes: string;
+};
+
+export type BudgetReceipt = {
+  id: number;
+  merchant: string;
+  receiptDate: string | null;
+  totalRappen: number | null;
+  paymentMethod: string;
+  rawText: string;
+  fileName: string;
+  ocrConfidence: number;
+  status: "uploaded" | "parsed" | "confirmed";
+  transactionId: number | null;
+  createdAt: string;
+  lines: BudgetReceiptLineItem[];
+};
+
+export type BudgetCategorySummary = {
+  categoryId: number;
+  categoryName: string;
+  budgetRappen: number;
+  plannedRappen: number;
+  actualRappen: number;
+  remainingRappen: number;
+  progressPercent: number;
+  tone: "green" | "yellow" | "red" | "neutral";
+};
+
+export type BudgetDashboard = {
+  month: string;
+  scenario: BudgetScenario;
+  currency: "CHF";
+  safeIncomeRappen: number;
+  plannedBudgetRappen: number;
+  fixedPlannedRappen: number;
+  spentRappen: number;
+  budgetRemainingRappen: number;
+  unallocatedRappen: number;
+  budgetProgressPercent: number;
+  variableIncomeRappen: number;
+  categories: BudgetCategorySummary[];
+  goals: BudgetGoal[];
+  creditors: BudgetCreditor[];
+  recentTransactions: BudgetTransaction[];
+};

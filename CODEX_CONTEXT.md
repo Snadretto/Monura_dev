@@ -4,7 +4,12 @@ Use this file as the first read for future Codex sessions. It is a compact map o
 
 ## Product Summary
 
-Monura is a food storage tracker for pantry inventory, storage zones, expiry pressure, reserve levels, and shopping lists. Users sign in through Keycloak, then manage pantry items, zones, alerts, restock/use-soon planning, and flexible shopping lists.
+Monura is a private household cockpit with two connected domains:
+
+- Food storage: pantry inventory, storage zones, expiry pressure, reserve levels, and shopping lists.
+- Personal budget: monthly plans, fixed and variable transactions, income, reserves, annual goals, creditors, exports, and confirmation-only receipt drafts.
+
+Users sign in through Keycloak and open each workspace as a module in the same application shell.
 
 ## Active Runtime
 
@@ -13,10 +18,13 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Area | Files | Notes |
 | --- | --- | --- |
 | App shell | `app/layout.tsx`, `app/page.tsx`, `app/login/page.tsx` | Home is protected and redirects unauthenticated users to `/login?next=/`. Login page renders the Keycloak preview/redirect UI. |
-| Main UI | `components/monura-app.tsx` | Large client component that owns app state, module navigation, CRUD form state, fetch calls, toasts, filtering, and rendering. |
+| Main UI | `components/monura-app.tsx` | Large client component that owns the shared shell, module navigation, pantry CRUD state, fetch calls, toasts, filtering, and rendering. |
+| Budget UI | `components/budget-app.tsx` | Client component rendered as the `budget` module inside `MonuraApp`; owns budget month/scenario selection, forms, API calls, exports, and receipt confirmation. |
+| Budget compatibility route | `app/budget/page.tsx` | Authenticates and redirects the old `/budget` URL to `/#budget`. Budget is not a separate application shell. |
 | Login UI | `components/login-preview.tsx` | Client-side login preview that loads `/api/auth-config`, auto-redirects to `/auth/login`, and handles error/logout states. |
 | Client helpers | `lib/client/helpers.ts` | Module metadata, demo data, formatting, status labels, priority sorting, zone summaries, and client-side item filtering. |
-| Server service | `lib/server/monura-service.ts` | Main business logic. Validation, normalization, DB reads/writes, row mapping, expiry/low-stock derivation, overview stats. |
+| Pantry service | `lib/server/monura-service.ts` | Pantry validation, normalization, DB reads/writes, row mapping, expiry/low-stock derivation, and overview stats. |
+| Budget service | `lib/server/budget-service.ts` | Budget validation, CHF/Rappen conversion, seed data, recurrence generation, dashboard calculations, CRUD, goals, creditors, exports, and receipt parsing/confirmation. |
 | Auth service | `lib/server/auth.ts` | Keycloak OIDC/PKCE, in-memory auth state and sessions, session cookie handling, login/callback/logout handlers. |
 | Database | `lib/server/db.ts` | PostgreSQL pool, runtime schema creation, transaction helper, testing pool override. |
 | Route helpers | `lib/server/http.ts`, `lib/server/errors.ts` | JSON body parsing, id/number parsing, standard error responses. |
@@ -50,6 +58,7 @@ Do not start with `backend/` or `frontend/` unless the task explicitly mentions 
 7. Keycloak redirects to `/auth/callback`.
 8. Callback exchanges code for tokens, builds a user profile from JWT claims, stores an in-memory app session, sets `monura_session`, and redirects back to the sanitized next path.
 9. Authenticated UI loads `/api/session`, `/api/overview`, `/api/zones`, `/api/items`, and `/api/shopping-lists`.
+10. Module navigation is hash-based. Selecting Budget changes the URL to `/#budget` and mounts `BudgetApp`, which loads the selected month from `/api/budget/**`.
 
 Important auth constraint: sessions and pending auth state are stored in process memory in `lib/server/auth.ts`. They are lost on server restart and are not shared across multiple app instances.
 
@@ -72,11 +81,27 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/shopping-lists/[id]` | `PATCH`, `PUT`, `DELETE` | `updateShoppingList(id, body)`, `deleteShoppingList(id)`. |
 | `/api/shopping-lists/[id]/items` | `POST` | `createShoppingListItem(listId, body)`. |
 | `/api/shopping-items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateShoppingListItem(id, body)`, `deleteShoppingListItem(id)`. |
+| `/api/budget/dashboard` | `GET` | `getBudgetDashboard(month, scenario)`. Query: `month=YYYY-MM`, `scenario=current|target`. |
+| `/api/budget/categories` | `GET`, `POST` | `fetchBudgetCategories()`, `createBudgetCategory(body)`. |
+| `/api/budget/categories/[id]` | `PATCH`, `PUT`, `DELETE` | `updateBudgetCategory(id, body)`, `deleteBudgetCategory(id)`. |
+| `/api/budget/items` | `GET`, `POST` | `fetchBudgetItems()`, `createBudgetItem(body)` for recurring/fixed-cost templates. |
+| `/api/budget/items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateBudgetItem(id, body)`, `deleteBudgetItem(id)`. |
+| `/api/budget/transactions` | `GET`, `POST` | `fetchBudgetTransactions({ month, status })`, `createBudgetTransaction(body)`. |
+| `/api/budget/transactions/[id]` | `PATCH`, `PUT`, `DELETE` | `updateBudgetTransaction(id, body)`, `deleteBudgetTransaction(id)`. |
+| `/api/budget/goals` | `GET`, `POST` | `fetchBudgetGoals()`, `createBudgetGoal(body)`. |
+| `/api/budget/goals/[id]` | `PATCH`, `PUT` | `updateBudgetGoal(id, body)`. |
+| `/api/budget/goals/[id]/contributions` | `POST` | `contributeToBudgetGoal(id, body)`. |
+| `/api/budget/creditors` | `GET`, `POST` | `fetchBudgetCreditors()`, `createBudgetCreditor(body)`. |
+| `/api/budget/creditors/[id]` | `PATCH`, `PUT` | `updateBudgetCreditor(id, body)`. |
+| `/api/budget/creditors/[id]/payments` | `POST` | `recordBudgetCreditorPayment(id, body)`; also creates a paid transaction. |
+| `/api/budget/receipts/draft` | `POST` | `createBudgetReceiptDraft(body)` from supplied OCR text; does not create a transaction. |
+| `/api/budget/receipts/[id]/confirm` | `POST` | `confirmBudgetReceipt(id, body)`; explicit confirmation creates one paid transaction. |
+| `/api/budget/export` | `GET` | `buildBudgetExport()` as JSON; `?format=csv` exports transactions as CSV. |
 | `/auth/login` | `GET` | `handleLogin`. |
 | `/auth/callback` | `GET` | `handleCallback`. |
 | `/auth/logout` | `GET` | `handleLogout`. |
 
-Route handlers are intentionally thin. Put business rules in `lib/server/monura-service.ts`, not in `app/api/**/route.ts`.
+Route handlers are intentionally thin. Put pantry rules in `lib/server/monura-service.ts` and budget rules in `lib/server/budget-service.ts`, not in `app/api/**/route.ts`.
 
 ## Data Model
 
@@ -88,6 +113,14 @@ Schema is created at runtime by `ensureDatabase()` in `lib/server/db.ts`.
 | `zones` | `id`, `name`, `floor`, `room`, `details`, `created_at`, `updated_at` | Unique index on `LOWER(name)`. Existing item zones are backfilled at startup. |
 | `shopping_lists` | `id`, `name`, `notes`, `created_at`, `updated_at` | Ordered by recent update/create/name. |
 | `shopping_list_items` | `id`, `shopping_list_id`, `name`, `amount`, `unit`, `details`, `notes`, `is_checked`, `created_at`, `updated_at` | FK cascades on list delete. |
+| `budget_settings` | `key`, `value`, timestamps | `seed_version=1` prevents seed data from being reinserted after user edits/deletes. |
+| `budget_categories` | hierarchy, kind, current monthly/yearly budget, active/order fields | Kinds: `income`, `expense`, `saving`, `liability`. Parent-child hierarchy is self-referencing. |
+| `budget_category_plans` | `category_id`, `scenario`, monthly/yearly Rappen | Unique per category/scenario. Scenarios are `current` and `target`. |
+| `budget_items` | category, amount Rappen, frequency, due/start/end dates, payment method, active flag | Recurrence templates for income and fixed/planned costs. |
+| `budget_transactions` | date, amount Rappen, category/template/receipt links, source, status, budget/tax flags | Sources: `manual`, `recurring`, `receipt_ocr`, `import`. Statuses: `planned`, `paid`, `cancelled`. `occurrence_key` prevents duplicate generated entries. |
+| `budget_goals` / `budget_goal_contributions` | targets, initial amount, funding source, status; dated contributions | Current goal value is derived from initial amount plus contributions. |
+| `budget_creditors` / `budget_creditor_payments` | original/open amounts, optional payment, budget flag, status; dated payments | Payments reduce the open balance and create paid budget transactions. |
+| `budget_receipts` / `budget_receipt_line_items` | parsed receipt header/raw text/status; extracted line details and category suggestions | A parsed receipt is a draft until the user explicitly confirms it. |
 
 Derived DTO fields:
 
@@ -96,8 +129,12 @@ Derived DTO fields:
 | `PantryItem` | `expiryState`, `daysUntilExpiry`, `isLowStock`, `isTrackedCategory`. |
 | `ShoppingList` | `totalItems`, `checkedItems`, `pendingItems`, embedded `items`. |
 | `OverviewPayload` | Stats, categories, storage zones, up to 6 alerts. |
+| `BudgetGoal` | `currentRappen` from initial value plus contribution rows. |
+| `BudgetDashboard` | current/target plan, fixed planned amount, actual spending, remaining/unallocated amounts, category traffic-light summaries, goals, creditors, and recent transactions. |
 
 Date handling uses `YYYY-MM-DD` local dates for `best_before`. Items expiring within `EXPIRY_WARNING_DAYS = 7` are `"expiring"`; dates before today are `"expired"`; no date is `"none"`.
+
+Budget dates also use `YYYY-MM-DD`; month selectors use `YYYY-MM`. Monetary persistence uses integer Rappen. API inputs accept CHF decimal amounts and DTOs return fields suffixed with `Rappen`.
 
 ## Validation Rules
 
@@ -109,6 +146,13 @@ Payload validators reject unexpected fields. Empty bodies are allowed by `readJs
 | Zone | `name`, `floor`, `room`, `details` |
 | Shopping list | `name`, `notes` |
 | Shopping item | `name`, `amount`, `unit`, `details`, `notes`, `is_checked` |
+| Budget category | `name`, `parent_id`, `kind`, current/target monthly/yearly budgets, `active`, `sort_order` |
+| Budget item | `name`, `category_id`, `amount`, `frequency`, due/start/end dates, payment method, active flag, notes |
+| Budget transaction | `date`, `amount`, `category_id`, merchant, payment method, source, description, notes, status, budget/tax flags |
+| Budget goal | name, target/initial amount, target date, priority, funding source, status, notes |
+| Budget creditor | name/creditor, original/open/monthly amounts, budget flag, start date, status, notes |
+| Receipt draft | `raw_text`, `file_name` |
+| Receipt confirmation | date, amount, category, merchant, payment method, notes |
 
 Notable rules:
 
@@ -118,6 +162,11 @@ Notable rules:
 - Renaming a zone updates assigned item `storage_zone` values in the same transaction.
 - Deleting a zone fails if any pantry items still reference it.
 - Shopping item optional metadata is intentionally flexible: `amount`, `unit`, `details`, and `notes` can be empty.
+- Budget amounts must be non-negative where zero is meaningful and positive for transactions/contributions.
+- Budget frequencies are `monthly`, `yearly`, `semiannual`, `quarterly`, and `one_time`.
+- Category deletion is blocked while child categories, transactions, or budget items reference it.
+- A creditor payment cannot exceed its outstanding amount.
+- Receipt parsing alone never creates a transaction; only the confirmation endpoint does.
 
 ## UI Architecture
 
@@ -129,7 +178,7 @@ State groups:
 | --- | --- |
 | `session` | User display and logout URL. |
 | `zones`, `allItems`, `shoppingLists`, `overview` | Server data snapshots. |
-| `activeModule`, `launcherOpen` | Module navigation and launcher state. Hash mirrors active module. |
+| `activeModule`, `launcherOpen` | Module navigation and launcher state. Hash mirrors active module, including `#budget`. |
 | `filters` | Pantry search/category/location/status/global search. |
 | `editingItem`, `editingZone`, form states | Drawer and inline zone/list forms. |
 | `activeShoppingListId` | Selected planning list. |
@@ -144,8 +193,21 @@ Modules:
 | `alerts` | Prioritized expired/expiring/low-stock queue. |
 | `zones` | Zone create/edit/delete and zone summary cards. |
 | `planning` | Shopping lists, list items, restock pressure, expiry timeline. |
+| `budget` | Embedded `BudgetApp`: monthly current/target plan, category progress, transaction entry, fixed costs, goals, creditors, exports, and receipt drafts. |
 
 Client fetch helper behavior: a `401` redirects to `/login?next=<current path + hash>`. Mutations refresh page data afterward using `refreshPage()` or `refreshShoppingLists()`.
+
+### Budget Module Details
+
+- `lib/client/helpers.ts` registers `budget` beside Pantry, Alerts, Zones, and Planning. The launcher and top module pills are generated from this registry.
+- `components/monura-app.tsx` only mounts `BudgetApp` while Budget is active, avoiding budget fetches during normal pantry use.
+- `/budget` is compatibility-only and redirects to `/#budget`.
+- The dashboard displays the selected `YYYY-MM` month and either the `current` or `target` category plan.
+- `ensureBudgetMonth()` lazily creates due recurring transactions. The unique occurrence key `<budget_item_id>:<YYYY-MM>` makes generation idempotent.
+- Seed version 1 contains the CHF 7'200 safe monthly income, current total plan CHF 7'165.40, target plan CHF 7'223.55, time-bounded 3a/3b/streaming entries, goals, and the CHF 5'000 father creditor.
+- Initial goals: CHF 20'000 emergency fund with CHF 1'000 initial balance, CHF 2'000/5'000 holiday variants, CHF 400 gifts, and CHF 400 dentist/glasses/additional health costs.
+- Receipt support currently parses pasted or uploaded `.txt` OCR output. Image/PDF OCR execution and binary receipt persistence are not implemented. The UI states this limitation and still enforces manual confirmation.
+- Exports are authenticated downloads from `/api/budget/export` as JSON or CSV.
 
 ## Auth And Keycloak
 
@@ -196,7 +258,7 @@ The Dockerfile only copies `app`, `components`, `lib`, and `public` into the Nex
 
 ## Tests
 
-Primary tests are in `tests/monura-service.test.ts`.
+Primary tests are in `tests/monura-service.test.ts` and `tests/budget-service.test.ts`.
 
 Coverage includes:
 
@@ -205,8 +267,11 @@ Coverage includes:
 - Zone existence requirement, rename propagation, delete guard.
 - Shopping list and item creation/update/delete/counts.
 - Auth config, PKCE URL generation, logout URL generation, next-path sanitization, JWT profile parsing.
+- Budget seed totals for current and target scenarios.
+- Idempotent recurring-month generation and paid-spending aggregation.
+- Receipt draft isolation and explicit confirmation before transaction creation.
 
-Run `npm test` after service, auth, DB, route, or type changes. Run `npm run build` when touching route handlers, Next pages, or TypeScript types because App Router route context typing can fail only at build time.
+Run `npm test` after service, auth, DB, route, or type changes. If the default Vitest worker cannot spawn in a restricted Windows sandbox, use `npx vitest run --pool=threads --maxWorkers=1 --minWorkers=1`. Run `npm run build` when touching route handlers, Next pages, or TypeScript types because App Router route context typing can fail only at build time.
 
 Legacy Python tests mirror many service behaviors under `backend/tests/test_app.py`. They are not run by `npm test`.
 
@@ -224,12 +289,14 @@ Treat this as legacy unless requested. If a task explicitly requires parity acro
 
 ## High-Value Editing Guidance
 
-- For business rules, edit `lib/server/monura-service.ts` and update `tests/monura-service.test.ts`.
+- For pantry business rules, edit `lib/server/monura-service.ts` and update `tests/monura-service.test.ts`.
+- For budget business rules, edit `lib/server/budget-service.ts` and update `tests/budget-service.test.ts`.
 - For API shape, update `lib/types.ts`, service functions, route handlers, and UI fetch/mapping code together.
 - For auth behavior, edit `lib/server/auth.ts`; remember sessions are process-local maps.
-- For main UI behavior, most code is in `components/monura-app.tsx`; helper-only display/filter logic belongs in `lib/client/helpers.ts`.
+- For shared shell/module navigation, edit `components/monura-app.tsx` and `lib/client/helpers.ts`. Budget-only UI belongs in `components/budget-app.tsx`.
 - For visual changes, use `app/globals.css`; Keycloak theme has separate CSS under `keycloak/themes/monura/login/resources/css/monura-login.css`.
 - For new persistent fields, update runtime schema creation, row mappers, validators, shared types, tests, and any form state.
+- For budget schema additions, preserve Rappen storage, lazy/idempotent month generation, and current/target scenario separation.
 - Do not edit generated `.next/`, `node_modules/`, or Docker volumes.
 
 ## Common Pitfalls
@@ -241,4 +308,11 @@ Treat this as legacy unless requested. If a task explicitly requires parity acro
 - Multi-instance deployment would need external shared session storage before scaling.
 - `GET /api/auth-config` is public so `/login` can render and redirect.
 - `PUT` handlers are aliases of `PATCH` for item, zone, shopping list, and shopping item updates.
+- Budget data is currently application-wide, matching the existing single-household design; tables do not contain a Keycloak user/owner column.
+- Budget seed data is guarded by `budget_settings.seed_version`. Removing seed rows does not automatically recreate them unless the marker is also removed.
+- Recurring rows are planned, not paid. Marking them paid is what moves them into actual spending.
+- Annual, semiannual, and quarterly items generate their full cash amount in the due month, while category plans use normalized monthly budget amounts.
+- Budget money DTOs use integer `*Rappen` fields. Do not perform financial persistence with floating-point CHF values.
+- `/budget` redirects to `/#budget`; the actual Budget UI is mounted within `MonuraApp`.
+- The receipt parser is not an image/PDF OCR engine. It requires OCR text and must not create expenses before explicit confirmation.
 - PowerShell treats `[id]` as a wildcard pattern. Use `-LiteralPath` when reading files in bracketed route directories.
