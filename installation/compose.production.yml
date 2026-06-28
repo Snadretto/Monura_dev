@@ -1,0 +1,115 @@
+services:
+  monura-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: monura
+      POSTGRES_USER: monura
+      POSTGRES_PASSWORD: ${MONURA_DB_PASSWORD:?Run installation/install.sh first}
+    volumes:
+      - monura-db-data:/var/lib/postgresql/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U monura -d monura"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  monura:
+    image: monura-production-app:latest
+    container_name: monura-production-app
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    environment:
+      HOSTNAME: 0.0.0.0
+      PORT: 8000
+      MONURA_HOST: 0.0.0.0
+      MONURA_PORT: 8000
+      MONURA_DB_HOST: monura-db
+      MONURA_DB_PORT: 5432
+      MONURA_DB_NAME: monura
+      MONURA_DB_USER: monura
+      MONURA_DB_PASSWORD: ${MONURA_DB_PASSWORD:?Run installation/install.sh first}
+      MONURA_DB_SSLMODE: disable
+      MONURA_KEYCLOAK_URL: https://${MONURA_AUTH_DOMAIN:?Run installation/install.sh first}
+      MONURA_KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      MONURA_KEYCLOAK_REALM: monura
+      MONURA_KEYCLOAK_CLIENT_ID: monura-web
+      MONURA_KEYCLOAK_REDIRECT_URI: https://${MONURA_APP_DOMAIN:?Run installation/install.sh first}/auth/callback
+    depends_on:
+      monura-db:
+        condition: service_healthy
+    networks:
+      - backend
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -q -O - http://127.0.0.1:8000/api/health | grep -q '\"status\":\"ok\"'"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  keycloak-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Run installation/install.sh first}
+    volumes:
+      - keycloak-db-data:/var/lib/postgresql/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:${KEYCLOAK_VERSION:-26.6.3}
+    container_name: monura-production-keycloak
+    command:
+      - start
+      - --import-realm
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Run installation/install.sh first}
+      KC_HOSTNAME: https://${MONURA_AUTH_DOMAIN:?Run installation/install.sh first}
+      KC_HOSTNAME_STRICT: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_PORT: 8080
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:?Run installation/install.sh first}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Run installation/install.sh first}
+      MONURA_APP_URL: https://${MONURA_APP_DOMAIN:?Run installation/install.sh first}
+      MONURA_INITIAL_USER_USERNAME: ${MONURA_INITIAL_USER_USERNAME:?Run installation/install.sh first}
+      MONURA_INITIAL_USER_EMAIL: ${MONURA_INITIAL_USER_EMAIL:?Run installation/install.sh first}
+      MONURA_INITIAL_USER_PASSWORD: ${MONURA_INITIAL_USER_PASSWORD:?Run installation/install.sh first}
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    volumes:
+      - ./keycloak/monura-realm.json:/opt/keycloak/data/import/monura-realm.json:ro
+      - ../keycloak/themes/monura:/opt/keycloak/themes/monura:ro
+    networks:
+      - backend
+    restart: unless-stopped
+
+networks:
+  backend:
+
+volumes:
+  monura-db-data:
+    name: monura-production-db
+  keycloak-db-data:
+    name: monura-production-keycloak-db

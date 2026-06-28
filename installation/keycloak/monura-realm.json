@@ -1,0 +1,55 @@
+{
+  "realm": "monura",
+  "enabled": true,
+  "displayName": "Monura",
+  "loginTheme": "monura",
+  "sslRequired": "external",
+  "rememberMe": true,
+  "resetPasswordAllowed": true,
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "clients": [
+    {
+      "clientId": "monura-web",
+      "name": "Monura Web",
+      "description": "Monura website client used for the production login flow.",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "baseUrl": "${MONURA_APP_URL}/",
+      "rootUrl": "${MONURA_APP_URL}",
+      "redirectUris": [
+        "${MONURA_APP_URL}/auth/callback",
+        "${MONURA_APP_URL}/login"
+      ],
+      "webOrigins": [
+        "${MONURA_APP_URL}"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "${MONURA_INITIAL_USER_USERNAME}",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Monura",
+      "lastName": "User",
+      "email": "${MONURA_INITIAL_USER_EMAIL}",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${MONURA_INITIAL_USER_PASSWORD}",
+          "temporary": true
+        }
+      ]
+    }
+  ]
+}

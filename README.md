@@ -100,3 +100,11 @@ not persist the selected URL or Monura data.
 
 See [`android-app/README.md`](android-app/README.md) for privacy behavior, network policy, and build
 instructions.
+
+## Production Installation
+
+`installation/` contains the guided Linux/Docker production installer, proxy instructions, generated
+deployment-information format, status checks, updates, and database backup/restore scripts.
+
+Start with [`installation/README.md`](installation/README.md). Do not deploy the development
+`docker-compose.yml` unchanged to a public server.

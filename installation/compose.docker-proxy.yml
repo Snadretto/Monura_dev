@@ -1,0 +1,13 @@
+services:
+  monura:
+    networks:
+      - proxy
+
+  keycloak:
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true
+    name: ${MONURA_PROXY_NETWORK:?Select the proxy Docker network in installation/install.sh}

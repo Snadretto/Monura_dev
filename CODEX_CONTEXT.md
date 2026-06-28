@@ -31,6 +31,7 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Shared types | `lib/types.ts` | DTOs used by UI and route/service layers. |
 | Styling/assets | `app/globals.css`, `public/assets/*` | Shared app/login styling and icons. |
 | Android client | `android-app/` | Stateless Android WebView shell. Uses the public Monura/Keycloak routes, keeps the selected instance URL in memory only, and clears WebView state between sessions. |
+| Production installer | `installation/` | Interactive Linux/Docker deployment kit with production Compose files, proxy modes, Keycloak realm bootstrap, non-sensitive deployment info, status, update, backup, and restore scripts. |
 
 Do not start with `backend/` or `frontend/` unless the task explicitly mentions the legacy implementation.
 
@@ -46,6 +47,10 @@ Do not start with `backend/` or `frontend/` unless the task explicitly mentions 
 | Docker stack | `docker compose up --build` |
 | Legacy Python tests | `python -m unittest backend.tests.test_app` |
 | Android debug APK | `cd android-app; .\gradlew.bat assembleDebug` (requires JDK 17 and Android SDK 35) |
+| Production install | `bash installation/install.sh` on the target Linux Docker server |
+| Production status | `bash installation/status.sh` |
+| Production update | `bash installation/update.sh` (backs up before rebuilding) |
+| Production backup | `bash installation/backup.sh` |
 
 `package.json` uses Next `^15.3.0`, React `^19.0.0`, TypeScript `^5.7.2`, `pg`, `vitest`, and `pg-mem`. Docker uses Node `24-alpine` and Next standalone output.
 
@@ -296,6 +301,22 @@ Database config in `lib/server/config.ts`:
 | `monura-db` | PostgreSQL 16 app database. |
 | `keycloak` | Keycloak 25.0.6, realm import, mounted Monura theme. |
 | `keycloak-db` | PostgreSQL 16 Keycloak database. |
+
+The root `docker-compose.yml` is the development/local configuration and must not be exposed as-is
+on a public server. Production deployment uses `installation/compose.production.yml` plus exactly
+one proxy override:
+
+- `compose.host-proxy.yml` publishes Monura and Keycloak only on configurable `127.0.0.1` ports for
+  Nginx installed directly on the host.
+- `compose.docker-proxy.yml` publishes no host ports and joins only Monura and Keycloak to the
+  existing Docker proxy network.
+
+`installation/install.sh` asks for both HTTPS domains, proxy mode, proxy network when applicable,
+administrator username, and initial application-user details. It generates strong passwords and
+stores runtime secrets in ignored mode-`0600` files. The requested non-sensitive record is
+`installation/.runtime/deployment-info.txt`; it contains URLs, domains, proxy targets, and commands
+but no usernames or passwords. The separate private credentials file should be moved into a password
+manager.
 
 The Dockerfile only copies `app`, `components`, `lib`, and `public` into the Next build. It does not include legacy `backend/` or `frontend/`.
 
