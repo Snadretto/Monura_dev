@@ -9,7 +9,7 @@ source "${INSTALLATION_DIR}/lib.sh"
 require_command docker
 load_runtime
 
-BACKUP_ROOT="${INSTALLATION_DIR}/backups"
+BACKUP_ROOT="${RUNTIME_DIR}/backups"
 BACKUP_TIME="$(date -u +'%Y-%m-%dT%H-%M-%SZ')"
 BACKUP_DIR="${BACKUP_ROOT}/${BACKUP_TIME}"
 

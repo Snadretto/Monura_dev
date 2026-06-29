@@ -5,10 +5,13 @@ set -Eeuo pipefail
 
 INSTALLATION_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd -- "${INSTALLATION_DIR}/.." && pwd)"
-RUNTIME_DIR="${INSTALLATION_DIR}/.runtime"
+DEFAULT_RUNTIME_DIR="${INSTALLATION_DIR}/.runtime"
+RUNTIME_POINTER_FILE="${DEFAULT_RUNTIME_DIR}/deployment.env"
+RUNTIME_DIR="${DEFAULT_RUNTIME_DIR}"
 ENV_FILE="${RUNTIME_DIR}/compose.env"
 INFO_FILE="${RUNTIME_DIR}/deployment-info.txt"
 CREDENTIALS_FILE="${RUNTIME_DIR}/initial-credentials.txt"
+COMPOSE_FILE=""
 PROJECT_NAME="monura-production"
 
 COMPOSE_ARGS=()
@@ -22,7 +25,34 @@ require_command() {
   command -v "$1" >/dev/null 2>&1 || die "Required command not found: $1"
 }
 
+set_runtime_paths() {
+  RUNTIME_DIR="$1"
+
+  if [[ "${RUNTIME_DIR}" == "${DEFAULT_RUNTIME_DIR}" ]]; then
+    ENV_FILE="${RUNTIME_DIR}/compose.env"
+    COMPOSE_FILE=""
+  else
+    ENV_FILE="${RUNTIME_DIR}/.env"
+    COMPOSE_FILE="${RUNTIME_DIR}/compose.yml"
+  fi
+
+  INFO_FILE="${RUNTIME_DIR}/deployment-info.txt"
+  CREDENTIALS_FILE="${RUNTIME_DIR}/initial-credentials.txt"
+}
+
+resolve_runtime_paths() {
+  set_runtime_paths "${DEFAULT_RUNTIME_DIR}"
+
+  if [[ -f "${RUNTIME_POINTER_FILE}" ]]; then
+    # shellcheck disable=SC1090
+    source "${RUNTIME_POINTER_FILE}"
+    [[ -n "${MONURA_DEPLOYMENT_DIR:-}" ]] || die "Invalid deployment pointer in ${RUNTIME_POINTER_FILE}."
+    set_runtime_paths "${MONURA_DEPLOYMENT_DIR}"
+  fi
+}
+
 load_runtime() {
+  resolve_runtime_paths
   [[ -f "${ENV_FILE}" ]] || die "No installation configuration found. Run ${INSTALLATION_DIR}/install.sh first."
 
   set -a
@@ -31,23 +61,31 @@ load_runtime() {
   source "${ENV_FILE}"
   set +a
 
-  COMPOSE_ARGS=(
-    --project-name "${PROJECT_NAME}"
-    --env-file "${ENV_FILE}"
-    -f "${INSTALLATION_DIR}/compose.production.yml"
-  )
+  if [[ -n "${COMPOSE_FILE}" && -f "${COMPOSE_FILE}" ]]; then
+    COMPOSE_ARGS=(
+      --project-name "${PROJECT_NAME}"
+      --env-file "${ENV_FILE}"
+      -f "${COMPOSE_FILE}"
+    )
+  else
+    COMPOSE_ARGS=(
+      --project-name "${PROJECT_NAME}"
+      --env-file "${ENV_FILE}"
+      -f "${INSTALLATION_DIR}/compose.production.yml"
+    )
 
-  case "${PROXY_MODE:-}" in
-    host)
-      COMPOSE_ARGS+=(-f "${INSTALLATION_DIR}/compose.host-proxy.yml")
-      ;;
-    docker)
-      COMPOSE_ARGS+=(-f "${INSTALLATION_DIR}/compose.docker-proxy.yml")
-      ;;
-    *)
-      die "Invalid PROXY_MODE in ${ENV_FILE}. Run install.sh again after removing installation/.runtime."
-      ;;
-  esac
+    case "${PROXY_MODE:-}" in
+      host)
+        COMPOSE_ARGS+=(-f "${INSTALLATION_DIR}/compose.host-proxy.yml")
+        ;;
+      docker)
+        COMPOSE_ARGS+=(-f "${INSTALLATION_DIR}/compose.docker-proxy.yml")
+        ;;
+      *)
+        die "Invalid PROXY_MODE in ${ENV_FILE}. Run install.sh again after removing installation/.runtime."
+        ;;
+    esac
+  fi
 }
 
 compose() {

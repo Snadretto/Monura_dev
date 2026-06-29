@@ -1,8 +1,8 @@
 services:
   monura:
     ports:
-      - "127.0.0.1:${MONURA_APP_PORT:-18080}:8000"
+      - "${MONURA_BIND_ADDRESS:-127.0.0.1}:${MONURA_APP_PORT:-18080}:8000"
 
   keycloak:
     ports:
-      - "127.0.0.1:${MONURA_AUTH_PORT:-18081}:8080"
+      - "${MONURA_BIND_ADDRESS:-127.0.0.1}:${MONURA_AUTH_PORT:-18081}:8080"

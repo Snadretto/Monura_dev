@@ -52,7 +52,9 @@ The wizard asks for:
 
 - The Monura domain
 - The Keycloak/login domain
-- Whether Nginx runs on the host or in Docker
+- The Docker base directory, defaulting to `/srv/docker`
+- Whether Nginx runs on this host, another host, or in Docker
+- The published bind address and ports when Nginx runs outside Docker
 - The existing proxy container/network when Nginx runs in Docker
 - A Keycloak administrator username
 - One initial Monura application username and email address
@@ -64,21 +66,44 @@ The initial build can take several minutes. Do not close the SSH window while it
 
 ## Generated files
 
-The wizard creates `installation/.runtime/`. It is excluded from Git.
+The wizard asks for one Docker base directory. If you enter the default:
+
+```text
+/srv/docker
+```
+
+it creates this normal Docker Compose project directory:
+
+```text
+/srv/docker/compose/monura
+```
+
+It also creates `installation/.runtime/deployment.env` in the Git checkout. That file only points
+the maintenance scripts to the compose project directory.
 
 | File | Contents |
 | --- | --- |
+| `compose.yml` | The complete Monura Docker Compose project. |
+| `.env` | Runtime configuration and database credentials needed for container restarts. Private, mode `0600`. |
 | `deployment-info.txt` | Public URLs, domains, proxy targets, paths, and maintenance commands. No usernames or passwords. |
 | `initial-credentials.txt` | Initial administrator and application credentials. Private, mode `0600`. |
-| `compose.env` | Runtime configuration and database credentials needed for container restarts. Private, mode `0600`. |
 | `nginx-monura.conf` | Generated only for host-installed Nginx. |
+| `backups/` | Created by `backup.sh` when backups are made. |
 
-Save the credentials in a password manager. Do not email or commit `.runtime/`.
+You can inspect the deployment from that directory:
+
+```bash
+cd /srv/docker/compose/monura
+docker compose ps
+```
+
+Save the credentials in a password manager. Do not email or commit `.env`,
+`initial-credentials.txt`, or backup files.
 
 ## Connect the existing Nginx proxy
 
 The wizard does not replace or reconfigure the existing proxy. Open the generated
-`installation/.runtime/deployment-info.txt` for the exact values.
+`deployment-info.txt` in the compose project directory for the exact values.
 
 ### Nginx Proxy Manager or another Docker proxy
 
@@ -99,15 +124,28 @@ For both hosts:
 
 The wizard attaches Monura and Keycloak to the Docker network already used by the proxy.
 
-### Nginx installed directly on the server
+### Nginx installed directly on the server or another host
 
-The generated `installation/.runtime/nginx-monura.conf` contains both proxy definitions. Review how
-the existing Nginx installation manages site files and certificates before installing it.
+When Nginx is installed directly on the Docker host, the installer can keep the Monura and Keycloak
+ports bound to `127.0.0.1`.
+
+When Nginx runs on another host, select the external-host option during installation. The installer
+will publish the Monura and Keycloak ports on the selected bind address, for example `0.0.0.0`.
+Configure the remote proxy to forward to the Docker host address and the ports shown in
+`deployment-info.txt`.
+
+Allow those published ports through the firewall only from the Nginx proxy host. Do not expose them
+to the public internet.
+
+For same-host Nginx, the generated `nginx-monura.conf` in the compose project directory contains
+both proxy definitions.
+
+Review how the existing Nginx installation manages site files and certificates before installing it.
 
 A common Debian/Ubuntu layout is:
 
 ```bash
-sudo cp installation/.runtime/nginx-monura.conf /etc/nginx/conf.d/monura.conf
+sudo cp /srv/docker/compose/monura/nginx-monura.conf /etc/nginx/conf.d/monura.conf
 sudo nginx -t
 sudo systemctl reload nginx
 ```
@@ -130,7 +168,7 @@ Run:
 bash installation/status.sh
 ```
 
-Then open the health URL shown in `deployment-info.txt`. It must display:
+Then open the health URL shown in the generated `deployment-info.txt`. It must display:
 
 ```json
 {"status":"ok"}
@@ -157,8 +195,8 @@ Create a backup:
 bash installation/backup.sh
 ```
 
-Backups are stored under `installation/backups/<UTC timestamp>/`. They contain private household and
-authentication data. Copy them to encrypted storage on another machine.
+Backups are stored under `/srv/docker/compose/monura/backups/<UTC timestamp>/`. They contain private
+household and authentication data. Copy them to encrypted storage on another machine.
 
 For a daily backup at 03:15, open `crontab -e` and add one line using the absolute repository path:
 
@@ -173,7 +211,7 @@ Periodically remove old backups only after confirming that another secure copy e
 Restoring replaces all current Monura and Keycloak data:
 
 ```bash
-bash installation/restore.sh installation/backups/YYYY-MM-DDTHH-MM-SSZ
+bash installation/restore.sh /srv/docker/compose/monura/backups/YYYY-MM-DDTHH-MM-SSZ
 ```
 
 The script requires typing `RESTORE` before it changes either database.
@@ -185,5 +223,8 @@ The script requires typing `RESTORE` before it changes either database.
 - Pantry and Budget data are household-wide. Every authenticated Monura user sees the same data.
 - Changing either public domain after the first Keycloak import requires updating the Keycloak
   client configuration. Choose the final domains before installation.
-- Only SSH (`22`) and Nginx (`80`/`443`) should be reachable through the server firewall.
-- Keep `installation/.runtime/`, Docker volumes, and backups private.
+- Only SSH (`22`) and Nginx (`80`/`443`) should be publicly reachable through the server firewall.
+  If Nginx runs on another host, allow the Monura and Keycloak published ports only from that proxy
+  host.
+- Keep `/srv/docker/compose/monura/.env`, `initial-credentials.txt`, Docker volumes, and backups
+  private.

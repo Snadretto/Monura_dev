@@ -113,6 +113,73 @@ ask_port() {
   done
 }
 
+is_ipv4_address() {
+  local value="$1"
+  local octet
+  local -a octets
+
+  IFS=. read -r -a octets <<<"${value}"
+  [[ "${#octets[@]}" -eq 4 ]] || return 1
+
+  for octet in "${octets[@]}"; do
+    [[ "${octet}" =~ ^[0-9]+$ ]] || return 1
+    (( 10#${octet} >= 0 && 10#${octet} <= 255 )) || return 1
+  done
+}
+
+ask_bind_address() {
+  local variable_name="$1"
+  local message="$2"
+  local default_value="$3"
+  local value
+
+  while true; do
+    prompt_value value "${message}" "${default_value}"
+    if is_ipv4_address "${value}"; then
+      printf -v "${variable_name}" '%s' "${value}"
+      return
+    fi
+    printf 'Enter 127.0.0.1, 0.0.0.0, or a specific IPv4 address.\n'
+  done
+}
+
+ask_docker_root() {
+  local value
+  local deployment_dir
+
+  while true; do
+    prompt_value value "Docker base directory" "/srv/docker"
+    while [[ "${value}" != "/" && "${value}" == */ ]]; do
+      value="${value%/}"
+    done
+
+    if [[ "${value}" != /* ]]; then
+      printf 'Enter an absolute path, for example /srv/docker.\n'
+    elif [[ "${value}" =~ [[:space:]] ]]; then
+      printf 'Use a path without spaces.\n'
+    elif [[ "${value}" == "/" ]]; then
+      printf 'Use a dedicated Docker base directory, not the filesystem root.\n'
+    elif [[ "${value}" == "${DEFAULT_RUNTIME_DIR}" ]]; then
+      printf 'Use a dedicated Docker base directory outside installation/.runtime.\n'
+    elif [[ -e "${value}" && ! -d "${value}" ]]; then
+      printf 'That path exists but is not a directory.\n'
+    else
+      deployment_dir="${value}/compose/monura"
+      if [[ -d "${deployment_dir}" ]] && [[ -n "$(find "${deployment_dir}" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ]]; then
+        if prompt_yes_no "Monura compose directory ${deployment_dir} is not empty. Write Monura files there anyway?" "no"; then
+          MONURA_DOCKER_ROOT="${value}"
+          MONURA_DEPLOYMENT_DIR="${deployment_dir}"
+          return
+        fi
+      else
+        MONURA_DOCKER_ROOT="${value}"
+        MONURA_DEPLOYMENT_DIR="${deployment_dir}"
+        return
+      fi
+    fi
+  done
+}
+
 generate_password() {
   openssl rand -hex 24
 }
@@ -159,6 +226,13 @@ EOF
 }
 
 write_deployment_info() {
+  local bind_address="${MONURA_BIND_ADDRESS:-127.0.0.1}"
+  local proxy_target_host="${bind_address}"
+
+  if [[ "${bind_address}" == "0.0.0.0" ]]; then
+    proxy_target_host="<this-server-address>"
+  fi
+
   {
     printf 'MONURA PRODUCTION DEPLOYMENT\n'
     printf '============================\n\n'
@@ -173,10 +247,11 @@ write_deployment_info() {
     printf '%s\n' '-------------------'
 
     if [[ "${PROXY_MODE}" == "host" ]]; then
-      printf 'Mode:          Nginx installed on the Docker host\n'
-      printf 'Monura target: http://127.0.0.1:%s\n' "${MONURA_APP_PORT}"
-      printf 'Login target:  http://127.0.0.1:%s\n' "${MONURA_AUTH_PORT}"
-      printf 'Nginx file:    %s\n\n' "${RUNTIME_DIR}/nginx-monura.conf"
+      printf 'Mode:          Published host ports\n'
+      printf 'Bind address:  %s\n' "${bind_address}"
+      printf 'Monura target: http://%s:%s\n' "${proxy_target_host}" "${MONURA_APP_PORT}"
+      printf 'Login target:  http://%s:%s\n' "${proxy_target_host}" "${MONURA_AUTH_PORT}"
+      printf 'Local Nginx file, if Nginx is installed on this host: %s\n\n' "${RUNTIME_DIR}/nginx-monura.conf"
     else
       printf 'Mode:          Nginx/Nginx Proxy Manager in Docker\n'
       printf 'Docker network: %s\n' "${MONURA_PROXY_NETWORK}"
@@ -187,11 +262,18 @@ write_deployment_info() {
     printf 'Installation\n'
     printf '%s\n' '------------'
     printf 'Project directory: %s\n' "${PROJECT_DIR}"
+    printf 'Docker base directory: %s\n' "${MONURA_DOCKER_ROOT:-<not recorded>}"
+    printf 'Compose directory: %s\n' "${RUNTIME_DIR}"
+    printf 'Compose file:      %s\n' "${COMPOSE_FILE:-${RUNTIME_DIR}/compose.yml}"
     printf 'Status:            bash %s/status.sh\n' "${INSTALLATION_DIR}"
     printf 'Update:            bash %s/update.sh\n' "${INSTALLATION_DIR}"
     printf 'Backup:            bash %s/backup.sh\n' "${INSTALLATION_DIR}"
     printf 'Private initial credentials: %s\n\n' "${CREDENTIALS_FILE}"
-    printf 'Only ports 22, 80, and 443 should be public in the server firewall.\n'
+    printf 'Local compose commands:\n'
+    printf '  cd %s\n' "${RUNTIME_DIR}"
+    printf '  docker compose ps\n\n'
+    printf 'Only ports 22, 80, and 443 should be publicly reachable through the server firewall.\n'
+    printf 'If Nginx runs on another host, allow the Monura and Keycloak published ports only from that proxy host.\n'
     printf 'Both public domains must use valid HTTPS certificates before login.\n'
   } >"${INFO_FILE}"
 }
@@ -219,9 +301,14 @@ EOF
 
 write_compose_environment() {
   cat >"${ENV_FILE}" <<EOF
+COMPOSE_PROJECT_NAME=${PROJECT_NAME}
+MONURA_DOCKER_ROOT=${MONURA_DOCKER_ROOT:-}
+MONURA_DEPLOYMENT_DIR=${RUNTIME_DIR}
+MONURA_PROJECT_DIR=${PROJECT_DIR}
 MONURA_APP_DOMAIN=${MONURA_APP_DOMAIN}
 MONURA_AUTH_DOMAIN=${MONURA_AUTH_DOMAIN}
 PROXY_MODE=${PROXY_MODE}
+MONURA_BIND_ADDRESS=${MONURA_BIND_ADDRESS:-127.0.0.1}
 MONURA_APP_PORT=${MONURA_APP_PORT:-18080}
 MONURA_AUTH_PORT=${MONURA_AUTH_PORT:-18081}
 MONURA_PROXY_NETWORK=${MONURA_PROXY_NETWORK:-unused}
@@ -235,6 +322,158 @@ MONURA_INITIAL_USER_EMAIL=${MONURA_INITIAL_USER_EMAIL}
 MONURA_INITIAL_USER_PASSWORD=${MONURA_INITIAL_USER_PASSWORD}
 EOF
   chmod 600 "${ENV_FILE}"
+}
+
+write_runtime_pointer() {
+  cat >"${RUNTIME_POINTER_FILE}" <<EOF
+MONURA_DOCKER_ROOT=${MONURA_DOCKER_ROOT:-}
+MONURA_DEPLOYMENT_DIR=${RUNTIME_DIR}
+EOF
+  chmod 600 "${RUNTIME_POINTER_FILE}"
+}
+
+write_compose_file() {
+  local monura_ports=""
+  local keycloak_ports=""
+  local monura_networks=$'    networks:\n      - backend'
+  local keycloak_networks=$'    networks:\n      - backend'
+  local proxy_network_definition=""
+
+  [[ -n "${COMPOSE_FILE}" ]] || die "No compose file path configured."
+
+  if [[ "${PROXY_MODE}" == "host" ]]; then
+    monura_ports=$'    ports:\n      - "${MONURA_BIND_ADDRESS:-127.0.0.1}:${MONURA_APP_PORT:-18080}:8000"\n'
+    keycloak_ports=$'    ports:\n      - "${MONURA_BIND_ADDRESS:-127.0.0.1}:${MONURA_AUTH_PORT:-18081}:8080"\n'
+  else
+    monura_networks+=$'\n      - proxy'
+    keycloak_networks+=$'\n      - proxy'
+    proxy_network_definition='  proxy:
+    external: true
+    name: ${MONURA_PROXY_NETWORK:?Select the proxy Docker network in installation/install.sh}'
+  fi
+
+  cat >"${COMPOSE_FILE}" <<EOF
+name: ${PROJECT_NAME}
+
+services:
+  monura-db:
+    image: postgres:16-alpine
+    container_name: monura-production-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: monura
+      POSTGRES_USER: monura
+      POSTGRES_PASSWORD: \${MONURA_DB_PASSWORD:?Run installation/install.sh first}
+    volumes:
+      - monura-db-data:/var/lib/postgresql/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U monura -d monura"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  monura:
+    image: monura-production-app:latest
+    container_name: monura-production-app
+    restart: unless-stopped
+    build:
+      context: \${MONURA_PROJECT_DIR:?Run installation/install.sh first}
+      dockerfile: Dockerfile
+    environment:
+      HOSTNAME: 0.0.0.0
+      PORT: 8000
+      MONURA_HOST: 0.0.0.0
+      MONURA_PORT: 8000
+      MONURA_DB_HOST: monura-db
+      MONURA_DB_PORT: 5432
+      MONURA_DB_NAME: monura
+      MONURA_DB_USER: monura
+      MONURA_DB_PASSWORD: \${MONURA_DB_PASSWORD:?Run installation/install.sh first}
+      MONURA_DB_SSLMODE: disable
+      MONURA_KEYCLOAK_URL: https://\${MONURA_AUTH_DOMAIN:?Run installation/install.sh first}
+      MONURA_KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      MONURA_KEYCLOAK_REALM: monura
+      MONURA_KEYCLOAK_CLIENT_ID: monura-web
+      MONURA_KEYCLOAK_REDIRECT_URI: https://\${MONURA_APP_DOMAIN:?Run installation/install.sh first}/auth/callback
+    depends_on:
+      monura-db:
+        condition: service_healthy
+${monura_networks}
+${monura_ports}    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -q -O - http://127.0.0.1:8000/api/health | grep -q '\"status\":\"ok\"'"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  keycloak-db:
+    image: postgres:16-alpine
+    container_name: monura-production-keycloak-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: \${KEYCLOAK_DB_PASSWORD:?Run installation/install.sh first}
+    volumes:
+      - keycloak-db-data:/var/lib/postgresql/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:\${KEYCLOAK_VERSION:-26.6.3}
+    container_name: monura-production-keycloak
+    restart: unless-stopped
+    command:
+      - start
+      - --import-realm
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: \${KEYCLOAK_DB_PASSWORD:?Run installation/install.sh first}
+      KC_HOSTNAME: https://\${MONURA_AUTH_DOMAIN:?Run installation/install.sh first}
+      KC_HOSTNAME_STRICT: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_PORT: 8080
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: \${KEYCLOAK_ADMIN_USERNAME:?Run installation/install.sh first}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: \${KEYCLOAK_ADMIN_PASSWORD:?Run installation/install.sh first}
+      MONURA_APP_URL: https://\${MONURA_APP_DOMAIN:?Run installation/install.sh first}
+      MONURA_INITIAL_USER_USERNAME: \${MONURA_INITIAL_USER_USERNAME:?Run installation/install.sh first}
+      MONURA_INITIAL_USER_EMAIL: \${MONURA_INITIAL_USER_EMAIL:?Run installation/install.sh first}
+      MONURA_INITIAL_USER_PASSWORD: \${MONURA_INITIAL_USER_PASSWORD:?Run installation/install.sh first}
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    volumes:
+      - \${MONURA_PROJECT_DIR:?Run installation/install.sh first}/installation/keycloak/monura-realm.json:/opt/keycloak/data/import/monura-realm.json:ro
+      - \${MONURA_PROJECT_DIR:?Run installation/install.sh first}/keycloak/themes/monura:/opt/keycloak/themes/monura:ro
+${keycloak_networks}
+${keycloak_ports}
+
+networks:
+  backend:
+${proxy_network_definition}
+
+volumes:
+  monura-db-data:
+    name: monura-production-db
+  keycloak-db-data:
+    name: monura-production-keycloak-db
+EOF
+  chmod 600 "${COMPOSE_FILE}"
 }
 
 select_proxy_mode() {
@@ -260,12 +499,14 @@ select_proxy_mode() {
   fi
 
   while true; do
-    printf '\n1) Nginx is installed directly on the server\n'
-    printf '2) Nginx or Nginx Proxy Manager runs in Docker\n'
-    read -r -p 'Select 1 or 2: ' selection
+    printf '\n1) Nginx is installed directly on this server\n'
+    printf '2) Nginx runs on another host and connects over the network\n'
+    printf '3) Nginx or Nginx Proxy Manager runs in Docker on this server\n'
+    read -r -p 'Select 1, 2, or 3: ' selection
     case "${selection}" in
       1)
         PROXY_MODE="host"
+        MONURA_BIND_ADDRESS="127.0.0.1"
         ask_port MONURA_APP_PORT "Private localhost port for Monura" "18080"
         ask_port MONURA_AUTH_PORT "Private localhost port for Keycloak" "18081"
         [[ "${MONURA_APP_PORT}" != "${MONURA_AUTH_PORT}" ]] || die "The two private ports must be different."
@@ -273,14 +514,24 @@ select_proxy_mode() {
         return
         ;;
       2)
+        PROXY_MODE="host"
+        ask_bind_address MONURA_BIND_ADDRESS "Network bind address for Monura and Keycloak" "0.0.0.0"
+        ask_port MONURA_APP_PORT "Network port for Monura" "18080"
+        ask_port MONURA_AUTH_PORT "Network port for Keycloak" "18081"
+        [[ "${MONURA_APP_PORT}" != "${MONURA_AUTH_PORT}" ]] || die "The two network ports must be different."
+        MONURA_PROXY_NETWORK="unused"
+        return
+        ;;
+      3)
         PROXY_MODE="docker"
+        MONURA_BIND_ADDRESS="127.0.0.1"
         select_docker_proxy_network
         MONURA_APP_PORT="18080"
         MONURA_AUTH_PORT="18081"
         return
         ;;
       *)
-        printf 'Enter 1 or 2.\n'
+        printf 'Enter 1, 2, or 3.\n'
         ;;
     esac
   done
@@ -340,6 +591,7 @@ main() {
   printf 'The wizard creates four containers: Monura, its database, Keycloak, and its database.\n'
   printf 'It does not replace your existing Nginx proxy or manage its TLS certificates.\n\n'
 
+  resolve_runtime_paths
   if [[ -f "${ENV_FILE}" ]]; then
     if prompt_yes_no "An installation configuration already exists. Retry/update that deployment?" "yes"; then
       deploy_stack
@@ -352,6 +604,9 @@ main() {
   ask_domain MONURA_APP_DOMAIN "Public Monura domain (example: monura.example.com)"
   ask_domain MONURA_AUTH_DOMAIN "Public login domain (example: login.example.com)"
   [[ "${MONURA_APP_DOMAIN}" != "${MONURA_AUTH_DOMAIN}" ]] || die "Monura and Keycloak must use different domains."
+
+  ask_docker_root
+  set_runtime_paths "${MONURA_DEPLOYMENT_DIR}"
 
   select_proxy_mode
 
@@ -372,13 +627,20 @@ main() {
   printf 'Monura URL:  https://%s\n' "${MONURA_APP_DOMAIN}"
   printf 'Login URL:   https://%s\n' "${MONURA_AUTH_DOMAIN}"
   printf 'Proxy mode:  %s\n' "${PROXY_MODE}"
+  printf 'Docker dir:  %s\n' "${MONURA_DOCKER_ROOT}"
+  printf 'Compose dir: %s\n' "${RUNTIME_DIR}"
+  if [[ "${PROXY_MODE}" == "host" ]]; then
+    printf 'Bind address: %s\n' "${MONURA_BIND_ADDRESS}"
+  fi
   printf 'The databases will be stored in persistent Docker volumes.\n'
 
   prompt_yes_no "Create and start this production deployment?" "yes" || die "Installation cancelled; nothing was written."
 
   umask 077
-  mkdir -p "${RUNTIME_DIR}"
+  mkdir -p "${DEFAULT_RUNTIME_DIR}" "${RUNTIME_DIR}"
+  write_runtime_pointer
   write_compose_environment
+  write_compose_file
   write_credentials
   if [[ "${PROXY_MODE}" == "host" ]]; then
     write_host_nginx_config
@@ -395,4 +657,6 @@ main() {
   printf '4. Open https://%s and sign in with the initial Monura user.\n' "${MONURA_APP_DOMAIN}"
 }
 
-main "$@"
+if [[ "${MONURA_INSTALL_SOURCE_ONLY:-0}" != "1" ]]; then
+  main "$@"
+fi

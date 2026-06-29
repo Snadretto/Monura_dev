@@ -10,7 +10,7 @@ require_command docker
 load_runtime
 
 BACKUP_DIR="${1:-}"
-[[ -n "${BACKUP_DIR}" ]] || die "Usage: ${INSTALLATION_DIR}/restore.sh installation/backups/<timestamp>"
+[[ -n "${BACKUP_DIR}" ]] || die "Usage: ${INSTALLATION_DIR}/restore.sh ${RUNTIME_DIR}/backups/<timestamp>"
 BACKUP_DIR="$(cd -- "${BACKUP_DIR}" 2>/dev/null && pwd)" || die "Backup directory not found."
 
 [[ -s "${BACKUP_DIR}/monura.dump" ]] || die "Missing ${BACKUP_DIR}/monura.dump"

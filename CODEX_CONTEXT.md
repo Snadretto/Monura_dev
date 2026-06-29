@@ -303,20 +303,23 @@ Database config in `lib/server/config.ts`:
 | `keycloak-db` | PostgreSQL 16 Keycloak database. |
 
 The root `docker-compose.yml` is the development/local configuration and must not be exposed as-is
-on a public server. Production deployment uses `installation/compose.production.yml` plus exactly
-one proxy override:
+on a public server. Production deployment is created by `installation/install.sh` as a standalone
+Compose project. By default the installer asks for `/srv/docker` as the Docker base directory and
+writes the deployment to `/srv/docker/compose/monura`:
 
-- `compose.host-proxy.yml` publishes Monura and Keycloak only on configurable `127.0.0.1` ports for
-  Nginx installed directly on the host.
-- `compose.docker-proxy.yml` publishes no host ports and joins only Monura and Keycloak to the
-  existing Docker proxy network.
+- `compose.yml` is generated there as the complete production stack.
+- `.env` stores runtime configuration and generated secrets, mode `0600`.
+- `deployment-info.txt` stores URLs, domains, proxy targets, paths, and commands without usernames
+  or passwords.
+- `initial-credentials.txt` stores the generated initial credentials, mode `0600`.
+- `installation/.runtime/deployment.env` is only a pointer back to the active compose directory so
+  status, update, backup, and restore scripts can find the deployment.
 
-`installation/install.sh` asks for both HTTPS domains, proxy mode, proxy network when applicable,
-administrator username, and initial application-user details. It generates strong passwords and
-stores runtime secrets in ignored mode-`0600` files. The requested non-sensitive record is
-`installation/.runtime/deployment-info.txt`; it contains URLs, domains, proxy targets, and commands
-but no usernames or passwords. The separate private credentials file should be moved into a password
-manager.
+The installer supports three proxy layouts: Nginx installed directly on the Docker host, Nginx on
+another host connecting to published Docker-host ports, or Nginx/Nginx Proxy Manager running in
+Docker on this host. Host/external Nginx mode uses `MONURA_BIND_ADDRESS` plus the selected Monura
+and Keycloak ports; Docker proxy mode publishes no host ports and joins Monura and Keycloak to the
+existing proxy network. Backups are stored under the active compose directory's `backups/` folder.
 
 The Dockerfile only copies `app`, `components`, `lib`, and `public` into the Next build. It does not include legacy `backend/` or `frontend/`.
 
