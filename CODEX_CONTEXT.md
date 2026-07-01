@@ -121,10 +121,10 @@ Schema is created at runtime by `ensureDatabase()` in `lib/server/db.ts`.
 | `zones` | `id`, `name`, `floor`, `room`, `details`, `created_at`, `updated_at` | Unique index on `LOWER(name)`. Existing item zones are backfilled at startup. |
 | `shopping_lists` | `id`, `name`, `notes`, `created_at`, `updated_at` | Ordered by recent update/create/name. |
 | `shopping_list_items` | `id`, `shopping_list_id`, `name`, `amount`, `unit`, `details`, `notes`, `is_checked`, `created_at`, `updated_at` | FK cascades on list delete. |
-| `budget_settings` | `key`, `value`, timestamps | `budget_reset_version=1` marks the one-time removal of legacy seeded demo data; `budget_rules_version=2` records the automatic-rule migration. |
+| `budget_settings` | `key`, `value`, timestamps | `budget_reset_version=1` marks the one-time removal of legacy seeded demo data; `budget_rules_version=2` records the automatic-rule migration; `budget_period_label_version=2` records the ending-month period-label migration. |
 | `budget_categories` | hierarchy, kind, current monthly/yearly budget, active/order fields | Kinds: `income`, `expense`, `saving`, `liability`. Parent-child hierarchy is self-referencing, but only root categories may have children and subcategories must keep the parent's kind. |
 | `budget_category_plans` | `category_id`, `scenario`, monthly/yearly Rappen | Unique per category/scenario. Scenarios are `current` and `target`. |
-| `budget_periods` | `month_key`, `start_date`, timestamps | Optional per-month salary-cycle override. Default start is the 25th; period end is the day before the next month’s start. |
+| `budget_periods` | `month_key`, `start_date`, timestamps | Optional salary-cycle override keyed by the cycle's ending month. The default July cycle starts June 25; its end is the day before August's start. |
 | `budget_items` | category, amount Rappen, frequency, due/start/end dates, payment method, `auto_book`, active flag | Recurrence templates for both revenue and costs. Category kind determines which side of the budget they affect. |
 | `budget_transactions` | date, amount Rappen, category/template/receipt links, source, status, budget/tax flags | Sources: `manual`, `recurring`, `receipt_ocr`, `import`. Statuses: `planned`, `paid`, `cancelled`. `occurrence_key` prevents duplicate generated entries. |
 | `budget_goals` / `budget_goal_contributions` | targets, initial amount, funding source, status; dated contributions | Current goal value is derived from initial amount plus contributions. |
@@ -175,7 +175,7 @@ Notable rules:
 - Budget frequencies are `monthly`, `yearly`, `semiannual`, `quarterly`, and `one_time`.
 - `due_day` is 1–31. Months with fewer days clamp the occurrence to their last calendar day.
 - `auto_book=true` changes a due recurring occurrence from planned to paid once its date is today or earlier. Income categories count as received revenue; all other category kinds count as used costs.
-- Budget period updates accept `start_date` inside the selected `YYYY-MM` month. The end is derived dynamically from the following month’s start.
+- Budget period updates accept a custom `start_date` between the adjacent cycles' starts. The selected `YYYY-MM` names the cycle's ending month, and the end is derived dynamically from the following month's start.
 - Subcategories can only be assigned to root categories, must use the same `kind` as their parent, and a category cannot be its own parent.
 - Category deletion is blocked while child categories, transactions, or budget items reference it.
 - A creditor payment must reference an existing category and cannot exceed its outstanding amount.
@@ -224,7 +224,7 @@ Client fetch helper behavior: a `401` redirects to `/login?next=<current path + 
 - The dashboard displays the selected `YYYY-MM` month and either the `current` or `target` category plan.
 - The budget now starts empty. Users create their own root categories, subcategories, goals, and creditors from the UI instead of receiving seeded demo data.
 - Root categories drive dashboard summaries; transactions booked into subcategories roll up into their parent budget line.
-- A selected month represents a salary cycle, defaulting to the 25th through the 24th. Each month can override its exact start date; changing the next month also adjusts the prior month’s end.
+- A selected month names the ending month of a salary cycle, defaulting to the prior month's 25th through the selected month's 24th. Each month can override its exact start date; changing the next month also adjusts the prior month's end.
 - The salary card can optionally use the entered salary receipt date as the selected budget month’s start.
 - `ensureBudgetMonth()` lazily creates due recurring transactions. The unique occurrence key `<budget_item_id>:<YYYY-MM>` makes generation idempotent. Automatic posting is evaluated whenever that month is loaded; there is no background scheduler.
 - Rules can target a day of month. Automatic cost rules become paid/used on or after that date; automatic income rules become received revenue. Non-automatic rules remain planned until manually marked paid/received.
@@ -388,7 +388,7 @@ Treat this as legacy unless requested. If a task explicitly requires parity acro
 - Exception: recurring rules with `auto_book=true` become paid automatically when their due date is reached and the month is processed.
 - Automatic posting is request-driven, not cron-driven. A transaction is advanced when the dashboard or transaction list loads that month.
 - Revenue is determined by `budget_categories.kind = 'income'`; do not infer it from a rule or transaction name.
-- Budget month filters use `budget_periods`, not calendar-month boundaries. A June period may include transactions from late June through late July.
+- Budget month filters use `budget_periods`, not calendar-month boundaries. A July period may include transactions from late June through late July.
 - Do not hard-delete recurring occurrences from the UI: they would be regenerated from their rule. Set their status to `cancelled` for that period instead.
 - Annual, semiannual, and quarterly items generate their full cash amount in the due month, while category plans use normalized monthly budget amounts.
 - Budget money DTOs use integer `*Rappen` fields. Do not perform financial persistence with floating-point CHF values.

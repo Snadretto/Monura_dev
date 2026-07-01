@@ -53,10 +53,10 @@ describe("budget service", () => {
   }
 
   it("starts with an empty budget instead of seeded demo data", async () => {
-    const dashboard = await getBudgetDashboard("2026-06", "current");
+    const dashboard = await getBudgetDashboard("2026-07", "current");
 
     expect(await fetchBudgetCategories()).toEqual([]);
-    expect(await fetchBudgetTransactions({ month: "2026-06" })).toEqual([]);
+    expect(await fetchBudgetTransactions({ month: "2026-07" })).toEqual([]);
     expect(dashboard.periodStart).toBe("2026-06-25");
     expect(dashboard.periodEnd).toBe("2026-07-24");
     expect(dashboard.safeIncomeRappen).toBe(0);
@@ -99,7 +99,7 @@ describe("budget service", () => {
       is_tax_relevant: true
     });
 
-    const dashboard = await getBudgetDashboard("2026-06", "current");
+    const dashboard = await getBudgetDashboard("2026-07", "current");
 
     expect(dashboard.safeIncomeRappen).toBe(500_000);
     expect(dashboard.actualRevenueRappen).toBe(500_000);
@@ -159,10 +159,10 @@ describe("budget service", () => {
     const supermarket = await createCategory("Supermarkt", "expense", { parentId: groceriesRoot.id, sort: 1 });
 
     await ensureBudgetMonth("2026-06");
-    const once = await fetchBudgetTransactions({ month: "2026-06" });
+    const once = await fetchBudgetTransactions({ month: "2026-07" });
     await ensureBudgetMonth("2026-06");
-    const twice = await fetchBudgetTransactions({ month: "2026-06" });
-    const beforeManualExpense = await getBudgetDashboard("2026-06", "current");
+    const twice = await fetchBudgetTransactions({ month: "2026-07" });
+    const beforeManualExpense = await getBudgetDashboard("2026-07", "current");
 
     expect(living.name).toBe("Wohnen");
     expect(twice).toHaveLength(once.length);
@@ -181,7 +181,7 @@ describe("budget service", () => {
       is_tax_relevant: false
     });
 
-    const dashboard = await getBudgetDashboard("2026-06", "current");
+    const dashboard = await getBudgetDashboard("2026-07", "current");
     expect(dashboard.spentRappen).toBe(beforeManualExpense.spentRappen + 3_450);
     expect(dashboard.categories.find((category) => category.categoryName === "Haushalt")?.actualRappen).toBe(3_450);
   });
@@ -248,11 +248,11 @@ describe("budget service", () => {
       is_tax_relevant: true
     });
 
-    const transactions = await fetchBudgetTransactions({ month: "2025-02" });
+    const transactions = await fetchBudgetTransactions({ month: "2025-03" });
     const rentTransaction = transactions.find((entry) => entry.merchant === "Test rent");
     const automaticRevenue = transactions.find((entry) => entry.merchant === "Automatic allowance");
-    const dashboard = await getBudgetDashboard("2025-02", "current");
-    const futureTransactions = await fetchBudgetTransactions({ month: "2099-01" });
+    const dashboard = await getBudgetDashboard("2025-03", "current");
+    const futureTransactions = await fetchBudgetTransactions({ month: "2099-02" });
     const futureCost = futureTransactions.find((entry) => entry.merchant === "Future automatic cost");
 
     expect(rentTransaction?.occurredOn).toBe("2025-03-15");
@@ -276,7 +276,7 @@ describe("budget service", () => {
     });
 
     expect(draft.status).toBe("parsed");
-    expect((await fetchBudgetTransactions({ month: "2026-06" })).filter((entry) => entry.source === "receipt_ocr")).toHaveLength(0);
+    expect((await fetchBudgetTransactions({ month: "2026-07" })).filter((entry) => entry.source === "receipt_ocr")).toHaveLength(0);
 
     const transaction = await confirmBudgetReceipt(draft.id, {
       date: "2026-06-26",
@@ -288,11 +288,11 @@ describe("budget service", () => {
     });
 
     expect(transaction?.source).toBe("receipt_ocr");
-    expect((await fetchBudgetTransactions({ month: "2026-06" })).filter((entry) => entry.source === "receipt_ocr")).toHaveLength(1);
+    expect((await fetchBudgetTransactions({ month: "2026-07" })).filter((entry) => entry.source === "receipt_ocr")).toHaveLength(1);
 
     expect(await deleteBudgetTransaction(transaction!.id)).toBe(true);
     expect((await getBudgetReceipt(draft.id))?.status).toBe("parsed");
-    expect((await fetchBudgetTransactions({ month: "2026-06" })).filter((entry) => entry.source === "receipt_ocr")).toHaveLength(0);
+    expect((await fetchBudgetTransactions({ month: "2026-07" })).filter((entry) => entry.source === "receipt_ocr")).toHaveLength(0);
   });
 
   it("records creditor payments against an explicitly selected category", async () => {
@@ -317,7 +317,7 @@ describe("budget service", () => {
     });
 
     expect(updatedCreditor?.openRappen).toBe(37_500);
-    const transaction = (await fetchBudgetTransactions({ month: "2026-06" })).find((entry) => entry.merchant === "Privatdarlehen");
+    const transaction = (await fetchBudgetTransactions({ month: "2026-07" })).find((entry) => entry.merchant === "Privatdarlehen");
     expect(transaction?.categoryId).toBe(debt.id);
 
     expect(await deleteBudgetTransaction(transaction!.id)).toBe(true);
@@ -325,19 +325,53 @@ describe("budget service", () => {
   });
 
   it("supports an exact salary-cycle start for every budget month", async () => {
-    expect(await getBudgetPeriod("2026-06")).toEqual({
-      month: "2026-06",
+    expect(await getBudgetPeriod("2026-07")).toEqual({
+      month: "2026-07",
       startDate: "2026-06-25",
       endDate: "2026-07-24"
     });
+    expect(await getBudgetPeriod("2026-01")).toEqual({
+      month: "2026-01",
+      startDate: "2025-12-25",
+      endDate: "2026-01-24"
+    });
 
-    await updateBudgetPeriod("2026-06", { start_date: "2026-06-24" });
-    await updateBudgetPeriod("2026-07", { start_date: "2026-07-23" });
+    await updateBudgetPeriod("2026-07", { start_date: "2026-06-24" });
+    await updateBudgetPeriod("2026-08", { start_date: "2026-07-23" });
 
-    expect(await getBudgetPeriod("2026-06")).toEqual({
-      month: "2026-06",
+    expect(await getBudgetPeriod("2026-07")).toEqual({
+      month: "2026-07",
       startDate: "2026-06-24",
       endDate: "2026-07-22"
     });
+
+    await expect(
+      updateBudgetPeriod("2026-07", { start_date: "2026-05-25" })
+    ).rejects.toThrow("keep budget periods chronological");
+    await expect(
+      updateBudgetPeriod("2026-07", { start_date: "2026-07-23" })
+    ).rejects.toThrow("keep budget periods chronological");
+  });
+
+  it("relabels existing period overrides by their ending month", async () => {
+    await pool.query(
+      `INSERT INTO budget_periods (month_key, start_date, created_at, updated_at)
+       VALUES
+         ('2026-06', '2026-06-24', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'),
+         ('2026-07', '2026-07-23', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`
+    );
+
+    expect(await getBudgetPeriod("2026-07")).toEqual({
+      month: "2026-07",
+      startDate: "2026-06-24",
+      endDate: "2026-07-22"
+    });
+    const migrated = await pool.query(
+      "SELECT month_key, start_date FROM budget_periods ORDER BY month_key"
+    );
+    expect(migrated.rows).toEqual([
+      { month_key: "2026-07", start_date: "2026-06-24" },
+      { month_key: "2026-08", start_date: "2026-07-23" }
+    ]);
   });
 });

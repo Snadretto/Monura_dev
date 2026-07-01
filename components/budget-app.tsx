@@ -78,6 +78,12 @@ function localMonth(): string {
   return localToday().slice(0, 7);
 }
 
+function defaultBudgetPeriodStart(month: string): string {
+  const [year, monthNumber] = month.split("-").map(Number);
+  const previousMonth = new Date(year, monthNumber - 2, 1);
+  return `${previousMonth.getFullYear()}-${String(previousMonth.getMonth() + 1).padStart(2, "0")}-25`;
+}
+
 function money(rappen: number): string {
   return new Intl.NumberFormat("de-CH", { style: "currency", currency: "CHF" }).format(rappen / 100);
 }
@@ -177,7 +183,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   const [salaryAmount, setSalaryAmount] = useState("");
   const [salaryDate, setSalaryDate] = useState(localToday);
   const [salaryStartsMonth, setSalaryStartsMonth] = useState(true);
-  const [periodStart, setPeriodStart] = useState(`${localMonth()}-25`);
+  const [periodStart, setPeriodStart] = useState(() => defaultBudgetPeriodStart(localMonth()));
   const [goalId, setGoalId] = useState("");
   const [goalAmount, setGoalAmount] = useState("");
   const [creditorId, setCreditorId] = useState("");
@@ -273,7 +279,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   }, [month, scenario]);
 
   useEffect(() => {
-    const defaultStart = `${month}-25`;
+    const defaultStart = defaultBudgetPeriodStart(month);
     setPeriodStart(defaultStart);
     setSalaryDate(defaultStart);
   }, [month]);
@@ -723,7 +729,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
 
       <section className="budget-controls" aria-label="Budget selection">
         <label>
-          <span>Monat</span>
+          <span>Budgetmonat (Endmonat)</span>
           <input type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
         </label>
         <div className="budget-scenario-toggle" role="group" aria-label="Budget scenario">

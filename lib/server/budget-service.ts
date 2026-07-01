@@ -214,7 +214,7 @@ function shiftMonth(month: string, offset: number): string {
 }
 
 function defaultPeriodStart(month: string): string {
-  return `${month}-25`;
+  return `${shiftMonth(month, -1)}-25`;
 }
 
 function previousDate(value: string): string {
@@ -512,6 +512,7 @@ async function ensureBudgetReady(): Promise<void> {
   const initialization = (async () => {
     await resetLegacyBudgetSeed();
     await migrateBudgetRulesV2();
+    await migrateBudgetPeriodLabelsV2();
   })().catch((error) => {
     budgetReadyPromises.delete(pool);
     throw error;
@@ -540,6 +541,35 @@ async function migrateBudgetRulesV2(): Promise<void> {
     await connection.query(
       `INSERT INTO budget_settings (key, value, created_at, updated_at)
        VALUES ('budget_rules_version', '2', $1, $1)
+       ON CONFLICT (key) DO UPDATE SET value = '2', updated_at = $1`,
+      [now]
+    );
+  });
+}
+
+async function migrateBudgetPeriodLabelsV2(): Promise<void> {
+  await withTransaction(async (connection) => {
+    const marker = await connection.query(
+      "SELECT value FROM budget_settings WHERE key = 'budget_period_label_version'"
+    );
+    if (marker.rows[0] && Number(marker.rows[0].value) >= 2) {
+      return;
+    }
+
+    const periods = await connection.query<{ id: number; month_key: string }>(
+      "SELECT id, month_key FROM budget_periods ORDER BY month_key DESC"
+    );
+    for (const period of periods.rows) {
+      await connection.query(
+        "UPDATE budget_periods SET month_key = $1 WHERE id = $2",
+        [shiftMonth(String(period.month_key), 1), asNumber(period.id)]
+      );
+    }
+
+    const now = timestamp();
+    await connection.query(
+      `INSERT INTO budget_settings (key, value, created_at, updated_at)
+       VALUES ('budget_period_label_version', '2', $1, $1)
        ON CONFLICT (key) DO UPDATE SET value = '2', updated_at = $1`,
       [now]
     );
@@ -594,8 +624,21 @@ export async function updateBudgetPeriod(
   const input = requireObject(payload);
   rejectUnexpected(input, ["start_date"]);
   const startDate = parseDate(input.start_date, "start_date")!;
-  if (!startDate.startsWith(`${month}-`)) {
-    throw new ValidationError("start_date must be inside the selected budget month.");
+  const previousMonth = shiftMonth(month, -1);
+  const nextMonth = shiftMonth(month, 1);
+  const adjacentPeriods = await queryDatabase<{ month_key: string; start_date: string }>(
+    "SELECT month_key, start_date FROM budget_periods WHERE month_key IN ($1, $2)",
+    [previousMonth, nextMonth]
+  );
+  const adjacentStarts = new Map(
+    adjacentPeriods.rows.map((row) => [String(row.month_key), String(row.start_date)])
+  );
+  const previousStart = adjacentStarts.get(previousMonth) || defaultPeriodStart(previousMonth);
+  const nextStart = adjacentStarts.get(nextMonth) || defaultPeriodStart(nextMonth);
+  if (startDate <= previousStart || startDate >= nextStart) {
+    throw new ValidationError(
+      `start_date must be after ${previousStart} and before ${nextStart} to keep budget periods chronological.`
+    );
   }
   const now = timestamp();
   await queryDatabase(
