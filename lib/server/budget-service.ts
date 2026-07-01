@@ -428,149 +428,72 @@ async function categoryExists(connection: DatabaseExecutor, categoryId: number):
   if (!result.rows[0]) throw new ValidationError("category_id must reference an existing category.");
 }
 
-async function findCategoryId(connection: DatabaseExecutor, name: string): Promise<number> {
-  const result = await connection.query<{ id: number }>("SELECT id FROM budget_categories WHERE LOWER(name) = LOWER($1)", [name]);
+type CategoryMeta = {
+  id: number;
+  parentId: number | null;
+  kind: BudgetCategoryKind;
+};
+
+async function getCategoryMeta(connection: DatabaseExecutor, categoryId: number): Promise<CategoryMeta | null> {
+  const result = await connection.query<{ id: number; parent_id: number | null; kind: string }>(
+    "SELECT id, parent_id, kind FROM budget_categories WHERE id = $1",
+    [categoryId]
+  );
   const row = result.rows[0];
-  if (!row) throw new Error(`Budget seed category '${name}' is missing.`);
-  return asNumber(row.id);
+  if (!row) return null;
+  return {
+    id: asNumber(row.id),
+    parentId: row.parent_id == null ? null : asNumber(row.parent_id),
+    kind: String(row.kind) as BudgetCategoryKind
+  };
 }
 
-async function insertSeedCategory(
+async function validateCategoryParent(
   connection: DatabaseExecutor,
-  values: { name: string; parentId: number | null; kind: BudgetCategoryKind; current: number; target: number; sort: number }
-): Promise<number> {
-  const now = timestamp();
-  const inserted = await connection.query(
-    `INSERT INTO budget_categories (name, parent_id, kind, monthly_budget_rappen, yearly_budget_rappen, active, sort_order, created_at, updated_at)
-     VALUES ($1, $2, $3, $4, 0, TRUE, $5, $6, $7) RETURNING id`,
-    [values.name, values.parentId, values.kind, values.current, values.sort, now, now]
-  );
-  const categoryId = asNumber(inserted.rows[0]!.id);
-  await connection.query(
-    `INSERT INTO budget_category_plans (category_id, scenario, monthly_budget_rappen, yearly_budget_rappen, created_at, updated_at)
-     VALUES ($1, 'current', $2, 0, $4, $4), ($1, 'target', $3, 0, $4, $4)`,
-    [categoryId, values.current, values.target, now]
-  );
-  return categoryId;
+  parentId: number,
+  kind: BudgetCategoryKind,
+  currentCategoryId?: number
+): Promise<void> {
+  const parent = await getCategoryMeta(connection, parentId);
+  if (!parent) {
+    throw new ValidationError("parent_id must reference an existing category.");
+  }
+  if (currentCategoryId != null && parent.id === currentCategoryId) {
+    throw new ValidationError("A category cannot be its own parent.");
+  }
+  if (parent.parentId !== null) {
+    throw new ValidationError("Subcategories can only be assigned to root categories.");
+  }
+  if (parent.kind !== kind) {
+    throw new ValidationError("A subcategory must use the same kind as its parent.");
+  }
 }
 
-async function seedBudgetData(): Promise<void> {
+async function resetLegacyBudgetSeed(): Promise<void> {
   await withTransaction(async (connection) => {
-    const marker = await connection.query("SELECT value FROM budget_settings WHERE key = 'seed_version'");
-    if (marker.rows[0]) return;
+    const marker = await connection.query("SELECT value FROM budget_settings WHERE key = 'budget_reset_version'");
+    if (marker.rows[0] && Number(marker.rows[0].value) >= 1) return;
 
+    const legacySeed = await connection.query("SELECT value FROM budget_settings WHERE key = 'seed_version'");
     const now = timestamp();
-
-    const roots: Array<{ name: string; kind: BudgetCategoryKind; current: number; target: number }> = [
-      { name: "Einkommen", kind: "income", current: 720000, target: 720000 },
-      { name: "Wohnen", kind: "expense", current: 255940, target: 255940 },
-      { name: "Versicherungen & Vorsorge", kind: "expense", current: 137340, target: 147825 },
-      { name: "Mobilität", kind: "expense", current: 71140, target: 71140 },
-      { name: "Kommunikation & Abos", kind: "expense", current: 19820, target: 15150 },
-      { name: "Lebensmittel & Haushalt", kind: "expense", current: 59300, target: 59300 },
-      { name: "Essen auswärts & Freizeit", kind: "expense", current: 25000, target: 25000 },
-      { name: "Persönliches & Gesundheit", kind: "expense", current: 23000, target: 23000 },
-      { name: "Steuern", kind: "saving", current: 100000, target: 100000 },
-      { name: "Sparen & Rücklagen", kind: "saving", current: 25000, target: 25000 },
-      { name: "Jahresziele", kind: "saving", current: 0, target: 0 },
-      { name: "Kreditoren", kind: "liability", current: 0, target: 0 }
-    ];
-    const rootIds = new Map<string, number>();
-    for (const [index, root] of roots.entries()) {
-      rootIds.set(root.name, await insertSeedCategory(connection, { ...root, parentId: null, sort: index * 10 }));
-    }
-
-    const subcategories: Record<string, string[]> = {
-      "Einkommen": ["Sicherer Monatslohn", "Pikettdienst", "Wochenend- und Nachtarbeit", "13. Monatslohn", "Feuerwehrgeld"],
-      "Wohnen": ["Miete inkl. Nebenkosten", "Strom", "Internet", "TV", "Serafe", "Parkplatz"],
-      "Versicherungen & Vorsorge": ["KVG Grundversicherung", "ZVG Zusatzversicherung", "Franchise Gesundheitskosten", "Hausratversicherung", "Rechtsschutzversicherung", "Auto-Versicherung", "Motorrad-Versicherung", "Säule 3a", "Säule 3b"],
-      "Mobilität": ["Auto Leasing", "Benzin", "Service Auto", "Service Motorrad", "Reifen", "Autobahnvignette", "Motorfahrzeugsteuer Auto", "Motorfahrzeugsteuer Motorrad", "Halbtax", "Parkgebühren extern", "Waschanlage / Pflege"],
-      "Kommunikation & Abos": ["Handy-Abo", "Streaming-Abos", "Microsoft 365 Family", "Fitnessstudio", "Vereinsbeiträge", "Bank- und Kreditkartengebühren"],
-      "Lebensmittel & Haushalt": ["Supermarkt", "SodaStream Gas", "Drogerie", "Putzmittel / Haushalt", "Gemüse & Früchte", "Getränke"],
-      "Essen auswärts & Freizeit": ["Kantine", "Auswärts-Mittag", "Freizeit allgemein"],
-      "Persönliches & Gesundheit": ["Kleidung / Schuhe", "Coiffeur", "Medikamente", "Spenden"],
-      "Steuern": ["Steuer-Rückstellung"],
-      "Sparen & Rücklagen": ["Notgroschen"],
-      "Jahresziele": ["Ferien", "Geschenke", "Zahnarzt / Brille / Zusatzkosten"],
-      "Kreditoren": ["Vater-Darlehen"]
-    };
-    const subcategoryIds = new Map<string, number>();
-    for (const [rootName, names] of Object.entries(subcategories)) {
-      const rootId = rootIds.get(rootName)!;
-      const rootKind = roots.find((entry) => entry.name === rootName)!.kind;
-      for (const [index, name] of names.entries()) {
-        const id = await insertSeedCategory(connection, { name, parentId: rootId, kind: rootKind, current: 0, target: 0, sort: index });
-        subcategoryIds.set(`${rootName}/${name}`, id);
-      }
-    }
-
-    const recurring: Array<[string, string, string, number, BudgetFrequency, string, string | null, string]> = [
-      ["Einkommen", "Sicherer Monatslohn", "Netto-Lohn", 720000, "monthly", "2026-01-01", null, ""],
-      ["Einkommen", "13. Monatslohn", "13. Monatslohn", 720000, "one_time", "2026-12-01", null, ""],
-      ["Wohnen", "Miete inkl. Nebenkosten", "Miete inkl. Nebenkosten", 220000, "monthly", "2026-01-01", null, "LSV"],
-      ["Wohnen", "Strom", "Strom", 60925, "semiannual", "2026-01-01", null, "Rechnung"],
-      ["Wohnen", "Internet", "Internet", 4995, "monthly", "2026-01-01", null, "LSV"],
-      ["Wohnen", "TV", "TV", 1000, "monthly", "2026-01-01", null, "LSV"],
-      ["Wohnen", "Serafe", "Serafe", 33500, "yearly", "2026-01-01", null, "Rechnung"],
-      ["Wohnen", "Parkplatz", "Parkplatz", 17000, "monthly", "2026-01-01", null, "LSV"],
-      ["Versicherungen & Vorsorge", "KVG Grundversicherung", "KVG Grundversicherung", 52615, "monthly", "2026-01-01", null, "LSV"],
-      ["Versicherungen & Vorsorge", "ZVG Zusatzversicherung", "ZVG Zusatzversicherung", 5950, "monthly", "2026-01-01", null, "LSV"],
-      ["Versicherungen & Vorsorge", "Franchise Gesundheitskosten", "Franchise Gesundheitskosten", 30000, "yearly", "2026-01-01", null, "Rücklage"],
-      ["Versicherungen & Vorsorge", "Hausratversicherung", "Hausratversicherung", 28410, "yearly", "2026-01-01", null, "Rechnung"],
-      ["Versicherungen & Vorsorge", "Rechtsschutzversicherung", "Rechtsschutzversicherung", 23280, "yearly", "2026-01-01", null, "Rechnung"],
-      ["Versicherungen & Vorsorge", "Auto-Versicherung", "Auto-Versicherung", 181950, "yearly", "2026-01-01", null, "Rechnung"],
-      ["Versicherungen & Vorsorge", "Motorrad-Versicherung", "Motorrad-Versicherung", 81660, "yearly", "2026-01-01", null, "Rechnung"],
-      ["Versicherungen & Vorsorge", "Säule 3a", "Säule 3a aktuell", 25000, "monthly", "2026-01-01", "2026-07-31", "LSV"],
-      ["Versicherungen & Vorsorge", "Säule 3a", "Säule 3a Zielbetrag", 60485, "monthly", "2026-08-01", null, "LSV"],
-      ["Versicherungen & Vorsorge", "Säule 3b", "Säule 3b", 25000, "monthly", "2026-01-01", "2026-10-31", "LSV"],
-      ["Mobilität", "Auto Leasing", "Auto Leasing", 39345, "monthly", "2026-01-01", null, "LSV"],
-      ["Mobilität", "Benzin", "Benzin", 6500, "monthly", "2026-01-01", null, "Debitkarte"],
-      ["Mobilität", "Service Auto", "Service Auto", 100000, "yearly", "2026-01-01", null, "Rücklage"],
-      ["Mobilität", "Service Motorrad", "Service Motorrad", 50000, "yearly", "2026-01-01", null, "Rücklage"],
-      ["Mobilität", "Reifen", "Reifen", 50000, "yearly", "2026-01-01", null, "Rücklage"],
-      ["Mobilität", "Autobahnvignette", "Autobahnvignette", 8000, "yearly", "2026-01-01", null, "Rechnung"],
-      ["Mobilität", "Motorfahrzeugsteuer Auto", "Motorfahrzeugsteuer Auto", 27300, "yearly", "2026-01-01", null, "Rechnung"],
-      ["Mobilität", "Motorfahrzeugsteuer Motorrad", "Motorfahrzeugsteuer Motorrad", 10100, "yearly", "2026-01-01", null, "Rechnung"],
-      ["Mobilität", "Halbtax", "Halbtax", 16000, "yearly", "2026-01-01", null, "Rechnung"],
-      ["Mobilität", "Parkgebühren extern", "Parkgebühren extern", 1500, "monthly", "2026-01-01", null, "Twint"],
-      ["Mobilität", "Waschanlage / Pflege", "Waschanlage / Pflege", 2000, "monthly", "2026-01-01", null, "Debitkarte"],
-      ["Kommunikation & Abos", "Handy-Abo", "Handy-Abo", 3250, "monthly", "2026-01-01", null, "LSV"],
-      ["Kommunikation & Abos", "Streaming-Abos", "Streaming-Abos", 3500, "monthly", "2026-01-01", "2026-07-31", "Kreditkarte"],
-      ["Kommunikation & Abos", "Microsoft 365 Family", "Microsoft 365 Family", 1170, "monthly", "2026-01-01", null, "Kreditkarte"],
-      ["Kommunikation & Abos", "Fitnessstudio", "Fitnessstudio", 9900, "monthly", "2026-01-01", null, "LSV"],
-      ["Kommunikation & Abos", "Vereinsbeiträge", "Vereinsbeiträge", 500, "monthly", "2026-01-01", null, "LSV"],
-      ["Kommunikation & Abos", "Bank- und Kreditkartengebühren", "Bank- und Kreditkartengebühren", 1500, "monthly", "2026-01-01", null, "Kreditkarte"],
-      ["Steuern", "Steuer-Rückstellung", "Steuer-Rückstellung", 100000, "monthly", "2026-01-01", null, "Rücklage"],
-      ["Sparen & Rücklagen", "Notgroschen", "Notgroschen-Sparrate", 25000, "monthly", "2026-01-01", null, "Rücklage"]
-    ];
-    for (const [root, sub, name, amount, frequency, startDate, endDate, paymentMethod] of recurring) {
-      await connection.query(
-        `INSERT INTO budget_items (name, category_id, amount_rappen, frequency, due_day, due_month, start_date, end_date, payment_method, is_active, notes, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, 1, NULL, $5, $6, $7, TRUE, '', $8, $8)`,
-        [name, subcategoryIds.get(`${root}/${sub}`)!, amount, frequency, startDate, endDate, paymentMethod, now]
-      );
-    }
-    const goals: Array<[string, number, number, string, number, string]> = [
-      ["Notgroschen", 2_000_000, 100_000, "Variable Einkünfte", 1, ""],
-      ["Ferien Minimum", 200_000, 0, "13. Monatslohn", 2, ""],
-      ["Ferien Wunsch", 500_000, 0, "13. Monatslohn", 3, ""],
-      ["Geschenke", 40_000, 0, "13. Monatslohn", 3, ""],
-      ["Zahnarzt / Brille / Zusatzkosten", 40_000, 0, "13. Monatslohn", 2, ""]
-    ];
-    for (const [name, target, initial, fundingSource, priority, notes] of goals) {
-      await connection.query(
-        `INSERT INTO budget_goals (name, target_rappen, initial_rappen, target_date, priority, funding_source, status, notes, created_at, updated_at)
-         VALUES ($1, $2, $3, NULL, $4, $5, 'active', $6, $7, $7)`,
-        [name, target, initial, priority, fundingSource, notes, now]
-      );
+    if (legacySeed.rows[0]) {
+      await connection.query("DELETE FROM budget_goal_contributions");
+      await connection.query("DELETE FROM budget_creditor_payments");
+      await connection.query("DELETE FROM budget_transactions");
+      await connection.query("DELETE FROM budget_receipt_line_items");
+      await connection.query("DELETE FROM budget_receipts");
+      await connection.query("DELETE FROM budget_items");
+      await connection.query("DELETE FROM budget_goals");
+      await connection.query("DELETE FROM budget_creditors");
+      await connection.query("DELETE FROM budget_category_plans");
+      await connection.query("DELETE FROM budget_categories");
+      await connection.query("DELETE FROM budget_periods");
+      await connection.query("DELETE FROM budget_settings WHERE key IN ('seed_version', 'budget_rules_version')");
     }
     await connection.query(
-      `INSERT INTO budget_creditors (name, creditor_name, original_rappen, open_rappen, monthly_payment_rappen, is_budgeted, start_date, status, notes, created_at, updated_at)
-       VALUES ('Vater-Darlehen', 'Vater', 500000, 500000, 0, FALSE, NULL, 'open', 'Ohne geplante monatliche Rückzahlung.', $1, $1)`,
-      [now]
-    );
-    await connection.query(
-      "INSERT INTO budget_settings (key, value, created_at, updated_at) VALUES ('seed_version', '1', $1, $1)",
+      `INSERT INTO budget_settings (key, value, created_at, updated_at)
+       VALUES ('budget_reset_version', '1', $1, $1)
+       ON CONFLICT (key) DO UPDATE SET value = '1', updated_at = $1`,
       [now]
     );
   });
@@ -587,7 +510,7 @@ async function ensureBudgetReady(): Promise<void> {
   }
 
   const initialization = (async () => {
-    await seedBudgetData();
+    await resetLegacyBudgetSeed();
     await migrateBudgetRulesV2();
   })().catch((error) => {
     budgetReadyPromises.delete(pool);
@@ -706,7 +629,9 @@ export async function createBudgetCategory(payload: unknown): Promise<BudgetCate
   const category = normalizeCategory(payload) as CategoryPayload;
   const now = timestamp();
   return withTransaction(async (connection) => {
-    if (category.parent_id) await categoryExists(connection, category.parent_id);
+    if (category.parent_id !== null) {
+      await validateCategoryParent(connection, category.parent_id, category.kind);
+    }
     const created = await connection.query(
       `INSERT INTO budget_categories (name, parent_id, kind, monthly_budget_rappen, yearly_budget_rappen, active, sort_order, created_at, updated_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8) RETURNING *`,
@@ -715,8 +640,8 @@ export async function createBudgetCategory(payload: unknown): Promise<BudgetCate
     const row = created.rows[0]!;
     await connection.query(
       `INSERT INTO budget_category_plans (category_id, scenario, monthly_budget_rappen, yearly_budget_rappen, created_at, updated_at)
-       VALUES ($1, 'current', $2, $3, $5, $5), ($1, 'target', $4, $3, $5, $5)`,
-      [row.id, category.monthly_budget, category.yearly_budget, category.target_monthly_budget, now]
+       VALUES ($1, 'current', $2, $3, $6, $6), ($1, 'target', $4, $5, $6, $6)`,
+      [row.id, category.monthly_budget, category.yearly_budget, category.target_monthly_budget, category.target_yearly_budget, now]
     );
     return rowToCategory(row);
   });
@@ -728,9 +653,14 @@ export async function updateBudgetCategory(categoryId: number, payload: unknown)
   const fields = Object.keys(updates).filter((key) => !["target_monthly_budget", "target_yearly_budget"].includes(key));
   if (!Object.keys(updates).length) throw new ValidationError("Provide at least one field to update.");
   return withTransaction(async (connection) => {
-    if (updates.parent_id) {
-      if (updates.parent_id === categoryId) throw new ValidationError("A category cannot be its own parent.");
-      await categoryExists(connection, updates.parent_id);
+    const current = await getCategoryMeta(connection, categoryId);
+    if (!current) {
+      return null;
+    }
+    const nextKind = updates.kind ?? current.kind;
+    const nextParentId = updates.parent_id === undefined ? current.parentId : updates.parent_id;
+    if (nextParentId !== null) {
+      await validateCategoryParent(connection, nextParentId, nextKind, categoryId);
     }
     const now = timestamp();
     if (fields.length) {
@@ -1098,16 +1028,17 @@ export async function updateBudgetCreditor(creditorId: number, payload: unknown)
 export async function recordBudgetCreditorPayment(creditorId: number, payload: unknown): Promise<BudgetCreditor | null> {
   await ensureBudgetReady();
   const input = requireObject(payload);
-  rejectUnexpected(input, ["amount", "date", "notes"]);
+  rejectUnexpected(input, ["amount", "date", "category_id", "notes"]);
   const amount = toRappen(input.amount, "amount");
   const date = parseDate(input.date ?? today(), "date")!;
+  const categoryId = parsePositiveInteger(input.category_id, "category_id");
   const notes = cleanText(input.notes || "", "notes", { maxLength: 800 });
   return withTransaction(async (connection) => {
     const current = await connection.query("SELECT * FROM budget_creditors WHERE id = $1", [creditorId]);
     const creditor = current.rows[0];
     if (!creditor) return null;
     if (amount > asNumber(creditor.open_rappen)) throw new ValidationError("Payment cannot exceed the outstanding amount.");
-    const categoryId = await findCategoryId(connection, "Kreditoren");
+    await categoryExists(connection, categoryId);
     const now = timestamp();
     const transaction = await connection.query(
       `INSERT INTO budget_transactions (occurred_on, amount_rappen, category_id, merchant, payment_method, source, description, notes, status, is_budget_relevant, is_tax_relevant, created_at, updated_at)

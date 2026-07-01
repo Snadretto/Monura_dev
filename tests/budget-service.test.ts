@@ -2,16 +2,21 @@ import { newDb } from "pg-mem";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  createBudgetCategory,
+  createBudgetCreditor,
   createBudgetReceiptDraft,
   createBudgetItem,
   createBudgetTransaction,
   deleteBudgetTransaction,
   ensureBudgetMonth,
   fetchBudgetCategories,
+  fetchBudgetCreditors,
   fetchBudgetTransactions,
   getBudgetPeriod,
   getBudgetReceipt,
   getBudgetDashboard,
+  recordBudgetCreditorPayment,
+  updateBudgetItem,
   updateBudgetPeriod,
   confirmBudgetReceipt
 } from "@/lib/server/budget-service";
@@ -33,29 +38,133 @@ describe("budget service", () => {
     setDatabasePoolForTesting(null);
   });
 
-  it("seeds the documented current and target plans", async () => {
-    const current = await getBudgetDashboard("2026-06", "current");
-    const target = await getBudgetDashboard("2026-06", "target");
+  async function createCategory(name: string, kind: "income" | "expense" | "saving" | "liability", options: { parentId?: number | null; monthly?: number; targetMonthly?: number; sort?: number } = {}) {
+    return createBudgetCategory({
+      name,
+      parent_id: options.parentId ?? null,
+      kind,
+      monthly_budget: options.monthly ?? 0,
+      yearly_budget: 0,
+      target_monthly_budget: options.targetMonthly ?? options.monthly ?? 0,
+      target_yearly_budget: 0,
+      active: true,
+      sort_order: options.sort ?? 0
+    });
+  }
 
-    expect(current.safeIncomeRappen).toBe(720_000);
-    expect(current.periodStart).toBe("2026-06-25");
-    expect(current.periodEnd).toBe("2026-07-24");
-    expect(current.plannedBudgetRappen).toBe(716_540);
-    expect(current.unallocatedRappen).toBe(3_460);
-    expect(target.plannedBudgetRappen).toBe(722_355);
-    expect(current.goals.find((goal) => goal.name === "Notgroschen")?.currentRappen).toBe(100_000);
-    expect(current.creditors[0]?.openRappen).toBe(500_000);
+  it("starts with an empty budget instead of seeded demo data", async () => {
+    const dashboard = await getBudgetDashboard("2026-06", "current");
+
+    expect(await fetchBudgetCategories()).toEqual([]);
+    expect(await fetchBudgetTransactions({ month: "2026-06" })).toEqual([]);
+    expect(dashboard.periodStart).toBe("2026-06-25");
+    expect(dashboard.periodEnd).toBe("2026-07-24");
+    expect(dashboard.safeIncomeRappen).toBe(0);
+    expect(dashboard.plannedBudgetRappen).toBe(0);
+    expect(dashboard.categories).toEqual([]);
+    expect(dashboard.goals).toEqual([]);
+    expect(dashboard.creditors).toEqual([]);
+  });
+
+  it("lets users build categories from scratch and groups child bookings under the root budget", async () => {
+    const living = await createCategory("Wohnen", "expense", { monthly: 1_200, targetMonthly: 1_350, sort: 10 });
+    const rent = await createCategory("Miete", "expense", { parentId: living.id, sort: 1 });
+    const income = await createCategory("Einkommen", "income", { monthly: 5_000, sort: 20 });
+    const salary = await createCategory("Lohn", "income", { parentId: income.id, sort: 1 });
+
+    await createBudgetTransaction({
+      date: "2026-06-26",
+      amount: 800,
+      category_id: rent.id,
+      merchant: "Vermieter",
+      payment_method: "Banküberweisung",
+      source: "manual",
+      description: "Miete Juni",
+      notes: "",
+      status: "paid",
+      is_budget_relevant: true,
+      is_tax_relevant: false
+    });
+    await createBudgetTransaction({
+      date: "2026-06-25",
+      amount: 5_000,
+      category_id: salary.id,
+      merchant: "Arbeitgeber",
+      payment_method: "Banküberweisung",
+      source: "manual",
+      description: "Lohn Juni",
+      notes: "",
+      status: "paid",
+      is_budget_relevant: true,
+      is_tax_relevant: true
+    });
+
+    const dashboard = await getBudgetDashboard("2026-06", "current");
+
+    expect(dashboard.safeIncomeRappen).toBe(500_000);
+    expect(dashboard.actualRevenueRappen).toBe(500_000);
+    expect(dashboard.spentRappen).toBe(80_000);
+    expect(dashboard.categories).toHaveLength(1);
+    expect(dashboard.categories[0]).toMatchObject({
+      categoryName: "Wohnen",
+      budgetRappen: 120_000,
+      actualRappen: 80_000
+    });
+  });
+
+  it("validates category hierarchy rules and allows recurring rules to be relinked", async () => {
+    const living = await createCategory("Wohnen", "expense", { monthly: 1_000, sort: 10 });
+    const rent = await createCategory("Miete", "expense", { parentId: living.id, sort: 1 });
+    const mobility = await createCategory("Mobilität", "expense", { monthly: 300, sort: 20 });
+    const fuel = await createCategory("Benzin", "expense", { parentId: mobility.id, sort: 1 });
+
+    await expect(
+      createCategory("Falsche Unterkategorie", "saving", { parentId: living.id })
+    ).rejects.toThrow("same kind");
+
+    await expect(
+      createCategory("Zu tief", "expense", { parentId: fuel.id })
+    ).rejects.toThrow("root categories");
+
+    const item = await createBudgetItem({
+      name: "Tankkarte",
+      category_id: fuel.id,
+      amount: 100,
+      frequency: "monthly",
+      due_day: 5,
+      due_month: null,
+      start_date: "2026-01-01",
+      end_date: null,
+      payment_method: "Kreditkarte",
+      auto_book: false,
+      is_active: true,
+      notes: ""
+    });
+
+    const updated = await updateBudgetItem(item.id, {
+      category_id: rent.id,
+      due_day: 7,
+      auto_book: true
+    });
+
+    expect(updated?.categoryId).toBe(rent.id);
+    expect(updated?.categoryName).toBe("Miete");
+    expect(updated?.dueDay).toBe(7);
+    expect(updated?.autoBook).toBe(true);
   });
 
   it("generates each recurring cost only once per month and counts paid spending", async () => {
+    const living = await createCategory("Wohnen", "expense", { monthly: 1_500, sort: 10 });
+    const groceriesRoot = await createCategory("Haushalt", "expense", { monthly: 500, sort: 20 });
+    const supermarket = await createCategory("Supermarkt", "expense", { parentId: groceriesRoot.id, sort: 1 });
+
     await ensureBudgetMonth("2026-06");
     const once = await fetchBudgetTransactions({ month: "2026-06" });
     await ensureBudgetMonth("2026-06");
     const twice = await fetchBudgetTransactions({ month: "2026-06" });
-    const categories = await fetchBudgetCategories();
-    const supermarket = categories.find((category) => category.name === "Supermarkt")!;
     const beforeManualExpense = await getBudgetDashboard("2026-06", "current");
 
+    expect(living.name).toBe("Wohnen");
     expect(twice).toHaveLength(once.length);
     expect(beforeManualExpense.actualRevenueRappen).toBe(0);
     await createBudgetTransaction({
@@ -74,13 +183,14 @@ describe("budget service", () => {
 
     const dashboard = await getBudgetDashboard("2026-06", "current");
     expect(dashboard.spentRappen).toBe(beforeManualExpense.spentRappen + 3_450);
-    expect(dashboard.categories.find((category) => category.categoryName === "Lebensmittel & Haushalt")?.actualRappen).toBe(3_450);
+    expect(dashboard.categories.find((category) => category.categoryName === "Haushalt")?.actualRappen).toBe(3_450);
   });
 
   it("uses due days, posts automatic rules, and keeps revenue separate from costs", async () => {
-    const categories = await fetchBudgetCategories();
-    const rent = categories.find((category) => category.name === "Miete inkl. Nebenkosten")!;
-    const salary = categories.find((category) => category.name === "Sicherer Monatslohn")!;
+    const living = await createCategory("Wohnen", "expense", { monthly: 1_000, sort: 10 });
+    const rent = await createCategory("Miete", "expense", { parentId: living.id, sort: 1 });
+    const income = await createCategory("Einkommen", "income", { monthly: 5_000, sort: 20 });
+    const salary = await createCategory("Lohn", "income", { parentId: income.id, sort: 1 });
 
     await createBudgetItem({
       name: "Test rent",
@@ -158,8 +268,8 @@ describe("budget service", () => {
   });
 
   it("requires receipt review before creating an expense transaction", async () => {
-    const categories = await fetchBudgetCategories();
-    const supermarket = categories.find((category) => category.name === "Supermarkt")!;
+    const groceriesRoot = await createCategory("Haushalt", "expense", { monthly: 500, sort: 10 });
+    const supermarket = await createCategory("Supermarkt", "expense", { parentId: groceriesRoot.id, sort: 1 });
     const draft = await createBudgetReceiptDraft({
       file_name: "coop.txt",
       raw_text: "Coop\n22.06.2026\nTomaten 4.90\nTotal 4.90"
@@ -183,6 +293,35 @@ describe("budget service", () => {
     expect(await deleteBudgetTransaction(transaction!.id)).toBe(true);
     expect((await getBudgetReceipt(draft.id))?.status).toBe("parsed");
     expect((await fetchBudgetTransactions({ month: "2026-06" })).filter((entry) => entry.source === "receipt_ocr")).toHaveLength(0);
+  });
+
+  it("records creditor payments against an explicitly selected category", async () => {
+    const debt = await createCategory("Schulden", "liability", { monthly: 0, sort: 10 });
+    const creditor = await createBudgetCreditor({
+      name: "Privatdarlehen",
+      creditor_name: "Familie",
+      original_amount: 500,
+      open_amount: 500,
+      monthly_payment: 0,
+      is_budgeted: false,
+      start_date: null,
+      status: "open",
+      notes: ""
+    });
+
+    const updatedCreditor = await recordBudgetCreditorPayment(creditor.id, {
+      amount: 125,
+      date: "2026-06-26",
+      category_id: debt.id,
+      notes: "Teilrückzahlung"
+    });
+
+    expect(updatedCreditor?.openRappen).toBe(37_500);
+    const transaction = (await fetchBudgetTransactions({ month: "2026-06" })).find((entry) => entry.merchant === "Privatdarlehen");
+    expect(transaction?.categoryId).toBe(debt.id);
+
+    expect(await deleteBudgetTransaction(transaction!.id)).toBe(true);
+    expect((await fetchBudgetCreditors()).find((entry) => entry.id === creditor.id)?.openRappen).toBe(50_000);
   });
 
   it("supports an exact salary-cycle start for every budget month", async () => {
