@@ -24,7 +24,7 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Login UI | `components/login-preview.tsx` | Client-side login preview that loads `/api/auth-config`, auto-redirects to `/auth/login`, and handles error/logout states. |
 | Client helpers | `lib/client/helpers.ts` | Module metadata, demo data, formatting, status labels, priority sorting, zone summaries, and client-side item filtering. |
 | Pantry service | `lib/server/monura-service.ts` | Pantry validation, normalization, DB reads/writes, row mapping, expiry/low-stock derivation, and overview stats. |
-| Budget service | `lib/server/budget-service.ts` | Budget validation, CHF/Rappen conversion, seed data, recurrence generation, dashboard calculations, CRUD, goals, creditors, exports, and receipt parsing/confirmation. |
+| Budget service | `lib/server/budget-service.ts` | Budget validation, CHF/Rappen conversion, legacy demo-data reset, recurrence generation, dashboard calculations, category hierarchy enforcement, CRUD, goals, creditors, exports, and receipt parsing/confirmation. |
 | Auth service | `lib/server/auth.ts` | Keycloak OIDC/PKCE, in-memory auth state and sessions, session cookie handling, login/callback/logout handlers. |
 | Database | `lib/server/db.ts` | PostgreSQL pool, runtime schema creation, transaction helper, testing pool override. |
 | Route helpers | `lib/server/http.ts`, `lib/server/errors.ts` | JSON body parsing, id/number parsing, standard error responses. |
@@ -121,14 +121,14 @@ Schema is created at runtime by `ensureDatabase()` in `lib/server/db.ts`.
 | `zones` | `id`, `name`, `floor`, `room`, `details`, `created_at`, `updated_at` | Unique index on `LOWER(name)`. Existing item zones are backfilled at startup. |
 | `shopping_lists` | `id`, `name`, `notes`, `created_at`, `updated_at` | Ordered by recent update/create/name. |
 | `shopping_list_items` | `id`, `shopping_list_id`, `name`, `amount`, `unit`, `details`, `notes`, `is_checked`, `created_at`, `updated_at` | FK cascades on list delete. |
-| `budget_settings` | `key`, `value`, timestamps | `seed_version=1` guards initial data; `budget_rules_version=2` records the automatic-rule migration. |
-| `budget_categories` | hierarchy, kind, current monthly/yearly budget, active/order fields | Kinds: `income`, `expense`, `saving`, `liability`. Parent-child hierarchy is self-referencing. |
+| `budget_settings` | `key`, `value`, timestamps | `budget_reset_version=1` marks the one-time removal of legacy seeded demo data; `budget_rules_version=2` records the automatic-rule migration. |
+| `budget_categories` | hierarchy, kind, current monthly/yearly budget, active/order fields | Kinds: `income`, `expense`, `saving`, `liability`. Parent-child hierarchy is self-referencing, but only root categories may have children and subcategories must keep the parent's kind. |
 | `budget_category_plans` | `category_id`, `scenario`, monthly/yearly Rappen | Unique per category/scenario. Scenarios are `current` and `target`. |
 | `budget_periods` | `month_key`, `start_date`, timestamps | Optional per-month salary-cycle override. Default start is the 25th; period end is the day before the next month’s start. |
 | `budget_items` | category, amount Rappen, frequency, due/start/end dates, payment method, `auto_book`, active flag | Recurrence templates for both revenue and costs. Category kind determines which side of the budget they affect. |
 | `budget_transactions` | date, amount Rappen, category/template/receipt links, source, status, budget/tax flags | Sources: `manual`, `recurring`, `receipt_ocr`, `import`. Statuses: `planned`, `paid`, `cancelled`. `occurrence_key` prevents duplicate generated entries. |
 | `budget_goals` / `budget_goal_contributions` | targets, initial amount, funding source, status; dated contributions | Current goal value is derived from initial amount plus contributions. |
-| `budget_creditors` / `budget_creditor_payments` | original/open amounts, optional payment, budget flag, status; dated payments | Payments reduce the open balance and create paid budget transactions. |
+| `budget_creditors` / `budget_creditor_payments` | original/open amounts, optional payment, budget flag, status; dated payments | Payments reduce the open balance and create paid budget transactions in an explicitly selected category. |
 | `budget_receipts` / `budget_receipt_line_items` | parsed receipt header/raw text/status; extracted line details and category suggestions | A parsed receipt is a draft until the user explicitly confirms it. |
 
 Derived DTO fields:
@@ -176,8 +176,9 @@ Notable rules:
 - `due_day` is 1–31. Months with fewer days clamp the occurrence to their last calendar day.
 - `auto_book=true` changes a due recurring occurrence from planned to paid once its date is today or earlier. Income categories count as received revenue; all other category kinds count as used costs.
 - Budget period updates accept `start_date` inside the selected `YYYY-MM` month. The end is derived dynamically from the following month’s start.
+- Subcategories can only be assigned to root categories, must use the same `kind` as their parent, and a category cannot be its own parent.
 - Category deletion is blocked while child categories, transactions, or budget items reference it.
-- A creditor payment cannot exceed its outstanding amount.
+- A creditor payment must reference an existing category and cannot exceed its outstanding amount.
 - Receipt parsing alone never creates a transaction; only the confirmation endpoint does.
 - Deleting a confirmed receipt transaction returns the receipt to `parsed`. Deleting a creditor-payment transaction restores the creditor’s open balance.
 
@@ -206,7 +207,7 @@ Modules:
 | `alerts` | Prioritized expired/expiring/low-stock queue. |
 | `zones` | Zone create/edit/delete and zone summary cards. |
 | `planning` | Shopping lists, list items, restock pressure, expiry timeline. |
-| `budget` | Embedded `BudgetApp`: monthly current/target plan, separate cost/revenue entry, dated automatic rules, category progress, goals, creditors, exports, and receipt drafts. |
+| `budget` | Embedded `BudgetApp`: monthly current/target plan, category setup, separate cost/revenue entry, dated automatic rules, category progress, goals, creditors, exports, and receipt drafts. |
 
 Client fetch helper behavior: a `401` redirects to `/login?next=<current path + hash>`. Mutations refresh page data afterward using `refreshPage()` or `refreshShoppingLists()`.
 
@@ -219,17 +220,18 @@ Client fetch helper behavior: a `401` redirects to `/login?next=<current path + 
 - `lib/client/helpers.ts` registers `budget` beside Pantry, Alerts, Zones, and Planning. The launcher and top module pills are generated from this registry.
 - `components/monura-app.tsx` only mounts `BudgetApp` while Budget is active, avoiding budget fetches during normal pantry use.
 - `/budget` is compatibility-only and redirects to `/#budget`.
-- Budget initialization is serialized per database pool with a `WeakMap` promise so parallel first-load API requests cannot insert seed data more than once.
+- Budget initialization is serialized per database pool with a `WeakMap` promise so parallel first-load API requests only run the one-time legacy cleanup and rule migration once.
 - The dashboard displays the selected `YYYY-MM` month and either the `current` or `target` category plan.
+- The budget now starts empty. Users create their own root categories, subcategories, goals, and creditors from the UI instead of receiving seeded demo data.
+- Root categories drive dashboard summaries; transactions booked into subcategories roll up into their parent budget line.
 - A selected month represents a salary cycle, defaulting to the 25th through the 24th. Each month can override its exact start date; changing the next month also adjusts the prior month’s end.
 - The salary card can optionally use the entered salary receipt date as the selected budget month’s start.
 - `ensureBudgetMonth()` lazily creates due recurring transactions. The unique occurrence key `<budget_item_id>:<YYYY-MM>` makes generation idempotent. Automatic posting is evaluated whenever that month is loaded; there is no background scheduler.
 - Rules can target a day of month. Automatic cost rules become paid/used on or after that date; automatic income rules become received revenue. Non-automatic rules remain planned until manually marked paid/received.
 - Manual entry has an explicit Costs/Revenue switch and only offers categories of the corresponding kind. Salary is therefore revenue and never contributes to `spentRappen`.
-- A prominent salary card pre-fills the safe monthly income and records it against `Sicherer Monatslohn`; it also shows the salary amount already received in the selected month.
+- The salary card records income against the currently selected active income category and shows how much has already been received in that category during the selected month.
+- Recurring rules can be reassigned to a different category, and visible transactions can be re-linked to another compatible category from the UI.
 - Every visible booking has an `Entfernen` action. Manual/receipt bookings are deleted; recurring bookings are cancelled for that occurrence so their rule can continue in later periods.
-- Seed version 1 contains the CHF 7'200 safe monthly income, current total plan CHF 7'165.40, target plan CHF 7'223.55, time-bounded 3a/3b/streaming entries, goals, and the CHF 5'000 father creditor.
-- Initial goals: CHF 20'000 emergency fund with CHF 1'000 initial balance, CHF 2'000/5'000 holiday variants, CHF 400 gifts, and CHF 400 dentist/glasses/additional health costs.
 - Receipt support currently parses pasted or uploaded `.txt` OCR output. Image/PDF OCR execution and binary receipt persistence are not implemented. The UI states this limitation and still enforces manual confirmation.
 - Exports are authenticated downloads from `/api/budget/export` as JSON or CSV.
 
@@ -334,9 +336,11 @@ Coverage includes:
 - Zone existence requirement, rename propagation, delete guard.
 - Shopping list and item creation/update/delete/counts.
 - Auth config, PKCE URL generation, logout URL generation, next-path sanitization, JWT profile parsing.
-- Budget seed totals for current and target scenarios.
+- Empty-budget bootstrap without legacy seeded demo data.
+- User-defined category hierarchy, roll-up behavior, and recurring-rule relinking.
 - Idempotent recurring-month generation and paid-spending aggregation.
 - Due-day generation, automatic posting, and separation of manual/automatic revenue from costs.
+- Creditor payments with explicit category assignment and balance restoration when the generated booking is deleted.
 - Default and overridden salary-cycle boundaries, including derived end dates.
 - Receipt draft isolation, explicit confirmation before transaction creation, and restoration to draft when its booking is deleted.
 
@@ -378,8 +382,8 @@ Treat this as legacy unless requested. If a task explicitly requires parity acro
 - `GET /api/auth-config` is public so `/login` can render and redirect.
 - `PUT` handlers are aliases of `PATCH` for item, zone, shopping list, and shopping item updates.
 - Budget data is currently application-wide, matching the existing single-household design; tables do not contain a Keycloak user/owner column.
-- Budget seed data is guarded by `budget_settings.seed_version`. Removing seed rows does not automatically recreate them unless the marker is also removed.
-- Budget readiness is cached for the lifetime of a database pool. After an out-of-band SQL reset, restart the app process before relying on automatic reseeding.
+- Budget readiness is cached for the lifetime of a database pool. After an out-of-band SQL reset or manual edits to `budget_settings`, restart the app process before relying on the one-time cleanup or rule migration again.
+- The current budget flow assumes user-managed setup. Without at least one active income category, the salary entry flow cannot post; without at least one active non-income category, receipt confirmation and creditor-payment posting cannot proceed.
 - Recurring rows are planned by default. Marking them paid moves costs into actual spending or income into actual revenue.
 - Exception: recurring rules with `auto_book=true` become paid automatically when their due date is reached and the month is processed.
 - Automatic posting is request-driven, not cron-driven. A transaction is advanced when the dashboard or transaction list loads that month.
