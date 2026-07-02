@@ -28,10 +28,10 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Pantry service | `lib/server/monura-service.ts` | Pantry validation, normalization, DB reads/writes, row mapping, expiry/low-stock derivation, and overview stats. |
 | Budget service | `lib/server/budget-service.ts` | Budget validation, CHF/Rappen conversion, legacy demo-data reset, recurrence generation, dashboard calculations, category hierarchy enforcement, CRUD, goals, creditors, exports, and receipt parsing/confirmation. |
 | Auth service | `lib/server/auth.ts` | Keycloak OIDC/PKCE, in-memory auth state and sessions, session cookie handling, login/callback/logout handlers. |
-| Database | `lib/server/db.ts` | PostgreSQL pool, runtime schema creation, transaction helper, testing pool override. |
-| Route helpers | `lib/server/http.ts`, `lib/server/errors.ts` | JSON body parsing, id/number parsing, standard error responses. |
+| Database | `lib/server/db.ts` | PostgreSQL pool with verified TLS by default, runtime schema creation, transaction helper, testing pool override. |
+| Route helpers | `lib/server/http.ts`, `lib/server/errors.ts` | JSON body parsing, id/number parsing, validated 4xx responses, and generic logged 500 responses. |
 | Shared types | `lib/types.ts` | DTOs used by UI and route/service layers. |
-| Styling/assets | `app/globals.css`, `public/assets/*` | Shared app/login styling and icons. |
+| Styling/assets | `app/globals.css`, `public/assets/*` | Shared app/login styling and icons. Browser hardening headers are configured in `next.config.mjs`. |
 | Android client | `android-app/` | Stateless Android WebView shell. Uses the public Monura/Keycloak routes, keeps the selected instance URL in memory only, and clears WebView state between sessions. |
 | Production installer | `installation/` | Interactive Linux/Docker deployment kit with production Compose files, proxy modes, Keycloak realm bootstrap, non-sensitive deployment info, status, update, backup, and restore scripts. |
 
@@ -251,23 +251,28 @@ Client fetch helper behavior: a `401` redirects to `/login?next=<current path + 
 ## Auth And Keycloak
 
 Config lives in `lib/server/config.ts` and environment variables.
+`instrumentation.ts` validates the same HTTPS requirements inside Next, while
+`scripts/validate-runtime-config.mjs` is the fail-fast guard used by `npm start` and the standalone
+Docker entry point.
 
 | Variable | Default |
 | --- | --- |
-| `MONURA_KEYCLOAK_URL` | `http://keycloak.snadro.ddns.net` |
+| `MONURA_KEYCLOAK_URL` | `https://keycloak.snadro.ddns.net` |
 | `MONURA_KEYCLOAK_INTERNAL_URL` | Same as external URL unless set |
 | `MONURA_KEYCLOAK_REALM` | `monura` |
 | `MONURA_KEYCLOAK_CLIENT_ID` | `monura-web` |
-| `MONURA_KEYCLOAK_REDIRECT_URI` | `http://monura.snadro.ddns.net/auth/callback` |
+| `MONURA_KEYCLOAK_REDIRECT_URI` | `https://monura.snadro.ddns.net/auth/callback` |
 
 Keycloak realm and theme:
 
 | Area | Files | Notes |
 | --- | --- | --- |
-| Realm import | `keycloak/realm/monura-realm.json` | Realm `monura`, public client `monura-web`, PKCE S256, demo user `chef` / `monura-demo`. |
+| Realm import | `keycloak/realm/monura-realm.json` | HTTPS-only realm `monura`, public client `monura-web`, PKCE S256, and no bundled users or passwords. |
 | Theme | `keycloak/themes/monura/login/*` | Custom login FTL, CSS, theme toggle JS, and icons. Mounted by Docker Compose. |
 
-The app cookie is `monura_session`, `httpOnly`, `sameSite=lax`, secure only when redirect URI starts with `https://`.
+The app cookie is `monura_session`, `httpOnly`, and `sameSite=lax`. It is always `Secure` in
+production and is also secure whenever the configured redirect URI is HTTPS. Server startup rejects
+non-HTTPS public Keycloak or callback URLs in production.
 The custom Keycloak form explicitly marks the form and username/password controls as credential fields,
 keeping password-manager semantics limited to the actual login UI.
 
@@ -282,8 +287,7 @@ redirect flow.
   offline data.
 - Authentication cookies exist only while the in-app WebView session is active. Cookies, cache, form
   data, and WebView storage are cleared at startup, when changing servers, and during normal teardown.
-- Alternate instances must use HTTPS. Cleartext is allowlisted only for the currently documented
-  `monura.snadro.ddns.net` and `keycloak.snadro.ddns.net` compatibility hosts.
+- All instances must use HTTPS. The Android network policy rejects cleartext traffic for every host.
 - Non-web URL schemes, mixed content, file access, popups, untrusted TLS certificates, backups, and
   screenshots are blocked.
 - Receipt files use Android's document picker. Explicit budget exports stream to a user-selected
@@ -292,8 +296,7 @@ redirect flow.
   Next.js service; rebuild/restart `monura` with `docker compose up -d --build monura`, then relaunch
   or clear the Android WebView data if an old stylesheet remains cached.
 
-The current HTTP deployment sends credentials without transport encryption. Production deployment
-should move both Monura and Keycloak to HTTPS, then remove the cleartext compatibility allowlist.
+The default Android endpoint and the public Monura/Keycloak configuration use HTTPS.
 
 ## Database And Docker
 
@@ -306,9 +309,13 @@ Database config in `lib/server/config.ts`:
 | `MONURA_DB_NAME` | `monura` |
 | `MONURA_DB_USER` | `monura` |
 | `MONURA_DB_PASSWORD` | `monura` |
-| `MONURA_DB_SSLMODE` | `prefer` locally, `disable` in Compose |
+| `MONURA_DB_SSLMODE` | `verify-full` by default, `disable` in isolated Compose networks |
 | `MONURA_DB_CONNECT_TIMEOUT` | `10` |
 | `MONURA_DB_DSN` | Empty; if set, overrides host/port/name/user/password |
+
+Remote database TLS accepts only `verify-full`; certificate validation is never bypassed. A DSN may
+use `sslrootcert` for a private CA. `disable` must be explicit and is reserved for local or isolated
+container networks.
 
 `docker-compose.yml` starts:
 
@@ -320,9 +327,11 @@ Database config in `lib/server/config.ts`:
 | `keycloak-db` | PostgreSQL 16 Keycloak database. |
 
 The root `docker-compose.yml` is the development/local configuration and must not be exposed as-is
-on a public server. Production deployment is created by `installation/install.sh` as a standalone
-Compose project. By default the installer asks for `/srv/docker` as the Docker base directory and
-writes the deployment to `/srv/docker/compose/monura`:
+on a public server. It requires non-empty database and Keycloak administrator credentials from a
+gitignored `.env`, uses HTTPS public endpoints, and imports no demo application user. Production
+deployment is created by `installation/install.sh` as a standalone Compose project. By default the
+installer asks for `/srv/docker` as the Docker base directory and writes the deployment to
+`/srv/docker/compose/monura`:
 
 - `compose.yml` is generated there as the complete production stack.
 - `.env` stores runtime configuration and generated secrets, mode `0600`.
@@ -338,7 +347,9 @@ Docker on this host. Host/external Nginx mode uses `MONURA_BIND_ADDRESS` plus th
 and Keycloak ports; Docker proxy mode publishes no host ports and joins Monura and Keycloak to the
 existing proxy network. Backups are stored under the active compose directory's `backups/` folder.
 
-The Dockerfile only copies `app`, `components`, `lib`, and `public` into the Next build. It does not include legacy `backend/` or `frontend/`.
+The Dockerfile copies the active Next source plus startup instrumentation into the build and adds
+the runtime-validation scripts to the standalone image. It does not include legacy `backend/` or
+`frontend/`.
 
 ## Tests
 
@@ -352,6 +363,8 @@ Coverage includes:
 - Zone existence requirement, rename propagation, delete guard.
 - Shopping list and item creation/update/delete/counts.
 - Auth config, PKCE URL generation, logout URL generation, next-path sanitization, JWT profile parsing.
+- Production HTTPS enforcement, secure-cookie behavior, verified PostgreSQL TLS, generic 500
+  responses, hardened browser headers, and demo-credential regression checks.
 - Empty-budget bootstrap without legacy seeded demo data.
 - User-defined category hierarchy, roll-up behavior, and recurring-rule relinking.
 - Idempotent recurring-month generation and paid-spending aggregation.

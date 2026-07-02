@@ -43,9 +43,12 @@ You can override that with:
 - `MONURA_DB_NAME`
 - `MONURA_DB_USER`
 - `MONURA_DB_PASSWORD`
-- `MONURA_DB_SSLMODE`
+- `MONURA_DB_SSLMODE` (`verify-full` by default; use `disable` only for an isolated local database)
 - `MONURA_DB_CONNECT_TIMEOUT`
 - `MONURA_DB_DSN`
+
+Remote PostgreSQL connections must validate the server certificate. Use `sslmode=verify-full` in a
+DSN and add `sslrootcert=/path/to/ca.pem` when the certificate is signed by a private CA.
 
 Keycloak settings can be overridden with:
 
@@ -58,8 +61,12 @@ Keycloak settings can be overridden with:
 ## Docker
 
 ```bash
+Copy-Item .env.example .env
 docker compose up --build
 ```
+
+On Linux or macOS, use `cp .env.example .env`. Fill every empty password value with a different
+random password before starting the stack.
 
 The Compose stack starts:
 
@@ -68,17 +75,20 @@ The Compose stack starts:
 - `keycloak-db` for Keycloak data
 - `keycloak` for authentication
 
-The Monura service is exposed on `http://monura.snadro.ddns.net` through port `8000`.
+The Monura service is exposed on port `8000` and expects an HTTPS reverse proxy for
+`monura.snadro.ddns.net`. Keycloak is exposed on port `8080` and expects an HTTPS reverse proxy for
+`keycloak.snadro.ddns.net`.
 
 ## Keycloak
 
-- Monura app: `http://monura.snadro.ddns.net`
-- Login preview: `http://monura.snadro.ddns.net/login`
-- Keycloak: `http://keycloak.snadro.ddns.net`
-- Local admin credentials: `admin` / `admin`
-- Local demo user: `chef` / `monura-demo`
+- Monura app: `https://monura.snadro.ddns.net`
+- Login preview: `https://monura.snadro.ddns.net/login`
+- Keycloak: `https://keycloak.snadro.ddns.net`
+- Administrator credentials: values set in `.env`
 
 The Docker stack imports the realm definition from `keycloak/realm/monura-realm.json` and mounts the theme from `keycloak/themes/monura/login/`.
+The realm import intentionally contains no application user. Create one through the Keycloak
+administration console, or use the guided production installer to generate an initial user.
 
 ## Tests
 

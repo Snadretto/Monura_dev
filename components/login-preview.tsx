@@ -254,7 +254,9 @@ export function LoginPreview() {
               {secondaryAction.label}
             </a>
 
-            <p className="auth-panel-note">Demo credentials after the realm import: `chef` / `monura-demo`</p>
+            <p className="auth-panel-note">
+              Use the account provided by your Monura administrator.
+            </p>
           </section>
 
           <aside className="auth-side-panel">

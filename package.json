@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "prestart": "node scripts/validate-runtime-config.mjs",
     "start": "next start",
     "test": "vitest run"
   },

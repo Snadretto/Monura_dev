@@ -118,6 +118,7 @@ For both hosts:
 
 - Request or select a valid SSL certificate.
 - Enable Force SSL.
+- Enable HSTS with a one-year maximum age after HTTPS is working.
 - Forward the original `Host`, `X-Forwarded-For`, `X-Forwarded-Proto`, and `X-Forwarded-Port`
   headers. Nginx Proxy Manager normally does this automatically.
 - Do not expose the database containers.
@@ -159,6 +160,8 @@ sudo certbot --nginx -d YOUR_MONURA_DOMAIN -d YOUR_LOGIN_DOMAIN
 ```
 
 Do not attempt the first login until both URLs have valid HTTPS certificates.
+Keep the generated HSTS and browser-hardening response headers when integrating the proxy blocks
+into an existing Nginx configuration.
 
 ## Verify the installation
 

@@ -10,4 +10,7 @@ backend/tests/test-food-storage.db-journal
 Input/
 node_modules/
 .next/
+.env
+.env.*
+!.env.example
 SECURITY_FINDINGS.md

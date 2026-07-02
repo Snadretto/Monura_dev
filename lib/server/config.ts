@@ -16,18 +16,50 @@ export const DB_PORT = readIntegerEnv("MONURA_DB_PORT", 5432);
 export const DB_NAME = process.env.MONURA_DB_NAME?.trim() || "monura";
 export const DB_USER = process.env.MONURA_DB_USER?.trim() || "monura";
 export const DB_PASSWORD = process.env.MONURA_DB_PASSWORD ?? "monura";
-export const DB_SSLMODE = process.env.MONURA_DB_SSLMODE?.trim() || "prefer";
+export const DB_SSLMODE = process.env.MONURA_DB_SSLMODE?.trim().toLowerCase() || "verify-full";
 export const DB_CONNECT_TIMEOUT = readIntegerEnv("MONURA_DB_CONNECT_TIMEOUT", 10);
 export const DB_DSN = process.env.MONURA_DB_DSN?.trim() || "";
 
 export const KEYCLOAK_URL =
-  process.env.MONURA_KEYCLOAK_URL?.trim().replace(/\/+$/, "") || "http://keycloak.snadro.ddns.net";
+  process.env.MONURA_KEYCLOAK_URL?.trim().replace(/\/+$/, "") || "https://keycloak.snadro.ddns.net";
 export const KEYCLOAK_INTERNAL_URL =
   process.env.MONURA_KEYCLOAK_INTERNAL_URL?.trim().replace(/\/+$/, "") || KEYCLOAK_URL;
 export const KEYCLOAK_REALM = process.env.MONURA_KEYCLOAK_REALM?.trim() || "monura";
 export const KEYCLOAK_CLIENT_ID = process.env.MONURA_KEYCLOAK_CLIENT_ID?.trim() || "monura-web";
 export const KEYCLOAK_REDIRECT_URI =
-  process.env.MONURA_KEYCLOAK_REDIRECT_URI?.trim() || "http://monura.snadro.ddns.net/auth/callback";
+  process.env.MONURA_KEYCLOAK_REDIRECT_URI?.trim() || "https://monura.snadro.ddns.net/auth/callback";
+
+function isHttpsUrl(value: string): boolean {
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+export function validateProductionSecurityConfig(
+  nodeEnv = process.env.NODE_ENV,
+  keycloakUrl = KEYCLOAK_URL,
+  redirectUri = KEYCLOAK_REDIRECT_URI
+): void {
+  if (nodeEnv !== "production") {
+    return;
+  }
+
+  if (!isHttpsUrl(keycloakUrl)) {
+    throw new Error("Production MONURA_KEYCLOAK_URL must be a valid HTTPS URL.");
+  }
+  if (!isHttpsUrl(redirectUri)) {
+    throw new Error("Production MONURA_KEYCLOAK_REDIRECT_URI must be a valid HTTPS URL.");
+  }
+}
+
+export function shouldUseSecureCookies(
+  nodeEnv = process.env.NODE_ENV,
+  redirectUri = KEYCLOAK_REDIRECT_URI
+): boolean {
+  return nodeEnv === "production" || isHttpsUrl(redirectUri);
+}
 
 export const EXPIRY_WARNING_DAYS = 7;
 export const MAX_NOTE_LENGTH = 400;
@@ -43,7 +75,7 @@ export const MAX_SHOPPING_ENTRY_DETAILS_LENGTH = 120;
 export const SESSION_COOKIE_NAME = "monura_session";
 export const AUTH_STATE_TTL_SECONDS = 600;
 export const SESSION_REFRESH_SKEW_SECONDS = 30;
-export const COOKIE_SECURE = KEYCLOAK_REDIRECT_URI.startsWith("https://");
+export const COOKIE_SECURE = shouldUseSecureCookies();
 
 export const ALLOWED_CATEGORIES = new Set([
   "Produce",

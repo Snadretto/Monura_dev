@@ -1,4 +1,4 @@
-import { Pool, type PoolClient, type QueryResultRow } from "pg";
+import { Pool, type PoolConfig, type QueryResultRow } from "pg";
 
 import {
   DB_CONNECT_TIMEOUT,
@@ -37,27 +37,72 @@ let databasePoolOverride: DatabasePool | null = null;
 let databasePoolSingleton: DatabasePool | null = null;
 let databaseReadyPromise: Promise<void> | null = null;
 
+function databaseSslConfig(mode: string): PoolConfig["ssl"] {
+  if (mode === "disable") {
+    return false;
+  }
+  if (mode === "verify-full") {
+    return {
+      rejectUnauthorized: true
+    };
+  }
+
+  throw new Error('MONURA_DB_SSLMODE must be either "disable" or "verify-full".');
+}
+
+function validateDatabaseDsn(dsn: string): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(dsn);
+  } catch {
+    throw new Error("MONURA_DB_DSN must be a valid PostgreSQL URL.");
+  }
+
+  if (parsed.protocol !== "postgres:" && parsed.protocol !== "postgresql:") {
+    throw new Error("MONURA_DB_DSN must use the postgres: or postgresql: scheme.");
+  }
+
+  const sslMode = parsed.searchParams.get("sslmode")?.trim().toLowerCase();
+  if (sslMode && sslMode !== "disable" && sslMode !== "verify-full") {
+    throw new Error('MONURA_DB_DSN sslmode must be either "disable" or "verify-full".');
+  }
+
+  const legacySsl = parsed.searchParams.get("ssl")?.trim().toLowerCase();
+  if (legacySsl === "no-verify" || legacySsl === "0" || legacySsl === "false") {
+    throw new Error(
+      'MONURA_DB_DSN must use sslmode=disable for local connections or sslmode=verify-full.'
+    );
+  }
+}
+
+export function buildDatabasePoolConfig(
+  dsn = DB_DSN,
+  sslMode = DB_SSLMODE
+): PoolConfig {
+  if (dsn) {
+    validateDatabaseDsn(dsn);
+    const dsnSslMode = new URL(dsn).searchParams.get("sslmode")?.trim().toLowerCase();
+
+    return {
+      connectionString: dsn,
+      connectionTimeoutMillis: DB_CONNECT_TIMEOUT * 1000,
+      ssl: dsnSslMode ? undefined : databaseSslConfig(sslMode)
+    };
+  }
+
+  return {
+    host: DB_HOST,
+    port: DB_PORT,
+    database: DB_NAME,
+    user: DB_USER,
+    password: DB_PASSWORD,
+    connectionTimeoutMillis: DB_CONNECT_TIMEOUT * 1000,
+    ssl: databaseSslConfig(sslMode)
+  };
+}
+
 function createPool(): DatabasePool {
-  return new Pool(
-    DB_DSN
-      ? {
-          connectionString: DB_DSN
-        }
-      : {
-          host: DB_HOST,
-          port: DB_PORT,
-          database: DB_NAME,
-          user: DB_USER,
-          password: DB_PASSWORD,
-          connectionTimeoutMillis: DB_CONNECT_TIMEOUT * 1000,
-          ssl:
-            DB_SSLMODE && DB_SSLMODE !== "disable"
-              ? {
-                  rejectUnauthorized: false
-                }
-              : undefined
-        }
-  );
+  return new Pool(buildDatabasePoolConfig());
 }
 
 export function getDatabasePool(): DatabasePool {

@@ -18,7 +18,7 @@ DB_PORT = int(os.environ.get("MONURA_DB_PORT", "5432"))
 DB_NAME = os.environ.get("MONURA_DB_NAME", "monura").strip()
 DB_USER = os.environ.get("MONURA_DB_USER", "monura").strip()
 DB_PASSWORD = os.environ.get("MONURA_DB_PASSWORD", "monura")
-DB_SSLMODE = os.environ.get("MONURA_DB_SSLMODE", "prefer").strip()
+DB_SSLMODE = os.environ.get("MONURA_DB_SSLMODE", "verify-full").strip()
 DB_CONNECT_TIMEOUT = int(os.environ.get("MONURA_DB_CONNECT_TIMEOUT", "10"))
 DB_DSN = os.environ.get("MONURA_DB_DSN", "").strip()
 

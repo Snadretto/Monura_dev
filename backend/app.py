@@ -38,13 +38,13 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = ROOT_DIR / "frontend"
 HOST = os.environ.get("MONURA_HOST", "0.0.0.0")
 PORT = int(os.environ.get("MONURA_PORT", "8000"))
-KEYCLOAK_URL = os.environ.get("MONURA_KEYCLOAK_URL", "http://keycloak.snadro.ddns.net").rstrip("/")
+KEYCLOAK_URL = os.environ.get("MONURA_KEYCLOAK_URL", "https://keycloak.snadro.ddns.net").rstrip("/")
 KEYCLOAK_INTERNAL_URL = os.environ.get("MONURA_KEYCLOAK_INTERNAL_URL", KEYCLOAK_URL).rstrip("/")
 KEYCLOAK_REALM = os.environ.get("MONURA_KEYCLOAK_REALM", "monura").strip()
 KEYCLOAK_CLIENT_ID = os.environ.get("MONURA_KEYCLOAK_CLIENT_ID", "monura-web").strip()
 KEYCLOAK_REDIRECT_URI = os.environ.get(
     "MONURA_KEYCLOAK_REDIRECT_URI",
-    "http://monura.snadro.ddns.net/auth/callback",
+    "https://monura.snadro.ddns.net/auth/callback",
 ).strip()
 EXPIRY_WARNING_DAYS = 7
 MAX_NOTE_LENGTH = 400

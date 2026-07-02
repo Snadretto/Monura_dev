@@ -149,7 +149,7 @@
             </article>
             <article class="monura-feature-card">
               <strong>Website preview</strong>
-              <p><a href="${properties.monuraAppUrl!"/"}">Return to the Monura `/login` route</a> to verify the site-side preview and redirect target.</p>
+              <p><a href="${client.baseUrl!"/"}">Return to Monura</a> to verify the site-side preview and redirect target.</p>
             </article>
           </div>
         </aside>

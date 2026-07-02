@@ -3,13 +3,10 @@
   "enabled": true,
   "displayName": "Monura",
   "loginTheme": "monura",
-  "sslRequired": "none",
+  "sslRequired": "external",
   "rememberMe": true,
   "resetPasswordAllowed": true,
   "registrationAllowed": false,
-  "browserSecurityHeaders": {
-    "strictTransportSecurity": ""
-  },
   "clients": [
     {
       "clientId": "monura-web",
@@ -21,14 +18,14 @@
       "directAccessGrantsEnabled": false,
       "implicitFlowEnabled": false,
       "serviceAccountsEnabled": false,
-      "baseUrl": "http://monura.snadro.ddns.net/",
-      "rootUrl": "http://monura.snadro.ddns.net",
+      "baseUrl": "https://monura.snadro.ddns.net/",
+      "rootUrl": "https://monura.snadro.ddns.net",
       "redirectUris": [
-        "http://monura.snadro.ddns.net/auth/callback",
-        "http://monura.snadro.ddns.net/login"
+        "https://monura.snadro.ddns.net/auth/callback",
+        "https://monura.snadro.ddns.net/login"
       ],
       "webOrigins": [
-        "http://monura.snadro.ddns.net"
+        "https://monura.snadro.ddns.net"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
@@ -36,21 +33,5 @@
       }
     }
   ],
-  "users": [
-    {
-      "username": "chef",
-      "enabled": true,
-      "emailVerified": true,
-      "firstName": "Monura",
-      "lastName": "Chef",
-      "email": "chef@monura.local",
-      "credentials": [
-        {
-          "type": "password",
-          "value": "monura-demo",
-          "temporary": false
-        }
-      ]
-    }
-  ]
+  "users": []
 }

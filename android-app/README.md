@@ -24,8 +24,8 @@ WebView state before any server is loaded.
 Custom Monura instances must use HTTPS. Cleartext HTTP is allowed only for the two existing hosts
 documented in `CODEX_CONTEXT.md`:
 
-- `http://monura.snadro.ddns.net`
-- `http://keycloak.snadro.ddns.net`
+- `https://monura.snadro.ddns.net`
+- `https://keycloak.snadro.ddns.net`
 
 Move both deployments to HTTPS before handling real credentials over a public network. Once that is
 done, update the default URL and remove the compatibility entries from

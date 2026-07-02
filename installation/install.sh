@@ -194,6 +194,11 @@ server {
     listen [::]:80;
     server_name ${MONURA_APP_DOMAIN};
 
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
     location / {
         proxy_pass http://127.0.0.1:${MONURA_APP_PORT};
         proxy_http_version 1.1;
@@ -210,6 +215,11 @@ server {
     listen 80;
     listen [::]:80;
     server_name ${MONURA_AUTH_DOMAIN};
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header Referrer-Policy "no-referrer" always;
 
     location / {
         proxy_pass http://127.0.0.1:${MONURA_AUTH_PORT};
