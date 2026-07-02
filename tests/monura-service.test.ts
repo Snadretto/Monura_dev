@@ -26,6 +26,7 @@ import {
   fetchShoppingLists,
   getItem,
   getShoppingList,
+  adjustQuantity,
   updateItem,
   updateShoppingListItem,
   updateZone
@@ -156,6 +157,27 @@ describe("monura service", () => {
 
     expect(updated?.quantity).toBe(5);
     expect(updated?.notes).toBe("Restocked this morning");
+  });
+
+  it("preserves pantry quantities to three decimal places", async () => {
+    await createTestZone("Dry Shelf", { floor: "Ground", room: "Pantry" });
+    const created = await createItem({
+      name: "Flour",
+      category: "Pantry",
+      storage_zone: "Dry Shelf",
+      quantity: 1.269,
+      unit: "kg",
+      minimum_quantity: 0.125
+    });
+
+    expect(created.quantity).toBe(1.269);
+    expect(created.minimumQuantity).toBe(0.125);
+
+    const adjusted = await adjustQuantity(created.id, 0.001);
+    expect(adjusted?.quantity).toBe(1.27);
+
+    const updated = await updateItem(created.id, { quantity: 1.2349 });
+    expect(updated?.quantity).toBe(1.235);
   });
 
   it("requires items to reference an existing zone", async () => {

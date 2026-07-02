@@ -85,12 +85,12 @@ function defaultBudgetPeriodStart(month: string): string {
 }
 
 function money(rappen: number): string {
-  return new Intl.NumberFormat("de-CH", { style: "currency", currency: "CHF" }).format(rappen / 100);
+  return new Intl.NumberFormat("en-CH", { style: "currency", currency: "CHF" }).format(rappen / 100);
 }
 
 function dateLabel(month: string): string {
   const [year, monthNumber] = month.split("-").map(Number);
-  return new Intl.DateTimeFormat("de-CH", { month: "long", year: "numeric" }).format(new Date(year, monthNumber - 1, 1));
+  return new Intl.DateTimeFormat("en-CH", { month: "long", year: "numeric" }).format(new Date(year, monthNumber - 1, 1));
 }
 
 function inputMoney(rappen: number | null | undefined): string {
@@ -107,8 +107,31 @@ function categoryLabel(category: BudgetCategory, categoryMap: Map<number, Budget
   return parent ? `${parent.name} / ${category.name}` : category.name;
 }
 
+function frequencyLabel(frequency: string): string {
+  const labels: Record<string, string> = {
+    monthly: "Monthly",
+    quarterly: "Quarterly",
+    semiannual: "Semi-annually",
+    yearly: "Yearly",
+    one_time: "One-time"
+  };
+  return labels[frequency] || frequency;
+}
+
+function paymentMethodLabel(paymentMethod: string): string {
+  const labels: Record<string, string> = {
+    Debitkarte: "Debit card",
+    Kreditkarte: "Credit card",
+    Banküberweisung: "Bank transfer",
+    Bar: "Cash",
+    Rechnung: "Invoice",
+    LSV: "Direct debit"
+  };
+  return labels[paymentMethod] || paymentMethod;
+}
+
 function initialTransactionForm(): TransactionForm {
-  return { date: localToday(), amount: "", category_id: "", merchant: "", payment_method: "Debitkarte", description: "" };
+  return { date: localToday(), amount: "", category_id: "", merchant: "", payment_method: "Debit card", description: "" };
 }
 
 function initialItemForm(kind: EntryKind = "expense"): ItemForm {
@@ -119,7 +142,7 @@ function initialItemForm(kind: EntryKind = "expense"): ItemForm {
     frequency: "monthly",
     start_date: localToday(),
     end_date: "",
-    payment_method: kind === "income" ? "Banküberweisung" : "LSV",
+    payment_method: kind === "income" ? "Bank transfer" : "Direct debit",
     due_day: "1",
     auto_book: kind === "expense"
   };
@@ -337,16 +360,16 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
       await fetchJson("/api/budget/transactions", { method: "POST", body: JSON.stringify({ ...transactionForm, amount: Number(transactionForm.amount), category_id: Number(transactionForm.category_id), source: "manual", status: "paid", is_budget_relevant: true, is_tax_relevant: false, notes: "" }) });
       setTransactionForm(initialTransactionForm());
       await refresh();
-      notify(transactionKind === "income" ? "Einnahme erfasst." : "Kosten erfasst.");
+      notify(transactionKind === "income" ? "Income recorded." : "Expense recorded.");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Buchung konnte nicht gespeichert werden.");
+      notify(error instanceof Error ? error.message : "The transaction could not be saved.");
     }
   }
 
   async function saveSalary(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!salaryCategory) {
-      notify("Lege zuerst mindestens eine aktive Einnahmenkategorie an.");
+      notify("Create at least one active income category first.");
       return;
     }
     try {
@@ -362,10 +385,10 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
           date: salaryDate,
           amount: Number(salaryAmount),
           category_id: salaryCategory.id,
-          merchant: "Arbeitgeber",
-          payment_method: "Banküberweisung",
+          merchant: "Employer",
+          payment_method: "Bank transfer",
           source: "manual",
-          description: "Monatslohn",
+          description: "Monthly salary",
           notes: "",
           status: "paid",
           is_budget_relevant: true,
@@ -373,9 +396,9 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         })
       });
       await refresh();
-      notify("Gehalt als erhaltene Einnahme erfasst.");
+      notify("Salary recorded as received income.");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Gehalt konnte nicht gespeichert werden.");
+      notify(error instanceof Error ? error.message : "The salary could not be saved.");
     }
   }
 
@@ -387,9 +410,9 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         body: JSON.stringify({ start_date: periodStart })
       });
       await refresh();
-      notify("Start des Budgetmonats aktualisiert.");
+      notify("Budget month start updated.");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Budgetmonat konnte nicht aktualisiert werden.");
+      notify(error instanceof Error ? error.message : "The budget month could not be updated.");
     }
   }
 
@@ -397,9 +420,9 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
     try {
       await fetchJson(`/api/budget/transactions/${transaction.id}`, { method: "PATCH", body: JSON.stringify({ status: "paid" }) });
       await refresh();
-      notify(transaction.categoryKind === "income" ? "Einnahme als erhalten markiert." : "Kosten als bezahlt markiert.");
+      notify(transaction.categoryKind === "income" ? "Income marked as received." : "Expense marked as paid.");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Status konnte nicht aktualisiert werden.");
+      notify(error instanceof Error ? error.message : "The status could not be updated.");
     }
   }
 
@@ -412,9 +435,9 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         body: JSON.stringify({ category_id: Number(form.get("category_id")) })
       });
       await refresh();
-      notify("Buchung neu verknüpft.");
+      notify("Transaction category updated.");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Buchung konnte nicht neu verknüpft werden.");
+      notify(error instanceof Error ? error.message : "The transaction category could not be updated.");
     }
   }
 
@@ -422,8 +445,8 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
     const isRecurring = transaction.source === "recurring";
     const confirmed = window.confirm(
       isRecurring
-        ? "Diese Buchung nur für den angezeigten Budgetmonat entfernen? Die Regel bleibt für zukünftige Monate aktiv."
-        : "Diese Buchung endgültig entfernen?"
+        ? "Remove this transaction only from the displayed budget month? The rule will remain active for future months."
+        : "Permanently remove this transaction?"
     );
     if (!confirmed) return;
 
@@ -439,9 +462,9 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         });
       }
       await refresh();
-      notify("Buchung entfernt.");
+      notify("Transaction removed.");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Buchung konnte nicht entfernt werden.");
+      notify(error instanceof Error ? error.message : "The transaction could not be removed.");
     }
   }
 
@@ -463,9 +486,9 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
       });
       setItemForm(initialItemForm(ruleKind));
       await refresh();
-      notify(ruleKind === "income" ? "Einnahmenregel angelegt." : "Kostenregel angelegt.");
+      notify(ruleKind === "income" ? "Income rule created." : "Expense rule created.");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Regel konnte nicht gespeichert werden.");
+      notify(error instanceof Error ? error.message : "The rule could not be saved.");
     }
   }
 
@@ -482,21 +505,21 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         })
       });
       await refresh();
-      notify("Regel aktualisiert.");
+      notify("Rule updated.");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Regel konnte nicht aktualisiert werden.");
+      notify(error instanceof Error ? error.message : "The rule could not be updated.");
     }
   }
 
   async function removeBudgetItem(item: BudgetItem) {
-    const confirmed = window.confirm("Diese Regel endgültig entfernen?");
+    const confirmed = window.confirm("Permanently remove this rule?");
     if (!confirmed) return;
     try {
       await fetchJson(`/api/budget/items/${item.id}`, { method: "DELETE" });
       await refresh();
-      notify("Regel entfernt.");
+      notify("Rule removed.");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Regel konnte nicht entfernt werden.");
+      notify(error instanceof Error ? error.message : "The rule could not be removed.");
     }
   }
 
@@ -513,15 +536,15 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   async function saveBudgetAmount(categoryId: number, amount: string) {
     const value = Number(amount);
     if (!Number.isFinite(value) || value < 0) {
-      notify("Bitte einen gültigen Budgetbetrag eingeben.");
+      notify("Enter a valid budget amount.");
       return;
     }
     try {
       await fetchJson(`/api/budget/categories/${categoryId}`, { method: "PATCH", body: JSON.stringify(scenario === "current" ? { monthly_budget: value } : { target_monthly_budget: value }) });
       await refresh();
-      notify("Budget aktualisiert.");
+      notify("Budget updated.");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Budget konnte nicht aktualisiert werden.");
+      notify(error instanceof Error ? error.message : "The budget could not be updated.");
     }
   }
 
@@ -542,9 +565,9 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
       });
       setCategoryForm(initialCategoryForm());
       await refresh();
-      notify("Kategorie angelegt.");
+      notify("Category created.");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Kategorie konnte nicht angelegt werden.");
+      notify(error instanceof Error ? error.message : "The category could not be created.");
     }
   }
 
@@ -556,21 +579,21 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         body: JSON.stringify(categoryPayloadFromFormData(new FormData(event.currentTarget)))
       });
       await refresh();
-      notify("Kategorie gespeichert.");
+      notify("Category saved.");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Kategorie konnte nicht gespeichert werden.");
+      notify(error instanceof Error ? error.message : "The category could not be saved.");
     }
   }
 
   async function removeCategory(category: BudgetCategory) {
-    const confirmed = window.confirm(`Kategorie "${category.name}" entfernen?`);
+    const confirmed = window.confirm(`Remove category "${category.name}"?`);
     if (!confirmed) return;
     try {
       await fetchJson(`/api/budget/categories/${category.id}`, { method: "DELETE" });
       await refresh();
-      notify("Kategorie entfernt.");
+      notify("Category removed.");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Kategorie konnte nicht entfernt werden.");
+      notify(error instanceof Error ? error.message : "The category could not be removed.");
     }
   }
 
@@ -590,21 +613,21 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
       });
       setGoalForm(initialGoalForm());
       await refresh();
-      notify("Ziel angelegt.");
+      notify("Goal created.");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Ziel konnte nicht angelegt werden.");
+      notify(error instanceof Error ? error.message : "The goal could not be created.");
     }
   }
 
   async function addGoalContribution(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
-      await fetchJson(`/api/budget/goals/${goalId}/contributions`, { method: "POST", body: JSON.stringify({ amount: Number(goalAmount), date: localToday(), notes: "Manuelle Einzahlung" }) });
+      await fetchJson(`/api/budget/goals/${goalId}/contributions`, { method: "POST", body: JSON.stringify({ amount: Number(goalAmount), date: localToday(), notes: "Manual contribution" }) });
       setGoalAmount("");
       await refresh();
-      notify("Einzahlung zum Ziel erfasst.");
+      notify("Goal contribution recorded.");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Ziel konnte nicht aktualisiert werden.");
+      notify(error instanceof Error ? error.message : "The goal could not be updated.");
     }
   }
 
@@ -617,14 +640,14 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
           amount: Number(creditorAmount),
           date: localToday(),
           category_id: Number(creditorCategoryId),
-          notes: "Manuelle Rückzahlung"
+          notes: "Manual repayment"
         })
       });
       setCreditorAmount("");
       await refresh();
-      notify("Rückzahlung erfasst.");
+      notify("Repayment recorded.");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Rückzahlung konnte nicht gespeichert werden.");
+      notify(error instanceof Error ? error.message : "The repayment could not be saved.");
     }
   }
 
@@ -650,9 +673,9 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
       });
       setCreditorForm(initialCreditorForm());
       await refresh();
-      notify("Kreditor angelegt.");
+      notify("Creditor created.");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Kreditor konnte nicht angelegt werden.");
+      notify(error instanceof Error ? error.message : "The creditor could not be created.");
     }
   }
 
@@ -661,7 +684,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
     if (!file) return;
     setReceiptFileName(file.name);
     if (!file.type.startsWith("text/") && !file.name.toLowerCase().endsWith(".txt")) {
-      notify("Der lokale OCR-Adapter erwartet aktuell erkannten Text. Füge den OCR-Text aus Foto oder PDF unten ein.");
+      notify("The local OCR adapter currently expects recognized text. Paste the OCR text from the photo or PDF below.");
       return;
     }
     setReceiptText(await file.text());
@@ -676,9 +699,9 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
       setReceiptDate(payload.receipt.receiptDate || localToday());
       setReceiptMerchant(payload.receipt.merchant);
       setReceiptCategoryId(String(payload.receipt.lines.find((line) => line.suggestedCategoryId)?.suggestedCategoryId || expenseCategories[0]?.id || ""));
-      notify("Belegentwurf erstellt. Prüfe ihn vor der Speicherung.");
+      notify("Receipt draft created. Review it before saving.");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Beleg konnte nicht analysiert werden.");
+      notify(error instanceof Error ? error.message : "The receipt could not be analysed.");
     }
   }
 
@@ -686,14 +709,14 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
     event.preventDefault();
     if (!receipt) return;
     try {
-      await fetchJson(`/api/budget/receipts/${receipt.id}/confirm`, { method: "POST", body: JSON.stringify({ date: receiptDate, amount: Number(receiptAmount), category_id: Number(receiptCategoryId), merchant: receiptMerchant, payment_method: "Debitkarte", notes: "Aus bestätigtem Beleg" }) });
+      await fetchJson(`/api/budget/receipts/${receipt.id}/confirm`, { method: "POST", body: JSON.stringify({ date: receiptDate, amount: Number(receiptAmount), category_id: Number(receiptCategoryId), merchant: receiptMerchant, payment_method: "Debit card", notes: "From confirmed receipt" }) });
       setReceipt(null);
       setReceiptText("");
       setReceiptFileName("");
       await refresh();
-      notify("Beleg als Ausgabe gespeichert.");
+      notify("Receipt saved as an expense.");
     } catch (error) {
-      notify(error instanceof Error ? error.message : "Beleg konnte nicht bestätigt werden.");
+      notify(error instanceof Error ? error.message : "The receipt could not be confirmed.");
     }
   }
 
@@ -716,29 +739,29 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         <div>
           <p className="eyebrow">Monura</p>
           <h1>Budget</h1>
-          <p className="budget-subtitle">Privates Finanzcockpit · {initialUser.displayName || initialUser.username}</p>
+          <p className="budget-subtitle">Personal finance cockpit · {initialUser.displayName || initialUser.username}</p>
         </div>
         <div className="budget-topbar-actions">
           <a className="button button-outline" href="/">Pantry</a>
           <a className="button button-outline" href="/api/budget/export">JSON Export</a>
           <a className="button button-outline" href="/api/budget/export?format=csv">CSV Export</a>
-          <a className="button button-secondary" href="/auth/logout">Abmelden</a>
+          <a className="button button-secondary" href="/auth/logout">Sign out</a>
         </div>
         </header>
       )}
 
       <section className="budget-controls" aria-label="Budget selection">
         <label>
-          <span>Budgetmonat (Endmonat)</span>
+          <span>Budget month (ending month)</span>
           <input type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
         </label>
         <div className="budget-scenario-toggle" role="group" aria-label="Budget scenario">
-          <button className={scenario === "current" ? "is-active" : ""} type="button" onClick={() => setScenario("current")}>Aktueller Plan</button>
-          <button className={scenario === "target" ? "is-active" : ""} type="button" onClick={() => setScenario("target")}>Zielzustand</button>
+          <button className={scenario === "current" ? "is-active" : ""} type="button" onClick={() => setScenario("current")}>Current plan</button>
+          <button className={scenario === "target" ? "is-active" : ""} type="button" onClick={() => setScenario("target")}>Target plan</button>
         </div>
         <form className="budget-period-control" onSubmit={(event) => void savePeriodStart(event)}>
           <label>
-            <span>Start des Budgetmonats</span>
+            <span>Budget month start</span>
             <input
               type="date"
               required
@@ -746,24 +769,24 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
               onChange={(event) => setPeriodStart(event.target.value)}
             />
           </label>
-          <button className="action-chip" type="submit">Start speichern</button>
+          <button className="action-chip" type="submit">Save start</button>
         </form>
         <p>
           {dashboard
-            ? `Budgetzeitraum: ${dashboard.periodStart} bis ${dashboard.periodEnd}.`
-            : `${dateLabel(month)} wird geladen.`}
+            ? `Budget period: ${dashboard.periodStart} to ${dashboard.periodEnd}.`
+            : `Loading ${dateLabel(month)}.`}
         </p>
       </section>
 
-      {loading || !dashboard ? <section className="budget-panel"><p>Lade Budget …</p></section> : <>
+      {loading || !dashboard ? <section className="budget-panel"><p>Loading budget …</p></section> : <>
         <section className="budget-panel">
           <div className="budget-panel-heading">
             <div>
               <p className="panel-kicker">Setup</p>
-              <h2>Budgetstruktur</h2>
-              <p className="budget-panel-copy">Alle Buchungen, Regeln, Belege und Kreditorzahlungen verweisen direkt auf diese Kategorien. Hauptkategorien definieren die Übersicht, Unterkategorien helfen nur bei der Zuordnung.</p>
+              <h2>Budget structure</h2>
+              <p className="budget-panel-copy">All transactions, rules, receipts, and creditor payments link directly to these categories. Root categories define the overview; subcategories help organize entries.</p>
             </div>
-            <span className="panel-badge">{categories.length} Kategorien</span>
+            <span className="panel-badge">{categories.length} categories</span>
           </div>
           {categories.length ? (
             <div className="budget-category-manager">
@@ -776,26 +799,26 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
                     onSubmit={(event) => void updateCategory(category.id, event)}
                   >
                     <div className="budget-category-editor-head">
-                      <strong>{category.parentId == null ? "Hauptkategorie" : "Unterkategorie"}</strong>
-                      <span>{category.parentId == null ? "Erscheint direkt in der Budgetübersicht" : categoryLabel(category, categoryMap)}</span>
+                      <strong>{category.parentId == null ? "Root category" : "Subcategory"}</strong>
+                      <span>{category.parentId == null ? "Appears directly in the budget overview" : categoryLabel(category, categoryMap)}</span>
                     </div>
                     <label>
                       <span>Name</span>
                       <input name="name" required defaultValue={category.name} />
                     </label>
                     <label>
-                      <span>Art</span>
+                      <span>Type</span>
                       <select name="kind" defaultValue={category.kind}>
-                        <option value="expense">Kosten</option>
-                        <option value="income">Einnahme</option>
-                        <option value="saving">Sparen</option>
-                        <option value="liability">Verbindlichkeit</option>
+                        <option value="expense">Expense</option>
+                        <option value="income">Income</option>
+                        <option value="saving">Savings</option>
+                        <option value="liability">Liability</option>
                       </select>
                     </label>
                     <label>
-                      <span>Oberkategorie</span>
+                      <span>Parent category</span>
                       <select name="parent_id" defaultValue={category.parentId == null ? "" : String(category.parentId)}>
-                        <option value="">Keine</option>
+                        <option value="">None</option>
                         {parentOptions.map((candidate) => (
                           <option key={candidate.id} value={candidate.id}>
                             {candidate.name}
@@ -804,21 +827,21 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
                       </select>
                     </label>
                     <label>
-                      <span>Aktuelles Monatsbudget CHF</span>
+                      <span>Current monthly budget CHF</span>
                       <input name="monthly_budget" type="number" min="0" step="0.01" defaultValue={inputMoney(category.monthlyBudgetRappen)} />
                     </label>
                     <label>
-                      <span>Sortierung</span>
+                      <span>Sort order</span>
                       <input name="sort_order" type="number" min="0" step="1" defaultValue={String(category.sortOrder)} />
                     </label>
                     <label className="budget-checkbox">
                       <input name="active" type="checkbox" defaultChecked={category.active} />
-                      <span>Aktiv</span>
+                      <span>Active</span>
                     </label>
                     <div className="budget-inline-actions">
-                      <button className="action-chip" type="submit">Speichern</button>
+                      <button className="action-chip" type="submit">Save</button>
                       <button className="action-chip budget-remove-booking" type="button" onClick={() => void removeCategory(category)}>
-                        Entfernen
+                        Remove
                       </button>
                     </div>
                   </form>
@@ -826,68 +849,68 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
               })}
             </div>
           ) : (
-            <Empty>Dieses Budget startet leer. Lege zuerst die Kategorien an, auf die Buchungen und Regeln verweisen sollen.</Empty>
+            <Empty>This budget starts empty. Create the categories that transactions and rules should use.</Empty>
           )}
           <details className="budget-details">
-            <summary>Neue Kategorie</summary>
+            <summary>New category</summary>
             <form className="budget-form budget-form-compact" onSubmit={(event) => void createCategory(event)}>
-              <label><span>Name</span><input required value={categoryForm.name} onChange={(event) => setCategoryForm((form) => ({ ...form, name: event.target.value }))} placeholder="Wohnen, Lebensmittel, Lohn" /></label>
-              <label><span>Art</span><select value={categoryForm.kind} onChange={(event) => setCategoryForm((form) => ({ ...form, kind: event.target.value as BudgetCategoryKind, parent_id: "" }))}><option value="expense">Kosten</option><option value="income">Einnahme</option><option value="saving">Sparen</option><option value="liability">Verbindlichkeit</option></select></label>
-              <label><span>Oberkategorie optional</span><select value={categoryForm.parent_id} onChange={(event) => setCategoryForm((form) => ({ ...form, parent_id: event.target.value }))}><option value="">Keine</option>{rootCategories.filter((category) => category.kind === categoryForm.kind).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-              <label><span>Aktuelles Monatsbudget CHF</span><input type="number" min="0" step="0.01" value={categoryForm.monthly_budget} onChange={(event) => setCategoryForm((form) => ({ ...form, monthly_budget: event.target.value }))} /></label>
-              <label><span>Sortierung</span><input type="number" min="0" step="1" value={categoryForm.sort_order} onChange={(event) => setCategoryForm((form) => ({ ...form, sort_order: event.target.value }))} /></label>
-              <label className="budget-checkbox budget-form-wide"><input type="checkbox" checked={categoryForm.active} onChange={(event) => setCategoryForm((form) => ({ ...form, active: event.target.checked }))} /><span>Neue Kategorie direkt aktiv schalten</span></label>
-              <button className="button button-primary" type="submit">Kategorie anlegen</button>
+              <label><span>Name</span><input required value={categoryForm.name} onChange={(event) => setCategoryForm((form) => ({ ...form, name: event.target.value }))} placeholder="Housing, groceries, salary" /></label>
+              <label><span>Type</span><select value={categoryForm.kind} onChange={(event) => setCategoryForm((form) => ({ ...form, kind: event.target.value as BudgetCategoryKind, parent_id: "" }))}><option value="expense">Expense</option><option value="income">Income</option><option value="saving">Savings</option><option value="liability">Liability</option></select></label>
+              <label><span>Parent category (optional)</span><select value={categoryForm.parent_id} onChange={(event) => setCategoryForm((form) => ({ ...form, parent_id: event.target.value }))}><option value="">None</option>{rootCategories.filter((category) => category.kind === categoryForm.kind).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+              <label><span>Current monthly budget CHF</span><input type="number" min="0" step="0.01" value={categoryForm.monthly_budget} onChange={(event) => setCategoryForm((form) => ({ ...form, monthly_budget: event.target.value }))} /></label>
+              <label><span>Sort order</span><input type="number" min="0" step="1" value={categoryForm.sort_order} onChange={(event) => setCategoryForm((form) => ({ ...form, sort_order: event.target.value }))} /></label>
+              <label className="budget-checkbox budget-form-wide"><input type="checkbox" checked={categoryForm.active} onChange={(event) => setCategoryForm((form) => ({ ...form, active: event.target.checked }))} /><span>Activate the new category immediately</span></label>
+              <button className="button button-primary" type="submit">Create category</button>
             </form>
           </details>
         </section>
 
         <section className="budget-summary-grid" aria-label="Budget summary">
-          <article className="budget-stat"><span>Geplante Einnahmen</span><strong>{money(dashboard.plannedRevenueRappen || dashboard.safeIncomeRappen)}</strong><small>inklusive automatischer Einnahmenregeln</small></article>
-          <article className="budget-stat is-income"><span>Einnahmen erhalten</span><strong>{money(dashboard.actualRevenueRappen)}</strong><small>manuell oder automatisch verbucht</small></article>
-          <article className="budget-stat"><span>Geplante Kosten</span><strong>{money(dashboard.plannedBudgetRappen)}</strong><small>{scenario === "current" ? "aktueller Plan" : "langfristiger Zielplan"}</small></article>
-          <article className="budget-stat"><span>Kosten verbucht</span><strong>{money(dashboard.spentRappen)}</strong><small>{dashboard.budgetProgressPercent.toFixed(1)} % des Kostenbudgets</small></article>
-          <article className={`budget-stat ${dashboard.actualBalanceRappen < 0 ? "is-danger" : "is-calm"}`}><span>Ist-Saldo</span><strong>{money(dashboard.actualBalanceRappen)}</strong><small>Einnahmen minus verbuchte Kosten</small></article>
+          <article className="budget-stat"><span>Planned income</span><strong>{money(dashboard.plannedRevenueRappen || dashboard.safeIncomeRappen)}</strong><small>including automatic income rules</small></article>
+          <article className="budget-stat is-income"><span>Income received</span><strong>{money(dashboard.actualRevenueRappen)}</strong><small>recorded manually or automatically</small></article>
+          <article className="budget-stat"><span>Planned expenses</span><strong>{money(dashboard.plannedBudgetRappen)}</strong><small>{scenario === "current" ? "current plan" : "long-term target plan"}</small></article>
+          <article className="budget-stat"><span>Expenses paid</span><strong>{money(dashboard.spentRappen)}</strong><small>{dashboard.budgetProgressPercent.toFixed(1)}% of the expense budget</small></article>
+          <article className={`budget-stat ${dashboard.actualBalanceRappen < 0 ? "is-danger" : "is-calm"}`}><span>Actual balance</span><strong>{money(dashboard.actualBalanceRappen)}</strong><small>income minus paid expenses</small></article>
         </section>
 
         <section className="budget-layout-main">
           <section className="budget-panel">
-            <div className="budget-panel-heading"><div><p className="panel-kicker">Budget vs. Ist</p><h2>Hauptkategorien</h2><p className="budget-panel-copy">Nur Hauptkategorien erscheinen hier. Unterkategorien rollen in ihre Oberkategorie ein.</p></div><span className="panel-badge">{money(dashboard.budgetRemainingRappen)} im Budget</span></div>
+            <div className="budget-panel-heading"><div><p className="panel-kicker">Budget vs. actual</p><h2>Root categories</h2><p className="budget-panel-copy">Only root categories appear here. Subcategory transactions roll up into their parent category.</p></div><span className="panel-badge">{money(dashboard.budgetRemainingRappen)} remaining</span></div>
             <div className="budget-category-list">
               {dashboard.categories.length ? dashboard.categories.map((category) => (
                 <article className="budget-category-card" data-tone={category.tone} key={category.categoryId}>
-                  <div className="budget-category-heading"><strong>{category.categoryName}</strong><span>{money(category.actualRappen)} von {money(category.budgetRappen)}</span></div>
+                  <div className="budget-category-heading"><strong>{category.categoryName}</strong><span>{money(category.actualRappen)} of {money(category.budgetRappen)}</span></div>
                   <div className="budget-progress"><span style={{ width: `${Math.min(category.progressPercent, 100)}%` }}></span></div>
-                  <div className="budget-category-meta"><span>{category.progressPercent.toFixed(1)} % verbraucht</span><span>{money(category.remainingRappen)} verbleibend</span><span>{money(category.plannedRappen)} Fixkosten geplant</span></div>
+                  <div className="budget-category-meta"><span>{category.progressPercent.toFixed(1)}% used</span><span>{money(category.remainingRappen)} remaining</span><span>{money(category.plannedRappen)} fixed costs planned</span></div>
                   <form className="budget-inline-form" onSubmit={(event) => { event.preventDefault(); const value = new FormData(event.currentTarget).get("budget")?.toString() || ""; void saveBudgetAmount(category.categoryId, value); }}>
-                    <label>Budget <input name="budget" type="number" min="0" step="0.01" defaultValue={inputMoney(category.budgetRappen)} /></label><button className="action-chip" type="submit">Speichern</button>
+                    <label>Budget <input name="budget" type="number" min="0" step="0.01" defaultValue={inputMoney(category.budgetRappen)} /></label><button className="action-chip" type="submit">Save</button>
                   </form>
                 </article>
-              )) : <Empty>Lege zuerst mindestens eine Hauptkategorie mit Budget an, damit hier Monatswerte erscheinen.</Empty>}
+              )) : <Empty>Create at least one budgeted root category to see monthly values here.</Empty>}
             </div>
           </section>
 
           <aside className="budget-panel budget-actions-panel">
             <form className="budget-salary-card" onSubmit={(event) => void saveSalary(event)}>
               <div>
-                <p className="panel-kicker">Gehalt erhalten</p>
-                <h2>Monatslohn eintragen</h2>
+                <p className="panel-kicker">Salary received</p>
+                <h2>Record monthly salary</h2>
                 <p>
-                  Im Zeitraum {dashboard.periodStart} bis {dashboard.periodEnd} bereits als Gehalt erfasst:{" "}
+                  Salary already recorded from {dashboard.periodStart} to {dashboard.periodEnd}:{" "}
                   <strong>{money(recordedSalaryRappen)}</strong>
                 </p>
               </div>
               {incomeCategories.length ? (
                 <>
                   <label>
-                    <span>Einnahmenkategorie</span>
+                    <span>Income category</span>
                     <select value={salaryCategoryId} onChange={(event) => setSalaryCategoryId(event.target.value)}>
                       {incomeCategories.map((category) => <option key={category.id} value={category.id}>{categoryLabel(category, categoryMap)}</option>)}
                     </select>
                   </label>
                   <div className="budget-salary-fields">
                     <label>
-                      <span>Betrag CHF</span>
+                      <span>Amount CHF</span>
                       <input
                         type="number"
                         min="0.01"
@@ -898,7 +921,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
                       />
                     </label>
                     <label>
-                      <span>Eingangsdatum</span>
+                      <span>Date received</span>
                       <input
                         type="date"
                         required
@@ -913,51 +936,51 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
                       checked={salaryStartsMonth}
                       onChange={(event) => setSalaryStartsMonth(event.target.checked)}
                     />
-                    <span>Dieses Eingangsdatum als Start des Budgetmonats verwenden</span>
+                    <span>Use this date as the start of the budget month</span>
                   </label>
                   <button className="button button-primary" type="submit">
-                    Gehalt als erhalten speichern
+                    Save salary as received
                   </button>
                 </>
               ) : (
-                <Empty>Lege zuerst eine aktive Einnahmenkategorie an, damit der Monatslohn verknüpft werden kann.</Empty>
+                <Empty>Create an active income category before recording monthly salary.</Empty>
               )}
             </form>
 
             <div className="budget-panel-heading">
               <div>
-                <p className="panel-kicker">Manuell erfassen</p>
-                <h2>{transactionKind === "income" ? "Einnahme" : "Kosten"}</h2>
+                <p className="panel-kicker">Manual entry</p>
+                <h2>{transactionKind === "income" ? "Income" : "Expense"}</h2>
               </div>
-              <div className="budget-scenario-toggle" role="group" aria-label="Buchungsart">
+              <div className="budget-scenario-toggle" role="group" aria-label="Transaction type">
                 <button
                   className={transactionKind === "expense" ? "is-active" : ""}
                   type="button"
                   onClick={() => chooseTransactionKind("expense")}
                 >
-                  Kosten
+                  Expense
                 </button>
                 <button
                   className={transactionKind === "income" ? "is-active" : ""}
                   type="button"
                   onClick={() => chooseTransactionKind("income")}
                 >
-                  Einnahme
+                  Income
                 </button>
               </div>
             </div>
             {transactionCategories.length ? (
               <form className="budget-form" onSubmit={(event) => void saveTransaction(event)}>
-                <label><span>Datum</span><input type="date" required value={transactionForm.date} onChange={(event) => setTransactionForm((form) => ({ ...form, date: event.target.value }))} /></label>
-                <label><span>Betrag CHF</span><input type="number" min="0.01" step="0.01" required value={transactionForm.amount} onChange={(event) => setTransactionForm((form) => ({ ...form, amount: event.target.value }))} /></label>
-                <label><span>Kategorie</span><select required value={transactionForm.category_id} onChange={(event) => setTransactionForm((form) => ({ ...form, category_id: event.target.value }))}><option value="">Auswählen</option>{transactionCategories.map((category) => <option key={category.id} value={category.id}>{categoryLabel(category, categoryMap)}</option>)}</select></label>
-                <label><span>{transactionKind === "income" ? "Quelle / Arbeitgeber" : "Händler / Name"}</span><input value={transactionForm.merchant} onChange={(event) => setTransactionForm((form) => ({ ...form, merchant: event.target.value }))} placeholder={transactionKind === "income" ? "Arbeitgeber, Feuerwehr" : "Coop, Kantine"} /></label>
-                <label><span>Zahlungsart</span><select value={transactionForm.payment_method} onChange={(event) => setTransactionForm((form) => ({ ...form, payment_method: event.target.value }))}><option>Debitkarte</option><option>Kreditkarte</option><option>Banküberweisung</option><option>Bar</option><option>Twint</option><option>Rechnung</option><option>LSV</option></select></label>
-                <label><span>Beschreibung</span><input value={transactionForm.description} onChange={(event) => setTransactionForm((form) => ({ ...form, description: event.target.value }))} /></label>
-                <button className="button button-primary" type="submit">{transactionKind === "income" ? "Einnahme speichern" : "Kosten speichern"}</button>
+                <label><span>Date</span><input type="date" required value={transactionForm.date} onChange={(event) => setTransactionForm((form) => ({ ...form, date: event.target.value }))} /></label>
+                <label><span>Amount CHF</span><input type="number" min="0.01" step="0.01" required value={transactionForm.amount} onChange={(event) => setTransactionForm((form) => ({ ...form, amount: event.target.value }))} /></label>
+                <label><span>Category</span><select required value={transactionForm.category_id} onChange={(event) => setTransactionForm((form) => ({ ...form, category_id: event.target.value }))}><option value="">Select</option>{transactionCategories.map((category) => <option key={category.id} value={category.id}>{categoryLabel(category, categoryMap)}</option>)}</select></label>
+                <label><span>{transactionKind === "income" ? "Source / employer" : "Merchant / name"}</span><input value={transactionForm.merchant} onChange={(event) => setTransactionForm((form) => ({ ...form, merchant: event.target.value }))} placeholder={transactionKind === "income" ? "Employer, fire department" : "Coop, canteen"} /></label>
+                <label><span>Payment method</span><select value={transactionForm.payment_method} onChange={(event) => setTransactionForm((form) => ({ ...form, payment_method: event.target.value }))}><option>Debit card</option><option>Credit card</option><option>Bank transfer</option><option>Cash</option><option>Twint</option><option>Invoice</option><option>Direct debit</option></select></label>
+                <label><span>Description</span><input value={transactionForm.description} onChange={(event) => setTransactionForm((form) => ({ ...form, description: event.target.value }))} /></label>
+                <button className="button button-primary" type="submit">{transactionKind === "income" ? "Save income" : "Save expense"}</button>
               </form>
             ) : (
-              <Empty>{transactionKind === "income" ? "Es fehlt noch eine aktive Einnahmenkategorie." : "Es fehlt noch eine aktive Kosten-, Spar- oder Verbindlichkeitskategorie."}</Empty>
+              <Empty>{transactionKind === "income" ? "An active income category is required." : "An active expense, savings, or liability category is required."}</Empty>
             )}
           </aside>
         </section>
@@ -966,28 +989,28 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
           <section className="budget-panel">
             <div className="budget-panel-heading">
               <div>
-                <p className="panel-kicker">Wiederkehrend</p>
-                <h2>Kosten- und Einnahmenregeln</h2>
-                <p className="budget-panel-copy">Jede Regel bleibt auf eine editierbare Budgetkategorie verknüpft. Automatische Regeln werden am Fälligkeitstag direkt als bezahlt oder erhalten verbucht.</p>
+                <p className="panel-kicker">Recurring</p>
+                <h2>Expense and income rules</h2>
+                <p className="budget-panel-copy">Each rule remains linked to an editable budget category. Automatic rules are recorded as paid or received on their due date.</p>
               </div>
-              <span className="panel-badge">{items.filter((item) => item.isActive).length} Regeln</span>
+              <span className="panel-badge">{items.filter((item) => item.isActive).length} rules</span>
             </div>
             <div className="budget-table-wrap">
               <table className="budget-table budget-rules-table">
                 <thead>
-                  <tr><th>Name</th><th>Art</th><th>Rhythmus</th><th>Betrag</th><th>Verknüpfung und Automatik</th></tr>
+                  <tr><th>Name</th><th>Type</th><th>Frequency</th><th>Amount</th><th>Category and automation</th></tr>
                 </thead>
                 <tbody>
                   {items.filter((item) => item.isActive).length ? items.filter((item) => item.isActive).map((item) => (
                     <tr key={`${item.id}:${item.updatedAt}`}>
                       <td><strong>{item.name}</strong><small>{categoryMap.get(item.categoryId) ? categoryLabel(categoryMap.get(item.categoryId)!, categoryMap) : item.categoryName}</small></td>
-                      <td><span className={`budget-entry-kind ${item.categoryKind === "income" ? "is-income" : "is-expense"}`}>{item.categoryKind === "income" ? "Einnahme" : "Kosten"}</span></td>
-                      <td>{item.frequency}</td>
+                      <td><span className={`budget-entry-kind ${item.categoryKind === "income" ? "is-income" : "is-expense"}`}>{item.categoryKind === "income" ? "Income" : "Expense"}</span></td>
+                      <td>{frequencyLabel(item.frequency)}</td>
                       <td>{money(item.amountRappen)}</td>
                       <td>
                         <form className="budget-rule-settings" onSubmit={(event) => void updateBudgetItemRule(item.id, event)}>
                           <label>
-                            <span>Kategorie</span>
+                            <span>Category</span>
                             <select name="category_id" defaultValue={String(item.categoryId)}>
                               {(item.categoryKind === "income" ? incomeCategories : expenseCategories).map((category) => (
                                 <option key={category.id} value={category.id}>
@@ -997,60 +1020,60 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
                             </select>
                           </label>
                           <label>
-                            <span>Tag</span>
+                            <span>Day</span>
                             <input name="due_day" type="number" min="1" max="31" required defaultValue={item.dueDay || 1} />
                           </label>
                           <label className="budget-checkbox">
                             <input name="auto_book" type="checkbox" defaultChecked={item.autoBook} />
-                            <span>Automatisch verbuchen</span>
+                            <span>Record automatically</span>
                           </label>
-                          <button className="action-chip" type="submit">Speichern</button>
-                          <button className="action-chip budget-remove-booking" type="button" onClick={() => void removeBudgetItem(item)}>Entfernen</button>
+                          <button className="action-chip" type="submit">Save</button>
+                          <button className="action-chip budget-remove-booking" type="button" onClick={() => void removeBudgetItem(item)}>Remove</button>
                         </form>
                       </td>
                     </tr>
-                  )) : <tr><td colSpan={5}><Empty>Es gibt noch keine Regeln für wiederkehrende Buchungen.</Empty></td></tr>}
+                  )) : <tr><td colSpan={5}><Empty>There are no recurring transaction rules yet.</Empty></td></tr>}
                 </tbody>
               </table>
             </div>
             <details className="budget-details">
-              <summary>Neue Regel</summary>
-              <div className="budget-scenario-toggle budget-rule-kind" role="group" aria-label="Regelart">
-                <button className={ruleKind === "expense" ? "is-active" : ""} type="button" onClick={() => chooseRuleKind("expense")}>Kostenregel</button>
-                <button className={ruleKind === "income" ? "is-active" : ""} type="button" onClick={() => chooseRuleKind("income")}>Einnahmenregel</button>
+              <summary>New rule</summary>
+              <div className="budget-scenario-toggle budget-rule-kind" role="group" aria-label="Rule type">
+                <button className={ruleKind === "expense" ? "is-active" : ""} type="button" onClick={() => chooseRuleKind("expense")}>Expense rule</button>
+                <button className={ruleKind === "income" ? "is-active" : ""} type="button" onClick={() => chooseRuleKind("income")}>Income rule</button>
               </div>
               {ruleCategories.length ? (
                 <form className="budget-form budget-form-compact" onSubmit={(event) => void saveBudgetItem(event)}>
-                  <label><span>Name</span><input required value={itemForm.name} onChange={(event) => setItemForm((form) => ({ ...form, name: event.target.value }))} placeholder={ruleKind === "income" ? "Netto-Lohn" : "Miete"} /></label>
-                  <label><span>Kategorie</span><select required value={itemForm.category_id} onChange={(event) => setItemForm((form) => ({ ...form, category_id: event.target.value }))}><option value="">Auswählen</option>{ruleCategories.map((category) => <option key={category.id} value={category.id}>{categoryLabel(category, categoryMap)}</option>)}</select></label>
-                  <label><span>Betrag CHF</span><input required type="number" min="0.01" step="0.01" value={itemForm.amount} onChange={(event) => setItemForm((form) => ({ ...form, amount: event.target.value }))} /></label>
-                  <label><span>Rhythmus</span><select value={itemForm.frequency} onChange={(event) => setItemForm((form) => ({ ...form, frequency: event.target.value }))}><option value="monthly">monatlich</option><option value="quarterly">quartalsweise</option><option value="semiannual">halbjährlich</option><option value="yearly">jährlich</option><option value="one_time">einmalig</option></select></label>
-                  <label><span>Tag im Monat</span><input type="number" min="1" max="31" required value={itemForm.due_day} onChange={(event) => setItemForm((form) => ({ ...form, due_day: event.target.value }))} /></label>
+                  <label><span>Name</span><input required value={itemForm.name} onChange={(event) => setItemForm((form) => ({ ...form, name: event.target.value }))} placeholder={ruleKind === "income" ? "Net salary" : "Rent"} /></label>
+                  <label><span>Category</span><select required value={itemForm.category_id} onChange={(event) => setItemForm((form) => ({ ...form, category_id: event.target.value }))}><option value="">Select</option>{ruleCategories.map((category) => <option key={category.id} value={category.id}>{categoryLabel(category, categoryMap)}</option>)}</select></label>
+                  <label><span>Amount CHF</span><input required type="number" min="0.01" step="0.01" value={itemForm.amount} onChange={(event) => setItemForm((form) => ({ ...form, amount: event.target.value }))} /></label>
+                  <label><span>Frequency</span><select value={itemForm.frequency} onChange={(event) => setItemForm((form) => ({ ...form, frequency: event.target.value }))}><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="semiannual">Semi-annually</option><option value="yearly">Yearly</option><option value="one_time">One-time</option></select></label>
+                  <label><span>Day of month</span><input type="number" min="1" max="31" required value={itemForm.due_day} onChange={(event) => setItemForm((form) => ({ ...form, due_day: event.target.value }))} /></label>
                   <label><span>Start</span><input type="date" required value={itemForm.start_date} onChange={(event) => setItemForm((form) => ({ ...form, start_date: event.target.value }))} /></label>
-                  <label><span>Ende optional</span><input type="date" value={itemForm.end_date} onChange={(event) => setItemForm((form) => ({ ...form, end_date: event.target.value }))} /></label>
-                  <label><span>Zahlungsart</span><select value={itemForm.payment_method} onChange={(event) => setItemForm((form) => ({ ...form, payment_method: event.target.value }))}><option>LSV</option><option>Banküberweisung</option><option>Rechnung</option><option>Kreditkarte</option><option>Bar</option><option>Twint</option></select></label>
-                  <label className="budget-checkbox budget-form-wide"><input type="checkbox" checked={itemForm.auto_book} onChange={(event) => setItemForm((form) => ({ ...form, auto_book: event.target.checked }))} /><span>Am Fälligkeitstag automatisch als {ruleKind === "income" ? "erhalten" : "bezahlt"} verbuchen</span></label>
-                  <button className="button button-primary" type="submit">{ruleKind === "income" ? "Einnahmenregel hinzufügen" : "Kostenregel hinzufügen"}</button>
+                  <label><span>End (optional)</span><input type="date" value={itemForm.end_date} onChange={(event) => setItemForm((form) => ({ ...form, end_date: event.target.value }))} /></label>
+                  <label><span>Payment method</span><select value={itemForm.payment_method} onChange={(event) => setItemForm((form) => ({ ...form, payment_method: event.target.value }))}><option>Direct debit</option><option>Bank transfer</option><option>Invoice</option><option>Credit card</option><option>Cash</option><option>Twint</option></select></label>
+                  <label className="budget-checkbox budget-form-wide"><input type="checkbox" checked={itemForm.auto_book} onChange={(event) => setItemForm((form) => ({ ...form, auto_book: event.target.checked }))} /><span>Automatically record as {ruleKind === "income" ? "received" : "paid"} on the due date</span></label>
+                  <button className="button button-primary" type="submit">{ruleKind === "income" ? "Add income rule" : "Add expense rule"}</button>
                 </form>
               ) : (
-                <Empty>{ruleKind === "income" ? "Für Einnahmenregeln fehlt noch eine aktive Einnahmenkategorie." : "Für Kostenregeln fehlt noch eine aktive Kosten-, Spar- oder Verbindlichkeitskategorie."}</Empty>
+                <Empty>{ruleKind === "income" ? "An active income category is required for income rules." : "An active expense, savings, or liability category is required for expense rules."}</Empty>
               )}
             </details>
           </section>
           <section className="budget-panel">
-            <div className="budget-panel-heading"><div><p className="panel-kicker">Monat</p><h2>Buchungen</h2><p className="budget-panel-copy">Bestehende Buchungen können auf eine andere Budgetkategorie umverknüpft werden.</p></div><span className="panel-badge">{visibleTransactions.length}</span></div>
+            <div className="budget-panel-heading"><div><p className="panel-kicker">Month</p><h2>Transactions</h2><p className="budget-panel-copy">Existing transactions can be reassigned to another compatible budget category.</p></div><span className="panel-badge">{visibleTransactions.length}</span></div>
             <div className="budget-transaction-list">
               {visibleTransactions.length ? visibleTransactions.map((transaction) => (
                 <article className="budget-transaction" key={`${transaction.id}:${transaction.updatedAt}`}>
                   <div>
                     <span className={`budget-entry-kind ${transaction.categoryKind === "income" ? "is-income" : "is-expense"}`}>
-                      {transaction.categoryKind === "income" ? "Einnahme" : "Kosten"}
+                      {transaction.categoryKind === "income" ? "Income" : "Expense"}
                     </span>
                     <strong>{transaction.merchant || transaction.description || transaction.categoryName}</strong>
-                    <p>{transaction.occurredOn} · {transaction.categoryName} · {transaction.paymentMethod || "keine Zahlungsart"}</p>
+                    <p>{transaction.occurredOn} · {transaction.categoryName} · {transaction.paymentMethod ? paymentMethodLabel(transaction.paymentMethod) : "no payment method"}</p>
                     <form className="budget-inline-form budget-inline-edit" onSubmit={(event) => void saveTransactionCategory(transaction.id, event)}>
                       <label>
-                        Kategorie
+                        Category
                         <select name="category_id" defaultValue={String(transaction.categoryId)}>
                           {(transaction.categoryKind === "income" ? incomeCategories : expenseCategories).map((category) => (
                             <option key={category.id} value={category.id}>
@@ -1059,7 +1082,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
                           ))}
                         </select>
                       </label>
-                      <button className="action-chip" type="submit">Neu verknüpfen</button>
+                      <button className="action-chip" type="submit">Reassign</button>
                     </form>
                   </div>
                   <div className="budget-transaction-value">
@@ -1069,73 +1092,73 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
                     <div className="budget-transaction-actions">
                       {transaction.status === "planned" ? (
                         <button className="action-chip" type="button" onClick={() => void markPaid(transaction)}>
-                          {transaction.categoryKind === "income" ? "Als erhalten" : "Als bezahlt"}
+                          {transaction.categoryKind === "income" ? "Mark received" : "Mark paid"}
                         </button>
                       ) : (
-                        <span>{transaction.categoryKind === "income" ? "erhalten" : "bezahlt"}</span>
+                        <span>{transaction.categoryKind === "income" ? "received" : "paid"}</span>
                       )}
                       <button
                         className="action-chip budget-remove-booking"
                         type="button"
                         onClick={() => void removeTransaction(transaction)}
                       >
-                        Entfernen
+                        Remove
                       </button>
                     </div>
                   </div>
                 </article>
-              )) : <Empty>Für diesen Monat gibt es noch keine Buchungen.</Empty>}
+              )) : <Empty>There are no transactions for this month yet.</Empty>}
             </div>
           </section>
         </section>
 
         <section className="budget-layout-secondary">
           <section className="budget-panel">
-            <div className="budget-panel-heading"><div><p className="panel-kicker">Reserven</p><h2>Jahresziele</h2></div></div>
-            <div className="budget-goal-grid">{dashboardGoals.length ? dashboardGoals.map((goal) => { const percentage = goal.targetRappen ? Math.min(100, (goal.currentRappen / goal.targetRappen) * 100) : 0; return <article className="budget-goal-card" key={goal.id}><div><strong>{goal.name}</strong><span>{money(goal.currentRappen)} / {money(goal.targetRappen)}</span></div><div className="budget-progress"><span style={{ width: `${percentage}%` }}></span></div><p>{percentage.toFixed(1)} % · {goal.fundingSource || "Finanzierungsquelle offen"}</p></article>; }) : <Empty>Es wurden noch keine Spar- oder Jahresziele angelegt.</Empty>}</div>
-            {dashboardGoals.length ? <form className="budget-inline-form budget-contribution-form" onSubmit={(event) => void addGoalContribution(event)}><label>Ziel<select value={goalId} onChange={(event) => setGoalId(event.target.value)}>{dashboardGoals.map((goal) => <option key={goal.id} value={goal.id}>{goal.name}</option>)}</select></label><label>Einzahlung CHF<input type="number" min="0.01" step="0.01" required value={goalAmount} onChange={(event) => setGoalAmount(event.target.value)} /></label><button className="button button-primary" type="submit">Einzahlen</button></form> : null}
+            <div className="budget-panel-heading"><div><p className="panel-kicker">Reserves</p><h2>Annual goals</h2></div></div>
+            <div className="budget-goal-grid">{dashboardGoals.length ? dashboardGoals.map((goal) => { const percentage = goal.targetRappen ? Math.min(100, (goal.currentRappen / goal.targetRappen) * 100) : 0; return <article className="budget-goal-card" key={goal.id}><div><strong>{goal.name}</strong><span>{money(goal.currentRappen)} / {money(goal.targetRappen)}</span></div><div className="budget-progress"><span style={{ width: `${percentage}%` }}></span></div><p>{percentage.toFixed(1)}% · {goal.fundingSource || "Funding source not set"}</p></article>; }) : <Empty>No savings or annual goals have been created yet.</Empty>}</div>
+            {dashboardGoals.length ? <form className="budget-inline-form budget-contribution-form" onSubmit={(event) => void addGoalContribution(event)}><label>Goal<select value={goalId} onChange={(event) => setGoalId(event.target.value)}>{dashboardGoals.map((goal) => <option key={goal.id} value={goal.id}>{goal.name}</option>)}</select></label><label>Contribution CHF<input type="number" min="0.01" step="0.01" required value={goalAmount} onChange={(event) => setGoalAmount(event.target.value)} /></label><button className="button button-primary" type="submit">Contribute</button></form> : null}
             <details className="budget-details">
-              <summary>Neues Ziel</summary>
+              <summary>New goal</summary>
               <form className="budget-form budget-form-compact" onSubmit={(event) => void createGoal(event)}>
-                <label><span>Name</span><input required value={goalForm.name} onChange={(event) => setGoalForm((form) => ({ ...form, name: event.target.value }))} placeholder="Notgroschen, Ferien, Steuern" /></label>
-                <label><span>Zielbetrag CHF</span><input required type="number" min="0.01" step="0.01" value={goalForm.target_amount} onChange={(event) => setGoalForm((form) => ({ ...form, target_amount: event.target.value }))} /></label>
-                <label><span>Startbetrag CHF</span><input type="number" min="0" step="0.01" value={goalForm.initial_amount} onChange={(event) => setGoalForm((form) => ({ ...form, initial_amount: event.target.value }))} /></label>
-                <label><span>Zieldatum optional</span><input type="date" value={goalForm.target_date} onChange={(event) => setGoalForm((form) => ({ ...form, target_date: event.target.value }))} /></label>
-                <label><span>Priorität</span><input type="number" min="1" max="5" step="1" value={goalForm.priority} onChange={(event) => setGoalForm((form) => ({ ...form, priority: event.target.value }))} /></label>
-                <label><span>Finanzierungsquelle</span><input value={goalForm.funding_source} onChange={(event) => setGoalForm((form) => ({ ...form, funding_source: event.target.value }))} placeholder="z. B. Bonus, Nebenjob, Sparrate" /></label>
-                <label className="budget-form-wide"><span>Notiz</span><input value={goalForm.notes} onChange={(event) => setGoalForm((form) => ({ ...form, notes: event.target.value }))} /></label>
-                <button className="button button-primary" type="submit">Ziel anlegen</button>
+                <label><span>Name</span><input required value={goalForm.name} onChange={(event) => setGoalForm((form) => ({ ...form, name: event.target.value }))} placeholder="Emergency fund, vacation, taxes" /></label>
+                <label><span>Target amount CHF</span><input required type="number" min="0.01" step="0.01" value={goalForm.target_amount} onChange={(event) => setGoalForm((form) => ({ ...form, target_amount: event.target.value }))} /></label>
+                <label><span>Starting amount CHF</span><input type="number" min="0" step="0.01" value={goalForm.initial_amount} onChange={(event) => setGoalForm((form) => ({ ...form, initial_amount: event.target.value }))} /></label>
+                <label><span>Target date (optional)</span><input type="date" value={goalForm.target_date} onChange={(event) => setGoalForm((form) => ({ ...form, target_date: event.target.value }))} /></label>
+                <label><span>Priority</span><input type="number" min="1" max="5" step="1" value={goalForm.priority} onChange={(event) => setGoalForm((form) => ({ ...form, priority: event.target.value }))} /></label>
+                <label><span>Funding source</span><input value={goalForm.funding_source} onChange={(event) => setGoalForm((form) => ({ ...form, funding_source: event.target.value }))} placeholder="For example: bonus, side job, savings rate" /></label>
+                <label className="budget-form-wide"><span>Notes</span><input value={goalForm.notes} onChange={(event) => setGoalForm((form) => ({ ...form, notes: event.target.value }))} /></label>
+                <button className="button button-primary" type="submit">Create goal</button>
               </form>
             </details>
           </section>
           <section className="budget-panel">
-            <div className="budget-panel-heading"><div><p className="panel-kicker">Ohne Druck</p><h2>Kreditoren</h2></div></div>
-            <div className="budget-creditor-list">{dashboardCreditors.length ? dashboardCreditors.map((creditor) => <article className="budget-creditor" key={creditor.id}><strong>{creditor.name}</strong><span>{money(creditor.openRappen)} offen</span><p>{creditor.notes || "Keine Notiz"}</p></article>) : <Empty>Es wurden noch keine Kreditoren erfasst.</Empty>}</div>
+            <div className="budget-panel-heading"><div><p className="panel-kicker">Debt tracking</p><h2>Creditors</h2></div></div>
+            <div className="budget-creditor-list">{dashboardCreditors.length ? dashboardCreditors.map((creditor) => <article className="budget-creditor" key={creditor.id}><strong>{creditor.name}</strong><span>{money(creditor.openRappen)} outstanding</span><p>{creditor.notes || "No notes"}</p></article>) : <Empty>No creditors have been recorded yet.</Empty>}</div>
             {dashboardCreditors.length ? (
               expenseCategories.length ? (
-                <form className="budget-inline-form budget-contribution-form" onSubmit={(event) => void addCreditorPayment(event)}><label>Kreditor<select value={creditorId} onChange={(event) => setCreditorId(event.target.value)}>{dashboardCreditors.map((creditor) => <option key={creditor.id} value={creditor.id}>{creditor.name}</option>)}</select></label><label>Kategorie<select value={creditorCategoryId} onChange={(event) => setCreditorCategoryId(event.target.value)}>{expenseCategories.map((category) => <option key={category.id} value={category.id}>{categoryLabel(category, categoryMap)}</option>)}</select></label><label>Rückzahlung CHF<input type="number" min="0.01" step="0.01" required value={creditorAmount} onChange={(event) => setCreditorAmount(event.target.value)} /></label><button className="button button-primary" type="submit">Rückzahlung erfassen</button></form>
-              ) : <Empty>Für Rückzahlungen fehlt noch eine aktive Nicht-Einnahmenkategorie.</Empty>
+                <form className="budget-inline-form budget-contribution-form" onSubmit={(event) => void addCreditorPayment(event)}><label>Creditor<select value={creditorId} onChange={(event) => setCreditorId(event.target.value)}>{dashboardCreditors.map((creditor) => <option key={creditor.id} value={creditor.id}>{creditor.name}</option>)}</select></label><label>Category<select value={creditorCategoryId} onChange={(event) => setCreditorCategoryId(event.target.value)}>{expenseCategories.map((category) => <option key={category.id} value={category.id}>{categoryLabel(category, categoryMap)}</option>)}</select></label><label>Repayment CHF<input type="number" min="0.01" step="0.01" required value={creditorAmount} onChange={(event) => setCreditorAmount(event.target.value)} /></label><button className="button button-primary" type="submit">Record repayment</button></form>
+              ) : <Empty>An active non-income category is required for repayments.</Empty>
             ) : null}
             <details className="budget-details">
-              <summary>Neuer Kreditor</summary>
+              <summary>New creditor</summary>
               <form className="budget-form budget-form-compact" onSubmit={(event) => void createCreditor(event)}>
-                <label><span>Bezeichnung</span><input required value={creditorForm.name} onChange={(event) => setCreditorForm((form) => ({ ...form, name: event.target.value }))} placeholder="Darlehen, offene Rechnung" /></label>
-                <label><span>Gläubiger</span><input value={creditorForm.creditor_name} onChange={(event) => setCreditorForm((form) => ({ ...form, creditor_name: event.target.value }))} placeholder="Vater, Bank, Krankenkasse" /></label>
-                <label><span>Ursprungsbetrag CHF</span><input required type="number" min="0" step="0.01" value={creditorForm.original_amount} onChange={(event) => setCreditorForm((form) => ({ ...form, original_amount: event.target.value }))} /></label>
-                <label><span>Noch offen CHF</span><input type="number" min="0" step="0.01" value={creditorForm.open_amount} onChange={(event) => setCreditorForm((form) => ({ ...form, open_amount: event.target.value }))} placeholder="leer = Ursprungsbetrag" /></label>
-                <label><span>Monatsrate optional CHF</span><input type="number" min="0" step="0.01" value={creditorForm.monthly_payment} onChange={(event) => setCreditorForm((form) => ({ ...form, monthly_payment: event.target.value }))} /></label>
-                <label><span>Startdatum optional</span><input type="date" value={creditorForm.start_date} onChange={(event) => setCreditorForm((form) => ({ ...form, start_date: event.target.value }))} /></label>
-                <label className="budget-checkbox budget-form-wide"><input type="checkbox" checked={creditorForm.is_budgeted} onChange={(event) => setCreditorForm((form) => ({ ...form, is_budgeted: event.target.checked }))} /><span>Monatliche Rückzahlung bereits im Budget berücksichtigt</span></label>
-                <label className="budget-form-wide"><span>Notiz</span><input value={creditorForm.notes} onChange={(event) => setCreditorForm((form) => ({ ...form, notes: event.target.value }))} /></label>
-                <button className="button button-primary" type="submit">Kreditor anlegen</button>
+                <label><span>Name</span><input required value={creditorForm.name} onChange={(event) => setCreditorForm((form) => ({ ...form, name: event.target.value }))} placeholder="Loan, outstanding invoice" /></label>
+                <label><span>Creditor</span><input value={creditorForm.creditor_name} onChange={(event) => setCreditorForm((form) => ({ ...form, creditor_name: event.target.value }))} placeholder="Family, bank, health insurer" /></label>
+                <label><span>Original amount CHF</span><input required type="number" min="0" step="0.01" value={creditorForm.original_amount} onChange={(event) => setCreditorForm((form) => ({ ...form, original_amount: event.target.value }))} /></label>
+                <label><span>Outstanding amount CHF</span><input type="number" min="0" step="0.01" value={creditorForm.open_amount} onChange={(event) => setCreditorForm((form) => ({ ...form, open_amount: event.target.value }))} placeholder="blank = original amount" /></label>
+                <label><span>Monthly payment CHF (optional)</span><input type="number" min="0" step="0.01" value={creditorForm.monthly_payment} onChange={(event) => setCreditorForm((form) => ({ ...form, monthly_payment: event.target.value }))} /></label>
+                <label><span>Start date (optional)</span><input type="date" value={creditorForm.start_date} onChange={(event) => setCreditorForm((form) => ({ ...form, start_date: event.target.value }))} /></label>
+                <label className="budget-checkbox budget-form-wide"><input type="checkbox" checked={creditorForm.is_budgeted} onChange={(event) => setCreditorForm((form) => ({ ...form, is_budgeted: event.target.checked }))} /><span>Monthly repayment is already included in the budget</span></label>
+                <label className="budget-form-wide"><span>Notes</span><input value={creditorForm.notes} onChange={(event) => setCreditorForm((form) => ({ ...form, notes: event.target.value }))} /></label>
+                <button className="button button-primary" type="submit">Create creditor</button>
               </form>
             </details>
           </section>
         </section>
 
         <section className="budget-panel">
-          <div className="budget-panel-heading"><div><p className="panel-kicker">Experimentell</p><h2>Beleg scannen</h2><p className="budget-panel-copy">Ein Entwurf wird nie automatisch als Ausgabe gespeichert. Erst die explizite Bestätigung erzeugt eine Buchung.</p></div></div>
-          <div className="budget-receipt-layout"><form className="budget-form" onSubmit={(event) => void createReceiptDraft(event)}><label><span>Belegdatei oder OCR-Textdatei</span><input type="file" accept=".txt,text/plain,image/*,application/pdf" onChange={(event) => void readReceiptFile(event)} /></label><label className="budget-form-wide"><span>Erkannter Text</span><textarea required rows={8} value={receiptText} onChange={(event) => setReceiptText(event.target.value)} placeholder="Coop\n22.06.2026\nGemüse 6.90\nTotal 34.50" /></label><button className="button button-secondary" type="submit">Entwurf analysieren</button></form>{receipt ? expenseCategories.length ? <form className="budget-form budget-receipt-confirm" onSubmit={(event) => void confirmReceipt(event)}><div><strong>{receiptMerchant || "Unbekannter Händler"}</strong><p>{receipt.lines.length} erkannte Positionen · Konfidenz {(receipt.ocrConfidence * 100).toFixed(0)} %</p></div><ul>{receipt.lines.slice(0, 8).map((line) => <li key={line.id}>{line.name}{line.totalPriceRappen != null ? ` · ${money(line.totalPriceRappen)}` : ""}</li>)}</ul><label><span>Datum</span><input type="date" value={receiptDate} onChange={(event) => setReceiptDate(event.target.value)} /></label><label><span>Händler</span><input value={receiptMerchant} onChange={(event) => setReceiptMerchant(event.target.value)} /></label><label><span>Gesamtbetrag CHF</span><input type="number" min="0.01" step="0.01" required value={receiptAmount} onChange={(event) => setReceiptAmount(event.target.value)} /></label><label><span>Budgetkategorie</span><select required value={receiptCategoryId} onChange={(event) => setReceiptCategoryId(event.target.value)}><option value="">Auswählen</option>{expenseCategories.map((category) => <option key={category.id} value={category.id}>{categoryLabel(category, categoryMap)}</option>)}</select></label><button className="button button-primary" type="submit">Geprüften Beleg speichern</button></form> : <Empty>Für die Bestätigung des Belegs fehlt noch eine aktive Nicht-Einnahmenkategorie.</Empty> : <Empty>Text einfügen oder eine Textdatei wählen, um einen prüfbaren Belegentwurf zu erzeugen.</Empty>}</div>
+          <div className="budget-panel-heading"><div><p className="panel-kicker">Experimental</p><h2>Scan receipt</h2><p className="budget-panel-copy">A draft is never saved as an expense automatically. A transaction is created only after explicit confirmation.</p></div></div>
+          <div className="budget-receipt-layout"><form className="budget-form" onSubmit={(event) => void createReceiptDraft(event)}><label><span>Receipt file or OCR text file</span><input type="file" accept=".txt,text/plain,image/*,application/pdf" onChange={(event) => void readReceiptFile(event)} /></label><label className="budget-form-wide"><span>Recognized text</span><textarea required rows={8} value={receiptText} onChange={(event) => setReceiptText(event.target.value)} placeholder="Coop\n22.06.2026\nVegetables 6.90\nTotal 34.50" /></label><button className="button button-secondary" type="submit">Analyse draft</button></form>{receipt ? expenseCategories.length ? <form className="budget-form budget-receipt-confirm" onSubmit={(event) => void confirmReceipt(event)}><div><strong>{receiptMerchant || "Unknown merchant"}</strong><p>{receipt.lines.length} recognized items · confidence {(receipt.ocrConfidence * 100).toFixed(0)}%</p></div><ul>{receipt.lines.slice(0, 8).map((line) => <li key={line.id}>{line.name}{line.totalPriceRappen != null ? ` · ${money(line.totalPriceRappen)}` : ""}</li>)}</ul><label><span>Date</span><input type="date" value={receiptDate} onChange={(event) => setReceiptDate(event.target.value)} /></label><label><span>Merchant</span><input value={receiptMerchant} onChange={(event) => setReceiptMerchant(event.target.value)} /></label><label><span>Total amount CHF</span><input type="number" min="0.01" step="0.01" required value={receiptAmount} onChange={(event) => setReceiptAmount(event.target.value)} /></label><label><span>Budget category</span><select required value={receiptCategoryId} onChange={(event) => setReceiptCategoryId(event.target.value)}><option value="">Select</option>{expenseCategories.map((category) => <option key={category.id} value={category.id}>{categoryLabel(category, categoryMap)}</option>)}</select></label><button className="button button-primary" type="submit">Save reviewed receipt</button></form> : <Empty>An active non-income category is required to confirm the receipt.</Empty> : <Empty>Paste text or choose a text file to create a reviewable receipt draft.</Empty>}</div>
         </section>
       </>}
       {message ? <div className="toast">{message}</div> : null}

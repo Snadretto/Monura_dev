@@ -24,6 +24,11 @@ import {
   statusTone,
   type ModuleId
 } from "@/lib/client/helpers";
+import {
+  isStandardPantryUnit,
+  PANTRY_UNIT_OPTIONS,
+  pantryQuantityInputStep
+} from "@/lib/pantry-units";
 import type {
   OverviewAlert,
   OverviewPayload,
@@ -1926,12 +1931,18 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
           </button>
         </div>
 
-        <form className="item-form" onSubmit={(event) => void saveItem(event)}>
+        <form
+          className="item-form"
+          autoComplete="off"
+          data-form-type="other"
+          onSubmit={(event) => void saveItem(event)}
+        >
           <div className="form-grid">
             <label>
               <span>Name</span>
               <input
                 type="text"
+                data-form-type="other"
                 maxLength={120}
                 required
                 value={itemForm.name}
@@ -1943,6 +1954,7 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
               <span>Category</span>
               <input
                 type="text"
+                data-form-type="other"
                 list="category-options"
                 value={itemForm.category}
                 onChange={(event) => setItemForm((current) => ({ ...current, category: event.target.value }))}
@@ -1952,6 +1964,7 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
             <label>
               <span>Storage zone</span>
               <select
+                data-form-type="other"
                 required
                 value={itemForm.storage_zone}
                 onChange={(event) =>
@@ -1971,8 +1984,9 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
               <span>Quantity</span>
               <input
                 type="number"
+                data-form-type="other"
                 min="0"
-                step="0.25"
+                step={pantryQuantityInputStep(itemForm.unit)}
                 required
                 value={itemForm.quantity}
                 onChange={(event) => setItemForm((current) => ({ ...current, quantity: event.target.value }))}
@@ -1981,20 +1995,30 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
 
             <label>
               <span>Unit</span>
-              <input
-                type="text"
-                maxLength={20}
+              <select
+                data-form-type="other"
+                required
                 value={itemForm.unit}
                 onChange={(event) => setItemForm((current) => ({ ...current, unit: event.target.value }))}
-              />
+              >
+                {!isStandardPantryUnit(itemForm.unit) && itemForm.unit ? (
+                  <option value={itemForm.unit}>{itemForm.unit} (legacy unit)</option>
+                ) : null}
+                {PANTRY_UNIT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
             </label>
 
             <label>
               <span>Reserve target</span>
               <input
                 type="number"
+                data-form-type="other"
                 min="0"
-                step="0.25"
+                step={pantryQuantityInputStep(itemForm.unit)}
                 value={itemForm.minimum_quantity}
                 onChange={(event) =>
                   setItemForm((current) => ({ ...current, minimum_quantity: event.target.value }))
@@ -2006,6 +2030,7 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
               <span>Best before</span>
               <input
                 type="date"
+                data-form-type="other"
                 value={itemForm.best_before}
                 onChange={(event) =>
                   setItemForm((current) => ({ ...current, best_before: event.target.value }))
@@ -2016,6 +2041,7 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
             <label className="notes-field">
               <span>Notes</span>
               <textarea
+                data-form-type="other"
                 rows={4}
                 maxLength={400}
                 value={itemForm.notes}

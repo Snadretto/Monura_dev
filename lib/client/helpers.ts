@@ -1,4 +1,5 @@
 import type { OverviewStats, PantryItem, Zone } from "@/lib/types";
+import { pantryQuantityAdjustmentStep } from "@/lib/pantry-units";
 
 export type ModuleId = "home" | "pantry" | "alerts" | "zones" | "planning" | "budget";
 
@@ -68,7 +69,7 @@ export const demoItems = [
     category: "Pantry",
     storage_zone: "Dry Shelf",
     quantity: 2,
-    unit: "bags",
+    unit: "bag",
     minimum_quantity: 1,
     best_before: dateOffset(165),
     notes: "Use for weekday bowls."
@@ -98,7 +99,7 @@ export const demoItems = [
     category: "Frozen",
     storage_zone: "Freezer Left",
     quantity: 3,
-    unit: "packs",
+    unit: "pack",
     minimum_quantity: 1,
     best_before: dateOffset(190),
     notes: "Smoothies and overnight oats."
@@ -174,7 +175,7 @@ export function normalizeModuleId(value: string | null | undefined): ModuleId {
 export function formatQuantity(quantity: number, unit: string): string {
   const displayQuantity = Number.isInteger(quantity)
     ? quantity.toString()
-    : quantity.toFixed(2).replace(/\.00$/, "");
+    : quantity.toFixed(3).replace(/\.?0+$/, "");
   return `${displayQuantity} ${unit}`;
 }
 
@@ -228,14 +229,7 @@ export function statusTone(item: PantryItem): "danger" | "warning" | "calm" | "f
 }
 
 export function quantityStep(unit: string): number {
-  const normalized = unit.trim().toLowerCase();
-  if (normalized === "kg" || normalized === "l") {
-    return 0.25;
-  }
-  if (normalized === "g" || normalized === "ml") {
-    return 100;
-  }
-  return 1;
+  return pantryQuantityAdjustmentStep(unit);
 }
 
 function priorityRank(item: PantryItem): number {

@@ -33,6 +33,7 @@ import type {
   ShoppingListItem,
   Zone
 } from "@/lib/types";
+import { roundPantryQuantity } from "@/lib/pantry-units";
 
 type ItemFilters = {
   search?: string;
@@ -89,7 +90,7 @@ function parsePositiveNumber(value: unknown, fieldName: string): number {
   if (number < 0) {
     throw new ValidationError(`${fieldName} must be zero or greater.`);
   }
-  return Math.round(number * 100) / 100;
+  return roundPantryQuantity(number);
 }
 
 function cleanText(
@@ -706,7 +707,10 @@ export async function adjustQuantity(itemId: number, delta: number): Promise<Pan
       return null;
     }
 
-    const nextQuantity = Math.max(0, Math.round((asNumber(current.rows[0].quantity) + delta) * 100) / 100);
+    const nextQuantity = Math.max(
+      0,
+      roundPantryQuantity(asNumber(current.rows[0].quantity) + delta)
+    );
     const updated = await connection.query(
       "UPDATE items SET quantity = $1, updated_at = $2 WHERE id = $3 RETURNING *",
       [nextQuantity, currentTimestamp(), itemId]

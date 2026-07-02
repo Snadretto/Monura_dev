@@ -61,11 +61,11 @@
             </div>
           </#if>
 
-          <form id="kc-form-login" class="monura-form" onsubmit="login.disabled = true; return true;" action="${url.loginAction}" method="post">
+          <form id="kc-form-login" class="monura-form" data-form-type="login" onsubmit="login.disabled = true; return true;" action="${url.loginAction}" method="post">
             <div class="monura-field">
               <label for="username">${msg("usernameOrEmail")}</label>
               <#if usernameEditDisabled??>
-                <input class="monura-input" id="username" type="text" value="${(login.username!'')}" disabled />
+                <input class="monura-input" id="username" type="text" data-form-type="username" value="${(login.username!'')}" disabled />
                 <input type="hidden" name="username" value="${(login.username!'')}" />
               <#else>
                 <input
@@ -74,6 +74,7 @@
                   id="username"
                   name="username"
                   type="text"
+                  data-form-type="username"
                   value="${(login.username!'')}"
                   autocomplete="username"
                   autofocus
@@ -100,6 +101,7 @@
                 id="password"
                 name="password"
                 type="password"
+                data-form-type="password"
                 autocomplete="current-password"
                 aria-invalid="<#if messagesPerField.existsError('username','password')>true<#else>false</#if>"
               />

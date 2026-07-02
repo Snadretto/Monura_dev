@@ -1179,7 +1179,7 @@ export async function confirmBudgetReceipt(receiptId: number, payload: unknown):
     const now = timestamp();
     const transaction = await connection.query(
       `INSERT INTO budget_transactions (occurred_on, amount_rappen, category_id, merchant, payment_method, source, description, notes, status, is_budget_relevant, is_tax_relevant, receipt_id, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, 'receipt_ocr', 'Beleg', $6, 'paid', TRUE, FALSE, $7, $8, $8) RETURNING *`,
+       VALUES ($1, $2, $3, $4, $5, 'receipt_ocr', 'Receipt', $6, 'paid', TRUE, FALSE, $7, $8, $8) RETURNING *`,
       [date, amount, categoryId, merchant || receipt.merchant, paymentMethod, notes, receiptId, now]
     );
     await connection.query("UPDATE budget_receipts SET merchant = $1, receipt_date = $2, total_rappen = $3, payment_method = $4, status = 'confirmed', transaction_id = $5, updated_at = $6 WHERE id = $7", [merchant || receipt.merchant, date, amount, paymentMethod, transaction.rows[0]!.id, now, receiptId]);

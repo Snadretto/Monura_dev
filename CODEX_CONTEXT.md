@@ -10,6 +10,7 @@ Monura is a private household cockpit with two connected domains:
 - Personal budget: monthly plans, fixed and variable transactions, income, reserves, annual goals, creditors, exports, and confirmation-only receipt drafts.
 
 Users sign in through Keycloak and open each workspace as a module in the same application shell.
+The active GUI is English-only. Additional interface languages are intentionally deferred.
 
 ## Active Runtime
 
@@ -23,6 +24,7 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Budget compatibility route | `app/budget/page.tsx` | Authenticates and redirects the old `/budget` URL to `/#budget`. Budget is not a separate application shell. |
 | Login UI | `components/login-preview.tsx` | Client-side login preview that loads `/api/auth-config`, auto-redirects to `/auth/login`, and handles error/logout states. |
 | Client helpers | `lib/client/helpers.ts` | Module metadata, demo data, formatting, status labels, priority sorting, zone summaries, and client-side item filtering. |
+| Pantry units | `lib/pantry-units.ts` | Standard unit options, unit-specific form/adjustment steps, legacy-unit detection, and shared three-decimal quantity rounding. |
 | Pantry service | `lib/server/monura-service.ts` | Pantry validation, normalization, DB reads/writes, row mapping, expiry/low-stock derivation, and overview stats. |
 | Budget service | `lib/server/budget-service.ts` | Budget validation, CHF/Rappen conversion, legacy demo-data reset, recurrence generation, dashboard calculations, category hierarchy enforcement, CRUD, goals, creditors, exports, and receipt parsing/confirmation. |
 | Auth service | `lib/server/auth.ts` | Keycloak OIDC/PKCE, in-memory auth state and sessions, session cookie handling, login/callback/logout handlers. |
@@ -166,6 +168,12 @@ Payload validators reject unexpected fields. Empty bodies are allowed by `readJs
 Notable rules:
 
 - `quantity` and `minimum_quantity` must be numeric and zero or greater.
+- Pantry quantities are normalized to three decimal places. The item editor offers `pcs`, `g`, `kg`,
+  `ml`, `l`, `pack`, `bag`, `bottle`, `can`, `jar`, `box`, and `carton`; existing non-standard
+  values remain selectable as legacy units while editing.
+- Quantity inputs use whole-unit steps for count, gram, and millilitre units and `0.001` steps for
+  kilogram and litre units. Quick adjustments remain `100` for `g`/`ml`, `0.25` for `kg`/`l`, and
+  `1` for other units.
 - `storage_zone` must match an existing zone. Create a zone before creating items.
 - Zone names are unique case-insensitively.
 - Renaming a zone updates assigned item `storage_zone` values in the same transaction.
@@ -211,6 +219,8 @@ Modules:
 
 Client fetch helper behavior: a `401` redirects to `/login?next=<current path + hash>`. Mutations refresh page data afterward using `refreshPage()` or `refreshShoppingLists()`.
 
+- The pantry item editor disables credential autofill and marks all fields as non-credential data so
+  password managers do not mistake pantry item names for usernames.
 - The shared top bar is sticky on desktop. At viewport widths up to `1180px`, it returns to normal
   document flow so the stacked mobile/tablet navigation scrolls away instead of covering the module.
 - The 3x3 launcher button toggles the module launcher independently of the top bar's sticky state.
@@ -222,6 +232,9 @@ Client fetch helper behavior: a `401` redirects to `/login?next=<current path + 
 - `/budget` is compatibility-only and redirects to `/#budget`.
 - Budget initialization is serialized per database pool with a `WeakMap` promise so parallel first-load API requests only run the one-time legacy cleanup and rule migration once.
 - The dashboard displays the selected `YYYY-MM` month and either the `current` or `target` category plan.
+- Budget copy, notifications, form options, generated transaction metadata, month names, and CHF
+  formatting use English with the `en-CH` locale. Known German payment-method values from existing
+  records are displayed with English labels.
 - The budget now starts empty. Users create their own root categories, subcategories, goals, and creditors from the UI instead of receiving seeded demo data.
 - Root categories drive dashboard summaries; transactions booked into subcategories roll up into their parent budget line.
 - A selected month names the ending month of a salary cycle, defaulting to the prior month's 25th through the selected month's 24th. Each month can override its exact start date; changing the next month also adjusts the prior month's end.
@@ -255,6 +268,8 @@ Keycloak realm and theme:
 | Theme | `keycloak/themes/monura/login/*` | Custom login FTL, CSS, theme toggle JS, and icons. Mounted by Docker Compose. |
 
 The app cookie is `monura_session`, `httpOnly`, `sameSite=lax`, secure only when redirect URI starts with `https://`.
+The custom Keycloak form explicitly marks the form and username/password controls as credential fields,
+keeping password-manager semantics limited to the actual login UI.
 
 ## Android Client
 
@@ -333,6 +348,7 @@ Coverage includes:
 
 - Runtime schema creation via `pg-mem`.
 - Item creation, update, filtering, expiry/low-stock derivation.
+- Standard pantry unit options, unit-specific input/adjustment steps, and three-decimal quantity preservation.
 - Zone existence requirement, rename propagation, delete guard.
 - Shopping list and item creation/update/delete/counts.
 - Auth config, PKCE URL generation, logout URL generation, next-path sanitization, JWT profile parsing.
@@ -343,6 +359,7 @@ Coverage includes:
 - Creditor payments with explicit category assignment and balance restoration when the generated booking is deleted.
 - Default and overridden salary-cycle boundaries, including derived end dates.
 - Receipt draft isolation, explicit confirmation before transaction creation, and restoration to draft when its booking is deleted.
+- English-only Budget UI/locale regression coverage and password-manager form-semantics checks.
 
 Run `npm test` after service, auth, DB, route, or type changes. If the default Vitest worker cannot spawn in a restricted Windows sandbox, use `npx vitest run --pool=threads --maxWorkers=1 --minWorkers=1`. Run `npm run build` when touching route handlers, Next pages, or TypeScript types because App Router route context typing can fail only at build time.
 
