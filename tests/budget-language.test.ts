@@ -36,4 +36,13 @@ describe("English budget interface", () => {
     expect(service).toContain("'receipt_ocr', 'Receipt'");
     expect(service).not.toContain("'receipt_ocr', 'Beleg'");
   });
+
+  it("prompts empty budgets for recommended categories and keeps setup collapsed by default", () => {
+    const component = readProjectFile("components/budget-app.tsx");
+
+    expect(component).toContain("Your budget has no categories.");
+    expect(component).toContain('className="budget-setup-details"');
+    expect(component).not.toContain('<details className="budget-setup-details" open');
+    expect(component).toContain("All budget amounts start at CHF 0.00");
+  });
 });

@@ -956,6 +956,19 @@ textarea:focus,
 .budget-panel { border-radius: var(--radius-xl); overflow: hidden; padding: 22px; }
 .budget-panel-heading { align-items: flex-start; display: flex; gap: 16px; justify-content: space-between; margin-bottom: 18px; }
 .budget-panel-heading h2 { margin: 0; }
+.budget-setup-panel { margin-bottom: 18px; padding: 0; }
+.budget-setup-details > summary { align-items: center; cursor: pointer; display: flex; gap: 16px; justify-content: space-between; list-style: none; padding: 14px 22px; }
+.budget-setup-details > summary::-webkit-details-marker { display: none; }
+.budget-setup-title { display: grid; gap: 2px; }
+.budget-setup-title .panel-kicker { margin: 0; }
+.budget-setup-title strong { font-size: 1.05rem; }
+.budget-setup-summary-meta { align-items: center; display: flex; gap: 10px; }
+.budget-setup-chevron { color: var(--text-soft); font-size: 1.4rem; line-height: 1; transition: transform 160ms ease; }
+.budget-setup-details[open] .budget-setup-chevron { transform: rotate(180deg); }
+.budget-setup-content { border-top: 1px solid var(--line); padding: 20px 22px 22px; }
+.budget-setup-intro { align-items: center; display: flex; gap: 18px; justify-content: space-between; margin-bottom: 18px; }
+.budget-setup-intro .budget-panel-copy { margin: 0; max-width: 760px; }
+.budget-setup-intro .button { flex: 0 0 auto; }
 .budget-category-list, .budget-transaction-list, .budget-creditor-list, .budget-goal-grid, .budget-category-manager { display: grid; gap: 12px; }
 .budget-salary-card { background: linear-gradient(135deg, rgba(var(--calm-accent-rgb), 0.14), rgba(var(--paper-rgb), 0.72)); border: 1px solid rgba(var(--calm-accent-rgb), 0.42); border-radius: var(--radius-lg); display: grid; gap: 14px; margin-bottom: 24px; padding: 18px; }
 .budget-salary-card h2 { margin: 2px 0 6px; }
@@ -1139,5 +1152,23 @@ textarea:focus,
   .budget-panel,
   .budget-topbar {
     padding: 18px;
+  }
+
+  .budget-setup-details > summary {
+    padding: 13px 18px;
+  }
+
+  .budget-setup-content {
+    padding: 18px;
+  }
+
+  .budget-setup-intro {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .budget-setup-intro .button {
+    text-align: center;
+    width: 100%;
   }
 }

@@ -2,6 +2,7 @@ import { newDb } from "pg-mem";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  addRecommendedBudgetCategories,
   createBudgetCategory,
   createBudgetCreditor,
   createBudgetReceiptDraft,
@@ -11,6 +12,7 @@ import {
   ensureBudgetMonth,
   fetchBudgetCategories,
   fetchBudgetCreditors,
+  fetchBudgetItems,
   fetchBudgetTransactions,
   getBudgetPeriod,
   getBudgetReceipt,
@@ -64,6 +66,102 @@ describe("budget service", () => {
     expect(dashboard.categories).toEqual([]);
     expect(dashboard.goals).toEqual([]);
     expect(dashboard.creditors).toEqual([]);
+  });
+
+  it("adds the recommended category hierarchy on demand with zero budgets and no other demo data", async () => {
+    const firstImport = await addRecommendedBudgetCategories();
+    const categories = await fetchBudgetCategories();
+    const roots = categories.filter((category) => category.parentId === null);
+    const housing = roots.find((category) => category.name === "Wohnen");
+    const insurance = roots.find((category) => category.name === "Versicherungen & Vorsorge");
+    const rent = categories.find((category) => category.name === "Miete inkl. Nebenkosten");
+
+    expect(firstImport).toEqual({ createdCount: 68, skippedCount: 0 });
+    expect(categories).toHaveLength(68);
+    expect(roots).toHaveLength(12);
+    expect(housing?.monthlyBudgetRappen).toBe(0);
+    expect(rent).toMatchObject({ parentId: housing?.id, kind: "expense", monthlyBudgetRappen: 0 });
+
+    const targetDashboard = await getBudgetDashboard("2026-07", "target");
+    expect(
+      targetDashboard.categories.find((category) => category.categoryId === insurance?.id)?.budgetRappen
+    ).toBe(0);
+    expect(targetDashboard.goals).toEqual([]);
+    expect(targetDashboard.creditors).toEqual([]);
+    expect(await fetchBudgetItems()).toEqual([]);
+    expect(await fetchBudgetTransactions({ month: "2026-07" })).toEqual([]);
+
+    expect(await addRecommendedBudgetCategories()).toEqual({ createdCount: 0, skippedCount: 68 });
+    expect(await fetchBudgetCategories()).toHaveLength(68);
+  });
+
+  it("keeps an existing matching category and its budget when adding recommended categories", async () => {
+    const existingHousing = await createCategory("Wohnen", "expense", {
+      monthly: 1_234,
+      targetMonthly: 1_500,
+      sort: 99
+    });
+
+    expect(await addRecommendedBudgetCategories()).toEqual({ createdCount: 67, skippedCount: 1 });
+
+    const categories = await fetchBudgetCategories();
+    const housing = categories.find(
+      (category) => category.parentId === null && category.name === "Wohnen"
+    );
+    expect(housing).toMatchObject({
+      id: existingHousing.id,
+      monthlyBudgetRappen: 123_400,
+      sortOrder: 99
+    });
+    expect(categories.filter((category) => category.parentId === existingHousing.id)).toHaveLength(6);
+    expect(
+      (await getBudgetDashboard("2026-07", "target")).categories.find(
+        (category) => category.categoryId === existingHousing.id
+      )?.budgetRappen
+    ).toBe(150_000);
+  });
+
+  it("clears historical preset amounts from a previously imported category hierarchy", async () => {
+    const now = "2026-07-06T12:00:00Z";
+    const created = await pool.query<{ id: number }>(
+      `INSERT INTO budget_categories
+         (name, parent_id, kind, monthly_budget_rappen, yearly_budget_rappen, active, sort_order, created_at, updated_at)
+       VALUES ('Wohnen', NULL, 'expense', 255940, 0, TRUE, 10, $1, $1)
+       RETURNING id`,
+      [now]
+    );
+    const housingId = Number(created.rows[0]!.id);
+    await pool.query(
+      `INSERT INTO budget_category_plans
+         (category_id, scenario, monthly_budget_rappen, yearly_budget_rappen, created_at, updated_at)
+       VALUES
+         ($1, 'current', 255940, 0, $2, $2),
+         ($1, 'target', 255940, 0, $2, $2)`,
+      [housingId, now]
+    );
+    for (const [index, name] of [
+      "Miete inkl. Nebenkosten",
+      "Strom",
+      "Internet",
+      "TV",
+      "Serafe",
+      "Parkplatz"
+    ].entries()) {
+      await pool.query(
+        `INSERT INTO budget_categories
+           (name, parent_id, kind, monthly_budget_rappen, yearly_budget_rappen, active, sort_order, created_at, updated_at)
+         VALUES ($1, $2, 'expense', 0, 0, TRUE, $3, $4, $4)`,
+        [name, housingId, index, now]
+      );
+    }
+
+    const categories = await fetchBudgetCategories();
+    expect(categories.find((category) => category.id === housingId)?.monthlyBudgetRappen).toBe(0);
+    expect(
+      (await getBudgetDashboard("2026-07", "target")).categories.find(
+        (category) => category.categoryId === housingId
+      )?.budgetRappen
+    ).toBe(0);
   });
 
   it("lets users build categories from scratch and groups child bookings under the root budget", async () => {

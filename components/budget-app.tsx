@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 
 import type {
   BudgetCategory,
@@ -220,7 +220,9 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   const [receiptDate, setReceiptDate] = useState(localToday());
   const [receiptMerchant, setReceiptMerchant] = useState("");
   const [loading, setLoading] = useState(true);
+  const [addingRecommendedCategories, setAddingRecommendedCategories] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const recommendedCategoryPromptShown = useRef(false);
 
   const categoryMap = useMemo(
     () => new Map(categories.map((category) => [category.id, category])),
@@ -300,6 +302,26 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   useEffect(() => {
     void refresh();
   }, [month, scenario]);
+
+  useEffect(() => {
+    if (
+      loading ||
+      dashboard === null ||
+      categories.length > 0 ||
+      addingRecommendedCategories ||
+      recommendedCategoryPromptShown.current
+    ) {
+      return;
+    }
+
+    recommendedCategoryPromptShown.current = true;
+    const confirmed = window.confirm(
+      "Your budget has no categories. Add Monura's recommended category structure now? All budget amounts start at CHF 0.00 and can be filled in later."
+    );
+    if (confirmed) {
+      void addRecommendedCategories(false);
+    }
+  }, [loading, dashboard, categories.length, addingRecommendedCategories]);
 
   useEffect(() => {
     const defaultStart = defaultBudgetPeriodStart(month);
@@ -571,6 +593,35 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
     }
   }
 
+  async function addRecommendedCategories(askForConfirmation = true) {
+    if (
+      askForConfirmation &&
+      !window.confirm(
+        "Add Monura's 68 recommended categories? Existing matching categories and their values will be kept. New budget amounts start at CHF 0.00."
+      )
+    ) {
+      return;
+    }
+
+    setAddingRecommendedCategories(true);
+    try {
+      const result = await fetchJson<{ createdCount: number; skippedCount: number }>(
+        "/api/budget/categories/recommended",
+        { method: "POST" }
+      );
+      await refresh();
+      notify(
+        result.createdCount > 0
+          ? `${result.createdCount} recommended categories added${result.skippedCount > 0 ? `; ${result.skippedCount} existing categories kept` : ""}.`
+          : "All recommended categories are already available."
+      );
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "The recommended categories could not be added.");
+    } finally {
+      setAddingRecommendedCategories(false);
+    }
+  }
+
   async function updateCategory(categoryId: number, event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
@@ -779,89 +830,106 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
       </section>
 
       {loading || !dashboard ? <section className="budget-panel"><p>Loading budget …</p></section> : <>
-        <section className="budget-panel">
-          <div className="budget-panel-heading">
-            <div>
-              <p className="panel-kicker">Setup</p>
-              <h2>Budget structure</h2>
-              <p className="budget-panel-copy">All transactions, rules, receipts, and creditor payments link directly to these categories. Root categories define the overview; subcategories help organize entries.</p>
+        <section className="budget-panel budget-setup-panel">
+          <details className="budget-setup-details">
+            <summary className="budget-setup-summary">
+              <span className="budget-setup-title">
+                <span className="panel-kicker">Setup</span>
+                <strong>Budget structure</strong>
+              </span>
+              <span className="budget-setup-summary-meta">
+                <span className="panel-badge">{categories.length} categories</span>
+                <span className="budget-setup-chevron" aria-hidden="true">⌄</span>
+              </span>
+            </summary>
+            <div className="budget-setup-content">
+              <div className="budget-setup-intro">
+                <p className="budget-panel-copy">All transactions, rules, receipts, and creditor payments link directly to these categories. Root categories define the overview; subcategories help organize entries.</p>
+                <button
+                  className="button button-secondary"
+                  type="button"
+                  disabled={addingRecommendedCategories}
+                  onClick={() => void addRecommendedCategories()}
+                >
+                  {addingRecommendedCategories ? "Adding …" : "Add recommended categories"}
+                </button>
+              </div>
+              {categories.length ? (
+                <div className="budget-category-manager">
+                  {categories.map((category) => {
+                    const parentOptions = rootCategories.filter((candidate) => candidate.id !== category.id);
+                    return (
+                      <form
+                        className="budget-category-editor"
+                        key={`${category.id}:${category.updatedAt}`}
+                        onSubmit={(event) => void updateCategory(category.id, event)}
+                      >
+                        <div className="budget-category-editor-head">
+                          <strong>{category.parentId == null ? "Root category" : "Subcategory"}</strong>
+                          <span>{category.parentId == null ? "Appears directly in the budget overview" : categoryLabel(category, categoryMap)}</span>
+                        </div>
+                        <label>
+                          <span>Name</span>
+                          <input name="name" required defaultValue={category.name} />
+                        </label>
+                        <label>
+                          <span>Type</span>
+                          <select name="kind" defaultValue={category.kind}>
+                            <option value="expense">Expense</option>
+                            <option value="income">Income</option>
+                            <option value="saving">Savings</option>
+                            <option value="liability">Liability</option>
+                          </select>
+                        </label>
+                        <label>
+                          <span>Parent category</span>
+                          <select name="parent_id" defaultValue={category.parentId == null ? "" : String(category.parentId)}>
+                            <option value="">None</option>
+                            {parentOptions.map((candidate) => (
+                              <option key={candidate.id} value={candidate.id}>
+                                {candidate.name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          <span>Current monthly budget CHF</span>
+                          <input name="monthly_budget" type="number" min="0" step="0.01" defaultValue={inputMoney(category.monthlyBudgetRappen)} />
+                        </label>
+                        <label>
+                          <span>Sort order</span>
+                          <input name="sort_order" type="number" min="0" step="1" defaultValue={String(category.sortOrder)} />
+                        </label>
+                        <label className="budget-checkbox">
+                          <input name="active" type="checkbox" defaultChecked={category.active} />
+                          <span>Active</span>
+                        </label>
+                        <div className="budget-inline-actions">
+                          <button className="action-chip" type="submit">Save</button>
+                          <button className="action-chip budget-remove-booking" type="button" onClick={() => void removeCategory(category)}>
+                            Remove
+                          </button>
+                        </div>
+                      </form>
+                    );
+                  })}
+                </div>
+              ) : (
+                <Empty>Create categories manually or use the recommended structure to get started.</Empty>
+              )}
+              <details className="budget-details">
+                <summary>New category</summary>
+                <form className="budget-form budget-form-compact" onSubmit={(event) => void createCategory(event)}>
+                  <label><span>Name</span><input required value={categoryForm.name} onChange={(event) => setCategoryForm((form) => ({ ...form, name: event.target.value }))} placeholder="Housing, groceries, salary" /></label>
+                  <label><span>Type</span><select value={categoryForm.kind} onChange={(event) => setCategoryForm((form) => ({ ...form, kind: event.target.value as BudgetCategoryKind, parent_id: "" }))}><option value="expense">Expense</option><option value="income">Income</option><option value="saving">Savings</option><option value="liability">Liability</option></select></label>
+                  <label><span>Parent category (optional)</span><select value={categoryForm.parent_id} onChange={(event) => setCategoryForm((form) => ({ ...form, parent_id: event.target.value }))}><option value="">None</option>{rootCategories.filter((category) => category.kind === categoryForm.kind).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+                  <label><span>Current monthly budget CHF</span><input type="number" min="0" step="0.01" value={categoryForm.monthly_budget} onChange={(event) => setCategoryForm((form) => ({ ...form, monthly_budget: event.target.value }))} /></label>
+                  <label><span>Sort order</span><input type="number" min="0" step="1" value={categoryForm.sort_order} onChange={(event) => setCategoryForm((form) => ({ ...form, sort_order: event.target.value }))} /></label>
+                  <label className="budget-checkbox budget-form-wide"><input type="checkbox" checked={categoryForm.active} onChange={(event) => setCategoryForm((form) => ({ ...form, active: event.target.checked }))} /><span>Activate the new category immediately</span></label>
+                  <button className="button button-primary" type="submit">Create category</button>
+                </form>
+              </details>
             </div>
-            <span className="panel-badge">{categories.length} categories</span>
-          </div>
-          {categories.length ? (
-            <div className="budget-category-manager">
-              {categories.map((category) => {
-                const parentOptions = rootCategories.filter((candidate) => candidate.id !== category.id);
-                return (
-                  <form
-                    className="budget-category-editor"
-                    key={`${category.id}:${category.updatedAt}`}
-                    onSubmit={(event) => void updateCategory(category.id, event)}
-                  >
-                    <div className="budget-category-editor-head">
-                      <strong>{category.parentId == null ? "Root category" : "Subcategory"}</strong>
-                      <span>{category.parentId == null ? "Appears directly in the budget overview" : categoryLabel(category, categoryMap)}</span>
-                    </div>
-                    <label>
-                      <span>Name</span>
-                      <input name="name" required defaultValue={category.name} />
-                    </label>
-                    <label>
-                      <span>Type</span>
-                      <select name="kind" defaultValue={category.kind}>
-                        <option value="expense">Expense</option>
-                        <option value="income">Income</option>
-                        <option value="saving">Savings</option>
-                        <option value="liability">Liability</option>
-                      </select>
-                    </label>
-                    <label>
-                      <span>Parent category</span>
-                      <select name="parent_id" defaultValue={category.parentId == null ? "" : String(category.parentId)}>
-                        <option value="">None</option>
-                        {parentOptions.map((candidate) => (
-                          <option key={candidate.id} value={candidate.id}>
-                            {candidate.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      <span>Current monthly budget CHF</span>
-                      <input name="monthly_budget" type="number" min="0" step="0.01" defaultValue={inputMoney(category.monthlyBudgetRappen)} />
-                    </label>
-                    <label>
-                      <span>Sort order</span>
-                      <input name="sort_order" type="number" min="0" step="1" defaultValue={String(category.sortOrder)} />
-                    </label>
-                    <label className="budget-checkbox">
-                      <input name="active" type="checkbox" defaultChecked={category.active} />
-                      <span>Active</span>
-                    </label>
-                    <div className="budget-inline-actions">
-                      <button className="action-chip" type="submit">Save</button>
-                      <button className="action-chip budget-remove-booking" type="button" onClick={() => void removeCategory(category)}>
-                        Remove
-                      </button>
-                    </div>
-                  </form>
-                );
-              })}
-            </div>
-          ) : (
-            <Empty>This budget starts empty. Create the categories that transactions and rules should use.</Empty>
-          )}
-          <details className="budget-details">
-            <summary>New category</summary>
-            <form className="budget-form budget-form-compact" onSubmit={(event) => void createCategory(event)}>
-              <label><span>Name</span><input required value={categoryForm.name} onChange={(event) => setCategoryForm((form) => ({ ...form, name: event.target.value }))} placeholder="Housing, groceries, salary" /></label>
-              <label><span>Type</span><select value={categoryForm.kind} onChange={(event) => setCategoryForm((form) => ({ ...form, kind: event.target.value as BudgetCategoryKind, parent_id: "" }))}><option value="expense">Expense</option><option value="income">Income</option><option value="saving">Savings</option><option value="liability">Liability</option></select></label>
-              <label><span>Parent category (optional)</span><select value={categoryForm.parent_id} onChange={(event) => setCategoryForm((form) => ({ ...form, parent_id: event.target.value }))}><option value="">None</option>{rootCategories.filter((category) => category.kind === categoryForm.kind).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-              <label><span>Current monthly budget CHF</span><input type="number" min="0" step="0.01" value={categoryForm.monthly_budget} onChange={(event) => setCategoryForm((form) => ({ ...form, monthly_budget: event.target.value }))} /></label>
-              <label><span>Sort order</span><input type="number" min="0" step="1" value={categoryForm.sort_order} onChange={(event) => setCategoryForm((form) => ({ ...form, sort_order: event.target.value }))} /></label>
-              <label className="budget-checkbox budget-form-wide"><input type="checkbox" checked={categoryForm.active} onChange={(event) => setCategoryForm((form) => ({ ...form, active: event.target.checked }))} /><span>Activate the new category immediately</span></label>
-              <button className="button button-primary" type="submit">Create category</button>
-            </form>
           </details>
         </section>
 

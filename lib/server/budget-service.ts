@@ -32,6 +32,101 @@ const FREQUENCIES: BudgetFrequency[] = ["monthly", "yearly", "semiannual", "quar
 const TRANSACTION_STATUSES: BudgetTransactionStatus[] = ["planned", "paid", "cancelled"];
 const TRANSACTION_SOURCES: BudgetTransactionSource[] = ["manual", "recurring", "receipt_ocr", "import"];
 
+type RecommendedBudgetCategoryDefinition = {
+  name: string;
+  kind: BudgetCategoryKind;
+  legacyCurrentMonthlyRappen: number;
+  legacyTargetMonthlyRappen: number;
+  children: readonly string[];
+};
+
+const RECOMMENDED_BUDGET_CATEGORIES: readonly RecommendedBudgetCategoryDefinition[] = [
+  {
+    name: "Einkommen",
+    kind: "income",
+    legacyCurrentMonthlyRappen: 720_000,
+    legacyTargetMonthlyRappen: 720_000,
+    children: ["Sicherer Monatslohn", "Pikettdienst", "Wochenend- und Nachtarbeit", "13. Monatslohn", "Feuerwehrgeld"]
+  },
+  {
+    name: "Wohnen",
+    kind: "expense",
+    legacyCurrentMonthlyRappen: 255_940,
+    legacyTargetMonthlyRappen: 255_940,
+    children: ["Miete inkl. Nebenkosten", "Strom", "Internet", "TV", "Serafe", "Parkplatz"]
+  },
+  {
+    name: "Versicherungen & Vorsorge",
+    kind: "expense",
+    legacyCurrentMonthlyRappen: 137_340,
+    legacyTargetMonthlyRappen: 147_825,
+    children: ["KVG Grundversicherung", "ZVG Zusatzversicherung", "Franchise Gesundheitskosten", "Hausratversicherung", "Rechtsschutzversicherung", "Auto-Versicherung", "Motorrad-Versicherung", "Säule 3a", "Säule 3b"]
+  },
+  {
+    name: "Mobilität",
+    kind: "expense",
+    legacyCurrentMonthlyRappen: 71_140,
+    legacyTargetMonthlyRappen: 71_140,
+    children: ["Auto Leasing", "Benzin", "Service Auto", "Service Motorrad", "Reifen", "Autobahnvignette", "Motorfahrzeugsteuer Auto", "Motorfahrzeugsteuer Motorrad", "Halbtax", "Parkgebühren extern", "Waschanlage / Pflege"]
+  },
+  {
+    name: "Kommunikation & Abos",
+    kind: "expense",
+    legacyCurrentMonthlyRappen: 19_820,
+    legacyTargetMonthlyRappen: 15_150,
+    children: ["Handy-Abo", "Streaming-Abos", "Microsoft 365 Family", "Fitnessstudio", "Vereinsbeiträge", "Bank- und Kreditkartengebühren"]
+  },
+  {
+    name: "Lebensmittel & Haushalt",
+    kind: "expense",
+    legacyCurrentMonthlyRappen: 59_300,
+    legacyTargetMonthlyRappen: 59_300,
+    children: ["Supermarkt", "SodaStream Gas", "Drogerie", "Putzmittel / Haushalt", "Gemüse & Früchte", "Getränke"]
+  },
+  {
+    name: "Essen auswärts & Freizeit",
+    kind: "expense",
+    legacyCurrentMonthlyRappen: 25_000,
+    legacyTargetMonthlyRappen: 25_000,
+    children: ["Kantine", "Auswärts-Mittag", "Freizeit allgemein"]
+  },
+  {
+    name: "Persönliches & Gesundheit",
+    kind: "expense",
+    legacyCurrentMonthlyRappen: 23_000,
+    legacyTargetMonthlyRappen: 23_000,
+    children: ["Kleidung / Schuhe", "Coiffeur", "Medikamente", "Spenden"]
+  },
+  {
+    name: "Steuern",
+    kind: "saving",
+    legacyCurrentMonthlyRappen: 100_000,
+    legacyTargetMonthlyRappen: 100_000,
+    children: ["Steuer-Rückstellung"]
+  },
+  {
+    name: "Sparen & Rücklagen",
+    kind: "saving",
+    legacyCurrentMonthlyRappen: 25_000,
+    legacyTargetMonthlyRappen: 25_000,
+    children: ["Notgroschen"]
+  },
+  {
+    name: "Jahresziele",
+    kind: "saving",
+    legacyCurrentMonthlyRappen: 0,
+    legacyTargetMonthlyRappen: 0,
+    children: ["Ferien", "Geschenke", "Zahnarzt / Brille / Zusatzkosten"]
+  },
+  {
+    name: "Kreditoren",
+    kind: "liability",
+    legacyCurrentMonthlyRappen: 0,
+    legacyTargetMonthlyRappen: 0,
+    children: ["Vater-Darlehen"]
+  }
+];
+
 type CategoryPayload = {
   name: string;
   parent_id: number | null;
@@ -469,6 +564,35 @@ async function validateCategoryParent(
   }
 }
 
+async function insertRecommendedBudgetCategory(
+  connection: DatabaseExecutor,
+  values: {
+    name: string;
+    parentId: number | null;
+    kind: BudgetCategoryKind;
+    sortOrder: number;
+  }
+): Promise<number> {
+  const now = timestamp();
+  const created = await connection.query<{ id: number }>(
+    `INSERT INTO budget_categories
+       (name, parent_id, kind, monthly_budget_rappen, yearly_budget_rappen, active, sort_order, created_at, updated_at)
+     VALUES ($1, $2, $3, 0, 0, TRUE, $4, $5, $5)
+     RETURNING id`,
+    [values.name, values.parentId, values.kind, values.sortOrder, now]
+  );
+  const categoryId = asNumber(created.rows[0]!.id);
+  await connection.query(
+    `INSERT INTO budget_category_plans
+       (category_id, scenario, monthly_budget_rappen, yearly_budget_rappen, created_at, updated_at)
+     VALUES
+       ($1, 'current', 0, 0, $2, $2),
+       ($1, 'target', 0, 0, $2, $2)`,
+    [categoryId, now]
+  );
+  return categoryId;
+}
+
 async function resetLegacyBudgetSeed(): Promise<void> {
   await withTransaction(async (connection) => {
     const marker = await connection.query("SELECT value FROM budget_settings WHERE key = 'budget_reset_version'");
@@ -499,6 +623,78 @@ async function resetLegacyBudgetSeed(): Promise<void> {
   });
 }
 
+async function migrateRecommendedCategoryDefaultsV2(): Promise<void> {
+  await withTransaction(async (connection) => {
+    const marker = await connection.query(
+      "SELECT value FROM budget_settings WHERE key = 'budget_recommended_category_defaults_version'"
+    );
+    if (marker.rows[0] && Number(marker.rows[0].value) >= 2) {
+      return;
+    }
+
+    const now = timestamp();
+    for (const definition of RECOMMENDED_BUDGET_CATEGORIES) {
+      if (
+        definition.legacyCurrentMonthlyRappen === 0 &&
+        definition.legacyTargetMonthlyRappen === 0
+      ) {
+        continue;
+      }
+      const roots = await connection.query<{ id: number }>(
+        `SELECT id
+         FROM budget_categories
+         WHERE parent_id IS NULL AND LOWER(name) = LOWER($1)
+         ORDER BY id ASC
+         LIMIT 1`,
+        [definition.name]
+      );
+      const root = roots.rows[0];
+      if (!root) {
+        continue;
+      }
+
+      const categoryId = asNumber(root.id);
+      const children = await connection.query<{ name: string }>(
+        "SELECT name FROM budget_categories WHERE parent_id = $1",
+        [categoryId]
+      );
+      const childNames = new Set(children.rows.map((row) => String(row.name).toLowerCase()));
+      const hasCompleteImportedHierarchy = definition.children.every((name) =>
+        childNames.has(name.toLowerCase())
+      );
+      if (!hasCompleteImportedHierarchy) {
+        continue;
+      }
+
+      await connection.query(
+        `UPDATE budget_categories
+         SET monthly_budget_rappen = 0, updated_at = $1
+         WHERE id = $2 AND monthly_budget_rappen = $3`,
+        [now, categoryId, definition.legacyCurrentMonthlyRappen]
+      );
+      await connection.query(
+        `UPDATE budget_category_plans
+         SET monthly_budget_rappen = 0, updated_at = $1
+         WHERE category_id = $2 AND scenario = 'current' AND monthly_budget_rappen = $3`,
+        [now, categoryId, definition.legacyCurrentMonthlyRappen]
+      );
+      await connection.query(
+        `UPDATE budget_category_plans
+         SET monthly_budget_rappen = 0, updated_at = $1
+         WHERE category_id = $2 AND scenario = 'target' AND monthly_budget_rappen = $3`,
+        [now, categoryId, definition.legacyTargetMonthlyRappen]
+      );
+    }
+
+    await connection.query(
+      `INSERT INTO budget_settings (key, value, created_at, updated_at)
+       VALUES ('budget_recommended_category_defaults_version', '2', $1, $1)
+       ON CONFLICT (key) DO UPDATE SET value = '2', updated_at = $1`,
+      [now]
+    );
+  });
+}
+
 const budgetReadyPromises = new WeakMap<object, Promise<void>>();
 
 async function ensureBudgetReady(): Promise<void> {
@@ -513,6 +709,7 @@ async function ensureBudgetReady(): Promise<void> {
     await resetLegacyBudgetSeed();
     await migrateBudgetRulesV2();
     await migrateBudgetPeriodLabelsV2();
+    await migrateRecommendedCategoryDefaultsV2();
   })().catch((error) => {
     budgetReadyPromises.delete(pool);
     throw error;
@@ -665,6 +862,93 @@ export async function fetchBudgetCategories(): Promise<BudgetCategory[]> {
   await ensureBudgetReady();
   const result = await queryDatabase("SELECT * FROM budget_categories ORDER BY parent_id NULLS FIRST, sort_order ASC, LOWER(name) ASC");
   return result.rows.map(rowToCategory);
+}
+
+export async function addRecommendedBudgetCategories(): Promise<{ createdCount: number; skippedCount: number }> {
+  await ensureBudgetReady();
+  return withTransaction(async (connection) => {
+    const result = await connection.query<{
+      id: number;
+      name: string;
+      parent_id: number | null;
+      kind: string;
+    }>("SELECT id, name, parent_id, kind FROM budget_categories ORDER BY id ASC");
+    const existing = result.rows.map((row) => ({
+      id: asNumber(row.id),
+      name: String(row.name),
+      parentId: row.parent_id == null ? null : asNumber(row.parent_id),
+      kind: String(row.kind) as BudgetCategoryKind
+    }));
+    let createdCount = 0;
+    let skippedCount = 0;
+
+    for (const [rootIndex, definition] of RECOMMENDED_BUDGET_CATEGORIES.entries()) {
+      const normalizedRootName = definition.name.toLowerCase();
+      let root = existing.find(
+        (category) =>
+          category.parentId === null &&
+          category.name.toLowerCase() === normalizedRootName
+      );
+
+      if (root && root.kind !== definition.kind) {
+        throw new ValidationError(
+          `The existing root category "${definition.name}" must use the "${definition.kind}" type before the recommended categories can be added.`
+        );
+      }
+      if (root) {
+        skippedCount += 1;
+      } else {
+        const rootId = await insertRecommendedBudgetCategory(connection, {
+          name: definition.name,
+          parentId: null,
+          kind: definition.kind,
+          sortOrder: rootIndex * 10
+        });
+        root = {
+          id: rootId,
+          name: definition.name,
+          parentId: null,
+          kind: definition.kind
+        };
+        existing.push(root);
+        createdCount += 1;
+      }
+
+      for (const [childIndex, childName] of definition.children.entries()) {
+        const normalizedChildName = childName.toLowerCase();
+        const child = existing.find(
+          (category) =>
+            category.parentId === root.id &&
+            category.name.toLowerCase() === normalizedChildName
+        );
+        if (child && child.kind !== definition.kind) {
+          throw new ValidationError(
+            `The existing category "${definition.name} / ${childName}" must use the "${definition.kind}" type before the recommended categories can be added.`
+          );
+        }
+        if (child) {
+          skippedCount += 1;
+          continue;
+        }
+
+        const childId = await insertRecommendedBudgetCategory(connection, {
+          name: childName,
+          parentId: root.id,
+          kind: definition.kind,
+          sortOrder: childIndex
+        });
+        existing.push({
+          id: childId,
+          name: childName,
+          parentId: root.id,
+          kind: definition.kind
+        });
+        createdCount += 1;
+      }
+    }
+
+    return { createdCount, skippedCount };
+  });
 }
 
 export async function createBudgetCategory(payload: unknown): Promise<BudgetCategory> {

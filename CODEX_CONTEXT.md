@@ -93,6 +93,7 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/budget/dashboard` | `GET` | `getBudgetDashboard(month, scenario)`. Query: `month=YYYY-MM`, `scenario=current|target`. |
 | `/api/budget/period` | `GET`, `PATCH`, `PUT` | `getBudgetPeriod(month)`, `updateBudgetPeriod(month, body)` for salary-cycle month boundaries. |
 | `/api/budget/categories` | `GET`, `POST` | `fetchBudgetCategories()`, `createBudgetCategory(body)`. |
+| `/api/budget/categories/recommended` | `POST` | `addRecommendedBudgetCategories()` adds missing recommended categories with zero-value plans without replacing matching user categories. |
 | `/api/budget/categories/[id]` | `PATCH`, `PUT`, `DELETE` | `updateBudgetCategory(id, body)`, `deleteBudgetCategory(id)`. |
 | `/api/budget/items` | `GET`, `POST` | `fetchBudgetItems()`, `createBudgetItem(body)` for recurring/fixed-cost templates. |
 | `/api/budget/items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateBudgetItem(id, body)`, `deleteBudgetItem(id)`. |
@@ -123,7 +124,7 @@ Schema is created at runtime by `ensureDatabase()` in `lib/server/db.ts`.
 | `zones` | `id`, `name`, `floor`, `room`, `details`, `created_at`, `updated_at` | Unique index on `LOWER(name)`. Existing item zones are backfilled at startup. |
 | `shopping_lists` | `id`, `name`, `notes`, `created_at`, `updated_at` | Ordered by recent update/create/name. |
 | `shopping_list_items` | `id`, `shopping_list_id`, `name`, `amount`, `unit`, `details`, `notes`, `is_checked`, `created_at`, `updated_at` | FK cascades on list delete. |
-| `budget_settings` | `key`, `value`, timestamps | `budget_reset_version=1` marks the one-time removal of legacy seeded demo data; `budget_rules_version=2` records the automatic-rule migration; `budget_period_label_version=2` records the ending-month period-label migration. |
+| `budget_settings` | `key`, `value`, timestamps | `budget_reset_version=1` marks the one-time removal of legacy seeded demo data; `budget_rules_version=2` records the automatic-rule migration; `budget_period_label_version=2` records the ending-month period-label migration; `budget_recommended_category_defaults_version=2` records removal of historical preset amounts from imported category hierarchies. |
 | `budget_categories` | hierarchy, kind, current monthly/yearly budget, active/order fields | Kinds: `income`, `expense`, `saving`, `liability`. Parent-child hierarchy is self-referencing, but only root categories may have children and subcategories must keep the parent's kind. |
 | `budget_category_plans` | `category_id`, `scenario`, monthly/yearly Rappen | Unique per category/scenario. Scenarios are `current` and `target`. |
 | `budget_periods` | `month_key`, `start_date`, timestamps | Optional salary-cycle override keyed by the cycle's ending month. The default July cycle starts June 25; its end is the day before August's start. |
@@ -235,7 +236,7 @@ Client fetch helper behavior: a `401` redirects to `/login?next=<current path + 
 - Budget copy, notifications, form options, generated transaction metadata, month names, and CHF
   formatting use English with the `en-CH` locale. Known German payment-method values from existing
   records are displayed with English labels.
-- The budget now starts empty. Users create their own root categories, subcategories, goals, and creditors from the UI instead of receiving seeded demo data.
+- The budget starts empty and prompts once on module entry to add the 68-category recommended hierarchy. Recommended categories use zero-value current/target plans, never add transactions, recurring rules, goals, or creditors, and remain available as a manual action inside the collapsed Budget setup panel.
 - Root categories drive dashboard summaries; transactions booked into subcategories roll up into their parent budget line.
 - A selected month names the ending month of a salary cycle, defaulting to the prior month's 25th through the selected month's 24th. Each month can override its exact start date; changing the next month also adjusts the prior month's end.
 - The salary card can optionally use the entered salary receipt date as the selected budget month’s start.
