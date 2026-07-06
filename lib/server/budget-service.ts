@@ -564,6 +564,98 @@ async function validateCategoryParent(
   }
 }
 
+async function synchronizeParentCategoryBudgets(
+  connection: DatabaseExecutor,
+  parentIds: Array<number | null | undefined>,
+  now = timestamp()
+): Promise<void> {
+  const uniqueParentIds = [...new Set(parentIds.filter((parentId): parentId is number => parentId != null))]
+    .sort((left, right) => left - right);
+
+  for (const parentId of uniqueParentIds) {
+    await connection.query("SELECT id FROM budget_categories WHERE id = $1 FOR UPDATE", [parentId]);
+    const result = await connection.query<{
+      id: number;
+      monthly_budget_rappen: number;
+      yearly_budget_rappen: number;
+      scenario: string | null;
+      plan_monthly_rappen: number | null;
+      plan_yearly_rappen: number | null;
+    }>(
+      `SELECT
+         c.id,
+         c.monthly_budget_rappen,
+         c.yearly_budget_rappen,
+         p.scenario,
+         p.monthly_budget_rappen AS plan_monthly_rappen,
+         p.yearly_budget_rappen AS plan_yearly_rappen
+       FROM budget_categories c
+       LEFT JOIN budget_category_plans p ON p.category_id = c.id
+       WHERE c.parent_id = $1`,
+      [parentId]
+    );
+    const children = new Map<number, {
+      monthlyRappen: number;
+      yearlyRappen: number;
+      plans: Map<string, { monthlyRappen: number; yearlyRappen: number }>;
+    }>();
+
+    for (const row of result.rows) {
+      const childId = asNumber(row.id);
+      const child = children.get(childId) || {
+        monthlyRappen: asNumber(row.monthly_budget_rappen),
+        yearlyRappen: asNumber(row.yearly_budget_rappen),
+        plans: new Map()
+      };
+      if (row.scenario) {
+        child.plans.set(String(row.scenario), {
+          monthlyRappen: asNumber(row.plan_monthly_rappen),
+          yearlyRappen: asNumber(row.plan_yearly_rappen)
+        });
+      }
+      children.set(childId, child);
+    }
+
+    const totals = {
+      current: { monthlyRappen: 0, yearlyRappen: 0 },
+      target: { monthlyRappen: 0, yearlyRappen: 0 }
+    };
+    for (const child of children.values()) {
+      for (const scenario of ["current", "target"] as const) {
+        const plan = child.plans.get(scenario) || child;
+        totals[scenario].monthlyRappen += plan.monthlyRappen;
+        totals[scenario].yearlyRappen += plan.yearlyRappen;
+      }
+    }
+
+    await connection.query(
+      `UPDATE budget_categories
+       SET monthly_budget_rappen = $1, yearly_budget_rappen = $2, updated_at = $3
+       WHERE id = $4`,
+      [totals.current.monthlyRappen, totals.current.yearlyRappen, now, parentId]
+    );
+    for (const scenario of ["current", "target"] as const) {
+      await connection.query(
+        `INSERT INTO budget_category_plans
+           (category_id, scenario, monthly_budget_rappen, yearly_budget_rappen, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $5)
+         ON CONFLICT (category_id, scenario)
+         DO UPDATE SET
+           monthly_budget_rappen = $3,
+           yearly_budget_rappen = $4,
+           updated_at = $5`,
+        [
+          parentId,
+          scenario,
+          totals[scenario].monthlyRappen,
+          totals[scenario].yearlyRappen,
+          now
+        ]
+      );
+    }
+  }
+}
+
 async function insertRecommendedBudgetCategory(
   connection: DatabaseExecutor,
   values: {
@@ -695,6 +787,37 @@ async function migrateRecommendedCategoryDefaultsV2(): Promise<void> {
   });
 }
 
+async function migrateBudgetCategoryRollupsV1(): Promise<void> {
+  await withTransaction(async (connection) => {
+    const marker = await connection.query(
+      "SELECT value FROM budget_settings WHERE key = 'budget_category_rollups_version'"
+    );
+    if (marker.rows[0] && Number(marker.rows[0].value) >= 1) {
+      return;
+    }
+
+    const roots = await connection.query<{ id: number }>(
+      `SELECT DISTINCT root.id
+       FROM budget_categories root
+       JOIN budget_categories child ON child.parent_id = root.id
+       WHERE root.parent_id IS NULL
+       ORDER BY root.id ASC`
+    );
+    const now = timestamp();
+    await synchronizeParentCategoryBudgets(
+      connection,
+      roots.rows.map((row) => asNumber(row.id)),
+      now
+    );
+    await connection.query(
+      `INSERT INTO budget_settings (key, value, created_at, updated_at)
+       VALUES ('budget_category_rollups_version', '1', $1, $1)
+       ON CONFLICT (key) DO UPDATE SET value = '1', updated_at = $1`,
+      [now]
+    );
+  });
+}
+
 const budgetReadyPromises = new WeakMap<object, Promise<void>>();
 
 async function ensureBudgetReady(): Promise<void> {
@@ -710,6 +833,7 @@ async function ensureBudgetReady(): Promise<void> {
     await migrateBudgetRulesV2();
     await migrateBudgetPeriodLabelsV2();
     await migrateRecommendedCategoryDefaultsV2();
+    await migrateBudgetCategoryRollupsV1();
   })().catch((error) => {
     budgetReadyPromises.delete(pool);
     throw error;
@@ -881,6 +1005,7 @@ export async function addRecommendedBudgetCategories(): Promise<{ createdCount: 
     }));
     let createdCount = 0;
     let skippedCount = 0;
+    const rootIds = new Set<number>();
 
     for (const [rootIndex, definition] of RECOMMENDED_BUDGET_CATEGORIES.entries()) {
       const normalizedRootName = definition.name.toLowerCase();
@@ -913,6 +1038,7 @@ export async function addRecommendedBudgetCategories(): Promise<{ createdCount: 
         existing.push(root);
         createdCount += 1;
       }
+      rootIds.add(root.id);
 
       for (const [childIndex, childName] of definition.children.entries()) {
         const normalizedChildName = childName.toLowerCase();
@@ -947,6 +1073,7 @@ export async function addRecommendedBudgetCategories(): Promise<{ createdCount: 
       }
     }
 
+    await synchronizeParentCategoryBudgets(connection, [...rootIds]);
     return { createdCount, skippedCount };
   });
 }
@@ -970,6 +1097,7 @@ export async function createBudgetCategory(payload: unknown): Promise<BudgetCate
        VALUES ($1, 'current', $2, $3, $6, $6), ($1, 'target', $4, $5, $6, $6)`,
       [row.id, category.monthly_budget, category.yearly_budget, category.target_monthly_budget, category.target_yearly_budget, now]
     );
+    await synchronizeParentCategoryBudgets(connection, [category.parent_id], now);
     return rowToCategory(row);
   });
 }
@@ -980,9 +1108,27 @@ export async function updateBudgetCategory(categoryId: number, payload: unknown)
   const fields = Object.keys(updates).filter((key) => !["target_monthly_budget", "target_yearly_budget"].includes(key));
   if (!Object.keys(updates).length) throw new ValidationError("Provide at least one field to update.");
   return withTransaction(async (connection) => {
+    await connection.query("SELECT id FROM budget_categories WHERE id = $1 FOR UPDATE", [categoryId]);
     const current = await getCategoryMeta(connection, categoryId);
     if (!current) {
       return null;
+    }
+    const updatesBudget = [
+      updates.monthly_budget,
+      updates.yearly_budget,
+      updates.target_monthly_budget,
+      updates.target_yearly_budget
+    ].some((value) => value !== undefined);
+    if (current.parentId === null && updatesBudget) {
+      const children = await connection.query(
+        "SELECT id FROM budget_categories WHERE parent_id = $1 LIMIT 1",
+        [categoryId]
+      );
+      if (children.rows[0]) {
+        throw new ValidationError(
+          "Budget amounts for a category with subcategories are calculated automatically."
+        );
+      }
     }
     const nextKind = updates.kind ?? current.kind;
     const nextParentId = updates.parent_id === undefined ? current.parentId : updates.parent_id;
@@ -1008,6 +1154,7 @@ export async function updateBudgetCategory(categoryId: number, payload: unknown)
         [updates.target_monthly_budget ?? null, updates.target_yearly_budget ?? null, now, categoryId]
       );
     }
+    await synchronizeParentCategoryBudgets(connection, [current.parentId, nextParentId], now);
     const result = await connection.query("SELECT * FROM budget_categories WHERE id = $1", [categoryId]);
     return result.rows[0] ? rowToCategory(result.rows[0]) : null;
   });
@@ -1016,11 +1163,15 @@ export async function updateBudgetCategory(categoryId: number, payload: unknown)
 export async function deleteBudgetCategory(categoryId: number): Promise<boolean> {
   await ensureBudgetReady();
   return withTransaction(async (connection) => {
+    const current = await getCategoryMeta(connection, categoryId);
     const children = await connection.query("SELECT id FROM budget_categories WHERE parent_id = $1 LIMIT 1", [categoryId]);
     const transactions = await connection.query("SELECT id FROM budget_transactions WHERE category_id = $1 LIMIT 1", [categoryId]);
     const items = await connection.query("SELECT id FROM budget_items WHERE category_id = $1 LIMIT 1", [categoryId]);
     if (children.rows[0] || transactions.rows[0] || items.rows[0]) throw new ValidationError("Category is in use and cannot be deleted.");
     const deleted = await connection.query("DELETE FROM budget_categories WHERE id = $1", [categoryId]);
+    if ((deleted.rowCount || 0) > 0) {
+      await synchronizeParentCategoryBudgets(connection, [current?.parentId]);
+    }
     return (deleted.rowCount || 0) > 0;
   });
 }

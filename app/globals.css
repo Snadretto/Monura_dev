@@ -995,6 +995,10 @@ textarea:focus,
 .budget-primary-category-editor { align-items: flex-end; background: var(--card-surface); border: 1px solid var(--line-strong); border-radius: var(--radius-md); box-shadow: var(--card-frame), var(--card-shadow), var(--card-highlight); display: flex; flex-wrap: wrap; gap: 10px; padding: 12px; }
 .budget-primary-category-editor > label { display: grid; flex: 1 1 135px; gap: 7px; }
 .budget-primary-category-editor > label > span { color: var(--text-soft); font-size: 0.8rem; font-weight: 700; }
+.budget-derived-field { display: grid; flex: 1 1 180px; gap: 5px; }
+.budget-derived-field > span, .budget-derived-field > small { color: var(--text-soft); }
+.budget-derived-field > span { font-size: 0.8rem; font-weight: 700; }
+.budget-derived-field > small { font-size: 0.75rem; }
 .budget-primary-category-editor .budget-primary-name { flex: 2 1 220px; }
 .budget-primary-category-editor .budget-primary-sort { flex: 0 1 84px; }
 .budget-primary-category-editor .budget-primary-active { flex: 0 0 auto; min-height: 43px; }

@@ -401,12 +401,14 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   }
 
   function categoryPayloadFromFormData(formData: FormData) {
+    const monthlyBudget = formData.get("monthly_budget");
     return {
       name: formData.get("name")?.toString() || "",
       parent_id: formData.get("parent_id")?.toString() ? Number(formData.get("parent_id")) : null,
       kind: (formData.get("kind")?.toString() || "expense") as BudgetCategoryKind,
-      monthly_budget: readNumber(formData.get("monthly_budget")),
-      yearly_budget: 0,
+      ...(monthlyBudget === null
+        ? {}
+        : { monthly_budget: readNumber(monthlyBudget), yearly_budget: 0 }),
       active: formData.get("active") === "on",
       sort_order: readNumber(formData.get("sort_order"))
     };
@@ -633,7 +635,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
     if (
       askForConfirmation &&
       !window.confirm(
-        "Add Monura's 68 recommended categories? Existing matching categories and their values will be kept. New budget amounts start at CHF 0.00."
+        "Add Monura's 68 recommended categories? Existing matching categories will be kept. New subcategories start at CHF 0.00, and parent budgets are calculated from their subcategories."
       )
     ) {
       return;
@@ -871,6 +873,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
     const parentOptions = rootCategories.filter(
       (candidate) => candidate.id !== category.id && candidate.kind === category.kind
     );
+    const subcategoryCount = subcategoriesByParent.get(category.id)?.length || 0;
     return (
       <form
         className="budget-primary-category-editor"
@@ -901,10 +904,18 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
             ))}
           </select>
         </label>
-        <label>
-          <span>Monthly budget CHF</span>
-          <input name="monthly_budget" type="number" min="0" step="0.01" defaultValue={inputMoney(category.monthlyBudgetRappen)} />
-        </label>
+        {subcategoryCount > 0 ? (
+          <div className="budget-derived-field">
+            <span>Monthly budget CHF</span>
+            <strong>{money(category.monthlyBudgetRappen)}</strong>
+            <small>Calculated from {subcategoryCount} {subcategoryCount === 1 ? "subcategory" : "subcategories"}</small>
+          </div>
+        ) : (
+          <label>
+            <span>Monthly budget CHF</span>
+            <input name="monthly_budget" type="number" min="0" step="0.01" defaultValue={inputMoney(category.monthlyBudgetRappen)} />
+          </label>
+        )}
         <label className="budget-primary-sort">
           <span>Order</span>
           <input name="sort_order" type="number" min="0" step="1" defaultValue={String(category.sortOrder)} />
@@ -1120,9 +1131,15 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
                   <div className="budget-category-heading"><strong>{category.categoryName}</strong><span>{money(category.actualRappen)} of {money(category.budgetRappen)}</span></div>
                   <div className="budget-progress"><span style={{ width: `${Math.min(category.progressPercent, 100)}%` }}></span></div>
                   <div className="budget-category-meta"><span>{category.progressPercent.toFixed(1)}% used</span><span>{money(category.remainingRappen)} remaining</span><span>{money(category.plannedRappen)} fixed costs planned</span></div>
-                  <form className="budget-inline-form" onSubmit={(event) => { event.preventDefault(); const value = new FormData(event.currentTarget).get("budget")?.toString() || ""; void saveBudgetAmount(category.categoryId, value); }}>
-                    <label>Budget <input name="budget" type="number" min="0" step="0.01" defaultValue={inputMoney(category.budgetRappen)} /></label><button className="action-chip" type="submit">Save</button>
-                  </form>
+                  {(subcategoriesByParent.get(category.categoryId)?.length || 0) > 0 ? (
+                    <p className="budget-panel-copy">
+                      Calculated from {subcategoriesByParent.get(category.categoryId)?.length} subcategories.
+                    </p>
+                  ) : (
+                    <form className="budget-inline-form" onSubmit={(event) => { event.preventDefault(); const value = new FormData(event.currentTarget).get("budget")?.toString() || ""; void saveBudgetAmount(category.categoryId, value); }}>
+                      <label>Budget <input name="budget" type="number" min="0" step="0.01" defaultValue={inputMoney(category.budgetRappen)} /></label><button className="action-chip" type="submit">Save</button>
+                    </form>
+                  )}
                 </article>
               )) : <Empty>Create at least one budgeted root category to see monthly values here.</Empty>}
             </div>

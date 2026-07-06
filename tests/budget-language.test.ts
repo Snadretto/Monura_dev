@@ -55,4 +55,17 @@ describe("English budget interface", () => {
     expect(component).toContain("renderPrimaryCategoryEditor(primaryCategory)");
     expect(component).toContain("subcategories.map(renderCategoryEditor)");
   });
+
+  it("shows derived parent budgets instead of editable inputs when subcategories exist", () => {
+    const component = readProjectFile("components/budget-app.tsx");
+
+    expect(component).toContain(
+      "const subcategoryCount = subcategoriesByParent.get(category.id)?.length || 0"
+    );
+    expect(component).toContain("subcategoryCount > 0 ?");
+    expect(component).toContain(
+      "(subcategoriesByParent.get(category.categoryId)?.length || 0) > 0"
+    );
+    expect(component).toContain("Calculated from {subcategoryCount}");
+  });
 });

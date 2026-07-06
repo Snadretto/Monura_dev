@@ -8,6 +8,7 @@ import {
   createBudgetReceiptDraft,
   createBudgetItem,
   createBudgetTransaction,
+  deleteBudgetCategory,
   deleteBudgetTransaction,
   ensureBudgetMonth,
   fetchBudgetCategories,
@@ -18,6 +19,7 @@ import {
   getBudgetReceipt,
   getBudgetDashboard,
   recordBudgetCreditorPayment,
+  updateBudgetCategory,
   updateBudgetItem,
   updateBudgetPeriod,
   confirmBudgetReceipt
@@ -95,7 +97,7 @@ describe("budget service", () => {
     expect(await fetchBudgetCategories()).toHaveLength(68);
   });
 
-  it("keeps an existing matching category and its budget when adding recommended categories", async () => {
+  it("keeps an existing matching category and derives its budget after adding recommended subcategories", async () => {
     const existingHousing = await createCategory("Wohnen", "expense", {
       monthly: 1_234,
       targetMonthly: 1_500,
@@ -110,7 +112,7 @@ describe("budget service", () => {
     );
     expect(housing).toMatchObject({
       id: existingHousing.id,
-      monthlyBudgetRappen: 123_400,
+      monthlyBudgetRappen: 0,
       sortOrder: 99
     });
     expect(categories.filter((category) => category.parentId === existingHousing.id)).toHaveLength(6);
@@ -118,7 +120,60 @@ describe("budget service", () => {
       (await getBudgetDashboard("2026-07", "target")).categories.find(
         (category) => category.categoryId === existingHousing.id
       )?.budgetRappen
-    ).toBe(150_000);
+    ).toBe(0);
+  });
+
+  it("derives parent budgets from subcategories and blocks direct parent budget edits", async () => {
+    const living = await createCategory("Living", "expense", {
+      monthly: 1_200,
+      targetMonthly: 1_500,
+      sort: 10
+    });
+    const rent = await createCategory("Rent", "expense", {
+      parentId: living.id,
+      monthly: 800,
+      targetMonthly: 900,
+      sort: 1
+    });
+    const utilities = await createCategory("Utilities", "expense", {
+      parentId: living.id,
+      monthly: 250.5,
+      targetMonthly: 300,
+      sort: 2
+    });
+
+    let categories = await fetchBudgetCategories();
+    expect(categories.find((category) => category.id === living.id)?.monthlyBudgetRappen).toBe(105_050);
+    expect(
+      (await getBudgetDashboard("2026-07", "current")).categories.find(
+        (category) => category.categoryId === living.id
+      )?.budgetRappen
+    ).toBe(105_050);
+    expect(
+      (await getBudgetDashboard("2026-07", "target")).categories.find(
+        (category) => category.categoryId === living.id
+      )?.budgetRappen
+    ).toBe(120_000);
+
+    await updateBudgetCategory(rent.id, {
+      monthly_budget: 850,
+      target_monthly_budget: 975
+    });
+
+    categories = await fetchBudgetCategories();
+    expect(categories.find((category) => category.id === living.id)?.monthlyBudgetRappen).toBe(110_050);
+    expect(
+      (await getBudgetDashboard("2026-07", "target")).categories.find(
+        (category) => category.categoryId === living.id
+      )?.budgetRappen
+    ).toBe(127_500);
+    await expect(
+      updateBudgetCategory(living.id, { monthly_budget: 2_000 })
+    ).rejects.toThrow("calculated automatically");
+
+    expect(await deleteBudgetCategory(utilities.id)).toBe(true);
+    categories = await fetchBudgetCategories();
+    expect(categories.find((category) => category.id === living.id)?.monthlyBudgetRappen).toBe(85_000);
   });
 
   it("clears historical preset amounts from a previously imported category hierarchy", async () => {
@@ -165,10 +220,19 @@ describe("budget service", () => {
   });
 
   it("lets users build categories from scratch and groups child bookings under the root budget", async () => {
-    const living = await createCategory("Wohnen", "expense", { monthly: 1_200, targetMonthly: 1_350, sort: 10 });
-    const rent = await createCategory("Miete", "expense", { parentId: living.id, sort: 1 });
-    const income = await createCategory("Einkommen", "income", { monthly: 5_000, sort: 20 });
-    const salary = await createCategory("Lohn", "income", { parentId: income.id, sort: 1 });
+    const living = await createCategory("Wohnen", "expense", { sort: 10 });
+    const rent = await createCategory("Miete", "expense", {
+      parentId: living.id,
+      monthly: 1_200,
+      targetMonthly: 1_350,
+      sort: 1
+    });
+    const income = await createCategory("Einkommen", "income", { sort: 20 });
+    const salary = await createCategory("Lohn", "income", {
+      parentId: income.id,
+      monthly: 5_000,
+      sort: 1
+    });
 
     await createBudgetTransaction({
       date: "2026-06-26",
