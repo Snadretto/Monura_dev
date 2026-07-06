@@ -118,3 +118,17 @@ deployment-information format, status checks, updates, and database backup/resto
 
 Start with [`installation/README.md`](installation/README.md). Do not deploy the development
 `docker-compose.yml` unchanged to a public server.
+
+## License
+
+Monura is licensed under the GNU Affero General Public License v3.0 or later
+(`AGPL-3.0-or-later`).
+
+Commercial use is allowed under the AGPL. Commercial products or services that include, modify,
+distribute, or offer a network-accessible modified version of Monura must comply with the AGPL
+source-code and copyleft requirements for the covered work.
+
+Closed-source or proprietary commercial use outside the AGPL terms requires separate written
+permission from the copyright holder.
+
+Copyright (C) 2026 Snadretto.
