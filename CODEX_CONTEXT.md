@@ -236,7 +236,7 @@ Client fetch helper behavior: a `401` redirects to `/login?next=<current path + 
 - Budget copy, notifications, form options, generated transaction metadata, month names, and CHF
   formatting use English with the `en-CH` locale. Known German payment-method values from existing
   records are displayed with English labels.
-- The budget starts empty and prompts once on module entry to add the 68-category recommended hierarchy. Recommended categories use zero-value current/target plans, never add transactions, recurring rules, goals, or creditors, and remain available as a manual action inside the collapsed Budget setup panel.
+- The budget starts empty and prompts once on module entry to add the 68-category recommended hierarchy. Newly imported recommended categories use English labels and zero-value current/target plans, never add transactions, recurring rules, goals, or creditors. The manual "Add recommended categories" action appears inside the collapsed Budget setup panel only while no categories exist. Updates do not rename existing user categories.
 - Budget setup groups all categories into Income and Expense sections; savings and liabilities are shown with expenses. Each primary/root category has a collapsed box whose header shows its type and subcategory count. Opening it reveals a compact primary-category editor followed by the existing full-size cards for its assigned subcategories.
 - Root categories drive dashboard summaries; transactions booked into subcategories roll up into their parent budget line.
 - Root category budgets are derived from the sum of their subcategory plans for both current and target scenarios. Roots remain directly editable only while they have no subcategories.

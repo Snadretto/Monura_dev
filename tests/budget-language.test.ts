@@ -41,6 +41,7 @@ describe("English budget interface", () => {
     const component = readProjectFile("components/budget-app.tsx");
 
     expect(component).toContain("Your budget has no categories.");
+    expect(component).toContain("categories.length === 0 ?");
     expect(component).toContain('className="budget-setup-details"');
     expect(component).not.toContain('<details className="budget-setup-details" open');
     expect(component).toContain("All budget amounts start at CHF 0.00");

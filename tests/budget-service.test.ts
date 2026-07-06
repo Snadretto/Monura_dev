@@ -74,13 +74,19 @@ describe("budget service", () => {
     const firstImport = await addRecommendedBudgetCategories();
     const categories = await fetchBudgetCategories();
     const roots = categories.filter((category) => category.parentId === null);
-    const housing = roots.find((category) => category.name === "Wohnen");
-    const insurance = roots.find((category) => category.name === "Versicherungen & Vorsorge");
-    const rent = categories.find((category) => category.name === "Miete inkl. Nebenkosten");
+    const categoryNames = categories.map((category) => category.name);
+    const housing = roots.find((category) => category.name === "Housing");
+    const insurance = roots.find((category) => category.name === "Insurance & Pension");
+    const rent = categories.find((category) => category.name === "Rent incl. service charges");
 
     expect(firstImport).toEqual({ createdCount: 68, skippedCount: 0 });
     expect(categories).toHaveLength(68);
     expect(roots).toHaveLength(12);
+    expect(categoryNames).toContain("Base monthly salary");
+    expect(categoryNames).toContain("Groceries & Household");
+    expect(categoryNames).toContain("Half Fare Travelcard");
+    expect(categoryNames).not.toContain("Wohnen");
+    expect(categoryNames).not.toContain("Miete inkl. Nebenkosten");
     expect(housing?.monthlyBudgetRappen).toBe(0);
     expect(rent).toMatchObject({ parentId: housing?.id, kind: "expense", monthlyBudgetRappen: 0 });
 
@@ -98,7 +104,7 @@ describe("budget service", () => {
   });
 
   it("keeps an existing matching category and derives its budget after adding recommended subcategories", async () => {
-    const existingHousing = await createCategory("Wohnen", "expense", {
+    const existingHousing = await createCategory("Housing", "expense", {
       monthly: 1_234,
       targetMonthly: 1_500,
       sort: 99
@@ -108,7 +114,7 @@ describe("budget service", () => {
 
     const categories = await fetchBudgetCategories();
     const housing = categories.find(
-      (category) => category.parentId === null && category.name === "Wohnen"
+      (category) => category.parentId === null && category.name === "Housing"
     );
     expect(housing).toMatchObject({
       id: existingHousing.id,
@@ -176,7 +182,7 @@ describe("budget service", () => {
     expect(categories.find((category) => category.id === living.id)?.monthlyBudgetRappen).toBe(85_000);
   });
 
-  it("clears historical preset amounts from a previously imported category hierarchy", async () => {
+  it("does not rename historical German recommendations during startup", async () => {
     const now = "2026-07-06T12:00:00Z";
     const created = await pool.query<{ id: number }>(
       `INSERT INTO budget_categories
@@ -211,7 +217,16 @@ describe("budget service", () => {
     }
 
     const categories = await fetchBudgetCategories();
-    expect(categories.find((category) => category.id === housingId)?.monthlyBudgetRappen).toBe(0);
+    expect(categories.find((category) => category.id === housingId)).toMatchObject({
+      name: "Wohnen",
+      monthlyBudgetRappen: 0
+    });
+    expect(categories.find((category) => category.name === "Miete inkl. Nebenkosten")).toMatchObject({
+      parentId: housingId,
+      kind: "expense"
+    });
+    expect(categories.find((category) => category.name === "Housing")).toBeUndefined();
+    expect(categories.find((category) => category.name === "Rent incl. service charges")).toBeUndefined();
     expect(
       (await getBudgetDashboard("2026-07", "target")).categories.find(
         (category) => category.categoryId === housingId
@@ -430,14 +445,15 @@ describe("budget service", () => {
   });
 
   it("requires receipt review before creating an expense transaction", async () => {
-    const groceriesRoot = await createCategory("Haushalt", "expense", { monthly: 500, sort: 10 });
-    const supermarket = await createCategory("Supermarkt", "expense", { parentId: groceriesRoot.id, sort: 1 });
+    const groceriesRoot = await createCategory("Groceries & Household", "expense", { monthly: 500, sort: 10 });
+    const supermarket = await createCategory("Supermarket", "expense", { parentId: groceriesRoot.id, sort: 1 });
     const draft = await createBudgetReceiptDraft({
       file_name: "coop.txt",
-      raw_text: "Coop\n22.06.2026\nTomaten 4.90\nTotal 4.90"
+      raw_text: "Coop\n22.06.2026\nBrot 4.90\nTotal 4.90"
     });
 
     expect(draft.status).toBe("parsed");
+    expect(draft.lines.find((line) => line.name.includes("Brot"))?.suggestedCategoryId).toBe(supermarket.id);
     expect((await fetchBudgetTransactions({ month: "2026-07" })).filter((entry) => entry.source === "receipt_ocr")).toHaveLength(0);
 
     const transaction = await confirmBudgetReceipt(draft.id, {
@@ -445,7 +461,7 @@ describe("budget service", () => {
       amount: 4.9,
       category_id: supermarket.id,
       merchant: "Coop",
-      payment_method: "Debitkarte",
+      payment_method: "Debit card",
       notes: ""
     });
 

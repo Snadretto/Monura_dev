@@ -42,88 +42,88 @@ type RecommendedBudgetCategoryDefinition = {
 
 const RECOMMENDED_BUDGET_CATEGORIES: readonly RecommendedBudgetCategoryDefinition[] = [
   {
-    name: "Einkommen",
+    name: "Income",
     kind: "income",
     legacyCurrentMonthlyRappen: 720_000,
     legacyTargetMonthlyRappen: 720_000,
-    children: ["Sicherer Monatslohn", "Pikettdienst", "Wochenend- und Nachtarbeit", "13. Monatslohn", "Feuerwehrgeld"]
+    children: ["Base monthly salary", "On-call duty", "Weekend and night work", "13th salary", "Fire service compensation"]
   },
   {
-    name: "Wohnen",
+    name: "Housing",
     kind: "expense",
     legacyCurrentMonthlyRappen: 255_940,
     legacyTargetMonthlyRappen: 255_940,
-    children: ["Miete inkl. Nebenkosten", "Strom", "Internet", "TV", "Serafe", "Parkplatz"]
+    children: ["Rent incl. service charges", "Electricity", "Internet", "TV", "Serafe", "Parking space"]
   },
   {
-    name: "Versicherungen & Vorsorge",
+    name: "Insurance & Pension",
     kind: "expense",
     legacyCurrentMonthlyRappen: 137_340,
     legacyTargetMonthlyRappen: 147_825,
-    children: ["KVG Grundversicherung", "ZVG Zusatzversicherung", "Franchise Gesundheitskosten", "Hausratversicherung", "Rechtsschutzversicherung", "Auto-Versicherung", "Motorrad-Versicherung", "Säule 3a", "Säule 3b"]
+    children: ["KVG basic insurance", "Supplementary health insurance", "Health deductible costs", "Household contents insurance", "Legal protection insurance", "Car insurance", "Motorcycle insurance", "Pillar 3a", "Pillar 3b"]
   },
   {
-    name: "Mobilität",
+    name: "Mobility",
     kind: "expense",
     legacyCurrentMonthlyRappen: 71_140,
     legacyTargetMonthlyRappen: 71_140,
-    children: ["Auto Leasing", "Benzin", "Service Auto", "Service Motorrad", "Reifen", "Autobahnvignette", "Motorfahrzeugsteuer Auto", "Motorfahrzeugsteuer Motorrad", "Halbtax", "Parkgebühren extern", "Waschanlage / Pflege"]
+    children: ["Car leasing", "Fuel", "Car servicing", "Motorcycle servicing", "Tyres", "Motorway vignette", "Road tax - car", "Road tax - motorcycle", "Half Fare Travelcard", "External parking fees", "Car wash / care"]
   },
   {
-    name: "Kommunikation & Abos",
+    name: "Communication & Subscriptions",
     kind: "expense",
     legacyCurrentMonthlyRappen: 19_820,
     legacyTargetMonthlyRappen: 15_150,
-    children: ["Handy-Abo", "Streaming-Abos", "Microsoft 365 Family", "Fitnessstudio", "Vereinsbeiträge", "Bank- und Kreditkartengebühren"]
+    children: ["Mobile phone plan", "Streaming subscriptions", "Microsoft 365 Family", "Gym", "Club memberships", "Bank and credit card fees"]
   },
   {
-    name: "Lebensmittel & Haushalt",
+    name: "Groceries & Household",
     kind: "expense",
     legacyCurrentMonthlyRappen: 59_300,
     legacyTargetMonthlyRappen: 59_300,
-    children: ["Supermarkt", "SodaStream Gas", "Drogerie", "Putzmittel / Haushalt", "Gemüse & Früchte", "Getränke"]
+    children: ["Supermarket", "SodaStream gas", "Drugstore", "Cleaning supplies / household", "Vegetables & fruit", "Drinks"]
   },
   {
-    name: "Essen auswärts & Freizeit",
+    name: "Dining Out & Leisure",
     kind: "expense",
     legacyCurrentMonthlyRappen: 25_000,
     legacyTargetMonthlyRappen: 25_000,
-    children: ["Kantine", "Auswärts-Mittag", "Freizeit allgemein"]
+    children: ["Canteen", "Lunch out", "General leisure"]
   },
   {
-    name: "Persönliches & Gesundheit",
+    name: "Personal & Health",
     kind: "expense",
     legacyCurrentMonthlyRappen: 23_000,
     legacyTargetMonthlyRappen: 23_000,
-    children: ["Kleidung / Schuhe", "Coiffeur", "Medikamente", "Spenden"]
+    children: ["Clothing / shoes", "Hairdresser", "Medicine", "Donations"]
   },
   {
-    name: "Steuern",
+    name: "Taxes",
     kind: "saving",
     legacyCurrentMonthlyRappen: 100_000,
     legacyTargetMonthlyRappen: 100_000,
-    children: ["Steuer-Rückstellung"]
+    children: ["Tax provision"]
   },
   {
-    name: "Sparen & Rücklagen",
+    name: "Savings & Reserves",
     kind: "saving",
     legacyCurrentMonthlyRappen: 25_000,
     legacyTargetMonthlyRappen: 25_000,
-    children: ["Notgroschen"]
+    children: ["Emergency fund"]
   },
   {
-    name: "Jahresziele",
+    name: "Annual Goals",
     kind: "saving",
     legacyCurrentMonthlyRappen: 0,
     legacyTargetMonthlyRappen: 0,
-    children: ["Ferien", "Geschenke", "Zahnarzt / Brille / Zusatzkosten"]
+    children: ["Vacation", "Gifts", "Dentist / glasses / additional costs"]
   },
   {
-    name: "Kreditoren",
+    name: "Creditors",
     kind: "liability",
     legacyCurrentMonthlyRappen: 0,
     legacyTargetMonthlyRappen: 0,
-    children: ["Vater-Darlehen"]
+    children: ["Family loan"]
   }
 ];
 
@@ -1553,7 +1553,7 @@ function parseReceiptText(rawText: string): { merchant: string; receiptDate: str
 }
 
 async function suggestionCategory(connection: DatabaseExecutor, group: ParsedReceiptLine["group"]): Promise<number | null> {
-  const target = group === "health" ? "Medikamente" : group === "household" ? "Putzmittel / Haushalt" : group === "food" ? "Supermarkt" : "Lebensmittel & Haushalt";
+  const target = group === "health" ? "Medicine" : group === "household" ? "Cleaning supplies / household" : group === "food" ? "Supermarket" : "Groceries & Household";
   const result = await connection.query("SELECT id FROM budget_categories WHERE LOWER(name) = LOWER($1) LIMIT 1", [target]);
   return result.rows[0] ? asNumber(result.rows[0].id) : null;
 }

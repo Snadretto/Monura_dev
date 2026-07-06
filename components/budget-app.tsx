@@ -1053,14 +1053,16 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
             <div className="budget-setup-content">
               <div className="budget-setup-intro">
                 <p className="budget-panel-copy">All transactions, rules, receipts, and creditor payments link directly to these categories. Root categories define the overview; subcategories help organize entries.</p>
-                <button
-                  className="button button-secondary"
-                  type="button"
-                  disabled={addingRecommendedCategories}
-                  onClick={() => void addRecommendedCategories()}
-                >
-                  {addingRecommendedCategories ? "Adding …" : "Add recommended categories"}
-                </button>
+                {categories.length === 0 ? (
+                  <button
+                    className="button button-secondary"
+                    type="button"
+                    disabled={addingRecommendedCategories}
+                    onClick={() => void addRecommendedCategories()}
+                  >
+                    {addingRecommendedCategories ? "Adding …" : "Add recommended categories"}
+                  </button>
+                ) : null}
               </div>
               {categories.length ? (
                 <div className="budget-category-groups">
