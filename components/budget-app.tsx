@@ -17,6 +17,7 @@ import type {
 
 type BudgetAppProps = { initialUser: UserProfile; embedded?: boolean };
 type EntryKind = "expense" | "income";
+type BudgetRefreshOptions = { showLoading?: boolean };
 
 type TransactionForm = {
   date: string;
@@ -312,8 +313,9 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
     return payload as T;
   }
 
-  async function refresh(): Promise<void> {
-    setLoading(true);
+  async function refresh(options: BudgetRefreshOptions = {}): Promise<void> {
+    const showLoading = options.showLoading ?? true;
+    if (showLoading) setLoading(true);
     try {
       const [nextDashboard, categoryPayload, itemPayload, transactionPayload] = await Promise.all([
         fetchJson<BudgetDashboard>(`/api/budget/dashboard?month=${month}&scenario=${scenario}`),
@@ -331,8 +333,12 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not load the budget.");
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
+  }
+
+  async function refreshAfterMutation(): Promise<void> {
+    await refresh({ showLoading: false });
   }
 
   useEffect(() => {
@@ -419,7 +425,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
     try {
       await fetchJson("/api/budget/transactions", { method: "POST", body: JSON.stringify({ ...transactionForm, amount: Number(transactionForm.amount), category_id: Number(transactionForm.category_id), source: "manual", status: "paid", is_budget_relevant: true, is_tax_relevant: false, notes: "" }) });
       setTransactionForm(initialTransactionForm());
-      await refresh();
+      await refreshAfterMutation();
       notify(transactionKind === "income" ? "Income recorded." : "Expense recorded.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "The transaction could not be saved.");
@@ -455,7 +461,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
           is_tax_relevant: true
         })
       });
-      await refresh();
+      await refreshAfterMutation();
       notify("Salary recorded as received income.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "The salary could not be saved.");
@@ -469,7 +475,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         method: "PATCH",
         body: JSON.stringify({ start_date: periodStart })
       });
-      await refresh();
+      await refreshAfterMutation();
       notify("Budget month start updated.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "The budget month could not be updated.");
@@ -479,7 +485,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   async function markPaid(transaction: BudgetTransaction) {
     try {
       await fetchJson(`/api/budget/transactions/${transaction.id}`, { method: "PATCH", body: JSON.stringify({ status: "paid" }) });
-      await refresh();
+      await refreshAfterMutation();
       notify(transaction.categoryKind === "income" ? "Income marked as received." : "Expense marked as paid.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "The status could not be updated.");
@@ -494,7 +500,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         method: "PATCH",
         body: JSON.stringify({ category_id: Number(form.get("category_id")) })
       });
-      await refresh();
+      await refreshAfterMutation();
       notify("Transaction category updated.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "The transaction category could not be updated.");
@@ -521,7 +527,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
           method: "DELETE"
         });
       }
-      await refresh();
+      await refreshAfterMutation();
       notify("Transaction removed.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "The transaction could not be removed.");
@@ -545,7 +551,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         })
       });
       setItemForm(initialItemForm(ruleKind));
-      await refresh();
+      await refreshAfterMutation();
       notify(ruleKind === "income" ? "Income rule created." : "Expense rule created.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "The rule could not be saved.");
@@ -564,7 +570,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
           auto_book: form.get("auto_book") === "on"
         })
       });
-      await refresh();
+      await refreshAfterMutation();
       notify("Rule updated.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "The rule could not be updated.");
@@ -576,7 +582,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
     if (!confirmed) return;
     try {
       await fetchJson(`/api/budget/items/${item.id}`, { method: "DELETE" });
-      await refresh();
+      await refreshAfterMutation();
       notify("Rule removed.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "The rule could not be removed.");
@@ -601,7 +607,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
     }
     try {
       await fetchJson(`/api/budget/categories/${categoryId}`, { method: "PATCH", body: JSON.stringify(scenario === "current" ? { monthly_budget: value } : { target_monthly_budget: value }) });
-      await refresh();
+      await refreshAfterMutation();
       notify("Budget updated.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "The budget could not be updated.");
@@ -624,7 +630,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         })
       });
       setCategoryForm(initialCategoryForm());
-      await refresh();
+      await refreshAfterMutation();
       notify("Category created.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "The category could not be created.");
@@ -647,7 +653,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         "/api/budget/categories/recommended",
         { method: "POST" }
       );
-      await refresh();
+      await refreshAfterMutation();
       notify(
         result.createdCount > 0
           ? `${result.createdCount} recommended categories added${result.skippedCount > 0 ? `; ${result.skippedCount} existing categories kept` : ""}.`
@@ -667,7 +673,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         method: "PATCH",
         body: JSON.stringify(categoryPayloadFromFormData(new FormData(event.currentTarget)))
       });
-      await refresh();
+      await refreshAfterMutation();
       notify("Category saved.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "The category could not be saved.");
@@ -679,7 +685,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
     if (!confirmed) return;
     try {
       await fetchJson(`/api/budget/categories/${category.id}`, { method: "DELETE" });
-      await refresh();
+      await refreshAfterMutation();
       notify("Category removed.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "The category could not be removed.");
@@ -701,7 +707,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         })
       });
       setGoalForm(initialGoalForm());
-      await refresh();
+      await refreshAfterMutation();
       notify("Goal created.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "The goal could not be created.");
@@ -713,7 +719,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
     try {
       await fetchJson(`/api/budget/goals/${goalId}/contributions`, { method: "POST", body: JSON.stringify({ amount: Number(goalAmount), date: localToday(), notes: "Manual contribution" }) });
       setGoalAmount("");
-      await refresh();
+      await refreshAfterMutation();
       notify("Goal contribution recorded.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "The goal could not be updated.");
@@ -733,7 +739,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         })
       });
       setCreditorAmount("");
-      await refresh();
+      await refreshAfterMutation();
       notify("Repayment recorded.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "The repayment could not be saved.");
@@ -761,7 +767,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         })
       });
       setCreditorForm(initialCreditorForm());
-      await refresh();
+      await refreshAfterMutation();
       notify("Creditor created.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "The creditor could not be created.");
@@ -802,7 +808,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
       setReceipt(null);
       setReceiptText("");
       setReceiptFileName("");
-      await refresh();
+      await refreshAfterMutation();
       notify("Receipt saved as an expense.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "The receipt could not be confirmed.");

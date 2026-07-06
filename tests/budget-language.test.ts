@@ -68,4 +68,15 @@ describe("English budget interface", () => {
     );
     expect(component).toContain("Calculated from {subcategoryCount}");
   });
+
+  it("keeps budget mutation saves from replacing the page with the loading state", () => {
+    const component = readProjectFile("components/budget-app.tsx");
+
+    expect(component).toContain("type BudgetRefreshOptions = { showLoading?: boolean }");
+    expect(component).toContain("if (showLoading) setLoading(true);");
+    expect(component).toContain("async function refreshAfterMutation()");
+    expect(component).toContain("await refresh({ showLoading: false });");
+    expect(component).toContain("void refresh();");
+    expect(component).not.toContain("await refresh();");
+  });
 });

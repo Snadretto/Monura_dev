@@ -54,7 +54,7 @@ Do not start with `backend/` or `frontend/` unless the task explicitly mentions 
 | Production update | `bash installation/update.sh` (backs up before rebuilding) |
 | Production backup | `bash installation/backup.sh` |
 
-`package.json` uses Next `^15.3.0`, React `^19.0.0`, TypeScript `^5.7.2`, `pg`, `vitest`, and `pg-mem`. Docker uses Node `24-alpine` and Next standalone output.
+`package.json` uses Next `^15.5.20`, React `^19.0.0`, TypeScript `^5.7.2`, `pg`, Vitest `^3.2.7`, and `pg-mem`. It also pins npm `overrides` for `postcss`, `vite`, and `esbuild` to keep `npm audit` clean across both local npm and the Docker Node `24-alpine` build. Docker uses Node `24-alpine` and Next standalone output.
 
 ## Request Flow
 
@@ -240,6 +240,7 @@ Client fetch helper behavior: a `401` redirects to `/login?next=<current path + 
 - Budget setup groups all categories into Income and Expense sections; savings and liabilities are shown with expenses. Each primary/root category has a collapsed box whose header shows its type and subcategory count. Opening it reveals a compact primary-category editor followed by the existing full-size cards for its assigned subcategories.
 - Root categories drive dashboard summaries; transactions booked into subcategories roll up into their parent budget line.
 - Root category budgets are derived from the sum of their subcategory plans for both current and target scenarios. Roots remain directly editable only while they have no subcategories.
+- Budget mutations re-read dashboard, categories, rules, and transactions without toggling the blocking Budget loading state. The initial month/scenario load still uses the loading state, but saves use `refreshAfterMutation()` so open setup groups and adjacent category inputs stay usable during batch edits.
 - A selected month names the ending month of a salary cycle, defaulting to the prior month's 25th through the selected month's 24th. Each month can override its exact start date; changing the next month also adjusts the prior month's end.
 - The salary card can optionally use the entered salary receipt date as the selected budget month’s start.
 - `ensureBudgetMonth()` lazily creates due recurring transactions. The unique occurrence key `<budget_item_id>:<YYYY-MM>` makes generation idempotent. Automatic posting is evaluated whenever that month is loaded; there is no background scheduler.
@@ -376,9 +377,9 @@ Coverage includes:
 - Default and overridden salary-cycle boundaries, including derived end dates.
 - Receipt draft isolation, explicit confirmation before transaction creation, and restoration to draft when its booking is deleted.
 - English-only Budget UI/locale regression coverage, including the empty-budget prompt and collapsed
-  Income/Expense and primary/subcategory setup hierarchy, plus password-manager form-semantics checks.
+  Income/Expense and primary/subcategory setup hierarchy, non-blocking mutation refreshes, plus password-manager form-semantics checks.
 
-Run `npm test` after service, auth, DB, route, or type changes. If the default Vitest worker cannot spawn in a restricted Windows sandbox, use `npx vitest run --pool=threads --maxWorkers=1 --minWorkers=1`. Run `npm run build` when touching route handlers, Next pages, or TypeScript types because App Router route context typing can fail only at build time.
+Run `npm test` after service, auth, DB, route, or type changes. If the default Vitest worker cannot spawn in a restricted Windows sandbox, use `npx vitest run --pool=threads --maxWorkers=1 --minWorkers=1`. Run `npm audit` after dependency changes; the Docker build should also report `found 0 vulnerabilities`. Run `npm run build`; update the local Docker test instance with `docker compose up -d --build monura` and verify `http://localhost:8000/api/health`.
 
 Legacy Python tests mirror many service behaviors under `backend/tests/test_app.py`. They are not run by `npm test`.
 
