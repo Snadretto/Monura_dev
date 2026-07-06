@@ -44,5 +44,15 @@ describe("English budget interface", () => {
     expect(component).toContain('className="budget-setup-details"');
     expect(component).not.toContain('<details className="budget-setup-details" open');
     expect(component).toContain("All budget amounts start at CHF 0.00");
+    expect(component).toContain("<h3>Income categories</h3>");
+    expect(component).toContain("<h3>Expense categories</h3>");
+    expect(component).toContain("setupIncomePrimaryCategories.map(renderCategoryFamily)");
+    expect(component).toContain("setupExpensePrimaryCategories.map(renderCategoryFamily)");
+    expect(component).toContain("subcategoriesByParent.get(primaryCategory.id)");
+    expect(component).toContain("<strong>Subcategories</strong>");
+    expect(component).toContain('<details className="budget-category-family"');
+    expect(component).not.toContain('<details className="budget-category-family" open');
+    expect(component).toContain("renderPrimaryCategoryEditor(primaryCategory)");
+    expect(component).toContain("subcategories.map(renderCategoryEditor)");
   });
 });

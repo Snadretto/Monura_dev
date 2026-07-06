@@ -237,6 +237,7 @@ Client fetch helper behavior: a `401` redirects to `/login?next=<current path + 
   formatting use English with the `en-CH` locale. Known German payment-method values from existing
   records are displayed with English labels.
 - The budget starts empty and prompts once on module entry to add the 68-category recommended hierarchy. Recommended categories use zero-value current/target plans, never add transactions, recurring rules, goals, or creditors, and remain available as a manual action inside the collapsed Budget setup panel.
+- Budget setup groups all categories into Income and Expense sections; savings and liabilities are shown with expenses. Each primary/root category has a collapsed box whose header shows its type and subcategory count. Opening it reveals a compact primary-category editor followed by the existing full-size cards for its assigned subcategories.
 - Root categories drive dashboard summaries; transactions booked into subcategories roll up into their parent budget line.
 - A selected month names the ending month of a salary cycle, defaulting to the prior month's 25th through the selected month's 24th. Each month can override its exact start date; changing the next month also adjusts the prior month's end.
 - The salary card can optionally use the entered salary receipt date as the selected budget month’s start.
@@ -373,7 +374,8 @@ Coverage includes:
 - Creditor payments with explicit category assignment and balance restoration when the generated booking is deleted.
 - Default and overridden salary-cycle boundaries, including derived end dates.
 - Receipt draft isolation, explicit confirmation before transaction creation, and restoration to draft when its booking is deleted.
-- English-only Budget UI/locale regression coverage and password-manager form-semantics checks.
+- English-only Budget UI/locale regression coverage, including the empty-budget prompt and collapsed
+  Income/Expense and primary/subcategory setup hierarchy, plus password-manager form-semantics checks.
 
 Run `npm test` after service, auth, DB, route, or type changes. If the default Vitest worker cannot spawn in a restricted Windows sandbox, use `npx vitest run --pool=threads --maxWorkers=1 --minWorkers=1`. Run `npm run build` when touching route handlers, Next pages, or TypeScript types because App Router route context typing can fail only at build time.
 
