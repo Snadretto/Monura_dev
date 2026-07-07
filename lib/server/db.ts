@@ -214,6 +214,8 @@ async function initializeDatabase(): Promise<void> {
       name TEXT NOT NULL,
       parent_id INTEGER REFERENCES budget_categories(id) ON DELETE RESTRICT,
       kind TEXT NOT NULL,
+      budget_amount_rappen INTEGER NOT NULL DEFAULT 0,
+      budget_frequency TEXT NOT NULL DEFAULT 'monthly',
       monthly_budget_rappen INTEGER NOT NULL DEFAULT 0,
       yearly_budget_rappen INTEGER NOT NULL DEFAULT 0,
       active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -228,11 +230,33 @@ async function initializeDatabase(): Promise<void> {
       id SERIAL PRIMARY KEY,
       category_id INTEGER NOT NULL REFERENCES budget_categories(id) ON DELETE CASCADE,
       scenario TEXT NOT NULL,
+      budget_amount_rappen INTEGER NOT NULL DEFAULT 0,
+      budget_frequency TEXT NOT NULL DEFAULT 'monthly',
       monthly_budget_rappen INTEGER NOT NULL DEFAULT 0,
       yearly_budget_rappen INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )
+  `);
+
+  await pool.query(`
+    ALTER TABLE budget_categories
+    ADD COLUMN IF NOT EXISTS budget_amount_rappen INTEGER NOT NULL DEFAULT 0
+  `);
+
+  await pool.query(`
+    ALTER TABLE budget_categories
+    ADD COLUMN IF NOT EXISTS budget_frequency TEXT NOT NULL DEFAULT 'monthly'
+  `);
+
+  await pool.query(`
+    ALTER TABLE budget_category_plans
+    ADD COLUMN IF NOT EXISTS budget_amount_rappen INTEGER NOT NULL DEFAULT 0
+  `);
+
+  await pool.query(`
+    ALTER TABLE budget_category_plans
+    ADD COLUMN IF NOT EXISTS budget_frequency TEXT NOT NULL DEFAULT 'monthly'
   `);
 
   await pool.query(`

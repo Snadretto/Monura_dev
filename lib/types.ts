@@ -102,6 +102,7 @@ export type AuthConfigPayload = {
 };
 
 export type BudgetCategoryKind = "income" | "expense" | "saving" | "liability";
+export type BudgetCategoryFrequency = "monthly" | "quarterly" | "semiannual" | "yearly";
 export type BudgetFrequency = "monthly" | "yearly" | "semiannual" | "quarterly" | "one_time";
 export type BudgetTransactionStatus = "planned" | "paid" | "cancelled";
 export type BudgetTransactionSource = "manual" | "recurring" | "receipt_ocr" | "import";
@@ -118,6 +119,8 @@ export type BudgetCategory = {
   name: string;
   parentId: number | null;
   kind: BudgetCategoryKind;
+  budgetAmountRappen: number;
+  budgetFrequency: BudgetCategoryFrequency;
   monthlyBudgetRappen: number;
   yearlyBudgetRappen: number;
   active: boolean;

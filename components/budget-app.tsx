@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent 
 
 import type {
   BudgetCategory,
+  BudgetCategoryFrequency,
   BudgetCategoryKind,
   BudgetCreditor,
   BudgetDashboard,
@@ -44,7 +45,8 @@ type CategoryForm = {
   name: string;
   parent_id: string;
   kind: BudgetCategoryKind;
-  monthly_budget: string;
+  budget_amount: string;
+  budget_frequency: BudgetCategoryFrequency;
   sort_order: string;
   active: boolean;
 };
@@ -71,6 +73,7 @@ type CreditorForm = {
 };
 
 const BUDGET_FREQUENCY_OPTIONS = ["monthly", "quarterly", "semiannual", "yearly", "one_time"];
+const CATEGORY_BUDGET_FREQUENCY_OPTIONS: BudgetCategoryFrequency[] = ["monthly", "quarterly", "semiannual", "yearly"];
 const RULE_PAYMENT_METHOD_OPTIONS = ["Direct debit", "Bank transfer", "Invoice", "Credit card", "Cash", "Twint"];
 
 function localToday(): string {
@@ -173,7 +176,8 @@ function initialCategoryForm(): CategoryForm {
     name: "",
     parent_id: "",
     kind: "expense",
-    monthly_budget: "",
+    budget_amount: "",
+    budget_frequency: "monthly",
     sort_order: "0",
     active: true
   };
@@ -417,14 +421,15 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   }
 
   function categoryPayloadFromFormData(formData: FormData) {
-    const monthlyBudget = formData.get("monthly_budget");
+    const budgetAmount = formData.get("budget_amount") ?? formData.get("monthly_budget");
+    const budgetFrequency = formData.get("budget_frequency")?.toString() || "monthly";
     return {
       name: formData.get("name")?.toString() || "",
       parent_id: formData.get("parent_id")?.toString() ? Number(formData.get("parent_id")) : null,
       kind: (formData.get("kind")?.toString() || "expense") as BudgetCategoryKind,
-      ...(monthlyBudget === null
+      ...(budgetAmount === null
         ? {}
-        : { monthly_budget: readNumber(monthlyBudget), yearly_budget: 0 }),
+        : { budget_amount: readNumber(budgetAmount), budget_frequency: budgetFrequency }),
       active: formData.get("active") === "on",
       sort_order: readNumber(formData.get("sort_order"))
     };
@@ -623,7 +628,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
       return;
     }
     try {
-      await fetchJson(`/api/budget/categories/${categoryId}`, { method: "PATCH", body: JSON.stringify(scenario === "current" ? { monthly_budget: value } : { target_monthly_budget: value }) });
+      await fetchJson(`/api/budget/categories/${categoryId}`, { method: "PATCH", body: JSON.stringify(scenario === "current" ? { budget_amount: value, budget_frequency: "monthly" } : { target_budget_amount: value, target_budget_frequency: "monthly" }) });
       await refreshAfterMutation();
       notify("Budget updated.");
     } catch (error) {
@@ -640,8 +645,8 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
           name: categoryForm.name,
           parent_id: categoryForm.parent_id ? Number(categoryForm.parent_id) : null,
           kind: categoryForm.kind,
-          monthly_budget: readNumber(categoryForm.monthly_budget),
-          yearly_budget: 0,
+          budget_amount: readNumber(categoryForm.budget_amount),
+          budget_frequency: categoryForm.budget_frequency,
           active: categoryForm.active,
           sort_order: readNumber(categoryForm.sort_order)
         })
@@ -871,8 +876,15 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
           </select>
         </label>
         <label>
-          <span>Current monthly budget CHF</span>
-          <input name="monthly_budget" type="number" min="0" step="0.01" defaultValue={inputMoney(category.monthlyBudgetRappen)} />
+          <span>Current budget amount CHF</span>
+          <input name="budget_amount" type="number" min="0" step="0.01" defaultValue={inputMoney(category.budgetAmountRappen)} />
+        </label>
+        <label>
+          <span>Billing period</span>
+          <select name="budget_frequency" defaultValue={category.budgetFrequency}>
+            {CATEGORY_BUDGET_FREQUENCY_OPTIONS.map((frequency) => <option key={frequency} value={frequency}>{frequencyLabel(frequency)}</option>)}
+          </select>
+          <small>Monthly plan: {money(category.monthlyBudgetRappen)}</small>
         </label>
         <label>
           <span>Sort order</span>
@@ -934,10 +946,19 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
             <small>Calculated from {subcategoryCount} {subcategoryCount === 1 ? "subcategory" : "subcategories"}</small>
           </div>
         ) : (
-          <label>
-            <span>Monthly budget CHF</span>
-            <input name="monthly_budget" type="number" min="0" step="0.01" defaultValue={inputMoney(category.monthlyBudgetRappen)} />
-          </label>
+          <>
+            <label>
+              <span>Budget amount CHF</span>
+              <input name="budget_amount" type="number" min="0" step="0.01" defaultValue={inputMoney(category.budgetAmountRappen)} />
+            </label>
+            <label>
+              <span>Billing period</span>
+              <select name="budget_frequency" defaultValue={category.budgetFrequency}>
+                {CATEGORY_BUDGET_FREQUENCY_OPTIONS.map((frequency) => <option key={frequency} value={frequency}>{frequencyLabel(frequency)}</option>)}
+              </select>
+              <small>Monthly plan: {money(category.monthlyBudgetRappen)}</small>
+            </label>
+          </>
         )}
         <label className="budget-primary-sort">
           <span>Order</span>
@@ -1129,7 +1150,8 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
                   <label><span>Name</span><input required value={categoryForm.name} onChange={(event) => setCategoryForm((form) => ({ ...form, name: event.target.value }))} placeholder="Housing, groceries, salary" /></label>
                   <label><span>Type</span><select value={categoryForm.kind} onChange={(event) => setCategoryForm((form) => ({ ...form, kind: event.target.value as BudgetCategoryKind, parent_id: "" }))}><option value="expense">Expense</option><option value="income">Income</option><option value="saving">Savings</option><option value="liability">Liability</option></select></label>
                   <label><span>Parent category (optional)</span><select value={categoryForm.parent_id} onChange={(event) => setCategoryForm((form) => ({ ...form, parent_id: event.target.value }))}><option value="">None</option>{rootCategories.filter((category) => category.kind === categoryForm.kind).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-                  <label><span>Current monthly budget CHF</span><input type="number" min="0" step="0.01" value={categoryForm.monthly_budget} onChange={(event) => setCategoryForm((form) => ({ ...form, monthly_budget: event.target.value }))} /></label>
+                  <label><span>Budget amount CHF</span><input type="number" min="0" step="0.01" value={categoryForm.budget_amount} onChange={(event) => setCategoryForm((form) => ({ ...form, budget_amount: event.target.value }))} /></label>
+                  <label><span>Billing period</span><select value={categoryForm.budget_frequency} onChange={(event) => setCategoryForm((form) => ({ ...form, budget_frequency: event.target.value as BudgetCategoryFrequency }))}>{CATEGORY_BUDGET_FREQUENCY_OPTIONS.map((frequency) => <option key={frequency} value={frequency}>{frequencyLabel(frequency)}</option>)}</select></label>
                   <label><span>Sort order</span><input type="number" min="0" step="1" value={categoryForm.sort_order} onChange={(event) => setCategoryForm((form) => ({ ...form, sort_order: event.target.value }))} /></label>
                   <label className="budget-checkbox budget-form-wide"><input type="checkbox" checked={categoryForm.active} onChange={(event) => setCategoryForm((form) => ({ ...form, active: event.target.checked }))} /><span>Activate the new category immediately</span></label>
                   <button className="button button-primary" type="submit">Create category</button>

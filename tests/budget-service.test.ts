@@ -182,6 +182,77 @@ describe("budget service", () => {
     expect(categories.find((category) => category.id === living.id)?.monthlyBudgetRappen).toBe(85_000);
   });
 
+  it("normalizes subcategory budget periods into monthly parent budgets", async () => {
+    const insurance = await createCategory("Insurance", "expense", { sort: 10 });
+    const annualBill = await createBudgetCategory({
+      name: "Annual policy",
+      parent_id: insurance.id,
+      kind: "expense",
+      budget_amount: 300,
+      budget_frequency: "yearly",
+      target_budget_amount: 240,
+      target_budget_frequency: "yearly",
+      active: true,
+      sort_order: 1
+    });
+    const semiannualBill = await createBudgetCategory({
+      name: "Semiannual policy",
+      parent_id: insurance.id,
+      kind: "expense",
+      budget_amount: 300,
+      budget_frequency: "semiannual",
+      active: true,
+      sort_order: 2
+    });
+
+    let categories = await fetchBudgetCategories();
+    expect(categories.find((category) => category.id === annualBill.id)).toMatchObject({
+      budgetAmountRappen: 30_000,
+      budgetFrequency: "yearly",
+      monthlyBudgetRappen: 2_500
+    });
+    expect(categories.find((category) => category.id === semiannualBill.id)).toMatchObject({
+      budgetAmountRappen: 30_000,
+      budgetFrequency: "semiannual",
+      monthlyBudgetRappen: 5_000
+    });
+    expect(categories.find((category) => category.id === insurance.id)?.monthlyBudgetRappen).toBe(7_500);
+    expect(
+      (await getBudgetDashboard("2026-07", "current")).categories.find(
+        (category) => category.categoryId === insurance.id
+      )?.budgetRappen
+    ).toBe(7_500);
+    expect(
+      (await getBudgetDashboard("2026-07", "target")).categories.find(
+        (category) => category.categoryId === insurance.id
+      )?.budgetRappen
+    ).toBe(7_000);
+
+    await updateBudgetCategory(annualBill.id, {
+      budget_amount: 600,
+      budget_frequency: "semiannual",
+      target_budget_amount: 1_200,
+      target_budget_frequency: "yearly"
+    });
+
+    categories = await fetchBudgetCategories();
+    expect(categories.find((category) => category.id === annualBill.id)).toMatchObject({
+      budgetAmountRappen: 60_000,
+      budgetFrequency: "semiannual",
+      monthlyBudgetRappen: 10_000
+    });
+    expect(categories.find((category) => category.id === insurance.id)?.monthlyBudgetRappen).toBe(15_000);
+    expect(
+      (await getBudgetDashboard("2026-07", "target")).categories.find(
+        (category) => category.categoryId === insurance.id
+      )?.budgetRappen
+    ).toBe(15_000);
+
+    await expect(
+      updateBudgetCategory(semiannualBill.id, { budget_frequency: "one_time" })
+    ).rejects.toThrow("budget_frequency must be one of");
+  });
+
   it("does not rename historical German recommendations during startup", async () => {
     const now = "2026-07-06T12:00:00Z";
     const created = await pool.query<{ id: number }>(

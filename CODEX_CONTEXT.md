@@ -125,8 +125,8 @@ Schema is created at runtime by `ensureDatabase()` in `lib/server/db.ts`.
 | `shopping_lists` | `id`, `name`, `notes`, `created_at`, `updated_at` | Ordered by recent update/create/name. |
 | `shopping_list_items` | `id`, `shopping_list_id`, `name`, `amount`, `unit`, `details`, `notes`, `is_checked`, `created_at`, `updated_at` | FK cascades on list delete. |
 | `budget_settings` | `key`, `value`, timestamps | `budget_reset_version=1` marks the one-time removal of legacy seeded demo data; `budget_rules_version=2` records the automatic-rule migration; `budget_period_label_version=2` records the ending-month period-label migration; `budget_recommended_category_defaults_version=2` records removal of historical preset amounts from imported category hierarchies; `budget_category_rollups_version=1` records the initial synchronization of parent plans from subcategories. |
-| `budget_categories` | hierarchy, kind, current monthly/yearly budget, active/order fields | Kinds: `income`, `expense`, `saving`, `liability`. Parent-child hierarchy is self-referencing, but only root categories may have children and subcategories must keep the parent's kind. |
-| `budget_category_plans` | `category_id`, `scenario`, monthly/yearly Rappen | Unique per category/scenario. Scenarios are `current` and `target`. |
+| `budget_categories` | hierarchy, kind, entered budget amount/frequency, normalized monthly/yearly budget, active/order fields | Kinds: `income`, `expense`, `saving`, `liability`. Parent-child hierarchy is self-referencing, but only root categories may have children and subcategories must keep the parent's kind. |
+| `budget_category_plans` | `category_id`, `scenario`, entered budget amount/frequency, normalized monthly/yearly Rappen | Unique per category/scenario. Scenarios are `current` and `target`. |
 | `budget_periods` | `month_key`, `start_date`, timestamps | Optional salary-cycle override keyed by the cycle's ending month. The default July cycle starts June 25; its end is the day before August's start. |
 | `budget_items` | category, amount Rappen, frequency, due/start/end dates, payment method, `auto_book`, active flag | Recurrence templates for both revenue and costs. Category kind determines which side of the budget they affect. |
 | `budget_transactions` | date, amount Rappen, category/template/receipt links, source, status, budget/tax flags | Sources: `manual`, `recurring`, `receipt_ocr`, `import`. Statuses: `planned`, `paid`, `cancelled`. `occurrence_key` prevents duplicate generated entries. |
@@ -158,7 +158,7 @@ Payload validators reject unexpected fields. Empty bodies are allowed by `readJs
 | Zone | `name`, `floor`, `room`, `details` |
 | Shopping list | `name`, `notes` |
 | Shopping item | `name`, `amount`, `unit`, `details`, `notes`, `is_checked` |
-| Budget category | `name`, `parent_id`, `kind`, current/target monthly/yearly budgets, `active`, `sort_order` |
+| Budget category | `name`, `parent_id`, `kind`, current/target budget amounts and billing frequencies, legacy current/target monthly/yearly budgets, `active`, `sort_order` |
 | Budget item | `name`, `category_id`, `amount`, `frequency`, due/start/end dates, payment method, `auto_book`, active flag, notes |
 | Budget transaction | `date`, `amount`, `category_id`, merchant, payment method, source, description, notes, status, budget/tax flags |
 | Budget goal | name, target/initial amount, target date, priority, funding source, status, notes |
@@ -186,6 +186,7 @@ Notable rules:
 - `auto_book=true` changes a due recurring occurrence from planned to paid once its date is today or earlier. Income categories count as received revenue; all other category kinds count as used costs.
 - Budget period updates accept a custom `start_date` between the adjacent cycles' starts. The selected `YYYY-MM` names the cycle's ending month, and the end is derived dynamically from the following month's start.
 - Subcategories can only be assigned to root categories, must use the same `kind` as their parent, and a category cannot be its own parent.
+- Category setup accepts monthly, quarterly, semiannual, or yearly billing periods. The entered category amount is normalized into the monthly budget share, so CHF 300 yearly contributes CHF 25 per month to parent rollups and dashboards.
 - Category deletion is blocked while child categories, transactions, or budget items reference it.
 - A creditor payment must reference an existing category and cannot exceed its outstanding amount.
 - Receipt parsing alone never creates a transaction; only the confirmation endpoint does.
@@ -240,6 +241,7 @@ Client fetch helper behavior: a `401` redirects to `/login?next=<current path + 
 - Budget setup groups all categories into Income and Expense sections; savings and liabilities are shown with expenses. Each primary/root category has a collapsed box whose header shows its type and subcategory count. Opening it reveals a compact primary-category editor followed by the existing full-size cards for its assigned subcategories.
 - Root categories drive dashboard summaries; transactions booked into subcategories roll up into their parent budget line.
 - Root category budgets are derived from the sum of their subcategory plans for both current and target scenarios. Roots remain directly editable only while they have no subcategories.
+- Subcategory budgets can be entered with a billing period. Category rollups and dashboards use the normalized monthly share of each subcategory.
 - Budget mutations re-read dashboard, categories, rules, and transactions without toggling the blocking Budget loading state. The initial month/scenario load still uses the loading state, but saves use `refreshAfterMutation()` so open setup groups and adjacent category inputs stay usable during batch edits.
 - A selected month names the ending month of a salary cycle, defaulting to the prior month's 25th through the selected month's 24th. Each month can override its exact start date; changing the next month also adjusts the prior month's end.
 - The salary card can optionally use the entered salary receipt date as the selected budget month’s start.
