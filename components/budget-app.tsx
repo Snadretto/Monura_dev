@@ -1171,24 +1171,42 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
 
         <section className="budget-layout-main">
           <section className="budget-panel">
-            <div className="budget-panel-heading"><div><p className="panel-kicker">Budget vs. actual</p><h2>Root categories</h2><p className="budget-panel-copy">Only root categories appear here. Subcategory transactions roll up into their parent category.</p></div><span className="panel-badge">{money(dashboard.budgetRemainingRappen)} remaining</span></div>
+            <div className="budget-panel-heading"><div><p className="panel-kicker">Budget vs. actual</p><h2>Root categories</h2><p className="budget-panel-copy">Root categories stay visible by default. Open a category to review its subcategory performance.</p></div><span className="panel-badge">{money(dashboard.budgetRemainingRappen)} remaining</span></div>
             <div className="budget-category-list">
-              {dashboard.categories.length ? dashboard.categories.map((category) => (
-                <article className="budget-category-card" data-tone={category.tone} key={category.categoryId}>
-                  <div className="budget-category-heading"><strong>{category.categoryName}</strong><span>{money(category.actualRappen)} of {money(category.budgetRappen)}</span></div>
-                  <div className="budget-progress"><span style={{ width: `${Math.min(category.progressPercent, 100)}%` }}></span></div>
-                  <div className="budget-category-meta"><span>{category.progressPercent.toFixed(1)}% used</span><span>{money(category.remainingRappen)} remaining</span><span>{money(category.plannedRappen)} fixed costs planned</span></div>
-                  {(subcategoriesByParent.get(category.categoryId)?.length || 0) > 0 ? (
-                    <p className="budget-panel-copy">
-                      Calculated from {subcategoriesByParent.get(category.categoryId)?.length} subcategories.
-                    </p>
-                  ) : (
-                    <form className="budget-inline-form" onSubmit={(event) => { event.preventDefault(); const value = new FormData(event.currentTarget).get("budget")?.toString() || ""; void saveBudgetAmount(category.categoryId, value); }}>
-                      <label>Budget <input name="budget" type="number" min="0" step="0.01" defaultValue={inputMoney(category.budgetRappen)} /></label><button className="action-chip" type="submit">Save</button>
-                    </form>
-                  )}
-                </article>
-              )) : <Empty>Create at least one budgeted root category to see monthly values here.</Empty>}
+              {dashboard.categories.length ? dashboard.categories.map((category) => {
+                const subcategorySummaries = category.subcategories || [];
+                return (
+                  <article className="budget-category-card" data-tone={category.tone} key={category.categoryId}>
+                    <div className="budget-category-heading"><strong>{category.categoryName}</strong><span>{money(category.actualRappen)} of {money(category.budgetRappen)}</span></div>
+                    <div className="budget-progress"><span style={{ width: `${Math.min(category.progressPercent, 100)}%` }}></span></div>
+                    <div className="budget-category-meta"><span>{category.progressPercent.toFixed(1)}% used</span><span>{money(category.remainingRappen)} remaining</span><span>{money(category.plannedRappen)} fixed costs planned</span></div>
+                    {subcategorySummaries.length > 0 ? (
+                      <details className="budget-subcategory-details">
+                        <summary>
+                          <span>Subcategories</span>
+                          <span>{subcategorySummaries.length}</span>
+                        </summary>
+                        <div className="budget-subcategory-list">
+                          {subcategorySummaries.map((subcategory) => (
+                            <article className="budget-subcategory-row" data-tone={subcategory.tone} key={subcategory.categoryId}>
+                              <div className="budget-subcategory-heading">
+                                <strong>{subcategory.categoryName}</strong>
+                                <span>{money(subcategory.actualRappen)} of {money(subcategory.budgetRappen)}</span>
+                              </div>
+                              <div className="budget-progress"><span style={{ width: `${Math.min(subcategory.progressPercent, 100)}%` }}></span></div>
+                              <div className="budget-category-meta"><span>{subcategory.progressPercent.toFixed(1)}% used</span><span>{money(subcategory.remainingRappen)} remaining</span><span>{money(subcategory.plannedRappen)} fixed costs planned</span></div>
+                            </article>
+                          ))}
+                        </div>
+                      </details>
+                    ) : (
+                      <form className="budget-inline-form" onSubmit={(event) => { event.preventDefault(); const value = new FormData(event.currentTarget).get("budget")?.toString() || ""; void saveBudgetAmount(category.categoryId, value); }}>
+                        <label>Budget <input name="budget" type="number" min="0" step="0.01" defaultValue={inputMoney(category.budgetRappen)} /></label><button className="action-chip" type="submit">Save</button>
+                      </form>
+                    )}
+                  </article>
+                );
+              }) : <Empty>Create at least one budgeted root category to see monthly values here.</Empty>}
             </div>
           </section>
 

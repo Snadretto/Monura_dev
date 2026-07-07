@@ -64,9 +64,10 @@ describe("English budget interface", () => {
       "const subcategoryCount = subcategoriesByParent.get(category.id)?.length || 0"
     );
     expect(component).toContain("subcategoryCount > 0 ?");
-    expect(component).toContain(
-      "(subcategoriesByParent.get(category.categoryId)?.length || 0) > 0"
-    );
+    expect(component).toContain("const subcategorySummaries = category.subcategories || [];");
+    expect(component).toContain("subcategorySummaries.length > 0 ?");
+    expect(component).toContain('className="budget-subcategory-details"');
+    expect(component).toContain("subcategorySummaries.map((subcategory)");
     expect(component).toContain("Calculated from {subcategoryCount}");
   });
 

@@ -241,6 +241,7 @@ export type BudgetCategorySummary = {
   remainingRappen: number;
   progressPercent: number;
   tone: "green" | "yellow" | "red" | "neutral";
+  subcategories: BudgetCategorySummary[];
 };
 
 export type BudgetDashboard = {

@@ -1911,7 +1911,16 @@ export async function getBudgetDashboard(monthValue?: string | null, scenario: B
   const rootFor = new Map<number, number>();
   for (const category of categories) rootFor.set(category.id, category.parentId ?? category.id);
   const roots = categories.filter((category) => category.parentId === null);
+  const subcategoriesByParent = new Map<number, BudgetCategory[]>();
+  for (const category of categories) {
+    if (category.parentId === null) continue;
+    const siblings = subcategoriesByParent.get(category.parentId) || [];
+    siblings.push(category);
+    subcategoriesByParent.set(category.parentId, siblings);
+  }
   const transactions = transactionResult.rows.map(rowToTransaction);
+  const plannedByCategory = new Map<number, number>();
+  const actualByCategory = new Map<number, number>();
   const plannedByRoot = new Map<number, number>();
   const actualByRoot = new Map<number, number>();
   let fixedPlannedRappen = 0;
@@ -1931,16 +1940,36 @@ export async function getBudgetDashboard(monthValue?: string | null, scenario: B
     if (transaction.source === "recurring" && transaction.isBudgetRelevant) {
       fixedPlannedRappen += transaction.amountRappen;
     }
-    if (transaction.status === "planned" && transaction.isBudgetRelevant) plannedByRoot.set(rootId, (plannedByRoot.get(rootId) || 0) + transaction.amountRappen);
-    if (transaction.status === "paid" && transaction.isBudgetRelevant) actualByRoot.set(rootId, (actualByRoot.get(rootId) || 0) + transaction.amountRappen);
+    if (transaction.status === "planned" && transaction.isBudgetRelevant) {
+      plannedByCategory.set(transaction.categoryId, (plannedByCategory.get(transaction.categoryId) || 0) + transaction.amountRappen);
+      plannedByRoot.set(rootId, (plannedByRoot.get(rootId) || 0) + transaction.amountRappen);
+    }
+    if (transaction.status === "paid" && transaction.isBudgetRelevant) {
+      actualByCategory.set(transaction.categoryId, (actualByCategory.get(transaction.categoryId) || 0) + transaction.amountRappen);
+      actualByRoot.set(rootId, (actualByRoot.get(rootId) || 0) + transaction.amountRappen);
+    }
   }
-  const summaries: BudgetCategorySummary[] = roots.filter((root) => root.kind !== "income").map((root) => {
-    const budget = plans.get(root.id) || 0;
-    const actual = actualByRoot.get(root.id) || 0;
-    const planned = plannedByRoot.get(root.id) || 0;
+  const buildSummary = (category: BudgetCategory, actual: number, planned: number): BudgetCategorySummary => {
+    const budget = plans.get(category.id) || 0;
     const progress = budget ? Math.round((actual / budget) * 1000) / 10 : 0;
-    return { categoryId: root.id, categoryName: root.name, budgetRappen: budget, plannedRappen: planned, actualRappen: actual, remainingRappen: budget - actual, progressPercent: progress, tone: budget === 0 ? "neutral" : progress < 80 ? "green" : progress <= 100 ? "yellow" : "red" };
-  });
+    return {
+      categoryId: category.id,
+      categoryName: category.name,
+      budgetRappen: budget,
+      plannedRappen: planned,
+      actualRappen: actual,
+      remainingRappen: budget - actual,
+      progressPercent: progress,
+      tone: budget === 0 ? "neutral" : progress < 80 ? "green" : progress <= 100 ? "yellow" : "red",
+      subcategories: []
+    };
+  };
+  const summaries: BudgetCategorySummary[] = roots.filter((root) => root.kind !== "income").map((root) => ({
+    ...buildSummary(root, actualByRoot.get(root.id) || 0, plannedByRoot.get(root.id) || 0),
+    subcategories: (subcategoriesByParent.get(root.id) || [])
+      .filter((category) => category.kind !== "income")
+      .map((category) => buildSummary(category, actualByCategory.get(category.id) || 0, plannedByCategory.get(category.id) || 0))
+  }));
   const safeIncomeRappen = roots.filter((root) => root.kind === "income").reduce((sum, root) => sum + (plans.get(root.id) || 0), 0);
   const plannedBudgetRappen = summaries.reduce((sum, summary) => sum + summary.budgetRappen, 0);
   const spentRappen = summaries.reduce((sum, summary) => sum + summary.actualRappen, 0);

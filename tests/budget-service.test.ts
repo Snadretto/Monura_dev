@@ -431,7 +431,14 @@ describe("budget service", () => {
 
     const dashboard = await getBudgetDashboard("2026-07", "current");
     expect(dashboard.spentRappen).toBe(beforeManualExpense.spentRappen + 3_450);
-    expect(dashboard.categories.find((category) => category.categoryName === "Haushalt")?.actualRappen).toBe(3_450);
+    const householdSummary = dashboard.categories.find((category) => category.categoryName === "Haushalt");
+    expect(householdSummary?.actualRappen).toBe(3_450);
+    expect(householdSummary?.subcategories).toEqual([
+      expect.objectContaining({
+        categoryName: "Supermarkt",
+        actualRappen: 3_450
+      })
+    ]);
   });
 
   it("uses due days, posts automatic rules, and keeps revenue separate from costs", async () => {

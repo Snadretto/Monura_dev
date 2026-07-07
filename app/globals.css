@@ -1020,8 +1020,17 @@ textarea:focus,
 .budget-category-card[data-tone="yellow"] { border-color: rgba(var(--soft-accent-rgb), 0.72); }
 .budget-category-card[data-tone="red"] { border-color: rgba(var(--brand-rgb), 0.64); }
 .budget-category-heading { justify-content: space-between; }
-.budget-category-heading span, .budget-category-meta, .budget-transaction p, .budget-goal-card p, .budget-creditor p { font-size: 0.88rem; }
+.budget-category-heading span, .budget-category-meta, .budget-subcategory-heading span, .budget-transaction p, .budget-goal-card p, .budget-creditor p { font-size: 0.88rem; }
 .budget-category-meta { color: var(--text-soft); font-size: 0.78rem; justify-content: space-between; margin: 8px 0 12px; }
+.budget-subcategory-details { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+.budget-subcategory-details > summary { align-items: center; color: var(--text-soft); cursor: pointer; display: flex; font-size: 0.84rem; font-weight: 800; justify-content: space-between; list-style: none; }
+.budget-subcategory-details > summary::-webkit-details-marker { display: none; }
+.budget-subcategory-details > summary span:last-child { background: rgba(var(--ink-rgb), 0.08); border-radius: 999px; color: var(--text); min-width: 28px; padding: 3px 8px; text-align: center; }
+.budget-subcategory-list { display: grid; gap: 10px; margin-top: 12px; }
+.budget-subcategory-row { border-left: 3px solid rgba(var(--calm-accent-rgb), 0.45); display: grid; gap: 8px; padding-left: 10px; }
+.budget-subcategory-row[data-tone="yellow"] { border-left-color: rgba(var(--soft-accent-rgb), 0.8); }
+.budget-subcategory-row[data-tone="red"] { border-left-color: rgba(var(--brand-rgb), 0.72); }
+.budget-subcategory-heading { align-items: center; display: flex; flex-wrap: wrap; gap: 8px 10px; justify-content: space-between; }
 .budget-progress { background: rgba(var(--ink-rgb), 0.1); border-radius: 999px; height: 9px; overflow: hidden; }
 .budget-progress span { background: linear-gradient(90deg, var(--calm-accent), var(--brand)); border-radius: inherit; display: block; height: 100%; }
 .budget-inline-form { align-items: flex-end; }
