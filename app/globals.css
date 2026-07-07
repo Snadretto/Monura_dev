@@ -1033,13 +1033,19 @@ textarea:focus,
 .budget-form-compact { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 16px; }
 .budget-table-wrap { overflow-x: auto; }
 .budget-table { border-collapse: collapse; font-size: 0.9rem; min-width: 620px; width: 100%; }
+.budget-rules-table { min-width: 900px; }
 .budget-table th, .budget-table td { border-bottom: 1px solid var(--line); padding: 10px 8px; text-align: left; }
 .budget-table th { color: var(--text-soft); font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; }
-.budget-rules-table td:first-child small { color: var(--text-soft); display: block; margin-top: 4px; }
-.budget-rule-settings { align-items: flex-end; display: flex; flex-wrap: wrap; gap: 8px; min-width: 320px; }
-.budget-rule-settings label { display: grid; gap: 4px; }
-.budget-rule-settings label > span { color: var(--text-soft); font-size: 0.78rem; font-weight: 700; }
-.budget-rule-settings input[type="number"] { max-width: 76px; padding: 9px; }
+.budget-rules-table td:first-child small, .budget-rules-table td:nth-child(3) small { color: var(--text-soft); display: block; margin-top: 4px; }
+.budget-rules-table tr.is-editing-rule td { background: rgba(var(--brand-rgb), 0.04); vertical-align: top; }
+.budget-rule-settings { align-items: flex-end; display: flex; flex-wrap: wrap; gap: 8px; min-width: 380px; }
+.budget-rule-settings label, .budget-rule-field { display: grid; gap: 4px; min-width: 128px; }
+.budget-rule-settings label > span, .budget-rule-field > span { color: var(--text-soft); font-size: 0.78rem; font-weight: 700; }
+.budget-rule-settings input, .budget-rule-settings select, .budget-rule-field input, .budget-rule-field select { padding: 9px 10px; width: 100%; }
+.budget-rule-settings input[type="number"], .budget-rule-money input[type="number"] { max-width: 96px; }
+.budget-rule-field-stacked { margin-top: 8px; }
+.budget-rule-summary { color: var(--text-soft); display: grid; gap: 5px; }
+.budget-rule-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .budget-checkbox { align-items: center; display: flex !important; grid-template-columns: auto 1fr; }
 .budget-checkbox input[type="checkbox"] { accent-color: var(--brand); height: 18px; min-width: 18px; padding: 0; width: 18px; }
 .budget-rule-kind { margin-top: 16px; }

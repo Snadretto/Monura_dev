@@ -245,6 +245,7 @@ Client fetch helper behavior: a `401` redirects to `/login?next=<current path + 
 - The salary card can optionally use the entered salary receipt date as the selected budget month’s start.
 - `ensureBudgetMonth()` lazily creates due recurring transactions. The unique occurrence key `<budget_item_id>:<YYYY-MM>` makes generation idempotent. Automatic posting is evaluated whenever that month is loaded; there is no background scheduler.
 - Rules can target a day of month. Automatic cost rules become paid/used on or after that date; automatic income rules become received revenue. Non-automatic rules remain planned until manually marked paid/received.
+- Existing recurring rules are read-only in the table until the user presses `Edit`; the selected row then exposes the full rule editor for name, category, amount, frequency, payment method, due day, start/end dates, and automatic posting.
 - Manual entry has an explicit Costs/Revenue switch and only offers categories of the corresponding kind. Salary is therefore revenue and never contributes to `spentRappen`.
 - The salary card records income against the currently selected active income category and shows how much has already been received in that category during the selected month.
 - Recurring rules can be reassigned to a different category, and visible transactions can be re-linked to another compatible category from the UI.

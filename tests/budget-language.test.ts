@@ -80,4 +80,34 @@ describe("English budget interface", () => {
     expect(component).toContain("void refresh();");
     expect(component).not.toContain("await refresh();");
   });
+
+  it("allows existing recurring budget rules to edit their core fields after pressing edit", () => {
+    const component = readProjectFile("components/budget-app.tsx");
+
+    expect(component).toContain("const [editingRuleId, setEditingRuleId] = useState<number | null>(null)");
+    expect(component).toContain("const isEditingRule = editingRuleId === item.id");
+    expect(component).toContain('onClick={() => setEditingRuleId(item.id)}>Edit</button>');
+    expect(component).toContain('onClick={() => setEditingRuleId(null)}>Cancel</button>');
+
+    for (const fieldName of [
+      'name="name"',
+      'name="amount"',
+      'name="frequency"',
+      'name="start_date"',
+      'name="end_date"',
+      'name="payment_method"',
+      'name="category_id"',
+      'name="due_day"',
+      'name="auto_book"'
+    ]) {
+      expect(component).toContain(fieldName);
+    }
+
+    expect(component).toContain('name: String(form.get("name") || "")');
+    expect(component).toContain('amount: Number(form.get("amount"))');
+    expect(component).toContain('frequency: String(form.get("frequency") || "monthly")');
+    expect(component).toContain('start_date: String(form.get("start_date") || "")');
+    expect(component).toContain('end_date: form.get("end_date") ? String(form.get("end_date")) : null');
+    expect(component).toContain('payment_method: String(form.get("payment_method") || "")');
+  });
 });

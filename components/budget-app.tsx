@@ -70,6 +70,9 @@ type CreditorForm = {
   notes: string;
 };
 
+const BUDGET_FREQUENCY_OPTIONS = ["monthly", "quarterly", "semiannual", "yearly", "one_time"];
+const RULE_PAYMENT_METHOD_OPTIONS = ["Direct debit", "Bank transfer", "Invoice", "Credit card", "Cash", "Twint"];
+
 function localToday(): string {
   const date = new Date();
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -141,6 +144,12 @@ function paymentMethodLabel(paymentMethod: string): string {
   return labels[paymentMethod] || paymentMethod;
 }
 
+function rulePaymentMethodOptions(current?: string | null): string[] {
+  const options = [...RULE_PAYMENT_METHOD_OPTIONS];
+  const normalized = (current || "").trim();
+  return normalized && !options.includes(normalized) ? [normalized, ...options] : options;
+}
+
 function initialTransactionForm(): TransactionForm {
   return { date: localToday(), amount: "", category_id: "", merchant: "", payment_method: "Debit card", description: "" };
 }
@@ -210,6 +219,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   const [transactionForm, setTransactionForm] = useState<TransactionForm>(initialTransactionForm);
   const [ruleKind, setRuleKind] = useState<EntryKind>("expense");
   const [itemForm, setItemForm] = useState<ItemForm>(() => initialItemForm());
+  const [editingRuleId, setEditingRuleId] = useState<number | null>(null);
   const [categoryForm, setCategoryForm] = useState<CategoryForm>(initialCategoryForm);
   const [goalForm, setGoalForm] = useState<GoalForm>(initialGoalForm);
   const [creditorForm, setCreditorForm] = useState<CreditorForm>(initialCreditorForm);
@@ -565,12 +575,19 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
       await fetchJson(`/api/budget/items/${itemId}`, {
         method: "PATCH",
         body: JSON.stringify({
+          name: String(form.get("name") || ""),
           category_id: Number(form.get("category_id")),
+          amount: Number(form.get("amount")),
+          frequency: String(form.get("frequency") || "monthly"),
           due_day: Number(form.get("due_day")),
+          start_date: String(form.get("start_date") || ""),
+          end_date: form.get("end_date") ? String(form.get("end_date")) : null,
+          payment_method: String(form.get("payment_method") || ""),
           auto_book: form.get("auto_book") === "on"
         })
       });
       await refreshAfterMutation();
+      setEditingRuleId(null);
       notify("Rule updated.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "The rule could not be updated.");
@@ -1264,38 +1281,109 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
                   <tr><th>Name</th><th>Type</th><th>Frequency</th><th>Amount</th><th>Category and automation</th></tr>
                 </thead>
                 <tbody>
-                  {items.filter((item) => item.isActive).length ? items.filter((item) => item.isActive).map((item) => (
-                    <tr key={`${item.id}:${item.updatedAt}`}>
-                      <td><strong>{item.name}</strong><small>{categoryMap.get(item.categoryId) ? categoryLabel(categoryMap.get(item.categoryId)!, categoryMap) : item.categoryName}</small></td>
-                      <td><span className={`budget-entry-kind ${item.categoryKind === "income" ? "is-income" : "is-expense"}`}>{item.categoryKind === "income" ? "Income" : "Expense"}</span></td>
-                      <td>{frequencyLabel(item.frequency)}</td>
-                      <td>{money(item.amountRappen)}</td>
-                      <td>
-                        <form className="budget-rule-settings" onSubmit={(event) => void updateBudgetItemRule(item.id, event)}>
-                          <label>
-                            <span>Category</span>
-                            <select name="category_id" defaultValue={String(item.categoryId)}>
-                              {(item.categoryKind === "income" ? incomeCategories : expenseCategories).map((category) => (
-                                <option key={category.id} value={category.id}>
-                                  {categoryLabel(category, categoryMap)}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                          <label>
-                            <span>Day</span>
-                            <input name="due_day" type="number" min="1" max="31" required defaultValue={item.dueDay || 1} />
-                          </label>
-                          <label className="budget-checkbox">
-                            <input name="auto_book" type="checkbox" defaultChecked={item.autoBook} />
-                            <span>Record automatically</span>
-                          </label>
-                          <button className="action-chip" type="submit">Save</button>
-                          <button className="action-chip budget-remove-booking" type="button" onClick={() => void removeBudgetItem(item)}>Remove</button>
-                        </form>
-                      </td>
-                    </tr>
-                  )) : <tr><td colSpan={5}><Empty>There are no recurring transaction rules yet.</Empty></td></tr>}
+                  {items.filter((item) => item.isActive).length ? items.filter((item) => item.isActive).map((item) => {
+                    const ruleFormId = `budget-rule-${item.id}`;
+                    const itemCategories = item.categoryKind === "income" ? incomeCategories : expenseCategories;
+                    const isEditingRule = editingRuleId === item.id;
+                    return (
+                      <tr key={`${item.id}:${item.updatedAt}`} className={isEditingRule ? "is-editing-rule" : undefined}>
+                        <td>
+                          {isEditingRule ? (
+                            <label className="budget-rule-field">
+                              <span>Name</span>
+                              <input form={ruleFormId} name="name" required defaultValue={item.name} />
+                            </label>
+                          ) : (
+                            <strong>{item.name}</strong>
+                          )}
+                          <small>{categoryMap.get(item.categoryId) ? categoryLabel(categoryMap.get(item.categoryId)!, categoryMap) : item.categoryName}</small>
+                        </td>
+                        <td>
+                          <span className={`budget-entry-kind ${item.categoryKind === "income" ? "is-income" : "is-expense"}`}>{item.categoryKind === "income" ? "Income" : "Expense"}</span>
+                          {isEditingRule ? (
+                            <label className="budget-rule-field">
+                              <span>Category</span>
+                              <select form={ruleFormId} name="category_id" defaultValue={String(item.categoryId)}>
+                                {itemCategories.map((category) => (
+                                  <option key={category.id} value={category.id}>
+                                    {categoryLabel(category, categoryMap)}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          ) : null}
+                        </td>
+                        <td>
+                          {isEditingRule ? (
+                            <>
+                              <label className="budget-rule-field">
+                                <span>Frequency</span>
+                                <select form={ruleFormId} name="frequency" defaultValue={item.frequency}>
+                                  {BUDGET_FREQUENCY_OPTIONS.map((frequency) => <option key={frequency} value={frequency}>{frequencyLabel(frequency)}</option>)}
+                                </select>
+                              </label>
+                              <label className="budget-rule-field budget-rule-field-stacked">
+                                <span>Payment</span>
+                                <select form={ruleFormId} name="payment_method" defaultValue={item.paymentMethod}>
+                                  {rulePaymentMethodOptions(item.paymentMethod).map((paymentMethod) => (
+                                    <option key={paymentMethod} value={paymentMethod}>{paymentMethodLabel(paymentMethod)}</option>
+                                  ))}
+                                </select>
+                              </label>
+                            </>
+                          ) : (
+                            <>
+                              {frequencyLabel(item.frequency)}
+                              <small>{paymentMethodLabel(item.paymentMethod)}</small>
+                            </>
+                          )}
+                        </td>
+                        <td>
+                          {isEditingRule ? (
+                            <label className="budget-rule-field budget-rule-money">
+                              <span>Amount CHF</span>
+                              <input form={ruleFormId} name="amount" type="number" min="0.01" step="0.01" required defaultValue={inputMoney(item.amountRappen)} />
+                            </label>
+                          ) : money(item.amountRappen)}
+                        </td>
+                        <td>
+                          {isEditingRule ? (
+                            <form id={ruleFormId} className="budget-rule-settings" onSubmit={(event) => void updateBudgetItemRule(item.id, event)}>
+                              <label>
+                                <span>Day</span>
+                                <input name="due_day" type="number" min="1" max="31" required defaultValue={item.dueDay || 1} />
+                              </label>
+                              <label>
+                                <span>Start</span>
+                                <input name="start_date" type="date" required defaultValue={item.startDate} />
+                              </label>
+                              <label>
+                                <span>End</span>
+                                <input name="end_date" type="date" defaultValue={item.endDate || ""} />
+                              </label>
+                              <label className="budget-checkbox">
+                                <input name="auto_book" type="checkbox" defaultChecked={item.autoBook} />
+                                <span>Record automatically</span>
+                              </label>
+                              <button className="action-chip" type="submit">Save</button>
+                              <button className="action-chip" type="button" onClick={() => setEditingRuleId(null)}>Cancel</button>
+                              <button className="action-chip budget-remove-booking" type="button" onClick={() => void removeBudgetItem(item)}>Remove</button>
+                            </form>
+                          ) : (
+                            <div className="budget-rule-summary">
+                              <span>Day {item.dueDay || 1}</span>
+                              <span>{item.autoBook ? "Automatic" : "Manual"}</span>
+                              <span>{item.startDate}{item.endDate ? ` - ${item.endDate}` : ""}</span>
+                              <div className="budget-rule-actions">
+                                <button className="action-chip" type="button" onClick={() => setEditingRuleId(item.id)}>Edit</button>
+                                <button className="action-chip budget-remove-booking" type="button" onClick={() => void removeBudgetItem(item)}>Remove</button>
+                              </div>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  }) : <tr><td colSpan={5}><Empty>There are no recurring transaction rules yet.</Empty></td></tr>}
                 </tbody>
               </table>
             </div>
@@ -1310,11 +1398,11 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
                   <label><span>Name</span><input required value={itemForm.name} onChange={(event) => setItemForm((form) => ({ ...form, name: event.target.value }))} placeholder={ruleKind === "income" ? "Net salary" : "Rent"} /></label>
                   <label><span>Category</span><select required value={itemForm.category_id} onChange={(event) => setItemForm((form) => ({ ...form, category_id: event.target.value }))}><option value="">Select</option>{ruleCategories.map((category) => <option key={category.id} value={category.id}>{categoryLabel(category, categoryMap)}</option>)}</select></label>
                   <label><span>Amount CHF</span><input required type="number" min="0.01" step="0.01" value={itemForm.amount} onChange={(event) => setItemForm((form) => ({ ...form, amount: event.target.value }))} /></label>
-                  <label><span>Frequency</span><select value={itemForm.frequency} onChange={(event) => setItemForm((form) => ({ ...form, frequency: event.target.value }))}><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="semiannual">Semi-annually</option><option value="yearly">Yearly</option><option value="one_time">One-time</option></select></label>
+                  <label><span>Frequency</span><select value={itemForm.frequency} onChange={(event) => setItemForm((form) => ({ ...form, frequency: event.target.value }))}>{BUDGET_FREQUENCY_OPTIONS.map((frequency) => <option key={frequency} value={frequency}>{frequencyLabel(frequency)}</option>)}</select></label>
                   <label><span>Day of month</span><input type="number" min="1" max="31" required value={itemForm.due_day} onChange={(event) => setItemForm((form) => ({ ...form, due_day: event.target.value }))} /></label>
                   <label><span>Start</span><input type="date" required value={itemForm.start_date} onChange={(event) => setItemForm((form) => ({ ...form, start_date: event.target.value }))} /></label>
                   <label><span>End (optional)</span><input type="date" value={itemForm.end_date} onChange={(event) => setItemForm((form) => ({ ...form, end_date: event.target.value }))} /></label>
-                  <label><span>Payment method</span><select value={itemForm.payment_method} onChange={(event) => setItemForm((form) => ({ ...form, payment_method: event.target.value }))}><option>Direct debit</option><option>Bank transfer</option><option>Invoice</option><option>Credit card</option><option>Cash</option><option>Twint</option></select></label>
+                  <label><span>Payment method</span><select value={itemForm.payment_method} onChange={(event) => setItemForm((form) => ({ ...form, payment_method: event.target.value }))}>{RULE_PAYMENT_METHOD_OPTIONS.map((paymentMethod) => <option key={paymentMethod}>{paymentMethod}</option>)}</select></label>
                   <label className="budget-checkbox budget-form-wide"><input type="checkbox" checked={itemForm.auto_book} onChange={(event) => setItemForm((form) => ({ ...form, auto_book: event.target.checked }))} /><span>Automatically record as {ruleKind === "income" ? "received" : "paid"} on the due date</span></label>
                   <button className="button button-primary" type="submit">{ruleKind === "income" ? "Add income rule" : "Add expense rule"}</button>
                 </form>
