@@ -1052,6 +1052,9 @@ textarea:focus,
 .budget-year-category { background: var(--card-surface); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: var(--card-frame), var(--card-shadow), var(--card-highlight); padding: 12px; }
 .budget-year-category[data-tone="yellow"] { border-color: rgba(var(--soft-accent-rgb), 0.72); }
 .budget-year-category[data-tone="red"] { border-color: rgba(var(--brand-rgb), 0.64); }
+.budget-year-variance { color: var(--calm-accent); font-size: 0.78rem; font-weight: 700; margin: 0; }
+.budget-year-variance.is-over { color: var(--brand); }
+.budget-year-subcategory-details { margin-top: 12px; }
 .budget-progress { background: rgba(var(--ink-rgb), 0.1); border-radius: 999px; height: 9px; overflow: hidden; }
 .budget-progress span { background: linear-gradient(90deg, var(--calm-accent), var(--brand)); border-radius: inherit; display: block; height: 100%; }
 .budget-inline-form { align-items: flex-end; }

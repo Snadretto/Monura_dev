@@ -1919,7 +1919,7 @@ export async function getBudgetDashboard(monthValue?: string | null, scenario: B
   const [categoriesResult, planResult, transactionResult, goals, creditors] = await Promise.all([
     queryDatabase("SELECT * FROM budget_categories WHERE active = TRUE ORDER BY sort_order ASC, LOWER(name) ASC"),
     queryDatabase(
-      `SELECT c.id, c.monthly_budget_rappen, c.yearly_budget_rappen, COALESCE(p.monthly_budget_rappen, c.monthly_budget_rappen) AS plan_monthly_rappen, COALESCE(p.yearly_budget_rappen, c.yearly_budget_rappen) AS plan_yearly_rappen FROM budget_categories c LEFT JOIN budget_category_plans p ON p.category_id = c.id AND p.scenario = $1`,
+      `SELECT c.id, c.monthly_budget_rappen, c.yearly_budget_rappen, COALESCE(p.budget_frequency, c.budget_frequency) AS plan_budget_frequency, COALESCE(p.monthly_budget_rappen, c.monthly_budget_rappen) AS plan_monthly_rappen, COALESCE(p.yearly_budget_rappen, c.yearly_budget_rappen) AS plan_yearly_rappen FROM budget_categories c LEFT JOIN budget_category_plans p ON p.category_id = c.id AND p.scenario = $1`,
       [scenario]
     ),
     queryDatabase(
@@ -1931,6 +1931,11 @@ export async function getBudgetDashboard(monthValue?: string | null, scenario: B
   ]);
   const categories = categoriesResult.rows.map(rowToCategory);
   const plans = new Map(planResult.rows.map((row) => [asNumber(row.id), asNumber(row.plan_monthly_rappen) + Math.round(asNumber(row.plan_yearly_rappen) / 12)]));
+  const yearlyCategoryIds = new Set(
+    planResult.rows
+      .filter((row) => String(row.plan_budget_frequency) === "yearly")
+      .map((row) => asNumber(row.id))
+  );
   const rootFor = new Map<number, number>();
   for (const category of categories) rootFor.set(category.id, category.parentId ?? category.id);
   const roots = categories.filter((category) => category.parentId === null);
@@ -1967,7 +1972,9 @@ export async function getBudgetDashboard(monthValue?: string | null, scenario: B
       plannedByCategory.set(transaction.categoryId, (plannedByCategory.get(transaction.categoryId) || 0) + transaction.amountRappen);
       plannedByRoot.set(rootId, (plannedByRoot.get(rootId) || 0) + transaction.amountRappen);
     }
-    if (transaction.status === "paid" && transaction.isBudgetRelevant) {
+    // Yearly plans are funded through their monthly reserve. Their settlement belongs in the
+    // annual variance rather than making the invoice month appear to have spent the full bill.
+    if (transaction.status === "paid" && transaction.isBudgetRelevant && !yearlyCategoryIds.has(transaction.categoryId)) {
       actualByCategory.set(transaction.categoryId, (actualByCategory.get(transaction.categoryId) || 0) + transaction.amountRappen);
       actualByRoot.set(rootId, (actualByRoot.get(rootId) || 0) + transaction.amountRappen);
     }
@@ -2090,6 +2097,18 @@ function finalizeCategorySummary(summary: BudgetCategorySummary): BudgetCategory
   };
 }
 
+function findCategorySummary(
+  summaries: BudgetCategorySummary[],
+  categoryId: number
+): { root: BudgetCategorySummary; category: BudgetCategorySummary } | null {
+  for (const root of summaries) {
+    if (root.categoryId === categoryId) return { root, category: root };
+    const subcategory = root.subcategories.find((summary) => summary.categoryId === categoryId);
+    if (subcategory) return { root, category: subcategory };
+  }
+  return null;
+}
+
 export async function getBudgetYearOverview(
   yearValue?: string | null,
   scenario: BudgetScenario = "current",
@@ -2118,12 +2137,34 @@ export async function getBudgetYearOverview(
       addCategorySummary(targetSummary, sourceSummary);
     }
   }
+  const annualSettlementResult = await queryDatabase(
+    `SELECT t.amount_rappen, t.category_id
+     FROM budget_transactions t
+     JOIN budget_categories c ON c.id = t.category_id
+     LEFT JOIN budget_category_plans p ON p.category_id = c.id AND p.scenario = $1
+     WHERE t.occurred_on >= $2
+       AND t.occurred_on <= $3
+       AND t.status = 'paid'
+       AND t.is_budget_relevant = TRUE
+       AND c.kind <> 'income'
+       AND COALESCE(p.budget_frequency, c.budget_frequency) = 'yearly'`,
+    [scenario, dashboards[0]?.periodStart || `${year}-01-01`, dashboards[dashboards.length - 1]?.periodEnd || `${year}-12-31`]
+  );
+  let annualSettlementRappen = 0;
+  for (const row of annualSettlementResult.rows) {
+    const summary = findCategorySummary(categorySummaries, asNumber(row.category_id));
+    if (!summary) continue;
+    const amount = asNumber(row.amount_rappen);
+    summary.category.actualRappen += amount;
+    if (summary.category !== summary.root) summary.root.actualRappen += amount;
+    annualSettlementRappen += amount;
+  }
   const safeIncomeRappen = months.reduce((sum, month) => sum + month.safeIncomeRappen, 0);
   const plannedRevenueRappen = months.reduce((sum, month) => sum + month.plannedRevenueRappen, 0);
   const actualRevenueRappen = months.reduce((sum, month) => sum + month.actualRevenueRappen, 0);
   const plannedBudgetRappen = months.reduce((sum, month) => sum + month.plannedBudgetRappen, 0);
   const fixedPlannedRappen = months.reduce((sum, month) => sum + month.fixedPlannedRappen, 0);
-  const spentRappen = months.reduce((sum, month) => sum + month.spentRappen, 0);
+  const spentRappen = months.reduce((sum, month) => sum + month.spentRappen, 0) + annualSettlementRappen;
   const budgetProgressPercent = plannedBudgetRappen
     ? Math.round((spentRappen / plannedBudgetRappen) * 1000) / 10
     : 0;

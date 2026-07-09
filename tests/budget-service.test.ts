@@ -254,6 +254,65 @@ describe("budget service", () => {
     ).rejects.toThrow("budget_frequency must be one of");
   });
 
+  it("keeps an annual expense overrun visible after recording the paid invoice", async () => {
+    const insurance = await createCategory("Insurance", "expense", { sort: 10 });
+    const carInsurance = await createBudgetCategory({
+      name: "Car insurance",
+      parent_id: insurance.id,
+      kind: "expense",
+      budget_amount: 1_860,
+      budget_frequency: "yearly",
+      active: true,
+      sort_order: 1
+    });
+
+    await createBudgetTransaction({
+      date: "2027-07-01",
+      amount: 2_000,
+      category_id: carInsurance.id,
+      merchant: "Insurer",
+      payment_method: "Invoice",
+      source: "manual",
+      description: "Annual car insurance",
+      notes: "",
+      status: "paid",
+      is_budget_relevant: true,
+      is_tax_relevant: false
+    });
+
+    const overview = await getBudgetYearOverview("2027", "current");
+    const julyDashboard = await getBudgetDashboard("2027-07", "current");
+    const insuranceSummary = overview.categories.find((category) => category.categoryId === insurance.id);
+
+    expect(julyDashboard).toMatchObject({
+      spentRappen: 0,
+      budgetRemainingRappen: 15_500
+    });
+    expect(julyDashboard.categories.find((category) => category.categoryId === insurance.id)).toMatchObject({
+      actualRappen: 0,
+      subcategories: [expect.objectContaining({ categoryId: carInsurance.id, actualRappen: 0 })]
+    });
+    expect(julyDashboard.recentTransactions).toEqual([
+      expect.objectContaining({ amountRappen: 200_000, categoryId: carInsurance.id })
+    ]);
+    expect(overview).toMatchObject({
+      plannedBudgetRappen: 186_000,
+      spentRappen: 200_000,
+      budgetRemainingRappen: -14_000,
+      budgetProgressPercent: 107.5
+    });
+    expect(insuranceSummary?.subcategories).toEqual([
+      expect.objectContaining({
+        categoryId: carInsurance.id,
+        budgetRappen: 186_000,
+        actualRappen: 200_000,
+        remainingRappen: -14_000,
+        progressPercent: 107.5,
+        tone: "red"
+      })
+    ]);
+  });
+
   it("does not rename historical German recommendations during startup", async () => {
     const now = "2026-07-06T12:00:00Z";
     const created = await pool.query<{ id: number }>(

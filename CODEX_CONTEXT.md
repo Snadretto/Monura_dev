@@ -235,6 +235,7 @@ Client fetch helper behavior: a `401` redirects to `/login?next=<current path + 
 - `/budget` is compatibility-only and redirects to `/#budget`.
 - Budget initialization is serialized per database pool with a `WeakMap` promise so parallel first-load API requests only run the one-time legacy cleanup and rule migration once.
 - The dashboard displays the selected `YYYY-MM` month and either the `current` or `target` category plan. The collapsible annual overview uses a separate `YYYY` selector plus a start-month selector and sums the same salary-cycle month calculations from that start month through December of the selected year.
+- A paid booking in a category with a `yearly` plan is an annual-reserve settlement. It remains in the dated transaction ledger but does not increase that month's paid expenses, category actuals, or actual balance; the annual overview adds the full settlement back to the matching category and totals so it shows the annual budget variance. The annual overview header uses this budget variance, not cash balance.
 - Budget copy, notifications, form options, generated transaction metadata, month names, and CHF
   formatting use English with the `en-CH` locale. Known German payment-method values from existing
   records are displayed with English labels.
@@ -379,6 +380,7 @@ Coverage includes:
 - Due-day generation, automatic posting, and separation of manual/automatic revenue from costs.
 - Creditor payments with explicit category assignment and balance restoration when the generated booking is deleted.
 - Default and overridden salary-cycle boundaries, including derived end dates.
+- Annual reserve settlements: a CHF 2,000 paid yearly invoice against a CHF 1,860 plan leaves July's monthly spending unchanged and reports a CHF 140 annual overrun.
 - Receipt draft isolation, explicit confirmation before transaction creation, and restoration to draft when its booking is deleted.
 - English-only Budget UI/locale regression coverage, including the empty-budget prompt and collapsed
   Income/Expense and primary/subcategory setup hierarchy, non-blocking mutation refreshes, plus password-manager form-semantics checks.

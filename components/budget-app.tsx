@@ -119,6 +119,15 @@ function inputMoney(rappen: number | null | undefined): string {
   return rappen == null ? "" : (rappen / 100).toFixed(2);
 }
 
+function annualVarianceLabel(remainingRappen: number, monthCount: number): string {
+  if (remainingRappen === 0) return "On plan";
+  const amount = Math.abs(remainingRappen);
+  const monthlyImpact = amount / Math.max(monthCount, 1);
+  return remainingRappen < 0
+    ? `${money(amount)} over plan · ${money(monthlyImpact)} average monthly shortfall`
+    : `${money(amount)} under plan · ${money(monthlyImpact)} average monthly headroom`;
+}
+
 function readNumber(value: FormDataEntryValue | string | null | undefined, fallback = 0): number {
   const text = typeof value === "string" ? value : value?.toString() || "";
   return text.trim() ? Number(text) : fallback;
@@ -1221,8 +1230,8 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
                   </span>
                 </span>
                 <span className="budget-setup-summary-meta">
-                  <span className={`panel-badge ${yearOverview.actualBalanceRappen < 0 ? "is-danger" : "is-calm"}`}>
-                    {money(yearOverview.actualBalanceRappen)} balance
+                  <span className={`panel-badge ${yearOverview.budgetRemainingRappen < 0 ? "is-danger" : "is-calm"}`}>
+                    {money(yearOverview.budgetRemainingRappen)} budget variance
                   </span>
                   <span className="budget-setup-chevron" aria-hidden="true">⌄</span>
                 </span>
@@ -1265,13 +1274,32 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
                     </table>
                   </div>
                   <div className="budget-year-category-list">
-                    {yearOverview.categories.length ? yearOverview.categories.map((category) => (
-                      <article className="budget-year-category" data-tone={category.tone} key={category.categoryId}>
-                        <div className="budget-category-heading"><strong>{category.categoryName}</strong><span>{money(category.actualRappen)} of {money(category.budgetRappen)}</span></div>
-                        <div className="budget-progress"><span style={{ width: `${Math.min(category.progressPercent, 100)}%` }}></span></div>
-                        <div className="budget-category-meta"><span>{category.progressPercent.toFixed(1)}% used</span><span>{money(category.remainingRappen)} remaining</span></div>
-                      </article>
-                    )) : <Empty>Create at least one budgeted root category to see annual category totals.</Empty>}
+                    {yearOverview.categories.length ? yearOverview.categories.map((category) => {
+                      const subcategorySummaries = category.subcategories || [];
+                      return (
+                        <article className="budget-year-category" data-tone={category.tone} key={category.categoryId}>
+                          <div className="budget-category-heading"><strong>{category.categoryName}</strong><span>{money(category.actualRappen)} of {money(category.budgetRappen)}</span></div>
+                          <div className="budget-progress"><span style={{ width: `${Math.min(category.progressPercent, 100)}%` }}></span></div>
+                          <div className="budget-category-meta"><span>{category.progressPercent.toFixed(1)}% used</span><span>{money(category.remainingRappen)} remaining</span></div>
+                          <p className={`budget-year-variance ${category.remainingRappen < 0 ? "is-over" : ""}`}>{annualVarianceLabel(category.remainingRappen, yearOverview.months.length)}</p>
+                          {subcategorySummaries.length > 0 ? (
+                            <details className="budget-subcategory-details budget-year-subcategory-details">
+                              <summary><span>Subcategories</span><span>{subcategorySummaries.length}</span></summary>
+                              <div className="budget-subcategory-list">
+                                {subcategorySummaries.map((subcategory) => (
+                                  <article className="budget-subcategory-row" data-tone={subcategory.tone} key={subcategory.categoryId}>
+                                    <div className="budget-subcategory-heading"><strong>{subcategory.categoryName}</strong><span>{money(subcategory.actualRappen)} of {money(subcategory.budgetRappen)}</span></div>
+                                    <div className="budget-progress"><span style={{ width: `${Math.min(subcategory.progressPercent, 100)}%` }}></span></div>
+                                    <div className="budget-category-meta"><span>{subcategory.progressPercent.toFixed(1)}% used</span><span>{money(subcategory.remainingRappen)} remaining</span></div>
+                                    <p className={`budget-year-variance ${subcategory.remainingRappen < 0 ? "is-over" : ""}`}>{annualVarianceLabel(subcategory.remainingRappen, yearOverview.months.length)}</p>
+                                  </article>
+                                ))}
+                              </div>
+                            </details>
+                          ) : null}
+                        </article>
+                      );
+                    }) : <Empty>Create at least one budgeted root category to see annual category totals.</Empty>}
                   </div>
                 </div>
               </div>

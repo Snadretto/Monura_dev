@@ -15,6 +15,7 @@ describe("English budget interface", () => {
     expect(component).toContain(">Current plan</button>");
     expect(component).toContain("<h2>Transactions</h2>");
     expect(component).toContain("<h2>Scan receipt</h2>");
+    expect(component).toContain("budget variance");
 
     for (const previousCopy of [
       "Aktueller Plan",
