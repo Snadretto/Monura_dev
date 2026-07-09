@@ -18,6 +18,7 @@ import {
   getBudgetPeriod,
   getBudgetReceipt,
   getBudgetDashboard,
+  getBudgetYearOverview,
   recordBudgetCreditorPayment,
   updateBudgetCategory,
   updateBudgetItem,
@@ -358,6 +359,125 @@ describe("budget service", () => {
       budgetRappen: 120_000,
       actualRappen: 80_000
     });
+  });
+
+  it("builds a yearly budget overview from salary-cycle months", async () => {
+    const living = await createCategory("Housing", "expense", { monthly: 1_000, sort: 10 });
+    const groceriesRoot = await createCategory("Household", "expense", { sort: 20 });
+    const supermarket = await createCategory("Supermarket", "expense", {
+      parentId: groceriesRoot.id,
+      monthly: 500,
+      sort: 1
+    });
+    const income = await createCategory("Income", "income", { monthly: 5_000, sort: 30 });
+
+    await createBudgetTransaction({
+      date: "2026-01-10",
+      amount: 5_000,
+      category_id: income.id,
+      merchant: "Employer",
+      payment_method: "Bank transfer",
+      source: "manual",
+      description: "January salary",
+      notes: "",
+      status: "paid",
+      is_budget_relevant: true,
+      is_tax_relevant: true
+    });
+    await createBudgetTransaction({
+      date: "2026-01-12",
+      amount: 900,
+      category_id: living.id,
+      merchant: "Landlord",
+      payment_method: "Bank transfer",
+      source: "manual",
+      description: "Rent",
+      notes: "",
+      status: "paid",
+      is_budget_relevant: true,
+      is_tax_relevant: false
+    });
+    await createBudgetTransaction({
+      date: "2026-02-03",
+      amount: 120,
+      category_id: supermarket.id,
+      merchant: "Coop",
+      payment_method: "Debit card",
+      source: "manual",
+      description: "Groceries",
+      notes: "",
+      status: "paid",
+      is_budget_relevant: true,
+      is_tax_relevant: false
+    });
+    await createBudgetTransaction({
+      date: "2025-12-20",
+      amount: 50,
+      category_id: living.id,
+      merchant: "Prior year",
+      payment_method: "Debit card",
+      source: "manual",
+      description: "Outside 2026 salary cycle",
+      notes: "",
+      status: "paid",
+      is_budget_relevant: true,
+      is_tax_relevant: false
+    });
+
+    const overview = await getBudgetYearOverview("2026", "current");
+
+    expect(overview.startMonth).toBe(1);
+    expect(overview.endMonth).toBe(12);
+    expect(overview.periodStart).toBe("2025-12-25");
+    expect(overview.periodEnd).toBe("2026-12-24");
+    expect(overview.months).toHaveLength(12);
+    expect(overview.safeIncomeRappen).toBe(6_000_000);
+    expect(overview.plannedBudgetRappen).toBe(1_800_000);
+    expect(overview.actualRevenueRappen).toBe(500_000);
+    expect(overview.spentRappen).toBe(102_000);
+    expect(overview.actualBalanceRappen).toBe(398_000);
+    expect(overview.months[0]).toMatchObject({
+      month: "2026-01",
+      actualRevenueRappen: 500_000,
+      spentRappen: 90_000
+    });
+    expect(overview.months[1]).toMatchObject({
+      month: "2026-02",
+      spentRappen: 12_000
+    });
+    expect(overview.categories.find((category) => category.categoryName === "Housing")).toMatchObject({
+      budgetRappen: 1_200_000,
+      actualRappen: 90_000
+    });
+    expect(overview.categories.find((category) => category.categoryName === "Household")).toMatchObject({
+      budgetRappen: 600_000,
+      actualRappen: 12_000,
+      subcategories: [
+        expect.objectContaining({
+          categoryName: "Supermarket",
+          actualRappen: 12_000
+        })
+      ]
+    });
+
+    const juneOverview = await getBudgetYearOverview("2026", "current", "6");
+    expect(juneOverview.startMonth).toBe(6);
+    expect(juneOverview.periodStart).toBe("2026-05-25");
+    expect(juneOverview.periodEnd).toBe("2026-12-24");
+    expect(juneOverview.months.map((summary) => summary.month)).toEqual([
+      "2026-06",
+      "2026-07",
+      "2026-08",
+      "2026-09",
+      "2026-10",
+      "2026-11",
+      "2026-12"
+    ]);
+    expect(juneOverview.plannedBudgetRappen).toBe(1_050_000);
+    expect(juneOverview.spentRappen).toBe(0);
+
+    await expect(getBudgetYearOverview("2026-01", "current")).rejects.toThrow("YYYY format");
+    await expect(getBudgetYearOverview("2026", "current", "13")).rejects.toThrow("1 to 12");
   });
 
   it("validates category hierarchy rules and allows recurring rules to be relinked", async () => {

@@ -23,7 +23,9 @@ import type {
   BudgetScenario,
   BudgetTransaction,
   BudgetTransactionSource,
-  BudgetTransactionStatus
+  BudgetTransactionStatus,
+  BudgetYearMonthSummary,
+  BudgetYearOverview
 } from "@/lib/types";
 
 const CURRENCY = "CHF" as const;
@@ -386,6 +388,27 @@ function parseMonth(value?: string | null): string {
     throw new ValidationError("month must use YYYY-MM format.");
   }
   return month;
+}
+
+function parseYear(value?: string | null): number {
+  const fallback = today().slice(0, 4);
+  const yearText = (value || fallback).trim();
+  if (!/^\d{4}$/.test(yearText)) {
+    throw new ValidationError("year must use YYYY format.");
+  }
+  return Number(yearText);
+}
+
+function parseYearStartMonth(value?: string | null): number {
+  if (value == null || value === "") return 1;
+  if (!/^\d{1,2}$/.test(value.trim())) {
+    throw new ValidationError("startMonth must be a number from 1 to 12.");
+  }
+  const startMonth = Number(value);
+  if (startMonth < 1 || startMonth > 12) {
+    throw new ValidationError("startMonth must be a number from 1 to 12.");
+  }
+  return startMonth;
 }
 
 function monthRange(month: string): { start: string; end: string; year: number; monthIndex: number } {
@@ -1995,6 +2018,135 @@ export async function getBudgetDashboard(monthValue?: string | null, scenario: B
     goals,
     creditors,
     recentTransactions: transactions.slice(0, 8)
+  };
+}
+
+function summarizeYearMonth(dashboard: BudgetDashboard): BudgetYearMonthSummary {
+  return {
+    month: dashboard.month,
+    periodStart: dashboard.periodStart,
+    periodEnd: dashboard.periodEnd,
+    safeIncomeRappen: dashboard.safeIncomeRappen,
+    plannedRevenueRappen: dashboard.plannedRevenueRappen,
+    actualRevenueRappen: dashboard.actualRevenueRappen,
+    plannedBudgetRappen: dashboard.plannedBudgetRappen,
+    fixedPlannedRappen: dashboard.fixedPlannedRappen,
+    spentRappen: dashboard.spentRappen,
+    budgetRemainingRappen: dashboard.budgetRemainingRappen,
+    unallocatedRappen: dashboard.unallocatedRappen,
+    budgetProgressPercent: dashboard.budgetProgressPercent,
+    actualBalanceRappen: dashboard.actualBalanceRappen
+  };
+}
+
+function emptyCategorySummary(summary: BudgetCategorySummary): BudgetCategorySummary {
+  return {
+    ...summary,
+    budgetRappen: 0,
+    plannedRappen: 0,
+    actualRappen: 0,
+    remainingRappen: 0,
+    progressPercent: 0,
+    tone: "neutral",
+    subcategories: summary.subcategories.map(emptyCategorySummary)
+  };
+}
+
+function addCategorySummary(target: BudgetCategorySummary, source: BudgetCategorySummary): void {
+  target.budgetRappen += source.budgetRappen;
+  target.plannedRappen += source.plannedRappen;
+  target.actualRappen += source.actualRappen;
+  target.remainingRappen += source.remainingRappen;
+  const subcategoriesById = new Map(target.subcategories.map((summary) => [summary.categoryId, summary]));
+  for (const sourceSubcategory of source.subcategories) {
+    const targetSubcategory = subcategoriesById.get(sourceSubcategory.categoryId);
+    if (targetSubcategory) {
+      addCategorySummary(targetSubcategory, sourceSubcategory);
+    } else {
+      const created = emptyCategorySummary(sourceSubcategory);
+      addCategorySummary(created, sourceSubcategory);
+      target.subcategories.push(created);
+      subcategoriesById.set(created.categoryId, created);
+    }
+  }
+}
+
+function categoryTone(budgetRappen: number, progressPercent: number): BudgetCategorySummary["tone"] {
+  if (budgetRappen === 0) return "neutral";
+  if (progressPercent < 80) return "green";
+  return progressPercent <= 100 ? "yellow" : "red";
+}
+
+function finalizeCategorySummary(summary: BudgetCategorySummary): BudgetCategorySummary {
+  const progressPercent = summary.budgetRappen
+    ? Math.round((summary.actualRappen / summary.budgetRappen) * 1000) / 10
+    : 0;
+  return {
+    ...summary,
+    remainingRappen: summary.budgetRappen - summary.actualRappen,
+    progressPercent,
+    tone: categoryTone(summary.budgetRappen, progressPercent),
+    subcategories: summary.subcategories.map(finalizeCategorySummary)
+  };
+}
+
+export async function getBudgetYearOverview(
+  yearValue?: string | null,
+  scenario: BudgetScenario = "current",
+  startMonthValue?: string | null
+): Promise<BudgetYearOverview> {
+  await ensureBudgetReady();
+  const year = parseYear(yearValue);
+  const startMonth = parseYearStartMonth(startMonthValue);
+  if (!["current", "target"].includes(scenario)) throw new ValidationError("scenario must be current or target.");
+  const dashboards = await Promise.all(
+    Array.from({ length: 13 - startMonth }, (_, index) =>
+      getBudgetDashboard(`${year}-${String(startMonth + index).padStart(2, "0")}`, scenario)
+    )
+  );
+  const months = dashboards.map(summarizeYearMonth);
+  const categorySummaries: BudgetCategorySummary[] = [];
+  const categoriesById = new Map<number, BudgetCategorySummary>();
+  for (const dashboard of dashboards) {
+    for (const sourceSummary of dashboard.categories) {
+      let targetSummary = categoriesById.get(sourceSummary.categoryId);
+      if (!targetSummary) {
+        targetSummary = emptyCategorySummary(sourceSummary);
+        categorySummaries.push(targetSummary);
+        categoriesById.set(sourceSummary.categoryId, targetSummary);
+      }
+      addCategorySummary(targetSummary, sourceSummary);
+    }
+  }
+  const safeIncomeRappen = months.reduce((sum, month) => sum + month.safeIncomeRappen, 0);
+  const plannedRevenueRappen = months.reduce((sum, month) => sum + month.plannedRevenueRappen, 0);
+  const actualRevenueRappen = months.reduce((sum, month) => sum + month.actualRevenueRappen, 0);
+  const plannedBudgetRappen = months.reduce((sum, month) => sum + month.plannedBudgetRappen, 0);
+  const fixedPlannedRappen = months.reduce((sum, month) => sum + month.fixedPlannedRappen, 0);
+  const spentRappen = months.reduce((sum, month) => sum + month.spentRappen, 0);
+  const budgetProgressPercent = plannedBudgetRappen
+    ? Math.round((spentRappen / plannedBudgetRappen) * 1000) / 10
+    : 0;
+  return {
+    year,
+    startMonth,
+    endMonth: 12,
+    scenario,
+    currency: CURRENCY,
+    periodStart: dashboards[0]?.periodStart || `${year}-01-01`,
+    periodEnd: dashboards[dashboards.length - 1]?.periodEnd || `${year}-12-31`,
+    safeIncomeRappen,
+    plannedRevenueRappen,
+    actualRevenueRappen,
+    plannedBudgetRappen,
+    fixedPlannedRappen,
+    spentRappen,
+    budgetRemainingRappen: plannedBudgetRappen - spentRappen,
+    unallocatedRappen: safeIncomeRappen - plannedBudgetRappen,
+    budgetProgressPercent,
+    actualBalanceRappen: actualRevenueRappen - spentRappen,
+    months,
+    categories: categorySummaries.map(finalizeCategorySummary)
   };
 }
 

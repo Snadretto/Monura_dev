@@ -13,6 +13,7 @@ import type {
   BudgetReceipt,
   BudgetScenario,
   BudgetTransaction,
+  BudgetYearOverview,
   UserProfile
 } from "@/lib/types";
 
@@ -75,6 +76,7 @@ type CreditorForm = {
 const BUDGET_FREQUENCY_OPTIONS = ["monthly", "quarterly", "semiannual", "yearly", "one_time"];
 const CATEGORY_BUDGET_FREQUENCY_OPTIONS: BudgetCategoryFrequency[] = ["monthly", "quarterly", "semiannual", "yearly"];
 const RULE_PAYMENT_METHOD_OPTIONS = ["Direct debit", "Bank transfer", "Invoice", "Credit card", "Cash", "Twint"];
+const OVERVIEW_START_MONTH_OPTIONS = Array.from({ length: 12 }, (_, index) => String(index + 1));
 
 function localToday(): string {
   const date = new Date();
@@ -83,6 +85,10 @@ function localToday(): string {
 
 function localMonth(): string {
   return localToday().slice(0, 7);
+}
+
+function localYear(): string {
+  return localToday().slice(0, 4);
 }
 
 function defaultBudgetPeriodStart(month: string): string {
@@ -98,6 +104,15 @@ function money(rappen: number): string {
 function dateLabel(month: string): string {
   const [year, monthNumber] = month.split("-").map(Number);
   return new Intl.DateTimeFormat("en-CH", { month: "long", year: "numeric" }).format(new Date(year, monthNumber - 1, 1));
+}
+
+function shortMonthLabel(month: string): string {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-CH", { month: "short" }).format(new Date(year, monthNumber - 1, 1));
+}
+
+function monthName(monthNumber: string): string {
+  return new Intl.DateTimeFormat("en-CH", { month: "long" }).format(new Date(2026, Number(monthNumber) - 1, 1));
 }
 
 function inputMoney(rappen: number | null | undefined): string {
@@ -214,8 +229,11 @@ function Empty({ children }: { children: string }) {
 
 export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   const [month, setMonth] = useState(localMonth);
+  const [year, setYear] = useState(localYear);
+  const [overviewStartMonth, setOverviewStartMonth] = useState("1");
   const [scenario, setScenario] = useState<BudgetScenario>("current");
   const [dashboard, setDashboard] = useState<BudgetDashboard | null>(null);
+  const [yearOverview, setYearOverview] = useState<BudgetYearOverview | null>(null);
   const [categories, setCategories] = useState<BudgetCategory[]>([]);
   const [items, setItems] = useState<BudgetItem[]>([]);
   const [transactions, setTransactions] = useState<BudgetTransaction[]>([]);
@@ -331,13 +349,16 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
     const showLoading = options.showLoading ?? true;
     if (showLoading) setLoading(true);
     try {
-      const [nextDashboard, categoryPayload, itemPayload, transactionPayload] = await Promise.all([
+      const overviewYear = /^\d{4}$/.test(year) ? year : localYear();
+      const [nextDashboard, nextYearOverview, categoryPayload, itemPayload, transactionPayload] = await Promise.all([
         fetchJson<BudgetDashboard>(`/api/budget/dashboard?month=${month}&scenario=${scenario}`),
+        fetchJson<BudgetYearOverview>(`/api/budget/yearly?year=${overviewYear}&scenario=${scenario}&startMonth=${overviewStartMonth}`),
         fetchJson<{ categories: BudgetCategory[] }>("/api/budget/categories"),
         fetchJson<{ items: BudgetItem[] }>("/api/budget/items"),
         fetchJson<{ transactions: BudgetTransaction[] }>(`/api/budget/transactions?month=${month}`)
       ]);
       setDashboard(nextDashboard);
+      setYearOverview(nextYearOverview);
       setCategories(categoryPayload.categories);
       setItems(itemPayload.items);
       setTransactions(transactionPayload.transactions);
@@ -357,7 +378,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
 
   useEffect(() => {
     void refresh();
-  }, [month, scenario]);
+  }, [month, scenario, year, overviewStartMonth]);
 
   useEffect(() => {
     if (
@@ -1052,6 +1073,25 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
           <span>Budget month (ending month)</span>
           <input type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
         </label>
+        <label>
+          <span>Overview year</span>
+          <input
+            type="number"
+            min="1900"
+            max="9999"
+            step="1"
+            value={year}
+            onChange={(event) => setYear(event.target.value)}
+          />
+        </label>
+        <label>
+          <span>Overview starts</span>
+          <select value={overviewStartMonth} onChange={(event) => setOverviewStartMonth(event.target.value)}>
+            {OVERVIEW_START_MONTH_OPTIONS.map((monthNumber) => (
+              <option key={monthNumber} value={monthNumber}>{monthName(monthNumber)}</option>
+            ))}
+          </select>
+        </label>
         <div className="budget-scenario-toggle" role="group" aria-label="Budget scenario">
           <button className={scenario === "current" ? "is-active" : ""} type="button" onClick={() => setScenario("current")}>Current plan</button>
           <button className={scenario === "target" ? "is-active" : ""} type="button" onClick={() => setScenario("target")}>Target plan</button>
@@ -1168,6 +1208,76 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
           <article className="budget-stat"><span>Expenses paid</span><strong>{money(dashboard.spentRappen)}</strong><small>{dashboard.budgetProgressPercent.toFixed(1)}% of the expense budget</small></article>
           <article className={`budget-stat ${dashboard.actualBalanceRappen < 0 ? "is-danger" : "is-calm"}`}><span>Actual balance</span><strong>{money(dashboard.actualBalanceRappen)}</strong><small>income minus paid expenses</small></article>
         </section>
+
+        {yearOverview ? (
+          <section className="budget-panel budget-year-panel" aria-label="Annual budget overview">
+            <details className="budget-year-details">
+              <summary className="budget-setup-summary">
+                <span className="budget-setup-title">
+                  <span className="panel-kicker">Annual overview</span>
+                  <strong>{yearOverview.year} status</strong>
+                  <span className="budget-year-summary-copy">
+                    {monthName(String(yearOverview.startMonth))} through December · {yearOverview.periodStart} to {yearOverview.periodEnd}
+                  </span>
+                </span>
+                <span className="budget-setup-summary-meta">
+                  <span className={`panel-badge ${yearOverview.actualBalanceRappen < 0 ? "is-danger" : "is-calm"}`}>
+                    {money(yearOverview.actualBalanceRappen)} balance
+                  </span>
+                  <span className="budget-setup-chevron" aria-hidden="true">⌄</span>
+                </span>
+              </summary>
+              <div className="budget-year-content">
+                <div className="budget-year-stats" aria-label="Annual totals">
+                  <article><span>Income received</span><strong>{money(yearOverview.actualRevenueRappen)}</strong></article>
+                  <article><span>Expenses paid</span><strong>{money(yearOverview.spentRappen)}</strong></article>
+                  <article><span>Expense plan</span><strong>{money(yearOverview.plannedBudgetRappen)}</strong></article>
+                  <article><span>Remaining</span><strong>{money(yearOverview.budgetRemainingRappen)}</strong></article>
+                </div>
+                <div className="budget-year-layout">
+                  <div className="budget-table-wrap">
+                    <table className="budget-table budget-year-table">
+                      <thead>
+                        <tr>
+                          <th>Month</th>
+                          <th>Income</th>
+                          <th>Expenses</th>
+                          <th>Balance</th>
+                          <th>Used</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {yearOverview.months.map((summary) => (
+                          <tr key={summary.month}>
+                            <td><strong>{shortMonthLabel(summary.month)}</strong><small>{summary.periodStart} to {summary.periodEnd}</small></td>
+                            <td>{money(summary.actualRevenueRappen)}</td>
+                            <td>{money(summary.spentRappen)}</td>
+                            <td>{money(summary.actualBalanceRappen)}</td>
+                            <td>
+                              <div className="budget-year-progress-cell">
+                                <span>{summary.budgetProgressPercent.toFixed(1)}%</span>
+                                <div className="budget-progress"><span style={{ width: `${Math.min(summary.budgetProgressPercent, 100)}%` }}></span></div>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="budget-year-category-list">
+                    {yearOverview.categories.length ? yearOverview.categories.map((category) => (
+                      <article className="budget-year-category" data-tone={category.tone} key={category.categoryId}>
+                        <div className="budget-category-heading"><strong>{category.categoryName}</strong><span>{money(category.actualRappen)} of {money(category.budgetRappen)}</span></div>
+                        <div className="budget-progress"><span style={{ width: `${Math.min(category.progressPercent, 100)}%` }}></span></div>
+                        <div className="budget-category-meta"><span>{category.progressPercent.toFixed(1)}% used</span><span>{money(category.remainingRappen)} remaining</span></div>
+                      </article>
+                    )) : <Empty>Create at least one budgeted root category to see annual category totals.</Empty>}
+                  </div>
+                </div>
+              </div>
+            </details>
+          </section>
+        ) : null}
 
         <section className="budget-layout-main">
           <section className="budget-panel">

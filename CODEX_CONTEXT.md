@@ -26,7 +26,7 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Client helpers | `lib/client/helpers.ts` | Module metadata, demo data, formatting, status labels, priority sorting, zone summaries, and client-side item filtering. |
 | Pantry units | `lib/pantry-units.ts` | Standard unit options, unit-specific form/adjustment steps, legacy-unit detection, and shared three-decimal quantity rounding. |
 | Pantry service | `lib/server/monura-service.ts` | Pantry validation, normalization, DB reads/writes, row mapping, expiry/low-stock derivation, and overview stats. |
-| Budget service | `lib/server/budget-service.ts` | Budget validation, CHF/Rappen conversion, legacy demo-data reset, recurrence generation, dashboard calculations, category hierarchy enforcement, CRUD, goals, creditors, exports, and receipt parsing/confirmation. |
+| Budget service | `lib/server/budget-service.ts` | Budget validation, CHF/Rappen conversion, legacy demo-data reset, recurrence generation, monthly and yearly dashboard calculations, category hierarchy enforcement, CRUD, goals, creditors, exports, and receipt parsing/confirmation. |
 | Auth service | `lib/server/auth.ts` | Keycloak OIDC/PKCE, in-memory auth state and sessions, session cookie handling, login/callback/logout handlers. |
 | Database | `lib/server/db.ts` | PostgreSQL pool with verified TLS by default, runtime schema creation, transaction helper, testing pool override. |
 | Route helpers | `lib/server/http.ts`, `lib/server/errors.ts` | JSON body parsing, id/number parsing, validated 4xx responses, and generic logged 500 responses. |
@@ -91,6 +91,7 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/shopping-lists/[id]/items` | `POST` | `createShoppingListItem(listId, body)`. |
 | `/api/shopping-items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateShoppingListItem(id, body)`, `deleteShoppingListItem(id)`. |
 | `/api/budget/dashboard` | `GET` | `getBudgetDashboard(month, scenario)`. Query: `month=YYYY-MM`, `scenario=current|target`. |
+| `/api/budget/yearly` | `GET` | `getBudgetYearOverview(year, scenario, startMonth)` returns annual salary-cycle month summaries and category rollups. Query: `year=YYYY`, `scenario=current|target`, optional `startMonth=1..12` defaults to January and includes through December of the selected year. |
 | `/api/budget/period` | `GET`, `PATCH`, `PUT` | `getBudgetPeriod(month)`, `updateBudgetPeriod(month, body)` for salary-cycle month boundaries. |
 | `/api/budget/categories` | `GET`, `POST` | `fetchBudgetCategories()`, `createBudgetCategory(body)`. |
 | `/api/budget/categories/recommended` | `POST` | `addRecommendedBudgetCategories()` adds missing recommended categories with zero-value plans without replacing matching user categories. |
@@ -233,7 +234,7 @@ Client fetch helper behavior: a `401` redirects to `/login?next=<current path + 
 - `components/monura-app.tsx` only mounts `BudgetApp` while Budget is active, avoiding budget fetches during normal pantry use.
 - `/budget` is compatibility-only and redirects to `/#budget`.
 - Budget initialization is serialized per database pool with a `WeakMap` promise so parallel first-load API requests only run the one-time legacy cleanup and rule migration once.
-- The dashboard displays the selected `YYYY-MM` month and either the `current` or `target` category plan.
+- The dashboard displays the selected `YYYY-MM` month and either the `current` or `target` category plan. The collapsible annual overview uses a separate `YYYY` selector plus a start-month selector and sums the same salary-cycle month calculations from that start month through December of the selected year.
 - Budget copy, notifications, form options, generated transaction metadata, month names, and CHF
   formatting use English with the `en-CH` locale. Known German payment-method values from existing
   records are displayed with English labels.
@@ -242,7 +243,7 @@ Client fetch helper behavior: a `401` redirects to `/login?next=<current path + 
 - Root categories drive dashboard summaries; transactions booked into subcategories roll up into their parent budget line. The Budget vs. Actual panel keeps root categories visible by default and exposes each root's subcategory budget/actual status through an expandable detail section.
 - Root category budgets are derived from the sum of their subcategory plans for both current and target scenarios. Roots remain directly editable only while they have no subcategories.
 - Subcategory budgets can be entered with a billing period. Category rollups and dashboards use the normalized monthly share of each subcategory.
-- Budget mutations re-read dashboard, categories, rules, and transactions without toggling the blocking Budget loading state. The initial month/scenario load still uses the loading state, but saves use `refreshAfterMutation()` so open setup groups and adjacent category inputs stay usable during batch edits.
+- Budget mutations re-read the monthly dashboard, annual overview, categories, rules, and transactions without toggling the blocking Budget loading state. The initial month/scenario/year load still uses the loading state, but saves use `refreshAfterMutation()` so open setup groups and adjacent category inputs stay usable during batch edits.
 - A selected month names the ending month of a salary cycle, defaulting to the prior month's 25th through the selected month's 24th. Each month can override its exact start date; changing the next month also adjusts the prior month's end.
 - The salary card can optionally use the entered salary receipt date as the selected budget month’s start.
 - `ensureBudgetMonth()` lazily creates due recurring transactions. The unique occurrence key `<budget_item_id>:<YYYY-MM>` makes generation idempotent. Automatic posting is evaluated whenever that month is loaded; there is no background scheduler.

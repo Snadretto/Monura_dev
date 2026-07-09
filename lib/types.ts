@@ -265,3 +265,41 @@ export type BudgetDashboard = {
   creditors: BudgetCreditor[];
   recentTransactions: BudgetTransaction[];
 };
+
+export type BudgetYearMonthSummary = {
+  month: string;
+  periodStart: string;
+  periodEnd: string;
+  safeIncomeRappen: number;
+  plannedRevenueRappen: number;
+  actualRevenueRappen: number;
+  plannedBudgetRappen: number;
+  fixedPlannedRappen: number;
+  spentRappen: number;
+  budgetRemainingRappen: number;
+  unallocatedRappen: number;
+  budgetProgressPercent: number;
+  actualBalanceRappen: number;
+};
+
+export type BudgetYearOverview = {
+  year: number;
+  startMonth: number;
+  endMonth: number;
+  scenario: BudgetScenario;
+  currency: "CHF";
+  periodStart: string;
+  periodEnd: string;
+  safeIncomeRappen: number;
+  plannedRevenueRappen: number;
+  actualRevenueRappen: number;
+  plannedBudgetRappen: number;
+  fixedPlannedRappen: number;
+  spentRappen: number;
+  budgetRemainingRappen: number;
+  unallocatedRappen: number;
+  budgetProgressPercent: number;
+  actualBalanceRappen: number;
+  months: BudgetYearMonthSummary[];
+  categories: BudgetCategorySummary[];
+};
