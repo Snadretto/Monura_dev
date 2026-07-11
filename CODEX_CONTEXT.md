@@ -100,6 +100,8 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/budget/items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateBudgetItem(id, body)`, `deleteBudgetItem(id)`. |
 | `/api/budget/transactions` | `GET`, `POST` | `fetchBudgetTransactions({ month, status })`, `createBudgetTransaction(body)`. |
 | `/api/budget/transactions/[id]` | `PATCH`, `PUT`, `DELETE` | `updateBudgetTransaction(id, body)`, `deleteBudgetTransaction(id)`. |
+| `/api/budget/accounts` | `GET`, `POST` | `fetchBudgetAccounts()`, `createBudgetAccount(body)` for reserve/deposit balances. |
+| `/api/budget/accounts/[id]` | `PATCH`, `PUT`, `DELETE` | `updateBudgetAccount(id, body)`, `deleteBudgetAccount(id)`. |
 | `/api/budget/goals` | `GET`, `POST` | `fetchBudgetGoals()`, `createBudgetGoal(body)`. |
 | `/api/budget/goals/[id]` | `PATCH`, `PUT` | `updateBudgetGoal(id, body)`. |
 | `/api/budget/goals/[id]/contributions` | `POST` | `contributeToBudgetGoal(id, body)`. |
@@ -125,12 +127,13 @@ Schema is created at runtime by `ensureDatabase()` in `lib/server/db.ts`.
 | `zones` | `id`, `name`, `floor`, `room`, `details`, `created_at`, `updated_at` | Unique index on `LOWER(name)`. Existing item zones are backfilled at startup. |
 | `shopping_lists` | `id`, `name`, `notes`, `created_at`, `updated_at` | Ordered by recent update/create/name. |
 | `shopping_list_items` | `id`, `shopping_list_id`, `name`, `amount`, `unit`, `details`, `notes`, `is_checked`, `created_at`, `updated_at` | FK cascades on list delete. |
-| `budget_settings` | `key`, `value`, timestamps | `budget_reset_version=1` marks the one-time removal of legacy seeded demo data; `budget_rules_version=2` records the automatic-rule migration; `budget_period_label_version=2` records the ending-month period-label migration; `budget_recommended_category_defaults_version=2` records removal of historical preset amounts from imported category hierarchies; `budget_category_rollups_version=1` records the initial synchronization of parent plans from subcategories. |
+| `budget_settings` | `key`, `value`, timestamps | `budget_reset_version=1` marks the one-time removal of legacy seeded demo data; `budget_rules_version=2` records the automatic-rule migration; `budget_period_label_version=2` records the ending-month period-label migration; `budget_recommended_category_defaults_version=2` records removal of historical preset amounts from imported category hierarchies; `budget_category_rollups_version=1` records the initial synchronization of parent plans from subcategories; `budget_reserve_account_direction_version=1` corrects savings-linked reserve movements to credits. |
 | `budget_categories` | hierarchy, kind, entered budget amount/frequency, normalized monthly/yearly budget, active/order fields | Kinds: `income`, `expense`, `saving`, `liability`. Parent-child hierarchy is self-referencing, but only root categories may have children and subcategories must keep the parent's kind. |
 | `budget_category_plans` | `category_id`, `scenario`, entered budget amount/frequency, normalized monthly/yearly Rappen | Unique per category/scenario. Scenarios are `current` and `target`. |
 | `budget_periods` | `month_key`, `start_date`, timestamps | Optional salary-cycle override keyed by the cycle's ending month. The default July cycle starts June 25; its end is the day before August's start. |
 | `budget_items` | category, amount Rappen, frequency, due/start/end dates, payment method, `auto_book`, active flag | Recurrence templates for both revenue and costs. Category kind determines which side of the budget they affect. |
 | `budget_transactions` | date, amount Rappen, category/template/receipt links, source, status, budget/tax flags | Sources: `manual`, `recurring`, `receipt_ocr`, `import`. Statuses: `planned`, `paid`, `cancelled`. `occurrence_key` prevents duplicate generated entries. |
+| `budget_accounts` | name, opening balance, notes | Deposit/reserve account balance is opening balance plus paid linked credits minus paid linked debits. |
 | `budget_goals` / `budget_goal_contributions` | targets, initial amount, funding source, status; dated contributions | Current goal value is derived from initial amount plus contributions. |
 | `budget_creditors` / `budget_creditor_payments` | original/open amounts, optional payment, budget flag, status; dated payments | Payments reduce the open balance and create paid budget transactions in an explicitly selected category. |
 | `budget_receipts` / `budget_receipt_line_items` | parsed receipt header/raw text/status; extracted line details and category suggestions | A parsed receipt is a draft until the user explicitly confirms it. |
@@ -190,6 +193,7 @@ Notable rules:
 - Category setup accepts monthly, quarterly, semiannual, or yearly billing periods. The entered category amount is normalized into the monthly budget share, so CHF 300 yearly contributes CHF 25 per month to parent rollups and dashboards.
 - Category deletion is blocked while child categories, transactions, or budget items reference it.
 - A creditor payment must reference an existing category and cannot exceed its outstanding amount.
+- Reserve accounts are optional links on manual transactions and recurring rules. Savings-category links are always credits; use an expense category for annual bills that debit the account. Planned and cancelled entries do not affect its balance.
 - Receipt parsing alone never creates a transaction; only the confirmation endpoint does.
 - Deleting a confirmed receipt transaction returns the receipt to `parsed`. Deleting a creditor-payment transaction restores the creditor’s open balance.
 
@@ -247,6 +251,7 @@ Client fetch helper behavior: a `401` redirects to `/login?next=<current path + 
 - Budget mutations re-read the monthly dashboard, annual overview, categories, rules, and transactions without toggling the blocking Budget loading state. The initial month/scenario/year load still uses the loading state, but saves use `refreshAfterMutation()` so open setup groups and adjacent category inputs stay usable during batch edits.
 - A selected month names the ending month of a salary cycle, defaulting to the prior month's 25th through the selected month's 24th. Each month can override its exact start date; changing the next month also adjusts the prior month's end.
 - The salary card can optionally use the entered salary receipt date as the selected budget month’s start.
+- Reserve accounts appear beside annual goals. Link a recurring transfer as a credit and an annual bill as a debit to track the money held for annual expenses.
 - `ensureBudgetMonth()` lazily creates due recurring transactions. The unique occurrence key `<budget_item_id>:<YYYY-MM>` makes generation idempotent. Automatic posting is evaluated whenever that month is loaded; there is no background scheduler.
 - Rules can target a day of month. Automatic cost rules become paid/used on or after that date; automatic income rules become received revenue. Non-automatic rules remain planned until manually marked paid/received.
 - Existing recurring rules are read-only in the table until the user presses `Edit`; the selected row then exposes the full rule editor for name, category, amount, frequency, payment method, due day, start/end dates, and automatic posting.

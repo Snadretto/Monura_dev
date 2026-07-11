@@ -107,6 +107,7 @@ export type BudgetFrequency = "monthly" | "yearly" | "semiannual" | "quarterly" 
 export type BudgetTransactionStatus = "planned" | "paid" | "cancelled";
 export type BudgetTransactionSource = "manual" | "recurring" | "receipt_ocr" | "import";
 export type BudgetScenario = "current" | "target";
+export type BudgetAccountEntryType = "credit" | "debit";
 
 export type BudgetPeriod = {
   month: string;
@@ -135,6 +136,8 @@ export type BudgetItem = {
   categoryId: number;
   categoryName: string;
   categoryKind: BudgetCategoryKind;
+  accountId: number | null;
+  accountEntryType: BudgetAccountEntryType | null;
   amountRappen: number;
   frequency: BudgetFrequency;
   dueDay: number | null;
@@ -156,6 +159,8 @@ export type BudgetTransaction = {
   categoryId: number;
   categoryName: string;
   categoryKind: BudgetCategoryKind;
+  accountId: number | null;
+  accountEntryType: BudgetAccountEntryType | null;
   budgetItemId: number | null;
   merchant: string;
   paymentMethod: string;
@@ -180,6 +185,16 @@ export type BudgetGoal = {
   priority: number;
   fundingSource: string;
   status: "active" | "paused" | "completed";
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type BudgetAccount = {
+  id: number;
+  name: string;
+  initialRappen: number;
+  currentRappen: number;
   notes: string;
   createdAt: string;
   updatedAt: string;
@@ -262,6 +277,7 @@ export type BudgetDashboard = {
   actualBalanceRappen: number;
   categories: BudgetCategorySummary[];
   goals: BudgetGoal[];
+  accounts: BudgetAccount[];
   creditors: BudgetCreditor[];
   recentTransactions: BudgetTransaction[];
 };

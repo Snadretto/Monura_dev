@@ -6,6 +6,7 @@ import type {
   BudgetCategory,
   BudgetCategoryFrequency,
   BudgetCategoryKind,
+  BudgetAccount,
   BudgetCreditor,
   BudgetDashboard,
   BudgetGoal,
@@ -28,6 +29,8 @@ type TransactionForm = {
   merchant: string;
   payment_method: string;
   description: string;
+  account_id: string;
+  account_entry_type: "credit" | "debit";
 };
 
 type ItemForm = {
@@ -40,6 +43,8 @@ type ItemForm = {
   payment_method: string;
   due_day: string;
   auto_book: boolean;
+  account_id: string;
+  account_entry_type: "credit" | "debit";
 };
 
 type CategoryForm = {
@@ -70,6 +75,12 @@ type CreditorForm = {
   monthly_payment: string;
   is_budgeted: boolean;
   start_date: string;
+  notes: string;
+};
+
+type AccountForm = {
+  name: string;
+  initial_amount: string;
   notes: string;
 };
 
@@ -159,6 +170,12 @@ function frequencyLabel(frequency: string): string {
   return labels[frequency] || frequency;
 }
 
+function accountEffectDescription(entryType: "credit" | "debit"): string {
+  return entryType === "credit"
+    ? "Credit adds this amount to the reserve account."
+    : "Debit subtracts this amount from the reserve account.";
+}
+
 function paymentMethodLabel(paymentMethod: string): string {
   const labels: Record<string, string> = {
     Debitkarte: "Debit card",
@@ -178,7 +195,7 @@ function rulePaymentMethodOptions(current?: string | null): string[] {
 }
 
 function initialTransactionForm(): TransactionForm {
-  return { date: localToday(), amount: "", category_id: "", merchant: "", payment_method: "Debit card", description: "" };
+  return { date: localToday(), amount: "", category_id: "", merchant: "", payment_method: "Debit card", description: "", account_id: "", account_entry_type: "credit" };
 }
 
 function initialItemForm(kind: EntryKind = "expense"): ItemForm {
@@ -191,7 +208,9 @@ function initialItemForm(kind: EntryKind = "expense"): ItemForm {
     end_date: "",
     payment_method: kind === "income" ? "Bank transfer" : "Direct debit",
     due_day: "1",
-    auto_book: kind === "expense"
+    auto_book: kind === "expense",
+    account_id: "",
+    account_entry_type: "credit"
   };
 }
 
@@ -232,6 +251,10 @@ function initialCreditorForm(): CreditorForm {
   };
 }
 
+function initialAccountForm(): AccountForm {
+  return { name: "", initial_amount: "", notes: "" };
+}
+
 function Empty({ children }: { children: string }) {
   return <p className="budget-empty">{children}</p>;
 }
@@ -254,6 +277,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   const [categoryForm, setCategoryForm] = useState<CategoryForm>(initialCategoryForm);
   const [goalForm, setGoalForm] = useState<GoalForm>(initialGoalForm);
   const [creditorForm, setCreditorForm] = useState<CreditorForm>(initialCreditorForm);
+  const [accountForm, setAccountForm] = useState<AccountForm>(initialAccountForm);
   const [salaryCategoryId, setSalaryCategoryId] = useState("");
   const [salaryAmount, setSalaryAmount] = useState("");
   const [salaryDate, setSalaryDate] = useState(localToday);
@@ -337,6 +361,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
     (transaction) => transaction.status !== "cancelled"
   );
   const dashboardGoals: BudgetGoal[] = dashboard?.goals || [];
+  const dashboardAccounts: BudgetAccount[] = dashboard?.accounts || [];
   const dashboardCreditors: BudgetCreditor[] = dashboard?.creditors || [];
 
   async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> {
@@ -468,7 +493,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   async function saveTransaction(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
-      await fetchJson("/api/budget/transactions", { method: "POST", body: JSON.stringify({ ...transactionForm, amount: Number(transactionForm.amount), category_id: Number(transactionForm.category_id), source: "manual", status: "paid", is_budget_relevant: true, is_tax_relevant: false, notes: "" }) });
+      await fetchJson("/api/budget/transactions", { method: "POST", body: JSON.stringify({ ...transactionForm, amount: Number(transactionForm.amount), category_id: Number(transactionForm.category_id), account_id: transactionForm.account_id ? Number(transactionForm.account_id) : null, account_entry_type: transactionForm.account_id ? transactionForm.account_entry_type : null, source: "manual", status: "paid", is_budget_relevant: true, is_tax_relevant: false, notes: "" }) });
       setTransactionForm(initialTransactionForm());
       await refreshAfterMutation();
       notify(transactionKind === "income" ? "Income recorded." : "Expense recorded.");
@@ -588,6 +613,8 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
           ...itemForm,
           amount: Number(itemForm.amount),
           category_id: Number(itemForm.category_id),
+          account_id: itemForm.account_id ? Number(itemForm.account_id) : null,
+          account_entry_type: itemForm.account_id ? itemForm.account_entry_type : null,
           due_day: Number(itemForm.due_day),
           end_date: itemForm.end_date || null,
           due_month: null,
@@ -618,7 +645,9 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
           start_date: String(form.get("start_date") || ""),
           end_date: form.get("end_date") ? String(form.get("end_date")) : null,
           payment_method: String(form.get("payment_method") || ""),
-          auto_book: form.get("auto_book") === "on"
+          auto_book: form.get("auto_book") === "on",
+          account_id: form.get("account_id") ? Number(form.get("account_id")) : null,
+          account_entry_type: form.get("account_id") ? String(form.get("account_entry_type")) : null
         })
       });
       await refreshAfterMutation();
@@ -763,6 +792,25 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
       notify("Goal created.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "The goal could not be created.");
+    }
+  }
+
+  async function createAccount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      await fetchJson("/api/budget/accounts", {
+        method: "POST",
+        body: JSON.stringify({
+          name: accountForm.name,
+          initial_amount: readNumber(accountForm.initial_amount),
+          notes: accountForm.notes
+        })
+      });
+      setAccountForm(initialAccountForm());
+      await refreshAfterMutation();
+      notify("Reserve account created.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "The reserve account could not be created.");
     }
   }
 
@@ -1431,9 +1479,11 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
               <form className="budget-form" onSubmit={(event) => void saveTransaction(event)}>
                 <label><span>Date</span><input type="date" required value={transactionForm.date} onChange={(event) => setTransactionForm((form) => ({ ...form, date: event.target.value }))} /></label>
                 <label><span>Amount CHF</span><input type="number" min="0.01" step="0.01" required value={transactionForm.amount} onChange={(event) => setTransactionForm((form) => ({ ...form, amount: event.target.value }))} /></label>
-                <label><span>Category</span><select required value={transactionForm.category_id} onChange={(event) => setTransactionForm((form) => ({ ...form, category_id: event.target.value }))}><option value="">Select</option>{transactionCategories.map((category) => <option key={category.id} value={category.id}>{categoryLabel(category, categoryMap)}</option>)}</select></label>
+                <label><span>Category</span><select required value={transactionForm.category_id} onChange={(event) => { const category = categoryMap.get(Number(event.target.value)); setTransactionForm((form) => ({ ...form, category_id: event.target.value, account_entry_type: category?.kind === "saving" ? "credit" : form.account_entry_type })); }}><option value="">Select</option>{transactionCategories.map((category) => <option key={category.id} value={category.id}>{categoryLabel(category, categoryMap)}</option>)}</select></label>
                 <label><span>{transactionKind === "income" ? "Source / employer" : "Merchant / name"}</span><input value={transactionForm.merchant} onChange={(event) => setTransactionForm((form) => ({ ...form, merchant: event.target.value }))} placeholder={transactionKind === "income" ? "Employer, fire department" : "Coop, canteen"} /></label>
                 <label><span>Payment method</span><select value={transactionForm.payment_method} onChange={(event) => setTransactionForm((form) => ({ ...form, payment_method: event.target.value }))}><option>Debit card</option><option>Credit card</option><option>Bank transfer</option><option>Cash</option><option>Twint</option><option>Invoice</option><option>Direct debit</option></select></label>
+                <label><span>Reserve account (optional)</span><select value={transactionForm.account_id} onChange={(event) => setTransactionForm((form) => ({ ...form, account_id: event.target.value, account_entry_type: event.target.value ? "credit" : form.account_entry_type }))}><option value="">None</option>{dashboardAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
+                {transactionForm.account_id ? <label><span>Account effect</span><select title={accountEffectDescription(transactionForm.account_entry_type)} value={transactionForm.account_entry_type} onChange={(event) => setTransactionForm((form) => ({ ...form, account_entry_type: event.target.value as "credit" | "debit" }))}><option value="credit" title="Adds this amount to the reserve account.">Credit account — add money</option><option value="debit" title="Subtracts this amount from the reserve account.">Debit account — withdraw money</option></select><small>{accountEffectDescription(transactionForm.account_entry_type)}</small></label> : null}
                 <label><span>Description</span><input value={transactionForm.description} onChange={(event) => setTransactionForm((form) => ({ ...form, description: event.target.value }))} /></label>
                 <button className="button button-primary" type="submit">{transactionKind === "income" ? "Save income" : "Save expense"}</button>
               </form>
@@ -1543,6 +1593,20 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
                                 <input name="auto_book" type="checkbox" defaultChecked={item.autoBook} />
                                 <span>Record automatically</span>
                               </label>
+                              <label>
+                                <span>Reserve account</span>
+                                <select name="account_id" defaultValue={item.accountId == null ? "" : String(item.accountId)}>
+                                  <option value="">None</option>
+                                  {dashboardAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
+                                </select>
+                              </label>
+                              <label>
+                                <span>Account effect</span>
+                                <select name="account_entry_type" title={accountEffectDescription(item.accountEntryType || "credit")} defaultValue={item.accountEntryType || "credit"}>
+                                  <option value="credit" title="Adds this amount to the reserve account.">Credit account — add money</option>
+                                  <option value="debit" title="Subtracts this amount from the reserve account.">Debit account — withdraw money</option>
+                                </select>
+                              </label>
                               <button className="action-chip" type="submit">Save</button>
                               <button className="action-chip" type="button" onClick={() => setEditingRuleId(null)}>Cancel</button>
                               <button className="action-chip budget-remove-booking" type="button" onClick={() => void removeBudgetItem(item)}>Remove</button>
@@ -1574,13 +1638,15 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
               {ruleCategories.length ? (
                 <form className="budget-form budget-form-compact" onSubmit={(event) => void saveBudgetItem(event)}>
                   <label><span>Name</span><input required value={itemForm.name} onChange={(event) => setItemForm((form) => ({ ...form, name: event.target.value }))} placeholder={ruleKind === "income" ? "Net salary" : "Rent"} /></label>
-                  <label><span>Category</span><select required value={itemForm.category_id} onChange={(event) => setItemForm((form) => ({ ...form, category_id: event.target.value }))}><option value="">Select</option>{ruleCategories.map((category) => <option key={category.id} value={category.id}>{categoryLabel(category, categoryMap)}</option>)}</select></label>
+                  <label><span>Category</span><select required value={itemForm.category_id} onChange={(event) => { const category = categoryMap.get(Number(event.target.value)); setItemForm((form) => ({ ...form, category_id: event.target.value, account_entry_type: category?.kind === "saving" ? "credit" : form.account_entry_type })); }}><option value="">Select</option>{ruleCategories.map((category) => <option key={category.id} value={category.id}>{categoryLabel(category, categoryMap)}</option>)}</select></label>
                   <label><span>Amount CHF</span><input required type="number" min="0.01" step="0.01" value={itemForm.amount} onChange={(event) => setItemForm((form) => ({ ...form, amount: event.target.value }))} /></label>
                   <label><span>Frequency</span><select value={itemForm.frequency} onChange={(event) => setItemForm((form) => ({ ...form, frequency: event.target.value }))}>{BUDGET_FREQUENCY_OPTIONS.map((frequency) => <option key={frequency} value={frequency}>{frequencyLabel(frequency)}</option>)}</select></label>
                   <label><span>Day of month</span><input type="number" min="1" max="31" required value={itemForm.due_day} onChange={(event) => setItemForm((form) => ({ ...form, due_day: event.target.value }))} /></label>
                   <label><span>Start</span><input type="date" required value={itemForm.start_date} onChange={(event) => setItemForm((form) => ({ ...form, start_date: event.target.value }))} /></label>
                   <label><span>End (optional)</span><input type="date" value={itemForm.end_date} onChange={(event) => setItemForm((form) => ({ ...form, end_date: event.target.value }))} /></label>
                   <label><span>Payment method</span><select value={itemForm.payment_method} onChange={(event) => setItemForm((form) => ({ ...form, payment_method: event.target.value }))}>{RULE_PAYMENT_METHOD_OPTIONS.map((paymentMethod) => <option key={paymentMethod}>{paymentMethod}</option>)}</select></label>
+                  <label><span>Reserve account (optional)</span><select value={itemForm.account_id} onChange={(event) => setItemForm((form) => ({ ...form, account_id: event.target.value, account_entry_type: event.target.value ? "credit" : form.account_entry_type }))}><option value="">None</option>{dashboardAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
+                  {itemForm.account_id ? <label><span>Account effect</span><select title={accountEffectDescription(itemForm.account_entry_type)} value={itemForm.account_entry_type} onChange={(event) => setItemForm((form) => ({ ...form, account_entry_type: event.target.value as "credit" | "debit" }))}><option value="credit" title="Adds this amount to the reserve account.">Credit account — add money</option><option value="debit" title="Subtracts this amount from the reserve account.">Debit account — withdraw money</option></select><small>{accountEffectDescription(itemForm.account_entry_type)}</small></label> : null}
                   <label className="budget-checkbox budget-form-wide"><input type="checkbox" checked={itemForm.auto_book} onChange={(event) => setItemForm((form) => ({ ...form, auto_book: event.target.checked }))} /><span>Automatically record as {ruleKind === "income" ? "received" : "paid"} on the due date</span></label>
                   <button className="button button-primary" type="submit">{ruleKind === "income" ? "Add income rule" : "Add expense rule"}</button>
                 </form>
@@ -1642,6 +1708,19 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         </section>
 
         <section className="budget-layout-secondary">
+          <section className="budget-panel">
+            <div className="budget-panel-heading"><div><p className="panel-kicker">Reserve accounts</p><h2>Deposit balances</h2><p className="budget-panel-copy">Link paid transfers as credits and annual bills as debits to keep each reserve balance up to date.</p></div></div>
+            <div className="budget-goal-grid">{dashboardAccounts.length ? dashboardAccounts.map((account) => <article className="budget-goal-card" key={account.id}><div><strong>{account.name}</strong><span>{money(account.currentRappen)}</span></div><p>Opening balance: {money(account.initialRappen)}{account.notes ? ` · ${account.notes}` : ""}</p></article>) : <Empty>No reserve accounts have been created yet.</Empty>}</div>
+            <details className="budget-details">
+              <summary>New reserve account</summary>
+              <form className="budget-form budget-form-compact" onSubmit={(event) => void createAccount(event)}>
+                <label><span>Name</span><input required value={accountForm.name} onChange={(event) => setAccountForm((form) => ({ ...form, name: event.target.value }))} placeholder="Annual expenses account" /></label>
+                <label><span>Opening balance CHF</span><input type="number" min="0" step="0.01" value={accountForm.initial_amount} onChange={(event) => setAccountForm((form) => ({ ...form, initial_amount: event.target.value }))} /></label>
+                <label className="budget-form-wide"><span>Notes</span><input value={accountForm.notes} onChange={(event) => setAccountForm((form) => ({ ...form, notes: event.target.value }))} placeholder="Taxes, Serafe and car insurance" /></label>
+                <button className="button button-primary" type="submit">Create reserve account</button>
+              </form>
+            </details>
+          </section>
           <section className="budget-panel">
             <div className="budget-panel-heading"><div><p className="panel-kicker">Reserves</p><h2>Annual goals</h2></div></div>
             <div className="budget-goal-grid">{dashboardGoals.length ? dashboardGoals.map((goal) => { const percentage = goal.targetRappen ? Math.min(100, (goal.currentRappen / goal.targetRappen) * 100) : 0; return <article className="budget-goal-card" key={goal.id}><div><strong>{goal.name}</strong><span>{money(goal.currentRappen)} / {money(goal.targetRappen)}</span></div><div className="budget-progress"><span style={{ width: `${percentage}%` }}></span></div><p>{percentage.toFixed(1)}% · {goal.fundingSource || "Funding source not set"}</p></article>; }) : <Empty>No savings or annual goals have been created yet.</Empty>}</div>

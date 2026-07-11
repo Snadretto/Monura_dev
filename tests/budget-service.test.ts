@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   addRecommendedBudgetCategories,
   createBudgetCategory,
+  createBudgetAccount,
   createBudgetCreditor,
   createBudgetReceiptDraft,
   createBudgetItem,
@@ -12,6 +13,7 @@ import {
   deleteBudgetTransaction,
   ensureBudgetMonth,
   fetchBudgetCategories,
+  fetchBudgetAccounts,
   fetchBudgetCreditors,
   fetchBudgetItems,
   fetchBudgetTransactions,
@@ -68,6 +70,7 @@ describe("budget service", () => {
     expect(dashboard.plannedBudgetRappen).toBe(0);
     expect(dashboard.categories).toEqual([]);
     expect(dashboard.goals).toEqual([]);
+    expect(dashboard.accounts).toEqual([]);
     expect(dashboard.creditors).toEqual([]);
   });
 
@@ -786,6 +789,38 @@ describe("budget service", () => {
     await expect(
       updateBudgetPeriod("2026-07", { start_date: "2026-07-23" })
     ).rejects.toThrow("keep budget periods chronological");
+  });
+
+  it("tracks reserve account credits from transfers and debits from annual payments", async () => {
+    const savings = await createCategory("Annual reserve transfer", "saving");
+    const insurance = await createCategory("Car insurance", "expense");
+    const account = await createBudgetAccount({
+      name: "Annual expenses account",
+      initial_amount: 100,
+      notes: "Taxes and insurance"
+    });
+
+    const transfer = await createBudgetItem({
+      name: "Monthly reserve transfer", category_id: savings.id, account_id: account.id,
+      account_entry_type: "debit", amount: 50, frequency: "monthly", due_day: 1,
+      due_month: null, start_date: "2026-07-01", end_date: null, payment_method: "Bank transfer",
+      auto_book: true, is_active: true, notes: ""
+    });
+    await ensureBudgetMonth("2026-07");
+    expect((await fetchBudgetItems())[0]).toMatchObject({ accountEntryType: "credit" });
+    expect((await fetchBudgetAccounts())[0]).toMatchObject({ id: account.id, currentRappen: 15_000 });
+
+    const annualPayment = await createBudgetTransaction({
+      date: "2026-07-10", amount: 80, category_id: insurance.id, account_id: account.id,
+      account_entry_type: "debit", merchant: "Insurance", payment_method: "Bank transfer",
+      source: "manual", description: "Annual car insurance", notes: "", status: "paid",
+      is_budget_relevant: true, is_tax_relevant: false
+    });
+    expect((await fetchBudgetAccounts())[0]).toMatchObject({ currentRappen: 7_000 });
+
+    await updateBudgetItem(transfer.id, { account_id: null, account_entry_type: null });
+    await deleteBudgetTransaction(annualPayment.id);
+    expect((await fetchBudgetAccounts())[0]).toMatchObject({ currentRappen: 15_000 });
   });
 
   it("relabels existing period overrides by their ending month", async () => {

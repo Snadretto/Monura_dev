@@ -12,6 +12,8 @@ import type {
   BudgetCategoryFrequency,
   BudgetCategoryKind,
   BudgetCategorySummary,
+  BudgetAccount,
+  BudgetAccountEntryType,
   BudgetCreditor,
   BudgetDashboard,
   BudgetFrequency,
@@ -35,6 +37,7 @@ const CATEGORY_BUDGET_FREQUENCIES: BudgetCategoryFrequency[] = ["monthly", "quar
 const FREQUENCIES: BudgetFrequency[] = ["monthly", "yearly", "semiannual", "quarterly", "one_time"];
 const TRANSACTION_STATUSES: BudgetTransactionStatus[] = ["planned", "paid", "cancelled"];
 const TRANSACTION_SOURCES: BudgetTransactionSource[] = ["manual", "recurring", "receipt_ocr", "import"];
+const ACCOUNT_ENTRY_TYPES: BudgetAccountEntryType[] = ["credit", "debit"];
 
 type RecommendedBudgetCategoryDefinition = {
   name: string;
@@ -150,6 +153,8 @@ type CategoryPayload = {
 type BudgetItemPayload = {
   name: string;
   category_id: number;
+  account_id: number | null;
+  account_entry_type: BudgetAccountEntryType | null;
   amount: number;
   frequency: BudgetFrequency;
   due_day: number | null;
@@ -166,6 +171,8 @@ type TransactionPayload = {
   date: string;
   amount: number;
   category_id: number;
+  account_id: number | null;
+  account_entry_type: BudgetAccountEntryType | null;
   merchant: string;
   payment_method: string;
   source: BudgetTransactionSource;
@@ -184,6 +191,12 @@ type GoalPayload = {
   priority: number;
   funding_source: string;
   status: "active" | "paused" | "completed";
+  notes: string;
+};
+
+type AccountPayload = {
+  name: string;
+  initial_amount: number;
   notes: string;
 };
 
@@ -513,10 +526,12 @@ function normalizeCategory(payload: unknown, partial = false): Partial<CategoryP
 
 function normalizeBudgetItem(payload: unknown, partial = false): Partial<BudgetItemPayload> {
   const input = requireObject(payload);
-  rejectUnexpected(input, ["name", "category_id", "amount", "frequency", "due_day", "due_month", "start_date", "end_date", "payment_method", "auto_book", "is_active", "notes"]);
+  rejectUnexpected(input, ["name", "category_id", "account_id", "account_entry_type", "amount", "frequency", "due_day", "due_month", "start_date", "end_date", "payment_method", "auto_book", "is_active", "notes"]);
   const result: Partial<BudgetItemPayload> = {};
   if (!partial || "name" in input) result.name = cleanText(input.name, "name", { required: true });
   if (!partial || "category_id" in input) result.category_id = parsePositiveInteger(input.category_id, "category_id");
+  if (!partial || "account_id" in input) result.account_id = input.account_id === null || input.account_id === "" || input.account_id === undefined ? null : parsePositiveInteger(input.account_id, "account_id");
+  if (!partial || "account_entry_type" in input) result.account_entry_type = input.account_entry_type === null || input.account_entry_type === "" || input.account_entry_type === undefined ? null : assertAllowed(input.account_entry_type, ACCOUNT_ENTRY_TYPES, "account_entry_type");
   if (!partial || "amount" in input) result.amount = toRappen(input.amount, "amount");
   if (!partial || "frequency" in input) result.frequency = assertAllowed(input.frequency ?? "monthly", FREQUENCIES, "frequency");
   if (!partial || "due_day" in input) result.due_day = input.due_day === null || input.due_day === "" ? null : parsePositiveInteger(input.due_day, "due_day", 1, 31);
@@ -532,11 +547,13 @@ function normalizeBudgetItem(payload: unknown, partial = false): Partial<BudgetI
 
 function normalizeTransaction(payload: unknown, partial = false): Partial<TransactionPayload> {
   const input = requireObject(payload);
-  rejectUnexpected(input, ["date", "amount", "category_id", "merchant", "payment_method", "source", "description", "notes", "status", "is_budget_relevant", "is_tax_relevant"]);
+  rejectUnexpected(input, ["date", "amount", "category_id", "account_id", "account_entry_type", "merchant", "payment_method", "source", "description", "notes", "status", "is_budget_relevant", "is_tax_relevant"]);
   const result: Partial<TransactionPayload> = {};
   if (!partial || "date" in input) result.date = parseDate(input.date ?? today(), "date")!;
   if (!partial || "amount" in input) result.amount = toRappen(input.amount, "amount");
   if (!partial || "category_id" in input) result.category_id = parsePositiveInteger(input.category_id, "category_id");
+  if (!partial || "account_id" in input) result.account_id = input.account_id === null || input.account_id === "" || input.account_id === undefined ? null : parsePositiveInteger(input.account_id, "account_id");
+  if (!partial || "account_entry_type" in input) result.account_entry_type = input.account_entry_type === null || input.account_entry_type === "" || input.account_entry_type === undefined ? null : assertAllowed(input.account_entry_type, ACCOUNT_ENTRY_TYPES, "account_entry_type");
   if (!partial || "merchant" in input) result.merchant = cleanText(input.merchant || "", "merchant");
   if (!partial || "payment_method" in input) result.payment_method = cleanText(input.payment_method || "", "payment_method", { maxLength: 50 });
   if (!partial || "source" in input) result.source = assertAllowed(input.source ?? "manual", TRANSACTION_SOURCES, "source");
@@ -559,6 +576,16 @@ function normalizeGoal(payload: unknown, partial = false): Partial<GoalPayload> 
   if (!partial || "priority" in input) result.priority = parsePositiveInteger(input.priority ?? 3, "priority", 1, 5);
   if (!partial || "funding_source" in input) result.funding_source = cleanText(input.funding_source || "", "funding_source", { maxLength: 100 });
   if (!partial || "status" in input) result.status = assertAllowed(input.status ?? "active", ["active", "paused", "completed"] as const, "status");
+  if (!partial || "notes" in input) result.notes = cleanText(input.notes || "", "notes", { maxLength: 800 });
+  return result;
+}
+
+function normalizeAccount(payload: unknown, partial = false): Partial<AccountPayload> {
+  const input = requireObject(payload);
+  rejectUnexpected(input, ["name", "initial_amount", "notes"]);
+  const result: Partial<AccountPayload> = {};
+  if (!partial || "name" in input) result.name = cleanText(input.name, "name", { required: true, maxLength: 80 });
+  if (!partial || "initial_amount" in input) result.initial_amount = toRappen(input.initial_amount ?? 0, "initial_amount", { allowZero: true });
   if (!partial || "notes" in input) result.notes = cleanText(input.notes || "", "notes", { maxLength: 800 });
   return result;
 }
@@ -601,6 +628,8 @@ function rowToBudgetItem(row: DatabaseRow): BudgetItem {
   return {
     id: asNumber(row.id), name: String(row.name), categoryId: asNumber(row.category_id),
     categoryName: String(row.category_name), categoryKind: String(row.category_kind) as BudgetCategoryKind,
+    accountId: row.account_id == null ? null : asNumber(row.account_id),
+    accountEntryType: row.account_entry_type == null ? null : String(row.account_entry_type) as BudgetAccountEntryType,
     amountRappen: asNumber(row.amount_rappen),
     frequency: String(row.frequency) as BudgetFrequency, dueDay: row.due_day == null ? null : asNumber(row.due_day),
     dueMonth: row.due_month == null ? null : asNumber(row.due_month), startDate: String(row.start_date),
@@ -615,6 +644,8 @@ function rowToTransaction(row: DatabaseRow): BudgetTransaction {
     id: asNumber(row.id), occurredOn: String(row.occurred_on), amountRappen: asNumber(row.amount_rappen),
     categoryId: asNumber(row.category_id), categoryName: String(row.category_name),
     categoryKind: String(row.category_kind) as BudgetCategoryKind,
+    accountId: row.account_id == null ? null : asNumber(row.account_id),
+    accountEntryType: row.account_entry_type == null ? null : String(row.account_entry_type) as BudgetAccountEntryType,
     budgetItemId: row.budget_item_id == null ? null : asNumber(row.budget_item_id), merchant: String(row.merchant),
     paymentMethod: String(row.payment_method), source: String(row.source) as BudgetTransactionSource,
     description: String(row.description), notes: String(row.notes), status: String(row.status) as BudgetTransactionStatus,
@@ -629,6 +660,14 @@ function rowToGoal(row: DatabaseRow): BudgetGoal {
     initialRappen: asNumber(row.initial_rappen), currentRappen: asNumber(row.current_rappen ?? row.initial_rappen),
     targetDate: row.target_date == null ? null : String(row.target_date), priority: asNumber(row.priority),
     fundingSource: String(row.funding_source), status: String(row.status) as BudgetGoal["status"], notes: String(row.notes),
+    createdAt: String(row.created_at), updatedAt: String(row.updated_at)
+  };
+}
+
+function rowToAccount(row: DatabaseRow): BudgetAccount {
+  return {
+    id: asNumber(row.id), name: String(row.name), initialRappen: asNumber(row.initial_rappen),
+    currentRappen: asNumber(row.current_rappen ?? row.initial_rappen), notes: String(row.notes),
     createdAt: String(row.created_at), updatedAt: String(row.updated_at)
   };
 }
@@ -659,6 +698,31 @@ function rowToReceiptLine(row: DatabaseRow): BudgetReceiptLineItem {
 async function categoryExists(connection: DatabaseExecutor, categoryId: number): Promise<void> {
   const result = await connection.query("SELECT id FROM budget_categories WHERE id = $1", [categoryId]);
   if (!result.rows[0]) throw new ValidationError("category_id must reference an existing category.");
+}
+
+async function validateAccountLink(
+  connection: DatabaseExecutor,
+  accountId: number | null,
+  entryType: BudgetAccountEntryType | null
+): Promise<void> {
+  if (accountId === null && entryType === null) return;
+  if (accountId === null || entryType === null) {
+    throw new ValidationError("account_id and account_entry_type must be provided together.");
+  }
+  const account = await connection.query("SELECT id FROM budget_accounts WHERE id = $1", [accountId]);
+  if (!account.rows[0]) throw new ValidationError("Budget account not found.");
+}
+
+async function accountEntryTypeForCategory(
+  connection: DatabaseExecutor,
+  categoryId: number,
+  accountId: number | null,
+  entryType: BudgetAccountEntryType | null
+): Promise<BudgetAccountEntryType | null> {
+  await validateAccountLink(connection, accountId, entryType);
+  if (accountId === null) return null;
+  const category = await getCategoryMeta(connection, categoryId);
+  return category?.kind === "saving" ? "credit" : entryType;
 }
 
 type CategoryMeta = {
@@ -996,12 +1060,42 @@ async function ensureBudgetReady(): Promise<void> {
     await migrateBudgetPeriodLabelsV2();
     await migrateRecommendedCategoryDefaultsV2();
     await migrateBudgetCategoryRollupsV1();
+    await migrateReserveAccountDirectionsV1();
   })().catch((error) => {
     budgetReadyPromises.delete(pool);
     throw error;
   });
   budgetReadyPromises.set(pool, initialization);
   await initialization;
+}
+
+async function migrateReserveAccountDirectionsV1(): Promise<void> {
+  await withTransaction(async (connection) => {
+    const marker = await connection.query(
+      "SELECT value FROM budget_settings WHERE key = 'budget_reserve_account_direction_version'"
+    );
+    if (marker.rows[0] && Number(marker.rows[0].value) >= 1) return;
+
+    await connection.query(
+      `UPDATE budget_items
+       SET account_entry_type = 'credit'
+       WHERE account_id IS NOT NULL
+         AND category_id IN (SELECT id FROM budget_categories WHERE kind = 'saving')`
+    );
+    await connection.query(
+      `UPDATE budget_transactions
+       SET account_entry_type = 'credit'
+       WHERE account_id IS NOT NULL
+         AND category_id IN (SELECT id FROM budget_categories WHERE kind = 'saving')`
+    );
+    const now = timestamp();
+    await connection.query(
+      `INSERT INTO budget_settings (key, value, created_at, updated_at)
+       VALUES ('budget_reserve_account_direction_version', '1', $1, $1)
+       ON CONFLICT (key) DO UPDATE SET value = '1', updated_at = $1`,
+      [now]
+    );
+  });
 }
 
 async function migrateBudgetRulesV2(): Promise<void> {
@@ -1481,10 +1575,13 @@ export async function createBudgetItem(payload: unknown): Promise<BudgetItem> {
   const now = timestamp();
   return withTransaction(async (connection) => {
     await categoryExists(connection, item.category_id);
+    const accountEntryType = await accountEntryTypeForCategory(
+      connection, item.category_id, item.account_id, item.account_entry_type
+    );
     const created = await connection.query(
-      `INSERT INTO budget_items (name, category_id, amount_rappen, frequency, due_day, due_month, start_date, end_date, payment_method, auto_book, is_active, notes, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13) RETURNING *`,
-      [item.name, item.category_id, item.amount, item.frequency, item.due_day, item.due_month, item.start_date, item.end_date, item.payment_method, item.auto_book, item.is_active, item.notes, now]
+      `INSERT INTO budget_items (name, category_id, account_id, account_entry_type, amount_rappen, frequency, due_day, due_month, start_date, end_date, payment_method, auto_book, is_active, notes, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15) RETURNING *`,
+      [item.name, item.category_id, item.account_id, accountEntryType, item.amount, item.frequency, item.due_day, item.due_month, item.start_date, item.end_date, item.payment_method, item.auto_book, item.is_active, item.notes, now]
     );
     const row = created.rows[0]!;
     const category = await connection.query("SELECT name, kind FROM budget_categories WHERE id = $1", [item.category_id]);
@@ -1504,6 +1601,15 @@ export async function updateBudgetItem(itemId: number, payload: unknown): Promis
     if (updates.category_id) await categoryExists(connection, updates.category_id);
     const existing = await connection.query("SELECT * FROM budget_items WHERE id = $1", [itemId]);
     if (!existing.rows[0]) return null;
+    const mergedAccountId =
+      updates.account_id === undefined ? (existing.rows[0].account_id == null ? null : asNumber(existing.rows[0].account_id)) : updates.account_id;
+    const mergedAccountEntryType =
+      updates.account_entry_type === undefined ? (existing.rows[0].account_entry_type == null ? null : String(existing.rows[0].account_entry_type) as BudgetAccountEntryType) : updates.account_entry_type;
+    const accountEntryType = await accountEntryTypeForCategory(
+      connection,
+      updates.category_id ?? asNumber(existing.rows[0].category_id), mergedAccountId, mergedAccountEntryType
+    );
+    if (accountEntryType !== mergedAccountEntryType) updates.account_entry_type = accountEntryType;
     const mergedStart = updates.start_date ?? String(existing.rows[0].start_date);
     const mergedEnd = updates.end_date === undefined ? (existing.rows[0].end_date == null ? null : String(existing.rows[0].end_date)) : updates.end_date;
     if (mergedEnd && mergedEnd < mergedStart) throw new ValidationError("end_date must be on or after start_date.");
@@ -1553,16 +1659,20 @@ export async function ensureBudgetMonth(monthValue?: string | null): Promise<voi
              SET occurred_on = $1,
                  amount_rappen = $2,
                  category_id = $3,
-                 merchant = $4,
-                 payment_method = $5,
-                 description = $4,
-                 status = $6,
-                 updated_at = $7
-             WHERE id = $8`,
+                 account_id = $4,
+                 account_entry_type = $5,
+                 merchant = $6,
+                 payment_method = $7,
+                 description = $6,
+                 status = $8,
+                 updated_at = $9
+             WHERE id = $10`,
             [
               occurrenceDate,
               item.amountRappen,
               item.categoryId,
+              item.accountId,
+              item.accountEntryType,
               item.name,
               item.paymentMethod,
               generatedStatus,
@@ -1575,12 +1685,14 @@ export async function ensureBudgetMonth(monthValue?: string | null): Promise<voi
       }
 
       await connection.query(
-        `INSERT INTO budget_transactions (occurred_on, amount_rappen, category_id, budget_item_id, merchant, payment_method, source, description, notes, status, is_budget_relevant, is_tax_relevant, receipt_id, occurrence_key, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, 'recurring', $5, '', $7, TRUE, FALSE, NULL, $8, $9, $9)`,
+        `INSERT INTO budget_transactions (occurred_on, amount_rappen, category_id, account_id, account_entry_type, budget_item_id, merchant, payment_method, source, description, notes, status, is_budget_relevant, is_tax_relevant, receipt_id, occurrence_key, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'recurring', $7, '', $9, TRUE, FALSE, NULL, $10, $11, $11)`,
         [
           occurrenceDate,
           item.amountRappen,
           item.categoryId,
+          item.accountId,
+          item.accountEntryType,
           item.id,
           item.name,
           item.paymentMethod,
@@ -1622,10 +1734,13 @@ export async function createBudgetTransaction(payload: unknown): Promise<BudgetT
   const now = timestamp();
   return withTransaction(async (connection) => {
     await categoryExists(connection, transaction.category_id);
+    const accountEntryType = await accountEntryTypeForCategory(
+      connection, transaction.category_id, transaction.account_id, transaction.account_entry_type
+    );
     const created = await connection.query(
-      `INSERT INTO budget_transactions (occurred_on, amount_rappen, category_id, budget_item_id, merchant, payment_method, source, description, notes, status, is_budget_relevant, is_tax_relevant, receipt_id, occurrence_key, created_at, updated_at)
-       VALUES ($1, $2, $3, NULL, $4, $5, $6, $7, $8, $9, $10, $11, NULL, NULL, $12, $12) RETURNING *`,
-      [transaction.date, transaction.amount, transaction.category_id, transaction.merchant, transaction.payment_method, transaction.source, transaction.description, transaction.notes, transaction.status, transaction.is_budget_relevant, transaction.is_tax_relevant, now]
+      `INSERT INTO budget_transactions (occurred_on, amount_rappen, category_id, account_id, account_entry_type, budget_item_id, merchant, payment_method, source, description, notes, status, is_budget_relevant, is_tax_relevant, receipt_id, occurrence_key, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, NULL, $6, $7, $8, $9, $10, $11, $12, $13, NULL, NULL, $14, $14) RETURNING *`,
+      [transaction.date, transaction.amount, transaction.category_id, transaction.account_id, accountEntryType, transaction.merchant, transaction.payment_method, transaction.source, transaction.description, transaction.notes, transaction.status, transaction.is_budget_relevant, transaction.is_tax_relevant, now]
     );
     const category = await connection.query("SELECT name, kind FROM budget_categories WHERE id = $1", [transaction.category_id]);
     return rowToTransaction({ ...created.rows[0]!, category_name: category.rows[0]!.name, category_kind: category.rows[0]!.kind });
@@ -1638,6 +1753,17 @@ export async function updateBudgetTransaction(transactionId: number, payload: un
   if (!Object.keys(updates).length) throw new ValidationError("Provide at least one field to update.");
   return withTransaction(async (connection) => {
     if (updates.category_id) await categoryExists(connection, updates.category_id);
+    const existing = await connection.query("SELECT * FROM budget_transactions WHERE id = $1", [transactionId]);
+    if (!existing.rows[0]) return null;
+    const mergedAccountId =
+      updates.account_id === undefined ? (existing.rows[0].account_id == null ? null : asNumber(existing.rows[0].account_id)) : updates.account_id;
+    const mergedAccountEntryType =
+      updates.account_entry_type === undefined ? (existing.rows[0].account_entry_type == null ? null : String(existing.rows[0].account_entry_type) as BudgetAccountEntryType) : updates.account_entry_type;
+    const accountEntryType = await accountEntryTypeForCategory(
+      connection,
+      updates.category_id ?? asNumber(existing.rows[0].category_id), mergedAccountId, mergedAccountEntryType
+    );
+    if (accountEntryType !== mergedAccountEntryType) updates.account_entry_type = accountEntryType;
     const columnMap: Record<string, string> = { date: "occurred_on", amount: "amount_rappen" };
     const columns = Object.keys(updates).map((key) => columnMap[key] || key);
     const values = Object.keys(updates).map((key) => updates[key as keyof typeof updates]);
@@ -1697,6 +1823,68 @@ export async function deleteBudgetTransaction(transactionId: number): Promise<bo
     const deleted = await connection.query("DELETE FROM budget_transactions WHERE id = $1", [
       transactionId
     ]);
+    return (deleted.rowCount || 0) > 0;
+  });
+}
+
+export async function fetchBudgetAccounts(): Promise<BudgetAccount[]> {
+  await ensureBudgetReady();
+  const [accounts, transactions] = await Promise.all([
+    queryDatabase("SELECT * FROM budget_accounts ORDER BY LOWER(name) ASC"),
+    queryDatabase("SELECT account_id, account_entry_type, amount_rappen FROM budget_transactions WHERE status = 'paid' AND account_id IS NOT NULL")
+  ]);
+  const movements = new Map<number, number>();
+  for (const transaction of transactions.rows) {
+    const accountId = asNumber(transaction.account_id);
+    const direction = String(transaction.account_entry_type);
+    const amount = asNumber(transaction.amount_rappen);
+    movements.set(accountId, (movements.get(accountId) || 0) + (direction === "credit" ? amount : direction === "debit" ? -amount : 0));
+  }
+  return accounts.rows.map((row) => rowToAccount({
+    ...row,
+    current_rappen: asNumber(row.initial_rappen) + (movements.get(asNumber(row.id)) || 0)
+  }));
+}
+
+export async function createBudgetAccount(payload: unknown): Promise<BudgetAccount> {
+  await ensureBudgetReady();
+  const account = normalizeAccount(payload) as AccountPayload;
+  const now = timestamp();
+  const result = await queryDatabase(
+    `INSERT INTO budget_accounts (name, initial_rappen, notes, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $4) RETURNING *`,
+    [account.name, account.initial_amount, account.notes, now]
+  );
+  return rowToAccount(result.rows[0]!);
+}
+
+export async function updateBudgetAccount(accountId: number, payload: unknown): Promise<BudgetAccount | null> {
+  await ensureBudgetReady();
+  const updates = normalizeAccount(payload, true);
+  if (!Object.keys(updates).length) throw new ValidationError("Provide at least one field to update.");
+  const columnMap: Record<string, string> = { initial_amount: "initial_rappen" };
+  const columns = Object.keys(updates).map((key) => columnMap[key] || key);
+  const values = Object.keys(updates).map((key) => updates[key as keyof typeof updates]);
+  const updated = await queryDatabase(
+    `UPDATE budget_accounts
+     SET ${columns.map((column, index) => `${column} = $${index + 1}`).join(", ")}, updated_at = $${values.length + 1}
+     WHERE id = $${values.length + 2}
+     RETURNING *`,
+    [...values, timestamp(), accountId]
+  );
+  if (!updated.rows[0]) return null;
+  return (await fetchBudgetAccounts()).find((account) => account.id === accountId) || null;
+}
+
+export async function deleteBudgetAccount(accountId: number): Promise<boolean> {
+  await ensureBudgetReady();
+  return withTransaction(async (connection) => {
+    const linkedRule = await connection.query("SELECT id FROM budget_items WHERE account_id = $1 LIMIT 1", [accountId]);
+    const linkedTransaction = await connection.query("SELECT id FROM budget_transactions WHERE account_id = $1 LIMIT 1", [accountId]);
+    if (linkedRule.rows[0] || linkedTransaction.rows[0]) {
+      throw new ValidationError("A budget account with linked rules or transactions cannot be deleted.");
+    }
+    const deleted = await connection.query("DELETE FROM budget_accounts WHERE id = $1", [accountId]);
     return (deleted.rowCount || 0) > 0;
   });
 }
@@ -1916,7 +2104,7 @@ export async function getBudgetDashboard(monthValue?: string | null, scenario: B
   if (!["current", "target"].includes(scenario)) throw new ValidationError("scenario must be current or target.");
   const period = await getBudgetPeriod(month);
   await ensureBudgetPeriodTransactions(period);
-  const [categoriesResult, planResult, transactionResult, goals, creditors] = await Promise.all([
+  const [categoriesResult, planResult, transactionResult, goals, accounts, creditors] = await Promise.all([
     queryDatabase("SELECT * FROM budget_categories WHERE active = TRUE ORDER BY sort_order ASC, LOWER(name) ASC"),
     queryDatabase(
       `SELECT c.id, c.monthly_budget_rappen, c.yearly_budget_rappen, COALESCE(p.budget_frequency, c.budget_frequency) AS plan_budget_frequency, COALESCE(p.monthly_budget_rappen, c.monthly_budget_rappen) AS plan_monthly_rappen, COALESCE(p.yearly_budget_rappen, c.yearly_budget_rappen) AS plan_yearly_rappen FROM budget_categories c LEFT JOIN budget_category_plans p ON p.category_id = c.id AND p.scenario = $1`,
@@ -1927,6 +2115,7 @@ export async function getBudgetDashboard(monthValue?: string | null, scenario: B
       [period.startDate, period.endDate]
     ),
     fetchBudgetGoals(),
+    fetchBudgetAccounts(),
     fetchBudgetCreditors()
   ]);
   const categories = categoriesResult.rows.map(rowToCategory);
@@ -2023,6 +2212,7 @@ export async function getBudgetDashboard(monthValue?: string | null, scenario: B
     actualBalanceRappen: actualRevenueRappen - spentRappen,
     categories: summaries,
     goals,
+    accounts,
     creditors,
     recentTransactions: transactions.slice(0, 8)
   };

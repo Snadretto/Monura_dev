@@ -270,10 +270,23 @@ async function initializeDatabase(): Promise<void> {
   `);
 
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS budget_accounts (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      initial_rappen INTEGER NOT NULL DEFAULT 0,
+      notes TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
+
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS budget_items (
       id SERIAL PRIMARY KEY,
       name TEXT NOT NULL,
       category_id INTEGER NOT NULL REFERENCES budget_categories(id) ON DELETE RESTRICT,
+      account_id INTEGER REFERENCES budget_accounts(id) ON DELETE RESTRICT,
+      account_entry_type TEXT,
       amount_rappen INTEGER NOT NULL,
       frequency TEXT NOT NULL,
       due_day INTEGER,
@@ -292,6 +305,15 @@ async function initializeDatabase(): Promise<void> {
   await pool.query(`
     ALTER TABLE budget_items
     ADD COLUMN IF NOT EXISTS auto_book BOOLEAN NOT NULL DEFAULT FALSE
+  `);
+
+  await pool.query(`
+    ALTER TABLE budget_items
+    ADD COLUMN IF NOT EXISTS account_id INTEGER REFERENCES budget_accounts(id) ON DELETE RESTRICT
+  `);
+  await pool.query(`
+    ALTER TABLE budget_items
+    ADD COLUMN IF NOT EXISTS account_entry_type TEXT
   `);
 
   await pool.query(`
@@ -317,6 +339,8 @@ async function initializeDatabase(): Promise<void> {
       occurred_on TEXT NOT NULL,
       amount_rappen INTEGER NOT NULL,
       category_id INTEGER NOT NULL REFERENCES budget_categories(id) ON DELETE RESTRICT,
+      account_id INTEGER REFERENCES budget_accounts(id) ON DELETE RESTRICT,
+      account_entry_type TEXT,
       budget_item_id INTEGER REFERENCES budget_items(id) ON DELETE SET NULL,
       merchant TEXT NOT NULL DEFAULT '',
       payment_method TEXT NOT NULL DEFAULT '',
@@ -347,6 +371,15 @@ async function initializeDatabase(): Promise<void> {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )
+  `);
+
+  await pool.query(`
+    ALTER TABLE budget_transactions
+    ADD COLUMN IF NOT EXISTS account_id INTEGER REFERENCES budget_accounts(id) ON DELETE RESTRICT
+  `);
+  await pool.query(`
+    ALTER TABLE budget_transactions
+    ADD COLUMN IF NOT EXISTS account_entry_type TEXT
   `);
 
   await pool.query(`
