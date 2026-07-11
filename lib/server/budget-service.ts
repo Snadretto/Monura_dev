@@ -2111,7 +2111,12 @@ export async function getBudgetDashboard(monthValue?: string | null, scenario: B
       [scenario]
     ),
     queryDatabase(
-      `SELECT t.*, c.name AS category_name, c.kind AS category_kind FROM budget_transactions t JOIN budget_categories c ON c.id = t.category_id WHERE t.occurred_on >= $1 AND t.occurred_on <= $2 AND t.status <> 'cancelled' ORDER BY t.occurred_on DESC, t.id DESC`,
+      `SELECT t.*, c.name AS category_name, c.kind AS category_kind, i.frequency AS budget_item_frequency
+       FROM budget_transactions t
+       JOIN budget_categories c ON c.id = t.category_id
+       LEFT JOIN budget_items i ON i.id = t.budget_item_id
+       WHERE t.occurred_on >= $1 AND t.occurred_on <= $2 AND t.status <> 'cancelled'
+       ORDER BY t.occurred_on DESC, t.id DESC`,
       [period.startDate, period.endDate]
     ),
     fetchBudgetGoals(),
@@ -2143,7 +2148,7 @@ export async function getBudgetDashboard(monthValue?: string | null, scenario: B
   let fixedPlannedRappen = 0;
   let plannedRevenueRappen = 0;
   let actualRevenueRappen = 0;
-  for (const transaction of transactions) {
+  for (const [index, transaction] of transactions.entries()) {
     const rootId = rootFor.get(transaction.categoryId) ?? transaction.categoryId;
     if (transaction.categoryKind === "income") {
       if (transaction.source === "recurring" && transaction.isBudgetRelevant) {
@@ -2161,9 +2166,12 @@ export async function getBudgetDashboard(monthValue?: string | null, scenario: B
       plannedByCategory.set(transaction.categoryId, (plannedByCategory.get(transaction.categoryId) || 0) + transaction.amountRappen);
       plannedByRoot.set(rootId, (plannedByRoot.get(rootId) || 0) + transaction.amountRappen);
     }
-    // Yearly plans are funded through their monthly reserve. Their settlement belongs in the
-    // annual variance rather than making the invoice month appear to have spent the full bill.
-    if (transaction.status === "paid" && transaction.isBudgetRelevant && !yearlyCategoryIds.has(transaction.categoryId)) {
+    const isAnnualSettlement =
+      yearlyCategoryIds.has(transaction.categoryId) &&
+      (transaction.source !== "recurring" || String(transactionResult.rows[index]?.budget_item_frequency) === "yearly");
+    // A recurring monthly reserve contribution is actual spending in its month. Only the
+    // yearly invoice settlement is deferred to the annual variance.
+    if (transaction.status === "paid" && transaction.isBudgetRelevant && !isAnnualSettlement) {
       actualByCategory.set(transaction.categoryId, (actualByCategory.get(transaction.categoryId) || 0) + transaction.amountRappen);
       actualByRoot.set(rootId, (actualByRoot.get(rootId) || 0) + transaction.amountRappen);
     }
@@ -2332,12 +2340,14 @@ export async function getBudgetYearOverview(
      FROM budget_transactions t
      JOIN budget_categories c ON c.id = t.category_id
      LEFT JOIN budget_category_plans p ON p.category_id = c.id AND p.scenario = $1
+     LEFT JOIN budget_items i ON i.id = t.budget_item_id
      WHERE t.occurred_on >= $2
        AND t.occurred_on <= $3
        AND t.status = 'paid'
        AND t.is_budget_relevant = TRUE
        AND c.kind <> 'income'
-       AND COALESCE(p.budget_frequency, c.budget_frequency) = 'yearly'`,
+       AND COALESCE(p.budget_frequency, c.budget_frequency) = 'yearly'
+       AND (t.source <> 'recurring' OR i.frequency = 'yearly')`,
     [scenario, dashboards[0]?.periodStart || `${year}-01-01`, dashboards[dashboards.length - 1]?.periodEnd || `${year}-12-31`]
   );
   let annualSettlementRappen = 0;

@@ -823,6 +823,32 @@ describe("budget service", () => {
     expect((await fetchBudgetAccounts())[0]).toMatchObject({ currentRappen: 15_000 });
   });
 
+  it("counts monthly reserve funding for a yearly category in Budget vs. Actual", async () => {
+    const household = await createCategory("Housing", "expense", { sort: 10 });
+    const serafe = await createBudgetCategory({
+      name: "Serafe", parent_id: household.id, kind: "expense", budget_amount: 360,
+      budget_frequency: "yearly", active: true, sort_order: 1
+    });
+    const account = await createBudgetAccount({ name: "Reserve", initial_amount: 0, notes: "" });
+    await createBudgetItem({
+      name: "Monthly Serafe reserve", category_id: serafe.id, account_id: account.id,
+      account_entry_type: "credit", amount: 30, frequency: "monthly", due_day: 1,
+      due_month: null, start_date: "2026-07-01", end_date: null, payment_method: "Bank transfer",
+      auto_book: true, is_active: true, notes: ""
+    });
+
+    const dashboard = await getBudgetDashboard("2026-07", "current");
+    const yearlyOverview = await getBudgetYearOverview("2026", "current");
+    const housingSummary = dashboard.categories.find((category) => category.categoryId === household.id);
+
+    expect(dashboard.spentRappen).toBe(3_000);
+    expect(housingSummary?.subcategories).toEqual([
+      expect.objectContaining({ categoryId: serafe.id, actualRappen: 3_000, remainingRappen: 0 })
+    ]);
+    expect((await fetchBudgetAccounts())[0]).toMatchObject({ currentRappen: 3_000 });
+    expect(yearlyOverview.categories.find((category) => category.categoryId === household.id)?.actualRappen).toBe(3_000);
+  });
+
   it("relabels existing period overrides by their ending month", async () => {
     await pool.query(
       `INSERT INTO budget_periods (month_key, start_date, created_at, updated_at)
