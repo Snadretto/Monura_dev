@@ -2168,8 +2168,9 @@ export async function getBudgetDashboard(monthValue?: string | null, scenario: B
     }
     const isAnnualSettlement =
       yearlyCategoryIds.has(transaction.categoryId) &&
+      transaction.accountEntryType !== "credit" &&
       (transaction.source !== "recurring" || String(transactionResult.rows[index]?.budget_item_frequency) === "yearly");
-    // A recurring monthly reserve contribution is actual spending in its month. Only the
+    // Reserve-account credits stay visible in their monthly budget. Only the eventual
     // yearly invoice settlement is deferred to the annual variance.
     if (transaction.status === "paid" && transaction.isBudgetRelevant && !isAnnualSettlement) {
       actualByCategory.set(transaction.categoryId, (actualByCategory.get(transaction.categoryId) || 0) + transaction.amountRappen);
@@ -2307,6 +2308,15 @@ function findCategorySummary(
   return null;
 }
 
+function removeReserveCreditFromYearMonth(summary: BudgetYearMonthSummary, amountRappen: number): void {
+  summary.spentRappen -= amountRappen;
+  summary.budgetRemainingRappen += amountRappen;
+  summary.actualBalanceRappen += amountRappen;
+  summary.budgetProgressPercent = summary.plannedBudgetRappen
+    ? Math.round((summary.spentRappen / summary.plannedBudgetRappen) * 1000) / 10
+    : 0;
+}
+
 export async function getBudgetYearOverview(
   yearValue?: string | null,
   scenario: BudgetScenario = "current",
@@ -2335,6 +2345,34 @@ export async function getBudgetYearOverview(
       addCategorySummary(targetSummary, sourceSummary);
     }
   }
+  const periodStart = dashboards[0]?.periodStart || `${year}-01-01`;
+  const periodEnd = dashboards[dashboards.length - 1]?.periodEnd || `${year}-12-31`;
+  const reserveCreditResult = await queryDatabase(
+    `SELECT t.occurred_on, t.amount_rappen, t.category_id
+     FROM budget_transactions t
+     JOIN budget_categories c ON c.id = t.category_id
+     LEFT JOIN budget_category_plans p ON p.category_id = c.id AND p.scenario = $1
+     WHERE t.occurred_on >= $2
+       AND t.occurred_on <= $3
+       AND t.status = 'paid'
+       AND t.is_budget_relevant = TRUE
+       AND c.kind <> 'income'
+       AND t.account_id IS NOT NULL
+       AND t.account_entry_type = 'credit'`,
+    [scenario, periodStart, periodEnd]
+  );
+  for (const row of reserveCreditResult.rows) {
+    const amount = asNumber(row.amount_rappen);
+    const summary = findCategorySummary(categorySummaries, asNumber(row.category_id));
+    if (summary) {
+      summary.category.actualRappen -= amount;
+      if (summary.category !== summary.root) summary.root.actualRappen -= amount;
+    }
+    const month = months.find((monthSummary) =>
+      String(row.occurred_on) >= monthSummary.periodStart && String(row.occurred_on) <= monthSummary.periodEnd
+    );
+    if (month) removeReserveCreditFromYearMonth(month, amount);
+  }
   const annualSettlementResult = await queryDatabase(
     `SELECT t.amount_rappen, t.category_id
      FROM budget_transactions t
@@ -2346,9 +2384,10 @@ export async function getBudgetYearOverview(
        AND t.status = 'paid'
        AND t.is_budget_relevant = TRUE
        AND c.kind <> 'income'
+       AND (t.account_id IS NULL OR t.account_entry_type <> 'credit')
        AND COALESCE(p.budget_frequency, c.budget_frequency) = 'yearly'
        AND (t.source <> 'recurring' OR i.frequency = 'yearly')`,
-    [scenario, dashboards[0]?.periodStart || `${year}-01-01`, dashboards[dashboards.length - 1]?.periodEnd || `${year}-12-31`]
+    [scenario, periodStart, periodEnd]
   );
   let annualSettlementRappen = 0;
   for (const row of annualSettlementResult.rows) {
@@ -2374,8 +2413,8 @@ export async function getBudgetYearOverview(
     endMonth: 12,
     scenario,
     currency: CURRENCY,
-    periodStart: dashboards[0]?.periodStart || `${year}-01-01`,
-    periodEnd: dashboards[dashboards.length - 1]?.periodEnd || `${year}-12-31`,
+    periodStart,
+    periodEnd,
     safeIncomeRappen,
     plannedRevenueRappen,
     actualRevenueRappen,

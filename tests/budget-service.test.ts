@@ -823,7 +823,7 @@ describe("budget service", () => {
     expect((await fetchBudgetAccounts())[0]).toMatchObject({ currentRappen: 15_000 });
   });
 
-  it("counts monthly reserve funding for a yearly category in Budget vs. Actual", async () => {
+  it("excludes reserve-account deposits from annual spending while retaining the final bill", async () => {
     const household = await createCategory("Housing", "expense", { sort: 10 });
     const serafe = await createBudgetCategory({
       name: "Serafe", parent_id: household.id, kind: "expense", budget_amount: 360,
@@ -838,6 +838,12 @@ describe("budget service", () => {
     });
 
     const dashboard = await getBudgetDashboard("2026-07", "current");
+    await createBudgetTransaction({
+      date: "2026-07-10", amount: 360, category_id: serafe.id, account_id: account.id,
+      account_entry_type: "debit", merchant: "Serafe", payment_method: "Bank transfer",
+      source: "manual", description: "Annual Serafe bill", notes: "", status: "paid",
+      is_budget_relevant: true, is_tax_relevant: false
+    });
     const yearlyOverview = await getBudgetYearOverview("2026", "current");
     const housingSummary = dashboard.categories.find((category) => category.categoryId === household.id);
 
@@ -845,8 +851,42 @@ describe("budget service", () => {
     expect(housingSummary?.subcategories).toEqual([
       expect.objectContaining({ categoryId: serafe.id, actualRappen: 3_000, remainingRappen: 0 })
     ]);
-    expect((await fetchBudgetAccounts())[0]).toMatchObject({ currentRappen: 3_000 });
-    expect(yearlyOverview.categories.find((category) => category.categoryId === household.id)?.actualRappen).toBe(3_000);
+    expect((await fetchBudgetAccounts())[0]).toMatchObject({ currentRappen: -33_000 });
+    expect(yearlyOverview).toMatchObject({
+      spentRappen: 36_000,
+      budgetRemainingRappen: 0,
+      actualBalanceRappen: -36_000
+    });
+    expect(yearlyOverview.months.find((month) => month.month === "2026-07")).toMatchObject({
+      spentRappen: 0,
+      actualBalanceRappen: 0
+    });
+    expect(yearlyOverview.categories.find((category) => category.categoryId === household.id)?.actualRappen).toBe(36_000);
+  });
+
+  it("keeps manual reserve-account credits visible in monthly Budget vs. Actual", async () => {
+    const household = await createCategory("Housing", "expense", { sort: 10 });
+    const serafe = await createBudgetCategory({
+      name: "Serafe", parent_id: household.id, kind: "expense", budget_amount: 360,
+      budget_frequency: "yearly", active: true, sort_order: 1
+    });
+    const account = await createBudgetAccount({ name: "Reserve", initial_amount: 0, notes: "" });
+    await createBudgetTransaction({
+      date: "2026-07-10", amount: 30, category_id: serafe.id, account_id: account.id,
+      account_entry_type: "credit", merchant: "Self", payment_method: "Bank transfer",
+      source: "manual", description: "Monthly Serafe reserve", notes: "", status: "paid",
+      is_budget_relevant: true, is_tax_relevant: false
+    });
+
+    const dashboard = await getBudgetDashboard("2026-07", "current");
+    const yearlyOverview = await getBudgetYearOverview("2026", "current");
+
+    expect(dashboard).toMatchObject({ spentRappen: 3_000, budgetRemainingRappen: 0 });
+    expect(dashboard.categories.find((category) => category.categoryId === household.id)?.subcategories).toEqual([
+      expect.objectContaining({ categoryId: serafe.id, actualRappen: 3_000 })
+    ]);
+    expect(yearlyOverview).toMatchObject({ spentRappen: 0, budgetRemainingRappen: 36_000 });
+    expect(yearlyOverview.months.find((month) => month.month === "2026-07")).toMatchObject({ spentRappen: 0 });
   });
 
   it("relabels existing period overrides by their ending month", async () => {
