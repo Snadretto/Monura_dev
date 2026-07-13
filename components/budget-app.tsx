@@ -1291,7 +1291,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
                   <article><span>Expense plan</span><strong>{money(yearOverview.plannedBudgetRappen)}</strong></article>
                   <article><span>Remaining</span><strong>{money(yearOverview.budgetRemainingRappen)}</strong></article>
                 </div>
-                <p className="budget-panel-copy">Credits to reserve accounts remain visible in the monthly rows, but are excluded from annual totals and category summaries. The eventual debit for a bill is counted as the annual expense.</p>
+                <p className="budget-panel-copy">Credits to reserve accounts remain visible in the monthly rows, but are excluded from annual totals and category summaries. Each monthly budget balance is the planned expense budget minus paid expenses. The eventual debit for a bill is counted as the annual expense.</p>
                 <div className="budget-year-layout">
                   <div className="budget-table-wrap">
                     <table className="budget-table budget-year-table">
@@ -1300,7 +1300,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
                           <th>Month</th>
                           <th>Income</th>
                           <th>Expenses</th>
-                          <th>Balance</th>
+                          <th>Budget balance</th>
                           <th>Used</th>
                         </tr>
                       </thead>
@@ -1310,7 +1310,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
                             <td><strong>{shortMonthLabel(summary.month)}</strong><small>{summary.periodStart} to {summary.periodEnd}</small></td>
                             <td>{money(summary.actualRevenueRappen)}</td>
                             <td>{money(summary.spentRappen)}</td>
-                            <td>{money(summary.actualBalanceRappen)}</td>
+                            <td>{money(summary.budgetRemainingRappen)}</td>
                             <td>
                               <div className="budget-year-progress-cell">
                                 <span>{summary.budgetProgressPercent.toFixed(1)}%</span>

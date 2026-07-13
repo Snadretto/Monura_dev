@@ -16,6 +16,9 @@ describe("English budget interface", () => {
     expect(component).toContain("<h2>Transactions</h2>");
     expect(component).toContain("<h2>Scan receipt</h2>");
     expect(component).toContain("budget variance");
+    expect(component).toContain("<th>Budget balance</th>");
+    expect(component).toContain("<td>{money(summary.budgetRemainingRappen)}</td>");
+    expect(component).not.toContain("<td>{money(summary.actualBalanceRappen)}</td>");
     expect(component).toContain(
       '<span>Remaining budget</span><strong>{money(dashboard.budgetRemainingRappen)}</strong><small>planned expenses minus paid expenses</small>'
     );
