@@ -1291,7 +1291,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
                   <article><span>Expense plan</span><strong>{money(yearOverview.plannedBudgetRappen)}</strong></article>
                   <article><span>Remaining</span><strong>{money(yearOverview.budgetRemainingRappen)}</strong></article>
                 </div>
-                <p className="budget-panel-copy">Credits to reserve accounts are excluded here; the eventual debit for a bill is counted as the expense.</p>
+                <p className="budget-panel-copy">Credits to reserve accounts remain visible in the monthly rows, but are excluded from annual totals and category summaries. The eventual debit for a bill is counted as the annual expense.</p>
                 <div className="budget-year-layout">
                   <div className="budget-table-wrap">
                     <table className="budget-table budget-year-table">

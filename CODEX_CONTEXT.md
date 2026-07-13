@@ -238,9 +238,9 @@ Client fetch helper behavior: a `401` redirects to `/login?next=<current path + 
 - `components/monura-app.tsx` only mounts `BudgetApp` while Budget is active, avoiding budget fetches during normal pantry use.
 - `/budget` is compatibility-only and redirects to `/#budget`.
 - Budget initialization is serialized per database pool with a `WeakMap` promise so parallel first-load API requests only run the one-time legacy cleanup and rule migration once.
-- The dashboard displays the selected `YYYY-MM` month and either the `current` or `target` category plan. The collapsible annual overview uses a separate `YYYY` selector plus a start-month selector and sums the same salary-cycle month calculations from that start month through December of the selected year, excluding credits into linked reserve accounts.
+- The dashboard displays the selected `YYYY-MM` month and either the `current` or `target` category plan. The collapsible annual overview uses a separate `YYYY` selector plus a start-month selector and covers the same salary-cycle month calculations from that start month through December of the selected year. Its monthly rows retain credits into linked reserve accounts, while its annual totals and category rollups exclude those credits.
 - The monthly summary's remaining budget is the expense plan minus paid expenses. Extra income affects received income and cash balance data, but never increases the displayed expense budget remaining.
-- A paid annual invoice in a category with a `yearly` plan is an annual-reserve settlement. It remains in the dated transaction ledger but does not increase that month's paid expenses, category actuals, or actual balance; the annual overview adds the full settlement back to the matching category and totals so it shows the annual budget variance. Credits into linked reserve accounts remain visible in the monthly Budget vs. Actual view and account balance, but are excluded from annual expenses; the eventual linked debit for the bill is counted instead. The annual overview header uses this budget variance, not cash balance.
+- A paid annual invoice in a category with a `yearly` plan is an annual-reserve settlement. It remains in the dated transaction ledger but does not increase that month's paid expenses, category actuals, or actual balance; the annual overview adds the full settlement back to the matching category and totals so it shows the annual budget variance. Credits into linked reserve accounts remain visible in the monthly Budget vs. Actual view, the annual overview's per-month rows, and the account balance, but are excluded from annual totals and category rollups; the eventual linked debit for the bill is counted instead. The annual overview header uses this budget variance, not cash balance.
 - Budget copy, notifications, form options, generated transaction metadata, month names, and CHF
   formatting use English with the `en-CH` locale. Known German payment-method values from existing
   records are displayed with English labels.
@@ -388,7 +388,7 @@ Coverage includes:
 - Creditor payments with explicit category assignment and balance restoration when the generated booking is deleted.
 - Default and overridden salary-cycle boundaries, including derived end dates.
 - Annual reserve settlements: a CHF 2,000 paid yearly invoice against a CHF 1,860 plan leaves July's monthly spending unchanged and reports a CHF 140 annual overrun.
-- Reserve-account credits remain visible in monthly Budget vs. Actual, while annual totals exclude those deposits and include the final linked bill debit.
+- Reserve-account credits remain visible in monthly Budget vs. Actual and the annual overview's per-month rows, while annual totals and category rollups exclude those deposits and include the final linked bill debit.
 - Receipt draft isolation, explicit confirmation before transaction creation, and restoration to draft when its booking is deleted.
 - English-only Budget UI/locale regression coverage, including the empty-budget prompt and collapsed
   Income/Expense and primary/subcategory setup hierarchy, non-blocking mutation refreshes, plus password-manager form-semantics checks.

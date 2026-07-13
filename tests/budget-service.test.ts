@@ -864,8 +864,8 @@ describe("budget service", () => {
       actualBalanceRappen: -36_000
     });
     expect(yearlyOverview.months.find((month) => month.month === "2026-07")).toMatchObject({
-      spentRappen: 0,
-      actualBalanceRappen: 0
+      spentRappen: 3_000,
+      actualBalanceRappen: -3_000
     });
     expect(yearlyOverview.categories.find((category) => category.categoryId === household.id)?.actualRappen).toBe(36_000);
   });
@@ -892,7 +892,13 @@ describe("budget service", () => {
       expect.objectContaining({ categoryId: serafe.id, actualRappen: 3_000 })
     ]);
     expect(yearlyOverview).toMatchObject({ spentRappen: 0, budgetRemainingRappen: 36_000 });
-    expect(yearlyOverview.months.find((month) => month.month === "2026-07")).toMatchObject({ spentRappen: 0 });
+    expect(yearlyOverview.categories.find((category) => category.categoryId === household.id)?.subcategories).toEqual([
+      expect.objectContaining({ categoryId: serafe.id, actualRappen: 0 })
+    ]);
+    expect(yearlyOverview.months.find((month) => month.month === "2026-07")).toMatchObject({
+      spentRappen: 3_000,
+      actualBalanceRappen: -3_000
+    });
   });
 
   it("relabels existing period overrides by their ending month", async () => {

@@ -2324,15 +2324,6 @@ function findCategorySummary(
   return null;
 }
 
-function removeReserveCreditFromYearMonth(summary: BudgetYearMonthSummary, amountRappen: number): void {
-  summary.spentRappen -= amountRappen;
-  summary.budgetRemainingRappen += amountRappen;
-  summary.actualBalanceRappen += amountRappen;
-  summary.budgetProgressPercent = summary.plannedBudgetRappen
-    ? Math.round((summary.spentRappen / summary.plannedBudgetRappen) * 1000) / 10
-    : 0;
-}
-
 export async function getBudgetYearOverview(
   yearValue?: string | null,
   scenario: BudgetScenario = "current",
@@ -2364,30 +2355,27 @@ export async function getBudgetYearOverview(
   const periodStart = dashboards[0]?.periodStart || `${year}-01-01`;
   const periodEnd = dashboards[dashboards.length - 1]?.periodEnd || `${year}-12-31`;
   const reserveCreditResult = await queryDatabase(
-    `SELECT t.occurred_on, t.amount_rappen, t.category_id
+    `SELECT t.amount_rappen, t.category_id
      FROM budget_transactions t
      JOIN budget_categories c ON c.id = t.category_id
-     LEFT JOIN budget_category_plans p ON p.category_id = c.id AND p.scenario = $1
-     WHERE t.occurred_on >= $2
-       AND t.occurred_on <= $3
+     WHERE t.occurred_on >= $1
+       AND t.occurred_on <= $2
        AND t.status = 'paid'
        AND t.is_budget_relevant = TRUE
        AND c.kind <> 'income'
        AND t.account_id IS NOT NULL
        AND t.account_entry_type = 'credit'`,
-    [scenario, periodStart, periodEnd]
+    [periodStart, periodEnd]
   );
+  let reserveCreditRappen = 0;
   for (const row of reserveCreditResult.rows) {
     const amount = asNumber(row.amount_rappen);
+    reserveCreditRappen += amount;
     const summary = findCategorySummary(categorySummaries, asNumber(row.category_id));
     if (summary) {
       summary.category.actualRappen -= amount;
       if (summary.category !== summary.root) summary.root.actualRappen -= amount;
     }
-    const month = months.find((monthSummary) =>
-      String(row.occurred_on) >= monthSummary.periodStart && String(row.occurred_on) <= monthSummary.periodEnd
-    );
-    if (month) removeReserveCreditFromYearMonth(month, amount);
   }
   const annualSettlementResult = await queryDatabase(
     `SELECT t.amount_rappen, t.category_id
@@ -2419,7 +2407,12 @@ export async function getBudgetYearOverview(
   const actualRevenueRappen = months.reduce((sum, month) => sum + month.actualRevenueRappen, 0);
   const plannedBudgetRappen = months.reduce((sum, month) => sum + month.plannedBudgetRappen, 0);
   const fixedPlannedRappen = months.reduce((sum, month) => sum + month.fixedPlannedRappen, 0);
-  const spentRappen = months.reduce((sum, month) => sum + month.spentRappen, 0) + annualSettlementRappen;
+  // Keep the per-month rows aligned with the monthly dashboard, where reserve funding is
+  // visible. Exclude those credits only from the annual aggregate to avoid counting the
+  // funding transfer and the eventual bill as two separate annual expenses.
+  const spentRappen = months.reduce((sum, month) => sum + month.spentRappen, 0)
+    - reserveCreditRappen
+    + annualSettlementRappen;
   const budgetProgressPercent = plannedBudgetRappen
     ? Math.round((spentRappen / plannedBudgetRappen) * 1000) / 10
     : 0;
