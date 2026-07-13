@@ -667,7 +667,8 @@ function rowToGoal(row: DatabaseRow): BudgetGoal {
 function rowToAccount(row: DatabaseRow): BudgetAccount {
   return {
     id: asNumber(row.id), name: String(row.name), initialRappen: asNumber(row.initial_rappen),
-    currentRappen: asNumber(row.current_rappen ?? row.initial_rappen), notes: String(row.notes),
+    currentRappen: asNumber(row.current_rappen ?? row.initial_rappen),
+    plannedTransferRappen: asNumber(row.planned_transfer_rappen ?? 0), notes: String(row.notes),
     createdAt: String(row.created_at), updatedAt: String(row.updated_at)
   };
 }
@@ -2145,11 +2146,23 @@ export async function getBudgetDashboard(monthValue?: string | null, scenario: B
   const actualByCategory = new Map<number, number>();
   const plannedByRoot = new Map<number, number>();
   const actualByRoot = new Map<number, number>();
+  const plannedTransferByAccount = new Map<number, number>();
   let fixedPlannedRappen = 0;
   let plannedRevenueRappen = 0;
   let actualRevenueRappen = 0;
   for (const [index, transaction] of transactions.entries()) {
     const rootId = rootFor.get(transaction.categoryId) ?? transaction.categoryId;
+    if (
+      transaction.source === "recurring" &&
+      transaction.isBudgetRelevant &&
+      transaction.accountId !== null &&
+      transaction.accountEntryType === "credit"
+    ) {
+      plannedTransferByAccount.set(
+        transaction.accountId,
+        (plannedTransferByAccount.get(transaction.accountId) || 0) + transaction.amountRappen
+      );
+    }
     if (transaction.categoryKind === "income") {
       if (transaction.source === "recurring" && transaction.isBudgetRelevant) {
         plannedRevenueRappen += transaction.amountRappen;
@@ -2221,7 +2234,10 @@ export async function getBudgetDashboard(monthValue?: string | null, scenario: B
     actualBalanceRappen: actualRevenueRappen - spentRappen,
     categories: summaries,
     goals,
-    accounts,
+    accounts: accounts.map((account) => ({
+      ...account,
+      plannedTransferRappen: plannedTransferByAccount.get(account.id) || 0
+    })),
     creditors,
     recentTransactions: transactions.slice(0, 8)
   };

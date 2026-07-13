@@ -133,7 +133,7 @@ Schema is created at runtime by `ensureDatabase()` in `lib/server/db.ts`.
 | `budget_periods` | `month_key`, `start_date`, timestamps | Optional salary-cycle override keyed by the cycle's ending month. The default July cycle starts June 25; its end is the day before August's start. |
 | `budget_items` | category, amount Rappen, frequency, due/start/end dates, payment method, `auto_book`, active flag | Recurrence templates for both revenue and costs. Category kind determines which side of the budget they affect. |
 | `budget_transactions` | date, amount Rappen, category/template/receipt links, source, status, budget/tax flags | Sources: `manual`, `recurring`, `receipt_ocr`, `import`. Statuses: `planned`, `paid`, `cancelled`. `occurrence_key` prevents duplicate generated entries. |
-| `budget_accounts` | name, opening balance, notes | Deposit/reserve account balance is opening balance plus paid linked credits minus paid linked debits. |
+| `budget_accounts` | name, opening balance, notes | Deposit/reserve account balance is opening balance plus paid linked credits minus paid linked debits. Dashboard account DTOs also derive the selected budget month's planned transfer from non-cancelled recurring credits. |
 | `budget_goals` / `budget_goal_contributions` | targets, initial amount, funding source, status; dated contributions | Current goal value is derived from initial amount plus contributions. |
 | `budget_creditors` / `budget_creditor_payments` | original/open amounts, optional payment, budget flag, status; dated payments | Payments reduce the open balance and create paid budget transactions in an explicitly selected category. |
 | `budget_receipts` / `budget_receipt_line_items` | parsed receipt header/raw text/status; extracted line details and category suggestions | A parsed receipt is a draft until the user explicitly confirms it. |
@@ -146,7 +146,7 @@ Derived DTO fields:
 | `ShoppingList` | `totalItems`, `checkedItems`, `pendingItems`, embedded `items`. |
 | `OverviewPayload` | Stats, categories, storage zones, up to 6 alerts. |
 | `BudgetGoal` | `currentRappen` from initial value plus contribution rows. |
-| `BudgetDashboard` | salary-cycle `periodStart`/`periodEnd`, current/target cost plan, planned/actual revenue, actual spending/balance, category summaries, goals, creditors, and recent transactions. |
+| `BudgetDashboard` | salary-cycle `periodStart`/`periodEnd`, current/target cost plan, planned/actual revenue, actual spending, expense-budget remainder, cash balance, category summaries, goals, creditors, and recent transactions. |
 
 Date handling uses `YYYY-MM-DD` local dates for `best_before`. Items expiring within `EXPIRY_WARNING_DAYS = 7` are `"expiring"`; dates before today are `"expired"`; no date is `"none"`.
 
@@ -239,6 +239,7 @@ Client fetch helper behavior: a `401` redirects to `/login?next=<current path + 
 - `/budget` is compatibility-only and redirects to `/#budget`.
 - Budget initialization is serialized per database pool with a `WeakMap` promise so parallel first-load API requests only run the one-time legacy cleanup and rule migration once.
 - The dashboard displays the selected `YYYY-MM` month and either the `current` or `target` category plan. The collapsible annual overview uses a separate `YYYY` selector plus a start-month selector and sums the same salary-cycle month calculations from that start month through December of the selected year, excluding credits into linked reserve accounts.
+- The monthly summary's remaining budget is the expense plan minus paid expenses. Extra income affects received income and cash balance data, but never increases the displayed expense budget remaining.
 - A paid annual invoice in a category with a `yearly` plan is an annual-reserve settlement. It remains in the dated transaction ledger but does not increase that month's paid expenses, category actuals, or actual balance; the annual overview adds the full settlement back to the matching category and totals so it shows the annual budget variance. Credits into linked reserve accounts remain visible in the monthly Budget vs. Actual view and account balance, but are excluded from annual expenses; the eventual linked debit for the bill is counted instead. The annual overview header uses this budget variance, not cash balance.
 - Budget copy, notifications, form options, generated transaction metadata, month names, and CHF
   formatting use English with the `en-CH` locale. Known German payment-method values from existing
@@ -252,6 +253,7 @@ Client fetch helper behavior: a `401` redirects to `/login?next=<current path + 
 - A selected month names the ending month of a salary cycle, defaulting to the prior month's 25th through the selected month's 24th. Each month can override its exact start date; changing the next month also adjusts the prior month's end.
 - The salary card can optionally use the entered salary receipt date as the selected budget month’s start.
 - Reserve accounts appear beside annual goals. Link a recurring transfer as a credit and an annual bill as a debit to track the money held for annual expenses.
+- Each reserve-account card shows the planned transfer for the selected salary-cycle month, summed from its due recurring credit rules. Manual movements and linked debits affect the account balance but not this planned-transfer target.
 - `ensureBudgetMonth()` lazily creates due recurring transactions. The unique occurrence key `<budget_item_id>:<YYYY-MM>` makes generation idempotent. Automatic posting is evaluated whenever that month is loaded; there is no background scheduler.
 - Rules can target a day of month. Automatic cost rules become paid/used on or after that date; automatic income rules become received revenue. Non-automatic rules remain planned until manually marked paid/received.
 - Existing recurring rules are read-only in the table until the user presses `Edit`; the selected row then exposes the full rule editor for name, category, amount, frequency, payment method, due day, start/end dates, and automatic posting.

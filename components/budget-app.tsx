@@ -1263,7 +1263,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
           <article className="budget-stat is-income"><span>Income received</span><strong>{money(dashboard.actualRevenueRappen)}</strong><small>recorded manually or automatically</small></article>
           <article className="budget-stat"><span>Planned expenses</span><strong>{money(dashboard.plannedBudgetRappen)}</strong><small>{scenario === "current" ? "current plan" : "long-term target plan"}</small></article>
           <article className="budget-stat"><span>Expenses paid</span><strong>{money(dashboard.spentRappen)}</strong><small>{dashboard.budgetProgressPercent.toFixed(1)}% of the expense budget</small></article>
-          <article className={`budget-stat ${dashboard.actualBalanceRappen < 0 ? "is-danger" : "is-calm"}`}><span>Actual balance</span><strong>{money(dashboard.actualBalanceRappen)}</strong><small>income minus paid expenses</small></article>
+          <article className={`budget-stat ${dashboard.budgetRemainingRappen < 0 ? "is-danger" : "is-calm"}`}><span>Remaining budget</span><strong>{money(dashboard.budgetRemainingRappen)}</strong><small>planned expenses minus paid expenses</small></article>
         </section>
 
         {yearOverview ? (
@@ -1711,7 +1711,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         <section className="budget-layout-secondary">
           <section className="budget-panel">
             <div className="budget-panel-heading"><div><p className="panel-kicker">Reserve accounts</p><h2>Deposit balances</h2><p className="budget-panel-copy">Link paid transfers as credits and annual bills as debits to keep each reserve balance up to date.</p></div></div>
-            <div className="budget-goal-grid">{dashboardAccounts.length ? dashboardAccounts.map((account) => <article className="budget-goal-card" key={account.id}><div><strong>{account.name}</strong><span>{money(account.currentRappen)}</span></div><p>Opening balance: {money(account.initialRappen)}{account.notes ? ` · ${account.notes}` : ""}</p></article>) : <Empty>No reserve accounts have been created yet.</Empty>}</div>
+            <div className="budget-goal-grid">{dashboardAccounts.length ? dashboardAccounts.map((account) => <article className="budget-goal-card" key={account.id}><div><strong>{account.name}</strong><span>{money(account.currentRappen)}</span></div><p>Planned transfer this budget month: <strong>{money(account.plannedTransferRappen)}</strong></p><p>Opening balance: {money(account.initialRappen)}{account.notes ? ` · ${account.notes}` : ""}</p></article>) : <Empty>No reserve accounts have been created yet.</Empty>}</div>
             <details className="budget-details">
               <summary>New reserve account</summary>
               <form className="budget-form budget-form-compact" onSubmit={(event) => void createAccount(event)}>

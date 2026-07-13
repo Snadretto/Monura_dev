@@ -16,6 +16,14 @@ describe("English budget interface", () => {
     expect(component).toContain("<h2>Transactions</h2>");
     expect(component).toContain("<h2>Scan receipt</h2>");
     expect(component).toContain("budget variance");
+    expect(component).toContain(
+      '<span>Remaining budget</span><strong>{money(dashboard.budgetRemainingRappen)}</strong><small>planned expenses minus paid expenses</small>'
+    );
+    expect(component).toContain("dashboard.budgetRemainingRappen < 0");
+    expect(component).not.toContain("income minus paid expenses");
+    expect(component).toContain(
+      "Planned transfer this budget month: <strong>{money(account.plannedTransferRappen)}</strong>"
+    );
 
     for (const previousCopy of [
       "Aktueller Plan",

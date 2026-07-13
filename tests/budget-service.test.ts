@@ -625,9 +625,9 @@ describe("budget service", () => {
 
   it("uses due days, posts automatic rules, and keeps revenue separate from costs", async () => {
     const living = await createCategory("Wohnen", "expense", { monthly: 1_000, sort: 10 });
-    const rent = await createCategory("Miete", "expense", { parentId: living.id, sort: 1 });
+    const rent = await createCategory("Miete", "expense", { parentId: living.id, monthly: 1_000, sort: 1 });
     const income = await createCategory("Einkommen", "income", { monthly: 5_000, sort: 20 });
-    const salary = await createCategory("Lohn", "income", { parentId: income.id, sort: 1 });
+    const salary = await createCategory("Lohn", "income", { parentId: income.id, monthly: 5_000, sort: 1 });
 
     await createBudgetItem({
       name: "Test rent",
@@ -702,6 +702,7 @@ describe("budget service", () => {
     expect(dashboard.plannedRevenueRappen).toBe(40_000);
     expect(dashboard.actualRevenueRappen).toBe(760_000);
     expect(dashboard.actualBalanceRappen).toBe(759_000);
+    expect(dashboard.budgetRemainingRappen).toBe(99_000);
   });
 
   it("requires receipt review before creating an expense transaction", async () => {
@@ -808,7 +809,12 @@ describe("budget service", () => {
     });
     await ensureBudgetMonth("2026-07");
     expect((await fetchBudgetItems())[0]).toMatchObject({ accountEntryType: "credit" });
-    expect((await fetchBudgetAccounts())[0]).toMatchObject({ id: account.id, currentRappen: 15_000 });
+    expect((await fetchBudgetAccounts())[0]).toMatchObject({ id: account.id, currentRappen: 15_000, plannedTransferRappen: 0 });
+    expect((await getBudgetDashboard("2026-07", "current")).accounts[0]).toMatchObject({
+      id: account.id,
+      currentRappen: 15_000,
+      plannedTransferRappen: 5_000
+    });
 
     const annualPayment = await createBudgetTransaction({
       date: "2026-07-10", amount: 80, category_id: insurance.id, account_id: account.id,

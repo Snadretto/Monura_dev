@@ -195,6 +195,7 @@ export type BudgetAccount = {
   name: string;
   initialRappen: number;
   currentRappen: number;
+  plannedTransferRappen: number;
   notes: string;
   createdAt: string;
   updatedAt: string;
