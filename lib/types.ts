@@ -252,6 +252,7 @@ export type BudgetCategorySummary = {
   categoryId: number;
   categoryName: string;
   budgetRappen: number;
+  monthlyBudgetRappen: number;
   plannedRappen: number;
   actualRappen: number;
   remainingRappen: number;

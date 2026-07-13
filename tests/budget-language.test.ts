@@ -94,6 +94,16 @@ describe("English budget interface", () => {
     expect(component).not.toContain("await refresh();");
   });
 
+  it("persists the selected annual overview start and displays normalized monthly plans", () => {
+    const component = readProjectFile("components/budget-app.tsx");
+
+    expect(component).toContain('method: "PATCH"');
+    expect(component).toContain('body: JSON.stringify({ start_month: Number(startMonth) })');
+    expect(component).toContain('setOverviewStartMonth((current) => current || String(nextYearOverview.startMonth))');
+    expect(component).toContain('annualVarianceLabel(category.remainingRappen, category.monthlyBudgetRappen)');
+    expect(component).not.toContain("average monthly headroom");
+  });
+
   it("allows existing recurring budget rules to edit their core fields after pressing edit", () => {
     const component = readProjectFile("components/budget-app.tsx");
 

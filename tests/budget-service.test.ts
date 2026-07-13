@@ -20,10 +20,12 @@ import {
   getBudgetPeriod,
   getBudgetReceipt,
   getBudgetDashboard,
+  getBudgetOverviewStartMonth,
   getBudgetYearOverview,
   recordBudgetCreditorPayment,
   updateBudgetCategory,
   updateBudgetItem,
+  updateBudgetOverviewStartMonth,
   updateBudgetPeriod,
   confirmBudgetReceipt
 } from "@/lib/server/budget-service";
@@ -540,6 +542,46 @@ describe("budget service", () => {
 
     await expect(getBudgetYearOverview("2026-01", "current")).rejects.toThrow("YYYY format");
     await expect(getBudgetYearOverview("2026", "current", "13")).rejects.toThrow("1 to 12");
+  });
+
+  it("persists the overview start month and keeps full yearly category targets", async () => {
+    const insurance = await createCategory("Insurance", "expense", { sort: 10 });
+    const annualPolicy = await createBudgetCategory({
+      name: "Annual policy",
+      parent_id: insurance.id,
+      kind: "expense",
+      budget_amount: 1_860,
+      budget_frequency: "yearly",
+      active: true,
+      sort_order: 1
+    });
+
+    expect(await getBudgetOverviewStartMonth()).toBe(1);
+    expect(await updateBudgetOverviewStartMonth({ start_month: 7 })).toBe(7);
+    expect(await getBudgetOverviewStartMonth()).toBe(7);
+
+    const overview = await getBudgetYearOverview("2026", "current");
+    const insuranceSummary = overview.categories.find((category) => category.categoryId === insurance.id);
+
+    expect(overview.startMonth).toBe(7);
+    expect(overview.months).toHaveLength(6);
+    expect(overview.months.every((month) => month.plannedBudgetRappen === 15_500)).toBe(true);
+    expect(overview.plannedBudgetRappen).toBe(186_000);
+    expect(overview.budgetRemainingRappen).toBe(186_000);
+    expect(insuranceSummary).toMatchObject({
+      budgetRappen: 186_000,
+      monthlyBudgetRappen: 15_500,
+      subcategories: [
+        expect.objectContaining({
+          categoryId: annualPolicy.id,
+          budgetRappen: 186_000,
+          monthlyBudgetRappen: 15_500
+        })
+      ]
+    });
+
+    await expect(updateBudgetOverviewStartMonth({})).rejects.toThrow("start_month is required");
+    await expect(updateBudgetOverviewStartMonth({ start_month: 13 })).rejects.toThrow("1 to 12");
   });
 
   it("validates category hierarchy rules and allows recurring rules to be relinked", async () => {

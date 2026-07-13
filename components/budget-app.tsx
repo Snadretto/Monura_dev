@@ -130,13 +130,12 @@ function inputMoney(rappen: number | null | undefined): string {
   return rappen == null ? "" : (rappen / 100).toFixed(2);
 }
 
-function annualVarianceLabel(remainingRappen: number, monthCount: number): string {
-  if (remainingRappen === 0) return "On plan";
+function annualVarianceLabel(remainingRappen: number, monthlyBudgetRappen: number): string {
+  if (remainingRappen === 0) return `On plan · ${money(monthlyBudgetRappen)} monthly plan`;
   const amount = Math.abs(remainingRappen);
-  const monthlyImpact = amount / Math.max(monthCount, 1);
   return remainingRappen < 0
-    ? `${money(amount)} over plan · ${money(monthlyImpact)} average monthly shortfall`
-    : `${money(amount)} under plan · ${money(monthlyImpact)} average monthly headroom`;
+    ? `${money(amount)} over plan · ${money(monthlyBudgetRappen)} monthly plan`
+    : `${money(amount)} under plan · ${money(monthlyBudgetRappen)} monthly plan`;
 }
 
 function readNumber(value: FormDataEntryValue | string | null | undefined, fallback = 0): number {
@@ -262,7 +261,7 @@ function Empty({ children }: { children: string }) {
 export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   const [month, setMonth] = useState(localMonth);
   const [year, setYear] = useState(localYear);
-  const [overviewStartMonth, setOverviewStartMonth] = useState("1");
+  const [overviewStartMonth, setOverviewStartMonth] = useState("");
   const [scenario, setScenario] = useState<BudgetScenario>("current");
   const [dashboard, setDashboard] = useState<BudgetDashboard | null>(null);
   const [yearOverview, setYearOverview] = useState<BudgetYearOverview | null>(null);
@@ -384,15 +383,17 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
     if (showLoading) setLoading(true);
     try {
       const overviewYear = /^\d{4}$/.test(year) ? year : localYear();
+      const startMonthQuery = overviewStartMonth ? `&startMonth=${overviewStartMonth}` : "";
       const [nextDashboard, nextYearOverview, categoryPayload, itemPayload, transactionPayload] = await Promise.all([
         fetchJson<BudgetDashboard>(`/api/budget/dashboard?month=${month}&scenario=${scenario}`),
-        fetchJson<BudgetYearOverview>(`/api/budget/yearly?year=${overviewYear}&scenario=${scenario}&startMonth=${overviewStartMonth}`),
+        fetchJson<BudgetYearOverview>(`/api/budget/yearly?year=${overviewYear}&scenario=${scenario}${startMonthQuery}`),
         fetchJson<{ categories: BudgetCategory[] }>("/api/budget/categories"),
         fetchJson<{ items: BudgetItem[] }>("/api/budget/items"),
         fetchJson<{ transactions: BudgetTransaction[] }>(`/api/budget/transactions?month=${month}`)
       ]);
       setDashboard(nextDashboard);
       setYearOverview(nextYearOverview);
+      setOverviewStartMonth((current) => current || String(nextYearOverview.startMonth));
       setCategories(categoryPayload.categories);
       setItems(itemPayload.items);
       setTransactions(transactionPayload.transactions);
@@ -408,6 +409,22 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
 
   async function refreshAfterMutation(): Promise<void> {
     await refresh({ showLoading: false });
+  }
+
+  async function saveOverviewStartMonth(startMonth: string): Promise<void> {
+    const previousStartMonth = overviewStartMonth;
+    setOverviewStartMonth(startMonth);
+    try {
+      const payload = await fetchJson<{ startMonth: number }>("/api/budget/yearly", {
+        method: "PATCH",
+        body: JSON.stringify({ start_month: Number(startMonth) })
+      });
+      setOverviewStartMonth(String(payload.startMonth));
+      setMessage("Overview start month saved.");
+    } catch (error) {
+      setOverviewStartMonth(previousStartMonth);
+      setMessage(error instanceof Error ? error.message : "Could not save the overview start month.");
+    }
   }
 
   useEffect(() => {
@@ -1143,7 +1160,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         </label>
         <label>
           <span>Overview starts</span>
-          <select value={overviewStartMonth} onChange={(event) => setOverviewStartMonth(event.target.value)}>
+          <select value={overviewStartMonth || "1"} disabled={!overviewStartMonth} onChange={(event) => void saveOverviewStartMonth(event.target.value)}>
             {OVERVIEW_START_MONTH_OPTIONS.map((monthNumber) => (
               <option key={monthNumber} value={monthNumber}>{monthName(monthNumber)}</option>
             ))}
@@ -1330,7 +1347,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
                           <div className="budget-category-heading"><strong>{category.categoryName}</strong><span>{money(category.actualRappen)} of {money(category.budgetRappen)}</span></div>
                           <div className="budget-progress"><span style={{ width: `${Math.min(category.progressPercent, 100)}%` }}></span></div>
                           <div className="budget-category-meta"><span>{category.progressPercent.toFixed(1)}% used</span><span>{money(category.remainingRappen)} remaining</span></div>
-                          <p className={`budget-year-variance ${category.remainingRappen < 0 ? "is-over" : ""}`}>{annualVarianceLabel(category.remainingRappen, yearOverview.months.length)}</p>
+                          <p className={`budget-year-variance ${category.remainingRappen < 0 ? "is-over" : ""}`}>{annualVarianceLabel(category.remainingRappen, category.monthlyBudgetRappen)}</p>
                           {subcategorySummaries.length > 0 ? (
                             <details className="budget-subcategory-details budget-year-subcategory-details">
                               <summary><span>Subcategories</span><span>{subcategorySummaries.length}</span></summary>
@@ -1340,7 +1357,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
                                     <div className="budget-subcategory-heading"><strong>{subcategory.categoryName}</strong><span>{money(subcategory.actualRappen)} of {money(subcategory.budgetRappen)}</span></div>
                                     <div className="budget-progress"><span style={{ width: `${Math.min(subcategory.progressPercent, 100)}%` }}></span></div>
                                     <div className="budget-category-meta"><span>{subcategory.progressPercent.toFixed(1)}% used</span><span>{money(subcategory.remainingRappen)} remaining</span></div>
-                                    <p className={`budget-year-variance ${subcategory.remainingRappen < 0 ? "is-over" : ""}`}>{annualVarianceLabel(subcategory.remainingRappen, yearOverview.months.length)}</p>
+                                    <p className={`budget-year-variance ${subcategory.remainingRappen < 0 ? "is-over" : ""}`}>{annualVarianceLabel(subcategory.remainingRappen, subcategory.monthlyBudgetRappen)}</p>
                                   </article>
                                 ))}
                               </div>

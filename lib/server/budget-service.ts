@@ -38,6 +38,7 @@ const FREQUENCIES: BudgetFrequency[] = ["monthly", "yearly", "semiannual", "quar
 const TRANSACTION_STATUSES: BudgetTransactionStatus[] = ["planned", "paid", "cancelled"];
 const TRANSACTION_SOURCES: BudgetTransactionSource[] = ["manual", "recurring", "receipt_ocr", "import"];
 const ACCOUNT_ENTRY_TYPES: BudgetAccountEntryType[] = ["credit", "debit"];
+const BUDGET_OVERVIEW_START_MONTH_KEY = "budget_overview_start_month";
 
 type RecommendedBudgetCategoryDefinition = {
   name: string;
@@ -1229,6 +1230,37 @@ export async function updateBudgetPeriod(
   return getBudgetPeriod(month);
 }
 
+export async function getBudgetOverviewStartMonth(): Promise<number> {
+  await ensureBudgetReady();
+  const result = await queryDatabase<{ value: string }>(
+    "SELECT value FROM budget_settings WHERE key = $1",
+    [BUDGET_OVERVIEW_START_MONTH_KEY]
+  );
+  const storedValue = result.rows[0]?.value;
+  return storedValue && /^([1-9]|1[0-2])$/.test(storedValue)
+    ? Number(storedValue)
+    : 1;
+}
+
+export async function updateBudgetOverviewStartMonth(payload: unknown): Promise<number> {
+  await ensureBudgetReady();
+  const input = requireObject(payload);
+  rejectUnexpected(input, ["start_month"]);
+  if (!("start_month" in input)) {
+    throw new ValidationError("start_month is required.");
+  }
+  const startMonth = parseYearStartMonth(String(input.start_month));
+  const now = timestamp();
+  await queryDatabase(
+    `INSERT INTO budget_settings (key, value, created_at, updated_at)
+     VALUES ($1, $2, $3, $3)
+     ON CONFLICT (key)
+     DO UPDATE SET value = $2, updated_at = $3`,
+    [BUDGET_OVERVIEW_START_MONTH_KEY, String(startMonth), now]
+  );
+  return startMonth;
+}
+
 async function ensureBudgetPeriodTransactions(period: BudgetPeriod): Promise<void> {
   const calendarMonths = new Set([
     period.startDate.slice(0, 7),
@@ -2197,6 +2229,7 @@ export async function getBudgetDashboard(monthValue?: string | null, scenario: B
       categoryId: category.id,
       categoryName: category.name,
       budgetRappen: budget,
+      monthlyBudgetRappen: budget,
       plannedRappen: planned,
       actualRappen: actual,
       remainingRappen: budget - actual,
@@ -2331,7 +2364,9 @@ export async function getBudgetYearOverview(
 ): Promise<BudgetYearOverview> {
   await ensureBudgetReady();
   const year = parseYear(yearValue);
-  const startMonth = parseYearStartMonth(startMonthValue);
+  const startMonth = startMonthValue == null || startMonthValue === ""
+    ? await getBudgetOverviewStartMonth()
+    : parseYearStartMonth(startMonthValue);
   if (!["current", "target"].includes(scenario)) throw new ValidationError("scenario must be current or target.");
   const dashboards = await Promise.all(
     Array.from({ length: 13 - startMonth }, (_, index) =>
@@ -2351,6 +2386,31 @@ export async function getBudgetYearOverview(
       }
       addCategorySummary(targetSummary, sourceSummary);
     }
+  }
+  const annualPlanResult = await queryDatabase<{
+    id: number;
+    plan_budget_amount_rappen: number;
+    plan_budget_frequency: string;
+  }>(
+    `SELECT c.id,
+            COALESCE(p.budget_amount_rappen, c.budget_amount_rappen) AS plan_budget_amount_rappen,
+            COALESCE(p.budget_frequency, c.budget_frequency) AS plan_budget_frequency
+     FROM budget_categories c
+     LEFT JOIN budget_category_plans p ON p.category_id = c.id AND p.scenario = $1
+     WHERE c.active = TRUE
+       AND c.kind <> 'income'`,
+    [scenario]
+  );
+  let annualBudgetAdjustmentRappen = 0;
+  for (const row of annualPlanResult.rows) {
+    if (String(row.plan_budget_frequency) !== "yearly") continue;
+    const summary = findCategorySummary(categorySummaries, asNumber(row.id));
+    if (!summary) continue;
+    const fullYearBudgetRappen = asNumber(row.plan_budget_amount_rappen);
+    const adjustment = fullYearBudgetRappen - summary.category.budgetRappen;
+    summary.category.budgetRappen = fullYearBudgetRappen;
+    if (summary.category !== summary.root) summary.root.budgetRappen += adjustment;
+    annualBudgetAdjustmentRappen += adjustment;
   }
   const periodStart = dashboards[0]?.periodStart || `${year}-01-01`;
   const periodEnd = dashboards[dashboards.length - 1]?.periodEnd || `${year}-12-31`;
@@ -2405,7 +2465,8 @@ export async function getBudgetYearOverview(
   const safeIncomeRappen = months.reduce((sum, month) => sum + month.safeIncomeRappen, 0);
   const plannedRevenueRappen = months.reduce((sum, month) => sum + month.plannedRevenueRappen, 0);
   const actualRevenueRappen = months.reduce((sum, month) => sum + month.actualRevenueRappen, 0);
-  const plannedBudgetRappen = months.reduce((sum, month) => sum + month.plannedBudgetRappen, 0);
+  const plannedBudgetRappen = months.reduce((sum, month) => sum + month.plannedBudgetRappen, 0)
+    + annualBudgetAdjustmentRappen;
   const fixedPlannedRappen = months.reduce((sum, month) => sum + month.fixedPlannedRappen, 0);
   // Keep the per-month rows aligned with the monthly dashboard, where reserve funding is
   // visible. Exclude those credits only from the annual aggregate to avoid counting the
