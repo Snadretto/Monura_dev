@@ -256,7 +256,7 @@ Client fetch helper behavior: a `401` redirects to `/login?next=<current path + 
 - Each reserve-account card shows the planned transfer for the selected salary-cycle month, summed from its due recurring credit rules. Its opening balance can be edited after creation; manual movements and linked debits affect the current balance but not this planned-transfer target.
 - `ensureBudgetMonth()` lazily creates due recurring transactions. The unique occurrence key `<budget_item_id>:<YYYY-MM>` makes generation idempotent. Automatic posting is evaluated whenever that month is loaded; there is no background scheduler.
 - Rules can target a day of month. Automatic cost rules become paid/used on or after that date; automatic income rules become received revenue. Non-automatic rules remain planned until manually marked paid/received.
-- Existing recurring rules are read-only in the table until the user presses `Edit`; the selected row then exposes the full rule editor for name, category, amount, frequency, payment method, due day, start/end dates, and automatic posting.
+- Active recurring rules are shown as compact, transaction-style cards with distinct income/expense accents and a maximum of 10 rules per page. Pagination controls appear below the cards when more than 10 rules exist. Pressing `Edit` expands the selected card into a responsive editor for name, category, amount, frequency, payment method, due day, start/end dates, reserve-account linkage, and automatic posting without requiring horizontal scrolling.
 - Manual entry has an explicit Costs/Revenue switch and only offers categories of the corresponding kind. Salary is therefore revenue and never contributes to `spentRappen`.
 - The salary card records income against the currently selected active income category and shows how much has already been received in that category during the selected month.
 - Recurring rules can be reassigned to a different category, and visible transactions can be re-linked to another compatible category from the UI.
@@ -390,8 +390,8 @@ Coverage includes:
 - Annual reserve settlements: a CHF 2,000 paid yearly invoice against a CHF 1,860 plan leaves July's monthly spending unchanged and reports a CHF 140 annual overrun.
 - Reserve-account credits remain visible in monthly Budget vs. Actual and the annual overview's per-month rows, whose budget balance uses planned expenses rather than actual income. Annual totals and category rollups exclude those deposits and include the final linked bill debit.
 - Receipt draft isolation, explicit confirmation before transaction creation, and restoration to draft when its booking is deleted.
-- English-only Budget UI/locale regression coverage, including the empty-budget prompt and collapsed
-  Income/Expense and primary/subcategory setup hierarchy, non-blocking mutation refreshes, plus password-manager form-semantics checks.
+- English-only Budget UI/locale regression coverage, including the empty-budget prompt, collapsed
+  Income/Expense and primary/subcategory setup hierarchy, paginated recurring-rule cards, non-blocking mutation refreshes, and password-manager form-semantics checks.
 
 Run `npm test` after service, auth, DB, route, or type changes. If the default Vitest worker cannot spawn in a restricted Windows sandbox, use `npx vitest run --pool=threads --maxWorkers=1 --minWorkers=1`. Run `npm audit` after dependency changes; the Docker build should also report `found 0 vulnerabilities`. Run `npm run build`; update the local Docker test instance with `docker compose up -d --build monura` and verify `http://localhost:8000/api/health`.
 
