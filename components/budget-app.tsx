@@ -89,6 +89,7 @@ const CATEGORY_BUDGET_FREQUENCY_OPTIONS: BudgetCategoryFrequency[] = ["monthly",
 const RULE_PAYMENT_METHOD_OPTIONS = ["Direct debit", "Bank transfer", "Invoice", "Credit card", "Cash", "Twint"];
 const OVERVIEW_START_MONTH_OPTIONS = Array.from({ length: 12 }, (_, index) => String(index + 1));
 const RULES_PER_PAGE = 10;
+const TRANSACTIONS_PER_PAGE = RULES_PER_PAGE;
 
 function localToday(): string {
   const date = new Date();
@@ -275,6 +276,8 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   const [itemForm, setItemForm] = useState<ItemForm>(() => initialItemForm());
   const [editingRuleId, setEditingRuleId] = useState<number | null>(null);
   const [rulePage, setRulePage] = useState(1);
+  const [editingTransactionId, setEditingTransactionId] = useState<number | null>(null);
+  const [transactionPage, setTransactionPage] = useState(1);
   const [categoryForm, setCategoryForm] = useState<CategoryForm>(initialCategoryForm);
   const [goalForm, setGoalForm] = useState<GoalForm>(initialGoalForm);
   const [creditorForm, setCreditorForm] = useState<CreditorForm>(initialCreditorForm);
@@ -364,8 +367,17 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         )
         .reduce((total, transaction) => total + transaction.amountRappen, 0)
     : 0;
-  const visibleTransactions = transactions.filter(
-    (transaction) => transaction.status !== "cancelled"
+  const activeTransactions = useMemo(
+    () => transactions.filter((transaction) => transaction.status !== "cancelled"),
+    [transactions]
+  );
+  const transactionPageCount = Math.max(1, Math.ceil(activeTransactions.length / TRANSACTIONS_PER_PAGE));
+  const visibleTransactions = useMemo(
+    () => activeTransactions.slice(
+      (transactionPage - 1) * TRANSACTIONS_PER_PAGE,
+      transactionPage * TRANSACTIONS_PER_PAGE
+    ),
+    [activeTransactions, transactionPage]
   );
   const dashboardGoals: BudgetGoal[] = dashboard?.goals || [];
   const dashboardAccounts: BudgetAccount[] = dashboard?.accounts || [];
@@ -374,6 +386,10 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   useEffect(() => {
     setRulePage((current) => Math.min(current, rulePageCount));
   }, [rulePageCount]);
+
+  useEffect(() => {
+    setTransactionPage((current) => Math.min(current, transactionPageCount));
+  }, [transactionPageCount]);
 
   async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> {
     const response = await fetch(url, {
@@ -599,6 +615,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         method: "PATCH",
         body: JSON.stringify({ category_id: Number(form.get("category_id")) })
       });
+      setEditingTransactionId(null);
       await refreshAfterMutation();
       notify("Transaction category updated.");
     } catch (error) {
@@ -1699,29 +1716,24 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
             </details>
           </section>
           <section className="budget-panel">
-            <div className="budget-panel-heading"><div><p className="panel-kicker">Month</p><h2>Transactions</h2><p className="budget-panel-copy">Existing transactions can be reassigned to another compatible budget category.</p></div><span className="panel-badge">{visibleTransactions.length}</span></div>
+            <div className="budget-panel-heading"><div><p className="panel-kicker">Month</p><h2>Transactions</h2><p className="budget-panel-copy">Existing transactions can be reassigned to another compatible budget category.</p></div><span className="panel-badge">{activeTransactions.length}</span></div>
             <div className="budget-transaction-list">
-              {visibleTransactions.length ? visibleTransactions.map((transaction) => (
-                <article className="budget-transaction" key={`${transaction.id}:${transaction.updatedAt}`}>
-                  <div>
-                    <span className={`budget-entry-kind ${transaction.categoryKind === "income" ? "is-income" : "is-expense"}`}>
-                      {transaction.categoryKind === "income" ? "Income" : "Expense"}
-                    </span>
-                    <strong>{transaction.merchant || transaction.description || transaction.categoryName}</strong>
+              {visibleTransactions.length ? visibleTransactions.map((transaction) => {
+                const isEditingTransaction = editingTransactionId === transaction.id;
+                return (
+                <article
+                  className={`budget-transaction${isEditingTransaction ? " is-editing-transaction" : ""}`}
+                  data-kind={transaction.categoryKind === "income" ? "income" : "expense"}
+                  key={`${transaction.id}:${transaction.updatedAt}`}
+                >
+                  <div className="budget-transaction-copy">
+                    <div className="budget-transaction-title">
+                      <span className={`budget-entry-kind ${transaction.categoryKind === "income" ? "is-income" : "is-expense"}`}>
+                        {transaction.categoryKind === "income" ? "Income" : "Expense"}
+                      </span>
+                      <strong>{transaction.merchant || transaction.description || transaction.categoryName}</strong>
+                    </div>
                     <p>{transaction.occurredOn} · {transaction.categoryName} · {transaction.paymentMethod ? paymentMethodLabel(transaction.paymentMethod) : "no payment method"}</p>
-                    <form className="budget-inline-form budget-inline-edit" onSubmit={(event) => void saveTransactionCategory(transaction.id, event)}>
-                      <label>
-                        Category
-                        <select name="category_id" defaultValue={String(transaction.categoryId)}>
-                          {(transaction.categoryKind === "income" ? incomeCategories : expenseCategories).map((category) => (
-                            <option key={category.id} value={category.id}>
-                              {categoryLabel(category, categoryMap)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <button className="action-chip" type="submit">Reassign</button>
-                    </form>
                   </div>
                   <div className="budget-transaction-value">
                     <strong className={transaction.categoryKind === "income" ? "is-income" : ""}>
@@ -1736,6 +1748,14 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
                         <span>{transaction.categoryKind === "income" ? "received" : "paid"}</span>
                       )}
                       <button
+                        aria-expanded={isEditingTransaction}
+                        className="action-chip"
+                        type="button"
+                        onClick={() => setEditingTransactionId((current) => current === transaction.id ? null : transaction.id)}
+                      >
+                        Reassign
+                      </button>
+                      <button
                         className="action-chip budget-remove-booking"
                         type="button"
                         onClick={() => void removeTransaction(transaction)}
@@ -1744,9 +1764,39 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
                       </button>
                     </div>
                   </div>
+                  {isEditingTransaction ? (
+                    <form className="budget-transaction-edit" onSubmit={(event) => void saveTransactionCategory(transaction.id, event)}>
+                      <label>
+                        <span>Category</span>
+                        <select name="category_id" defaultValue={String(transaction.categoryId)}>
+                          {(transaction.categoryKind === "income" ? incomeCategories : expenseCategories).map((category) => (
+                            <option key={category.id} value={category.id}>
+                              {categoryLabel(category, categoryMap)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <div className="budget-transaction-edit-actions">
+                        <button className="action-chip" type="submit">Save category</button>
+                        <button className="action-chip" type="button" onClick={() => setEditingTransactionId(null)}>Cancel</button>
+                      </div>
+                    </form>
+                  ) : null}
                 </article>
-              )) : <Empty>There are no transactions for this month yet.</Empty>}
+                );
+              }) : <Empty>There are no transactions for this month yet.</Empty>}
             </div>
+            {transactionPageCount > 1 ? (
+              <nav className="budget-transaction-pagination" aria-label="Transaction pagination">
+                <button className="action-chip" type="button" disabled={transactionPage === 1} onClick={() => { setEditingTransactionId(null); setTransactionPage((page) => page - 1); }}>Previous</button>
+                <div className="budget-transaction-pages">
+                  {Array.from({ length: transactionPageCount }, (_, index) => index + 1).map((page) => (
+                    <button key={page} className={`action-chip${page === transactionPage ? " is-active" : ""}`} type="button" aria-current={page === transactionPage ? "page" : undefined} aria-label={`Transaction page ${page}`} onClick={() => { setEditingTransactionId(null); setTransactionPage(page); }}>{page}</button>
+                  ))}
+                </div>
+                <button className="action-chip" type="button" disabled={transactionPage === transactionPageCount} onClick={() => { setEditingTransactionId(null); setTransactionPage((page) => page + 1); }}>Next</button>
+              </nav>
+            ) : null}
           </section>
         </section>
 

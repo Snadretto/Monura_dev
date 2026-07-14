@@ -152,6 +152,24 @@ describe("English budget interface", () => {
     expect(styles).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
   });
 
+  it("keeps transaction cards compact and within the recurring-rule page height", () => {
+    const component = readProjectFile("components/budget-app.tsx");
+    const styles = readProjectFile("app/globals.css");
+
+    expect(component).toContain("const TRANSACTIONS_PER_PAGE = RULES_PER_PAGE");
+    expect(component).toContain("Math.ceil(activeTransactions.length / TRANSACTIONS_PER_PAGE)");
+    expect(component).toContain("activeTransactions.slice(");
+    expect(component).toContain('className="budget-transaction-title"');
+    expect(component).toContain("const isEditingTransaction = editingTransactionId === transaction.id");
+    expect(component).toContain("aria-expanded={isEditingTransaction}");
+    expect(component).toContain('className="budget-transaction-edit"');
+    expect(component).toContain('aria-label="Transaction pagination"');
+    expect(component).toContain("transactionPageCount > 1 ?");
+    expect(styles).toContain(".budget-transaction-title");
+    expect(styles).toContain("grid-template-columns: minmax(0, 1fr) auto");
+    expect(styles).toContain(".budget-rule-pagination, .budget-transaction-pagination");
+  });
+
   it("allows reserve account opening balances to be updated", () => {
     const component = readProjectFile("components/budget-app.tsx");
 
