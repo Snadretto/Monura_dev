@@ -30,7 +30,6 @@ import {
   pantryQuantityInputStep
 } from "@/lib/pantry-units";
 import type {
-  OverviewAlert,
   OverviewPayload,
   PantryItem,
   SessionPayload,
@@ -83,6 +82,8 @@ type ShoppingEntryFormState = {
 type MonuraAppProps = {
   initialUser: UserProfile;
 };
+
+type PantrySection = "inventory" | "zones";
 
 const DEFAULT_FILTERS: Filters = {
   search: "",
@@ -287,6 +288,7 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
   const [shoppingLists, setShoppingLists] = useState<ShoppingList[]>([]);
   const [overview, setOverview] = useState<OverviewPayload | null>(null);
   const [activeModule, setActiveModuleState] = useState<ModuleId>("home");
+  const [pantrySection, setPantrySection] = useState<PantrySection>("inventory");
   const [launcherOpen, setLauncherOpen] = useState(false);
   const [activeShoppingListId, setActiveShoppingListId] = useState<number | null>(null);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
@@ -336,9 +338,6 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
   const expiryItems = allItems
     .filter((item) => item.expiryState === "expired" || item.expiryState === "expiring")
     .sort(comparePriorityItems);
-  const priorityItems = allItems
-    .filter((item) => item.expiryState === "expired" || item.expiryState === "expiring" || item.isLowStock)
-    .sort(comparePriorityItems);
   const zoneSummaries = buildZoneSummaries(zones, allItems);
   const modules = getModuleSummaries(overview?.stats || getDefaultStats());
 
@@ -353,8 +352,12 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
   }
 
   function setActiveModule(moduleId: string, options: { updateHash?: boolean } = {}) {
+    const requestedModuleId = String(moduleId || "").trim().toLowerCase();
     const normalizedModuleId = normalizeModuleId(moduleId);
     setActiveModuleState(normalizedModuleId);
+    if (normalizedModuleId === "pantry") {
+      setPantrySection(requestedModuleId === "zones" ? "zones" : "inventory");
+    }
     setLauncherOpen(false);
 
     if (options.updateHash !== false) {
@@ -364,6 +367,17 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
         `${window.location.pathname}${window.location.search}#${normalizedModuleId}`
       );
     }
+  }
+
+  function openPantrySection(section: PantrySection): void {
+    setActiveModuleState("pantry");
+    setPantrySection(section);
+    setLauncherOpen(false);
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${window.location.search}#pantry`
+    );
   }
 
   async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> {
@@ -439,7 +453,7 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
 
   function openEditor(item: PantryItem | null = null) {
     if (!item && !zones.length) {
-      setActiveModule("zones");
+      openPantrySection("zones");
       showToast("Create a zone before adding pantry items.");
       return;
     }
@@ -716,8 +730,10 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
 
   useEffect(() => {
     setTheme(getPreferredTheme());
-    const hashModule = normalizeModuleId(window.location.hash.slice(1) || "home");
+    const requestedHashModule = window.location.hash.slice(1) || "home";
+    const hashModule = normalizeModuleId(requestedHashModule);
     setActiveModuleState(hashModule);
+    setPantrySection(requestedHashModule.toLowerCase() === "zones" ? "zones" : "inventory");
     window.history.replaceState(
       null,
       "",
@@ -945,7 +961,6 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
               className="button button-secondary"
               type="button"
               onClick={() => openEditor()}
-              disabled={!zones.length}
               title={topbarPrimaryTitle}
             >
               Add pantry item
@@ -1023,6 +1038,26 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
         </section>
 
         <section className={`module-view${activeModule === "pantry" ? "" : " hidden"}`} data-module="pantry">
+          <nav className="status-tabs pantry-section-tabs" aria-label="Pantry sections">
+            <button
+              className={`status-tab${pantrySection === "inventory" ? " is-active" : ""}`}
+              type="button"
+              aria-pressed={pantrySection === "inventory"}
+              onClick={() => openPantrySection("inventory")}
+            >
+              Inventory &amp; alerts
+            </button>
+            <button
+              className={`status-tab${pantrySection === "zones" ? " is-active" : ""}`}
+              type="button"
+              aria-pressed={pantrySection === "zones"}
+              onClick={() => openPantrySection("zones")}
+            >
+              Zones ({zoneSummaries.length})
+            </button>
+          </nav>
+
+          <div className={pantrySection === "inventory" ? "" : "hidden"} data-pantry-section="inventory">
           <header className="hero">
             <div className="hero-copy">
               <p className="eyebrow">Pantry module</p>
@@ -1031,13 +1066,15 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
                   className="button button-primary"
                   type="button"
                   onClick={() => openEditor()}
-                  disabled={!zones.length}
                   title={!zones.length ? "Create a pantry zone first." : "Add item"}
                 >
                   Add item
                 </button>
                 <button className="button button-secondary" type="button" onClick={() => void loadDemoItems()}>
                   Load sample stock
+                </button>
+                <button className="button button-secondary" type="button" onClick={() => openPantrySection("zones")}>
+                  Manage zones
                 </button>
               </div>
             </div>
@@ -1218,8 +1255,11 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
               <div className="panel-heading">
                 <div>
                   <p className="panel-kicker">Alert rail</p>
-                  <h2>{selectedZone ? `${selectedZone.name} actions` : "What needs action"}</h2>
+                  <h2>{selectedZone ? `${selectedZone.name} priority items` : "Priority items"}</h2>
                 </div>
+                <span className="panel-badge">
+                  {pantryAlerts.length} item{pantryAlerts.length === 1 ? "" : "s"}
+                </span>
               </div>
               <div className="alert-list">
                 {errorState ? (
@@ -1230,17 +1270,13 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
                     fallbackTitle="No pantry zone available yet."
                     fallbackDetail="Create a zone before adding and reviewing pantry items."
                   />
-                ) : isAllZones ? (
-                  <AlertCards
-                    alerts={overview?.alerts || []}
-                    fallbackTitle="Nothing critical right now."
-                    fallbackDetail="Add some items or wait for the inventory to change."
-                  />
                 ) : (
                   <AlertCards
-                    alerts={pantryAlerts}
-                    fallbackTitle={`Nothing critical in ${selectedZone.name}.`}
-                    fallbackDetail="This zone has no active alerts at the moment."
+                    alerts={pantryAlerts.slice(0, 10)}
+                    fallbackTitle={selectedZone ? `Nothing critical in ${selectedZone.name}.` : "No active alerts."}
+                    fallbackDetail={selectedZone
+                      ? "This zone has no active alerts at the moment."
+                      : "Nothing is expired, expiring, or below its reserve target right now."}
                   />
                 )}
               </div>
@@ -1327,72 +1363,14 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
               </div>
             </section>
           </section>
-        </section>
-
-        <section className={`module-view${activeModule === "alerts" ? "" : " hidden"}`} data-module="alerts">
-          <header className="module-header-card">
-            <div>
-              <p className="eyebrow">Alerts module</p>
-            </div>
-          </header>
-
-          <div className="module-two-column">
-            <section className="inventory-panel">
-              <div className="panel-heading inventory-heading">
-                <div>
-                  <p className="panel-kicker">Action queue</p>
-                  <h2>Priority items</h2>
-                </div>
-                <span className="panel-badge">
-                  {priorityItems.length} item{priorityItems.length === 1 ? "" : "s"}
-                </span>
-              </div>
-              <div className="alert-list">
-                {errorState ? (
-                  errorState
-                ) : !priorityItems.length ? (
-                  <EmptyState
-                    title="No active alerts."
-                    detail="This module will fill up when something is expiring, expired, or below reserve."
-                  />
-                ) : (
-                  priorityItems.slice(0, 10).map((item) => (
-                    <article className="alert-card" data-tone={statusTone(item)} key={item.id}>
-                      <small>{statusLabel(item)}</small>
-                      <strong>{item.name}</strong>
-                      <p>{buildItemAlertDetail(item)}</p>
-                    </article>
-                  ))
-                )}
-              </div>
-            </section>
-
-            <aside className="alert-panel">
-              <div className="panel-heading">
-                <div>
-                  <p className="panel-kicker">Snapshot</p>
-                  <h2>Module summary</h2>
-                </div>
-              </div>
-              <div className="highlight-list">
-                {errorState ? (
-                  errorState
-                ) : (
-                  <HighlightCards
-                    alerts={(overview?.alerts || []) as OverviewAlert[]}
-                    fallbackTitle="No module pressure."
-                    fallbackDetail="Nothing needs immediate action right now."
-                  />
-                )}
-              </div>
-            </aside>
           </div>
-        </section>
 
-        <section className={`module-view${activeModule === "zones" ? "" : " hidden"}`} data-module="zones">
+          <div className={pantrySection === "zones" ? "" : "hidden"} data-pantry-section="zones">
           <header className="module-header-card">
             <div>
-              <p className="eyebrow">Zones module</p>
+              <p className="eyebrow">Pantry workspace</p>
+              <h1>Storage zones</h1>
+              <p className="hero-text">Create and maintain the locations used by pantry inventory.</p>
             </div>
           </header>
 
@@ -1566,6 +1544,7 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
                 )}
               </section>
             </section>
+          </div>
           </div>
         </section>
 

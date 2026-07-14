@@ -1,7 +1,7 @@
 import type { OverviewStats, PantryItem, Zone } from "@/lib/types";
 import { pantryQuantityAdjustmentStep } from "@/lib/pantry-units";
 
-export type ModuleId = "home" | "pantry" | "alerts" | "zones" | "planning" | "budget";
+export type ModuleId = "home" | "pantry" | "planning" | "budget";
 
 export type ModuleRegistryEntry = {
   id: ModuleId;
@@ -23,22 +23,8 @@ export const moduleRegistry: ModuleRegistryEntry[] = [
     id: "pantry",
     label: "Pantry",
     symbol: "PN",
-    caption: "Live stock board",
-    description: "Track quantities, dates, reserve levels, and storage zones."
-  },
-  {
-    id: "alerts",
-    label: "Alerts",
-    symbol: "AL",
-    caption: "Action queue",
-    description: "Review low stock and expiry pressure first."
-  },
-  {
-    id: "zones",
-    label: "Zones",
-    symbol: "ZN",
-    caption: "Storage map",
-    description: "See what sits in every shelf, drawer, and freezer."
+    caption: "Stock, alerts, and zones",
+    description: "Track inventory, review expiry pressure, and manage every storage zone."
   },
   {
     id: "planning",
@@ -130,19 +116,7 @@ export function getModuleSummaries(stats: OverviewStats) {
         return {
           ...module,
           badge: `${stats.totalItems} items`,
-          meta: [`${stats.expiringSoon} expiring`, `${stats.lowStockItems} low stock`]
-        };
-      case "alerts":
-        return {
-          ...module,
-          badge: `${stats.urgentItems} urgent`,
-          meta: [`${stats.expiredItems} expired`, `${stats.expiringSoon} expiring`]
-        };
-      case "zones":
-        return {
-          ...module,
-          badge: `${stats.storageZonesUsed} zones`,
-          meta: [`${stats.totalItems} total items`, `${stats.lowStockItems} low stock`]
+          meta: [`${stats.urgentItems} urgent`, `${stats.storageZonesUsed} zones`]
         };
       case "planning":
         return {
@@ -167,6 +141,9 @@ export function getModuleSummaries(stats: OverviewStats) {
 
 export function normalizeModuleId(value: string | null | undefined): ModuleId {
   const normalized = String(value || "").trim().toLowerCase();
+  if (normalized === "alerts" || normalized === "zones") {
+    return "pantry";
+  }
   return moduleRegistry.some((module) => module.id === normalized)
     ? (normalized as ModuleId)
     : "home";

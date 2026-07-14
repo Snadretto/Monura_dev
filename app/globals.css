@@ -563,6 +563,11 @@ textarea {
   gap: 22px;
 }
 
+[data-pantry-section] {
+  display: grid;
+  gap: 22px;
+}
+
 .module-card,
 .launcher-card,
 .highlight-card,

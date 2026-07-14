@@ -207,7 +207,7 @@ State groups:
 | --- | --- |
 | `session` | User display and logout URL. |
 | `zones`, `allItems`, `shoppingLists`, `overview` | Server data snapshots. |
-| `activeModule`, `launcherOpen` | Module navigation and launcher state. Hash mirrors active module, including `#budget`. |
+| `activeModule`, `pantrySection`, `launcherOpen` | Module navigation, the Pantry inventory/zones view, and launcher state. Hash mirrors the active top-level module, including `#budget`; legacy `#alerts` and `#zones` hashes resolve into Pantry. |
 | `filters` | Pantry search/category/location/status/global search. |
 | `editingItem`, `editingZone`, form states | Drawer and inline zone/list forms. |
 | `activeShoppingListId` | Selected planning list. |
@@ -218,9 +218,7 @@ Modules:
 | Module | Behavior |
 | --- | --- |
 | `home` | Launcher cards for the other workspaces. |
-| `pantry` | Stats, filters, alert rail, inventory cards, add/edit drawer, consume/restock actions. |
-| `alerts` | Prioritized expired/expiring/low-stock queue. |
-| `zones` | Zone create/edit/delete and zone summary cards. |
+| `pantry` | Inventory and Zones subviews. Inventory contains stats, filters, the prioritized expired/expiring/low-stock alert rail, item cards, add/edit drawer, and consume/restock actions. Zones contains zone create/edit/delete and summary cards. |
 | `planning` | Shopping lists, list items, restock pressure, expiry timeline. |
 | `budget` | Embedded `BudgetApp`: monthly current/target plan, category setup, separate cost/revenue entry, dated automatic rules, category progress, goals, creditors, exports, and receipt drafts. |
 
@@ -234,7 +232,7 @@ Client fetch helper behavior: a `401` redirects to `/login?next=<current path + 
 
 ### Budget Module Details
 
-- `lib/client/helpers.ts` registers `budget` beside Pantry, Alerts, Zones, and Planning. The launcher and top module pills are generated from this registry.
+- `lib/client/helpers.ts` registers the top-level Pantry, Planning, and Budget workspaces. Alerts and Zones are Pantry-owned views, so they do not appear in the launcher or top module pills.
 - `components/monura-app.tsx` only mounts `BudgetApp` while Budget is active, avoiding budget fetches during normal pantry use.
 - `/budget` is compatibility-only and redirects to `/#budget`.
 - Budget initialization is serialized per database pool with a `WeakMap` promise so parallel first-load API requests only run the one-time legacy cleanup and rule migration once.
