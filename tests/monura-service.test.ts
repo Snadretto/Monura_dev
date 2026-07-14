@@ -19,7 +19,9 @@ import {
   createItem,
   createShoppingList,
   createShoppingListItem,
+  createStandardItem,
   createZone,
+  deleteStandardItem,
   deleteShoppingList,
   deleteZone,
   fetchItems,
@@ -29,6 +31,7 @@ import {
   adjustQuantity,
   updateItem,
   updateShoppingListItem,
+  updateStandardItem,
   updateZone
 } from "@/lib/server/monura-service";
 
@@ -50,12 +53,13 @@ describe("monura service", () => {
     setDatabasePoolForTesting(null);
   });
 
-  async function createTestZone(name: string, overrides: Partial<{ floor: string; room: string; details: string }> = {}) {
+  async function createTestZone(name: string, overrides: Partial<{ floor: string; room: string; details: string; acceptance_mode: "standardized_only" | "universal" | "freeform_only" }> = {}) {
     return createZone({
       name,
       floor: overrides.floor || "",
       room: overrides.room || "",
-      details: overrides.details || ""
+      details: overrides.details || "",
+      acceptance_mode: overrides.acceptance_mode || "universal"
     });
   }
 
@@ -235,6 +239,125 @@ describe("monura service", () => {
 
     await expect(deleteZone(zone.id)).rejects.toMatchObject({
       message: "Zone cannot be deleted while pantry items are assigned to it."
+    });
+  });
+
+  it("reuses standardized items across compatible zones", async () => {
+    await createTestZone("Freezer one", { acceptance_mode: "standardized_only" });
+    await createTestZone("Freezer two", { acceptance_mode: "universal" });
+    const steak = await createStandardItem({
+      name: "Pork neck steak",
+      category: "Protein",
+      unit: "pack"
+    });
+
+    const first = await createItem({
+      standard_item_id: steak.id,
+      storage_zone: "Freezer one",
+      quantity: 2,
+      minimum_quantity: 1
+    });
+    const second = await createItem({
+      name: "ignored again",
+      category: "General",
+      standard_item_id: steak.id,
+      storage_zone: "Freezer two",
+      quantity: 1,
+      unit: "pcs",
+      minimum_quantity: 0
+    });
+
+    expect(first).toMatchObject({
+      name: "Pork neck steak",
+      category: "Protein",
+      unit: "pack",
+      standardItemId: steak.id,
+      storageZone: "Freezer one"
+    });
+    expect(second.standardItemId).toBe(steak.id);
+  });
+
+  it("enforces standardized-only and free-form-only zone policies", async () => {
+    await createTestZone("Fixed freezer", { acceptance_mode: "standardized_only" });
+    await createTestZone("Loose shelf", { acceptance_mode: "freeform_only" });
+    const standardItem = await createStandardItem({
+      name: "Frozen peas",
+      category: "Frozen",
+      unit: "bag"
+    });
+
+    await expect(
+      createItem({
+        name: "Uncatalogued food",
+        category: "General",
+        storage_zone: "Fixed freezer",
+        quantity: 1,
+        unit: "pcs",
+        minimum_quantity: 0
+      })
+    ).rejects.toMatchObject({ message: "This zone accepts standardized items only." });
+
+    await expect(
+      createItem({
+        name: "Frozen peas",
+        category: "Frozen",
+        standard_item_id: standardItem.id,
+        storage_zone: "Loose shelf",
+        quantity: 1,
+        unit: "bag",
+        minimum_quantity: 0
+      })
+    ).rejects.toMatchObject({ message: "This zone accepts free-form items only." });
+  });
+
+  it("propagates standardized item edits and protects referenced definitions", async () => {
+    await createTestZone("Universal fridge");
+    const standardItem = await createStandardItem({
+      name: "Natural yogurt",
+      category: "Dairy",
+      unit: "jar"
+    });
+    const inventoryItem = await createItem({
+      name: "Natural yogurt",
+      category: "Dairy",
+      standard_item_id: standardItem.id,
+      storage_zone: "Universal fridge",
+      quantity: 2,
+      unit: "jar",
+      minimum_quantity: 1
+    });
+
+    await updateStandardItem(standardItem.id, {
+      name: "Plain yogurt",
+      category: "Dairy",
+      unit: "pack"
+    });
+
+    expect(await getItem(inventoryItem.id)).toMatchObject({
+      name: "Plain yogurt",
+      unit: "pack",
+      standardItemId: standardItem.id
+    });
+    await expect(deleteStandardItem(standardItem.id)).rejects.toMatchObject({
+      message: "Standardized item cannot be deleted while pantry records reference it."
+    });
+  });
+
+  it("blocks zone policy changes while incompatible records remain", async () => {
+    const zone = await createTestZone("Mixed fridge");
+    await createItem({
+      name: "Leftovers",
+      category: "Prepared",
+      storage_zone: zone.name,
+      quantity: 1,
+      unit: "box",
+      minimum_quantity: 0
+    });
+
+    await expect(
+      updateZone(zone.id, { acceptance_mode: "standardized_only" })
+    ).rejects.toMatchObject({
+      message: "Move or convert incompatible pantry records before changing this zone policy."
     });
   });
 

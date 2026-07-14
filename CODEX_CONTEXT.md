@@ -26,7 +26,7 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Client helpers | `lib/client/helpers.ts` | Module metadata, demo data, formatting, status labels, priority sorting, zone summaries, and client-side item filtering. |
 | Budget transaction filters | `lib/client/budget-transaction-filters.ts` | Client-side monthly transaction filtering by primary category (including its subcategories), payment method, and exact date. |
 | Pantry units | `lib/pantry-units.ts` | Standard unit options, unit-specific form/adjustment steps, legacy-unit detection, and shared three-decimal quantity rounding. |
-| Pantry service | `lib/server/monura-service.ts` | Pantry validation, normalization, DB reads/writes, row mapping, expiry/low-stock derivation, and overview stats. |
+| Pantry service | `lib/server/monura-service.ts` | Pantry validation, standardized-item catalog and zone-policy enforcement, normalization, DB reads/writes, row mapping, expiry/low-stock derivation, and overview stats. |
 | Budget service | `lib/server/budget-service.ts` | Budget validation, CHF/Rappen conversion, legacy demo-data reset, recurrence generation, monthly and yearly dashboard calculations, category hierarchy enforcement, CRUD, goals, creditors, exports, and receipt parsing/confirmation. |
 | Auth service | `lib/server/auth.ts` | Keycloak OIDC/PKCE, in-memory auth state and sessions, session cookie handling, login/callback/logout handlers. |
 | Database | `lib/server/db.ts` | PostgreSQL pool with verified TLS by default, runtime schema creation, transaction helper, testing pool override. |
@@ -67,7 +67,7 @@ Do not start with `backend/` or `frontend/` unless the task explicitly mentions 
 6. `/auth/login` creates PKCE verifier/challenge and pending state in memory, then redirects to Keycloak.
 7. Keycloak redirects to `/auth/callback`.
 8. Callback exchanges code for tokens, builds a user profile from JWT claims, stores an in-memory app session, sets `monura_session`, and redirects back to the sanitized next path.
-9. Authenticated UI loads `/api/session`, `/api/overview`, `/api/zones`, `/api/items`, and `/api/shopping-lists`.
+9. Authenticated UI loads `/api/session`, `/api/overview`, `/api/zones`, `/api/pantry-standard-items`, `/api/items`, and `/api/shopping-lists`.
 10. Module navigation is hash-based. Selecting Budget changes the URL to `/#budget` and mounts `BudgetApp`, which loads the selected month from `/api/budget/**`.
 
 Important auth constraint: sessions and pending auth state are stored in process memory in `lib/server/auth.ts`. They are lost on server restart and are not shared across multiple app instances.
@@ -85,6 +85,8 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/items` | `GET`, `POST` | `fetchItems(filters)`, `createItem(body)`. Query filters: `search`, `category`, `location`, `status`. |
 | `/api/items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateItem(id, body)`, `deleteItem(id)`. |
 | `/api/items/[id]/adjust` | `POST` | `adjustQuantity(id, delta)`. Clamps quantity at zero. |
+| `/api/pantry-standard-items` | `GET`, `POST` | `fetchStandardItems()`, `createStandardItem(body)` for reusable Pantry definitions. |
+| `/api/pantry-standard-items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateStandardItem(id, body)`, `deleteStandardItem(id)`; updates propagate to linked inventory records and deletion is blocked while referenced. |
 | `/api/zones` | `GET`, `POST` | `fetchZones()`, `createZone(body)`. |
 | `/api/zones/[id]` | `PATCH`, `PUT`, `DELETE` | `updateZone(id, body)`, `deleteZone(id)`. |
 | `/api/shopping-lists` | `GET`, `POST` | `fetchShoppingLists()`, `createShoppingList(body)`. |
@@ -124,8 +126,9 @@ Schema is created at runtime by `ensureDatabase()` in `lib/server/db.ts`.
 
 | Table | Main columns | Notes |
 | --- | --- | --- |
-| `items` | `id`, `name`, `category`, `storage_zone`, `quantity`, `unit`, `minimum_quantity`, `best_before`, `notes`, `created_at`, `updated_at` | `storage_zone` is text, not a DB foreign key. Service validates it against `zones`. |
-| `zones` | `id`, `name`, `floor`, `room`, `details`, `created_at`, `updated_at` | Unique index on `LOWER(name)`. Existing item zones are backfilled at startup. |
+| `items` | `id`, `name`, `category`, optional `standard_item_id`, `storage_zone`, `quantity`, `unit`, `minimum_quantity`, `best_before`, `notes`, timestamps | `storage_zone` is text, not a DB foreign key. Service validates it against `zones`; standardized rows inherit name/category/unit from their catalog definition. |
+| `zones` | `id`, `name`, `floor`, `room`, `details`, `acceptance_mode`, timestamps | Unique index on `LOWER(name)`. Modes are `standardized_only`, `universal`, and `freeform_only`; existing zones migrate to `universal`. |
+| `pantry_standard_items` | `id`, `name`, `category`, `unit`, timestamps | Reusable case-insensitively unique definitions that may be linked from inventory records in multiple compatible zones. |
 | `shopping_lists` | `id`, `name`, `notes`, `created_at`, `updated_at` | Ordered by recent update/create/name. |
 | `shopping_list_items` | `id`, `shopping_list_id`, `name`, `amount`, `unit`, `details`, `notes`, `is_checked`, `created_at`, `updated_at` | FK cascades on list delete. |
 | `budget_settings` | `key`, `value`, timestamps | `budget_overview_start_month` stores the application-wide annual overview start. Version markers cover removal of legacy demo data, automatic-rule and period-label migrations, recommended-category defaults, category rollups, and reserve-account directions. |
@@ -159,8 +162,9 @@ Payload validators reject unexpected fields. Empty bodies are allowed by `readJs
 
 | Entity | Accepted fields |
 | --- | --- |
-| Item | `name`, `category`, `storage_zone`, `quantity`, `unit`, `minimum_quantity`, `best_before`, `notes` |
-| Zone | `name`, `floor`, `room`, `details` |
+| Item | `name`, `category`, optional `standard_item_id`, `storage_zone`, `quantity`, `unit`, `minimum_quantity`, `best_before`, `notes` |
+| Standardized Pantry item | `name`, `category`, `unit` |
+| Zone | `name`, `floor`, `room`, `details`, `acceptance_mode` |
 | Shopping list | `name`, `notes` |
 | Shopping item | `name`, `amount`, `unit`, `details`, `notes`, `is_checked` |
 | Budget category | `name`, `parent_id`, `kind`, current/target budget amounts and billing frequencies, legacy current/target monthly/yearly budgets, `active`, `sort_order` |
@@ -181,6 +185,9 @@ Notable rules:
   kilogram and litre units. Quick adjustments remain `100` for `g`/`ml`, `0.25` for `kg`/`l`, and
   `1` for other units.
 - `storage_zone` must match an existing zone. Create a zone before creating items.
+- Standardized inventory records reference `pantry_standard_items`; their catalog name, category, and unit override free-form values and one definition can be assigned to multiple zones.
+- `standardized_only` zones reject free-form records, `freeform_only` zones reject standardized records, and `universal` zones accept both. Existing zones default to `universal`; policy changes are blocked while incompatible records remain.
+- Editing a standardized definition propagates its name, category, and unit to every linked inventory record. Referenced definitions cannot be deleted.
 - Zone names are unique case-insensitively.
 - Renaming a zone updates assigned item `storage_zone` values in the same transaction.
 - Deleting a zone fails if any pantry items still reference it.
@@ -219,7 +226,7 @@ Modules:
 | Module | Behavior |
 | --- | --- |
 | `home` | Launcher cards for the other workspaces. |
-| `pantry` | Inventory and Zones subviews. Inventory contains stats, filters, the prioritized expired/expiring/low-stock alert rail, item cards, add/edit drawer, and consume/restock actions. Zones contains zone create/edit/delete and summary cards. |
+| `pantry` | Inventory and Zones subviews. Inventory contains stats, filters, the prioritized expired/expiring/low-stock alert rail, item cards, a zone-policy-aware add/edit drawer, and consume/restock actions. Zones contains zone create/edit/delete, summary cards, acceptance-mode controls, and the standardized item catalog. |
 | `planning` | Shopping lists, list items, restock pressure, expiry timeline. |
 | `budget` | Embedded `BudgetApp`: monthly current/target plan, category setup, separate cost/revenue entry, dated automatic rules, category progress, goals, creditors, exports, and receipt drafts. |
 
@@ -227,6 +234,7 @@ Client fetch helper behavior: a `401` redirects to `/login?next=<current path + 
 
 - The pantry item editor disables credential autofill and marks all fields as non-credential data so
   password managers do not mistake pantry item names for usernames.
+- The Zones subview places the reusable standardized-item catalog directly below the Storage zones banner, before the zone editor/registry, and manages each zone's accepted item type. The item drawer switches between catalog selection and free-form fields, constraining the choice for standardized-only and free-form-only zones.
 - The shared top bar is sticky on desktop. At viewport widths up to `1180px`, it returns to normal
   document flow so the stacked mobile/tablet navigation scrolls away instead of covering the module.
 - The 3x3 launcher button toggles the module launcher independently of the top bar's sticky state.
@@ -378,6 +386,7 @@ Coverage includes:
 - Item creation, update, filtering, expiry/low-stock derivation.
 - Standard pantry unit options, unit-specific input/adjustment steps, and three-decimal quantity preservation.
 - Zone existence requirement, rename propagation, delete guard.
+- Standardized Pantry item reuse across zones, zone acceptance-mode enforcement, definition propagation/delete guards, and incompatible zone-policy transition guards.
 - Shopping list and item creation/update/delete/counts.
 - Auth config, PKCE URL generation, logout URL generation, next-path sanitization, JWT profile parsing.
 - Production HTTPS enforcement, secure-cookie behavior, verified PostgreSQL TLS, generic 500

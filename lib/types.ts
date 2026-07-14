@@ -11,11 +11,22 @@ export type SessionPayload = {
 };
 
 export type ExpiryState = "none" | "expired" | "expiring" | "fresh";
+export type ZoneAcceptanceMode = "standardized_only" | "universal" | "freeform_only";
+
+export type PantryStandardItem = {
+  id: number;
+  name: string;
+  category: string;
+  unit: string;
+  createdAt: string;
+  updatedAt: string;
+};
 
 export type PantryItem = {
   id: number;
   name: string;
   category: string;
+  standardItemId: number | null;
   storageZone: string;
   quantity: number;
   unit: string;
@@ -36,6 +47,7 @@ export type Zone = {
   floor: string;
   room: string;
   details: string;
+  acceptanceMode: ZoneAcceptanceMode;
   createdAt: string;
   updatedAt: string;
 };

@@ -29,9 +29,11 @@ import type {
   AuthConfigPayload,
   OverviewPayload,
   PantryItem,
+  PantryStandardItem,
   ShoppingList,
   ShoppingListItem,
-  Zone
+  Zone,
+  ZoneAcceptanceMode
 } from "@/lib/types";
 import { roundPantryQuantity } from "@/lib/pantry-units";
 
@@ -45,6 +47,7 @@ type ItemFilters = {
 type ItemPayload = {
   name: string;
   category: string;
+  standard_item_id: number | null;
   storage_zone: string;
   quantity: number;
   unit: string;
@@ -58,7 +61,20 @@ type ZonePayload = {
   floor: string;
   room: string;
   details: string;
+  acceptance_mode: ZoneAcceptanceMode;
 };
+
+type StandardItemPayload = {
+  name: string;
+  category: string;
+  unit: string;
+};
+
+const ZONE_ACCEPTANCE_MODES = new Set<ZoneAcceptanceMode>([
+  "standardized_only",
+  "universal",
+  "freeform_only"
+]);
 
 type ShoppingListPayload = {
   name: string;
@@ -176,6 +192,7 @@ function normalizePayload(payload: Record<string, unknown>, partial = false): Pa
   const allowedFields = new Set([
     "name",
     "category",
+    "standard_item_id",
     "storage_zone",
     "quantity",
     "unit",
@@ -191,8 +208,23 @@ function normalizePayload(payload: Record<string, unknown>, partial = false): Pa
 
   const normalized: Partial<ItemPayload> = {};
 
+  if (!partial || "standard_item_id" in payload) {
+    const value = payload.standard_item_id;
+    if (value === null || value === undefined || value === "") {
+      normalized.standard_item_id = null;
+    } else {
+      const id = Number(value);
+      if (!Number.isInteger(id) || id <= 0) {
+        throw new ValidationError("standard_item_id must be a positive integer or null.");
+      }
+      normalized.standard_item_id = id;
+    }
+  }
+
   if (!partial || "name" in payload) {
-    normalized.name = cleanText(payload.name, "name", { required: true });
+    normalized.name = cleanText(payload.name, "name", {
+      required: partial || normalized.standard_item_id === null
+    });
   }
   if (!partial || "category" in payload) {
     normalized.category = normalizeCategory(payload.category);
@@ -229,7 +261,7 @@ function normalizePayload(payload: Record<string, unknown>, partial = false): Pa
 }
 
 function normalizeZonePayload(payload: Record<string, unknown>, partial = false): Partial<ZonePayload> {
-  const allowedFields = new Set(["name", "floor", "room", "details"]);
+  const allowedFields = new Set(["name", "floor", "room", "details", "acceptance_mode"]);
   const unexpected = Object.keys(payload).filter((key) => !allowedFields.has(key)).sort();
   if (unexpected.length) {
     throw new ValidationError(`Unexpected field(s): ${unexpected.join(", ")}.`);
@@ -256,6 +288,39 @@ function normalizeZonePayload(payload: Record<string, unknown>, partial = false)
     normalized.details = cleanText(payload.details || "", "details", {
       maxLength: MAX_ZONE_DETAILS_LENGTH
     });
+  }
+  if (!partial || "acceptance_mode" in payload) {
+    const acceptanceMode = String(payload.acceptance_mode || "universal") as ZoneAcceptanceMode;
+    if (!ZONE_ACCEPTANCE_MODES.has(acceptanceMode)) {
+      throw new ValidationError(
+        "acceptance_mode must be standardized_only, universal, or freeform_only."
+      );
+    }
+    normalized.acceptance_mode = acceptanceMode;
+  }
+  return normalized;
+}
+
+function normalizeStandardItemPayload(
+  payload: Record<string, unknown>,
+  partial = false
+): Partial<StandardItemPayload> {
+  const allowedFields = new Set(["name", "category", "unit"]);
+  const unexpected = Object.keys(payload).filter((key) => !allowedFields.has(key)).sort();
+  if (unexpected.length) {
+    throw new ValidationError(`Unexpected field(s): ${unexpected.join(", ")}.`);
+  }
+
+  const normalized: Partial<StandardItemPayload> = {};
+  if (!partial || "name" in payload) {
+    normalized.name = cleanText(payload.name, "name", { required: true });
+  }
+  if (!partial || "category" in payload) {
+    normalized.category = normalizeCategory(payload.category);
+  }
+  if (!partial || "unit" in payload) {
+    const unit = cleanText(payload.unit || "pcs", "unit", { maxLength: 20 });
+    normalized.unit = unit || "pcs";
   }
   return normalized;
 }
@@ -342,6 +407,18 @@ function rowToZone(row: DatabaseRow): Zone {
     floor: String(row.floor),
     room: String(row.room),
     details: String(row.details),
+    acceptanceMode: String(row.acceptance_mode || "universal") as ZoneAcceptanceMode,
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at)
+  };
+}
+
+function rowToStandardItem(row: DatabaseRow): PantryStandardItem {
+  return {
+    id: asNumber(row.id),
+    name: String(row.name),
+    category: String(row.category),
+    unit: String(row.unit),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at)
   };
@@ -375,6 +452,9 @@ function rowToItem(row: DatabaseRow): PantryItem {
     id: asNumber(row.id),
     name: String(row.name),
     category,
+    standardItemId: row.standard_item_id === null || row.standard_item_id === undefined
+      ? null
+      : asNumber(row.standard_item_id),
     storageZone: String(row.storage_zone),
     quantity,
     unit: String(row.unit),
@@ -420,16 +500,50 @@ function buildShoppingListPayload(row: DatabaseRow, items: ShoppingListItem[]): 
   };
 }
 
-async function resolveStorageZone(connection: DatabaseExecutor, zoneName: string): Promise<string> {
-  const result = await connection.query<{ name: string }>(
-    "SELECT name FROM zones WHERE LOWER(name) = LOWER($1)",
+async function resolveStorageZone(
+  connection: DatabaseExecutor,
+  zoneName: string
+): Promise<{ name: string; acceptanceMode: ZoneAcceptanceMode }> {
+  const result = await connection.query<{ name: string; acceptance_mode: string }>(
+    "SELECT name, acceptance_mode FROM zones WHERE LOWER(name) = LOWER($1)",
     [zoneName]
   );
   const row = result.rows[0];
   if (!row) {
     throw new ValidationError("storage_zone must match an existing zone.");
   }
-  return row.name;
+  return {
+    name: row.name,
+    acceptanceMode: String(row.acceptance_mode || "universal") as ZoneAcceptanceMode
+  };
+}
+
+async function resolveStandardItem(
+  connection: DatabaseExecutor,
+  standardItemId: number | null
+): Promise<PantryStandardItem | null> {
+  if (standardItemId === null) {
+    return null;
+  }
+  const result = await connection.query("SELECT * FROM pantry_standard_items WHERE id = $1", [
+    standardItemId
+  ]);
+  if (!result.rows[0]) {
+    throw new ValidationError("standard_item_id must match an existing standardized item.");
+  }
+  return rowToStandardItem(result.rows[0]);
+}
+
+function validateZoneItemPolicy(
+  acceptanceMode: ZoneAcceptanceMode,
+  standardItem: PantryStandardItem | null
+): void {
+  if (acceptanceMode === "standardized_only" && !standardItem) {
+    throw new ValidationError("This zone accepts standardized items only.");
+  }
+  if (acceptanceMode === "freeform_only" && standardItem) {
+    throw new ValidationError("This zone accepts free-form items only.");
+  }
 }
 
 async function fetchShoppingListItemsMap(
@@ -515,6 +629,20 @@ export async function getZone(zoneId: number): Promise<Zone | null> {
 export async function fetchZones(): Promise<Zone[]> {
   const rows = await queryDatabase("SELECT * FROM zones ORDER BY LOWER(name) ASC");
   return rows.rows.map(rowToZone);
+}
+
+export async function getStandardItem(standardItemId: number): Promise<PantryStandardItem | null> {
+  const rows = await queryDatabase("SELECT * FROM pantry_standard_items WHERE id = $1", [
+    standardItemId
+  ]);
+  return rows.rows[0] ? rowToStandardItem(rows.rows[0]) : null;
+}
+
+export async function fetchStandardItems(): Promise<PantryStandardItem[]> {
+  const rows = await queryDatabase(
+    "SELECT * FROM pantry_standard_items ORDER BY LOWER(name) ASC"
+  );
+  return rows.rows.map(rowToStandardItem);
 }
 
 export async function getItem(itemId: number): Promise<PantryItem | null> {
@@ -628,12 +756,21 @@ export async function createItem(payload: unknown): Promise<PantryItem> {
   const now = currentTimestamp();
 
   return withTransaction(async (connection) => {
-    item.storage_zone = await resolveStorageZone(connection, item.storage_zone);
+    const zone = await resolveStorageZone(connection, item.storage_zone);
+    const standardItem = await resolveStandardItem(connection, item.standard_item_id);
+    validateZoneItemPolicy(zone.acceptanceMode, standardItem);
+    item.storage_zone = zone.name;
+    if (standardItem) {
+      item.name = standardItem.name;
+      item.category = standardItem.category;
+      item.unit = standardItem.unit;
+    }
     const created = await connection.query(
       `
         INSERT INTO items (
           name,
           category,
+          standard_item_id,
           storage_zone,
           quantity,
           unit,
@@ -643,12 +780,13 @@ export async function createItem(payload: unknown): Promise<PantryItem> {
           created_at,
           updated_at
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
         RETURNING *
       `,
       [
         item.name,
         item.category,
+        item.standard_item_id,
         item.storage_zone,
         item.quantity,
         item.unit,
@@ -676,8 +814,30 @@ export async function updateItem(itemId: number, payload: unknown): Promise<Pant
   }
 
   return withTransaction(async (connection) => {
+    const currentResult = await connection.query("SELECT * FROM items WHERE id = $1", [itemId]);
+    const current = currentResult.rows[0];
+    if (!current) {
+      return null;
+    }
+
+    const targetZone = await resolveStorageZone(
+      connection,
+      typeof updates.storage_zone === "string" ? updates.storage_zone : String(current.storage_zone)
+    );
+    const targetStandardItemId = "standard_item_id" in updates
+      ? updates.standard_item_id ?? null
+      : current.standard_item_id === null || current.standard_item_id === undefined
+        ? null
+        : asNumber(current.standard_item_id);
+    const standardItem = await resolveStandardItem(connection, targetStandardItemId);
+    validateZoneItemPolicy(targetZone.acceptanceMode, standardItem);
     if (typeof updates.storage_zone === "string") {
-      updates.storage_zone = await resolveStorageZone(connection, updates.storage_zone);
+      updates.storage_zone = targetZone.name;
+    }
+    if (standardItem) {
+      updates.name = standardItem.name;
+      updates.category = standardItem.category;
+      updates.unit = standardItem.unit;
     }
 
     const timestamp = currentTimestamp();
@@ -719,6 +879,97 @@ export async function adjustQuantity(itemId: number, delta: number): Promise<Pan
   });
 }
 
+export async function createStandardItem(payload: unknown): Promise<PantryStandardItem> {
+  const item = normalizeStandardItemPayload(
+    requireObjectPayload(payload)
+  ) as StandardItemPayload;
+  const now = currentTimestamp();
+
+  return withTransaction(async (connection) => {
+    const existing = await connection.query(
+      "SELECT id FROM pantry_standard_items WHERE LOWER(name) = LOWER($1)",
+      [item.name]
+    );
+    if (existing.rows[0]) {
+      throw new ValidationError("Standardized item name already exists.");
+    }
+    const created = await connection.query(
+      `
+        INSERT INTO pantry_standard_items (name, category, unit, created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5)
+        RETURNING *
+      `,
+      [item.name, item.category, item.unit, now, now]
+    );
+    return rowToStandardItem(created.rows[0]);
+  });
+}
+
+export async function updateStandardItem(
+  standardItemId: number,
+  payload: unknown
+): Promise<PantryStandardItem | null> {
+  const updates = normalizeStandardItemPayload(requireObjectPayload(payload), true);
+  const columns = Object.keys(updates);
+  if (!columns.length) {
+    throw new ValidationError("Provide at least one field to update.");
+  }
+
+  return withTransaction(async (connection) => {
+    const current = await connection.query(
+      "SELECT * FROM pantry_standard_items WHERE id = $1",
+      [standardItemId]
+    );
+    if (!current.rows[0]) {
+      return null;
+    }
+    const nextName = String(updates.name || current.rows[0].name);
+    const duplicate = await connection.query(
+      "SELECT id FROM pantry_standard_items WHERE id <> $1 AND LOWER(name) = LOWER($2)",
+      [standardItemId, nextName]
+    );
+    if (duplicate.rows[0]) {
+      throw new ValidationError("Standardized item name already exists.");
+    }
+
+    const updatedAt = currentTimestamp();
+    const nextUpdates = { ...updates, updated_at: updatedAt };
+    const nextColumns = Object.keys(nextUpdates);
+    const updated = await connection.query(
+      `UPDATE pantry_standard_items SET ${buildAssignments(nextColumns)} WHERE id = $${nextColumns.length + 1} RETURNING *`,
+      [...nextColumns.map((column) => nextUpdates[column as keyof typeof nextUpdates]), standardItemId]
+    );
+    const standardItem = rowToStandardItem(updated.rows[0]);
+    await connection.query(
+      `
+        UPDATE items
+        SET name = $1, category = $2, unit = $3, updated_at = $4
+        WHERE standard_item_id = $5
+      `,
+      [standardItem.name, standardItem.category, standardItem.unit, updatedAt, standardItemId]
+    );
+    return standardItem;
+  });
+}
+
+export async function deleteStandardItem(standardItemId: number): Promise<boolean> {
+  return withTransaction(async (connection) => {
+    const assigned = await connection.query<{ total: number }>(
+      "SELECT COUNT(*)::int AS total FROM items WHERE standard_item_id = $1",
+      [standardItemId]
+    );
+    if ((assigned.rows[0]?.total || 0) > 0) {
+      throw new ValidationError(
+        "Standardized item cannot be deleted while pantry records reference it."
+      );
+    }
+    const deleted = await connection.query("DELETE FROM pantry_standard_items WHERE id = $1", [
+      standardItemId
+    ]);
+    return (deleted.rowCount || 0) > 0;
+  });
+}
+
 export async function createZone(payload: unknown): Promise<Zone> {
   const zone = normalizeZonePayload(requireObjectPayload(payload)) as ZonePayload;
   const now = currentTimestamp();
@@ -733,11 +984,11 @@ export async function createZone(payload: unknown): Promise<Zone> {
 
     const created = await connection.query(
       `
-        INSERT INTO zones (name, floor, room, details, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6)
+        INSERT INTO zones (name, floor, room, details, acceptance_mode, created_at, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
         RETURNING *
       `,
-      [zone.name, zone.floor, zone.room, zone.details, now, now]
+      [zone.name, zone.floor, zone.room, zone.details, zone.acceptance_mode, now, now]
     );
 
     const row = created.rows[0];
@@ -769,6 +1020,23 @@ export async function updateZone(zoneId: number, payload: unknown): Promise<Zone
     );
     if (duplicate.rows[0]) {
       throw new ValidationError("Zone name already exists.");
+    }
+
+    const nextAcceptanceMode = String(
+      updates.acceptance_mode || currentZone.acceptance_mode || "universal"
+    ) as ZoneAcceptanceMode;
+    if (nextAcceptanceMode !== "universal") {
+      const incompatible = await connection.query<{ total: number }>(
+        nextAcceptanceMode === "standardized_only"
+          ? `SELECT COUNT(*)::int AS total FROM items WHERE LOWER(storage_zone) = LOWER($1) AND standard_item_id IS NULL`
+          : `SELECT COUNT(*)::int AS total FROM items WHERE LOWER(storage_zone) = LOWER($1) AND standard_item_id IS NOT NULL`,
+        [String(currentZone.name)]
+      );
+      if ((incompatible.rows[0]?.total || 0) > 0) {
+        throw new ValidationError(
+          "Move or convert incompatible pantry records before changing this zone policy."
+        );
+      }
     }
 
     const previousName = String(currentZone.name);

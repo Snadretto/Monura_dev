@@ -162,9 +162,30 @@ async function initializeDatabase(): Promise<void> {
       floor TEXT NOT NULL DEFAULT '',
       room TEXT NOT NULL DEFAULT '',
       details TEXT NOT NULL DEFAULT '',
+      acceptance_mode TEXT NOT NULL DEFAULT 'universal',
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS pantry_standard_items (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      category TEXT NOT NULL,
+      unit TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
+
+  await pool.query(`
+    ALTER TABLE zones
+    ADD COLUMN IF NOT EXISTS acceptance_mode TEXT NOT NULL DEFAULT 'universal'
+  `);
+  await pool.query(`
+    ALTER TABLE items
+    ADD COLUMN IF NOT EXISTS standard_item_id INTEGER REFERENCES pantry_standard_items(id) ON DELETE RESTRICT
   `);
 
   await pool.query(`
@@ -194,6 +215,13 @@ async function initializeDatabase(): Promise<void> {
 
   await pool.query(`
     CREATE UNIQUE INDEX IF NOT EXISTS idx_zones_name_lower_unique ON zones (LOWER(name))
+  `);
+  await pool.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_pantry_standard_items_name_lower_unique
+    ON pantry_standard_items (LOWER(name))
+  `);
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS idx_items_standard_item_id ON items(standard_item_id)
   `);
   await pool.query(`
     CREATE INDEX IF NOT EXISTS idx_shopping_list_items_list_id ON shopping_list_items(shopping_list_id)

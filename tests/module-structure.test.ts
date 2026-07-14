@@ -38,4 +38,15 @@ describe("top-level module structure", () => {
     expect(component).not.toContain('data-module="alerts"');
     expect(component).not.toContain('data-module="zones"');
   });
+
+  it("places the reusable item catalog directly below the Storage zones banner", () => {
+    const component = readProjectFile("components/monura-app.tsx");
+    const bannerPosition = component.indexOf("<h1>Storage zones</h1>");
+    const catalogPosition = component.indexOf("<h2>Reusable item catalog</h2>");
+    const zoneManagerPosition = component.indexOf('<div className="zone-manager-layout">');
+
+    expect(bannerPosition).toBeGreaterThan(-1);
+    expect(catalogPosition).toBeGreaterThan(bannerPosition);
+    expect(zoneManagerPosition).toBeGreaterThan(catalogPosition);
+  });
 });

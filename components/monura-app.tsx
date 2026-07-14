@@ -32,6 +32,7 @@ import {
 import type {
   OverviewPayload,
   PantryItem,
+  PantryStandardItem,
   SessionPayload,
   ShoppingList,
   ShoppingListItem,
@@ -51,6 +52,7 @@ type Filters = {
 type ItemFormState = {
   name: string;
   category: string;
+  standard_item_id: string;
   storage_zone: string;
   quantity: string;
   unit: string;
@@ -64,6 +66,13 @@ type ZoneFormState = {
   floor: string;
   room: string;
   details: string;
+  acceptance_mode: Zone["acceptanceMode"];
+};
+
+type StandardItemFormState = {
+  name: string;
+  category: string;
+  unit: string;
 };
 
 type ShoppingListFormState = {
@@ -97,6 +106,7 @@ const DEFAULT_FILTERS: Filters = {
 const DEFAULT_ITEM_FORM: ItemFormState = {
   name: "",
   category: "",
+  standard_item_id: "",
   storage_zone: "",
   quantity: "1",
   unit: "pcs",
@@ -109,7 +119,14 @@ const DEFAULT_ZONE_FORM: ZoneFormState = {
   name: "",
   floor: "",
   room: "",
-  details: ""
+  details: "",
+  acceptance_mode: "universal"
+};
+
+const DEFAULT_STANDARD_ITEM_FORM: StandardItemFormState = {
+  name: "",
+  category: "",
+  unit: "pcs"
 };
 
 const DEFAULT_SHOPPING_LIST_FORM: ShoppingListFormState = {
@@ -123,6 +140,12 @@ const DEFAULT_SHOPPING_ENTRY_FORM: ShoppingEntryFormState = {
   unit: "",
   details: "",
   notes: ""
+};
+
+const ZONE_MODE_LABELS: Record<Zone["acceptanceMode"], string> = {
+  standardized_only: "Standardized only",
+  universal: "Universal",
+  freeform_only: "Free-form only"
 };
 
 function EmptyState({ title, detail }: { title: string; detail: string }) {
@@ -284,6 +307,7 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
     logoutUrl: "/auth/logout"
   });
   const [zones, setZones] = useState<Zone[]>([]);
+  const [standardItems, setStandardItems] = useState<PantryStandardItem[]>([]);
   const [allItems, setAllItems] = useState<PantryItem[]>([]);
   const [shoppingLists, setShoppingLists] = useState<ShoppingList[]>([]);
   const [overview, setOverview] = useState<OverviewPayload | null>(null);
@@ -294,8 +318,13 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [editingItem, setEditingItem] = useState<PantryItem | null>(null);
   const [editingZone, setEditingZone] = useState<Zone | null>(null);
+  const [editingStandardItem, setEditingStandardItem] = useState<PantryStandardItem | null>(null);
+  const [itemEntryType, setItemEntryType] = useState<"standardized" | "freeform">("freeform");
   const [itemForm, setItemForm] = useState<ItemFormState>(DEFAULT_ITEM_FORM);
   const [zoneForm, setZoneForm] = useState<ZoneFormState>(DEFAULT_ZONE_FORM);
+  const [standardItemForm, setStandardItemForm] = useState<StandardItemFormState>(
+    DEFAULT_STANDARD_ITEM_FORM
+  );
   const [shoppingListForm, setShoppingListForm] =
     useState<ShoppingListFormState>(DEFAULT_SHOPPING_LIST_FORM);
   const [shoppingEntryForm, setShoppingEntryForm] =
@@ -339,6 +368,7 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
     .filter((item) => item.expiryState === "expired" || item.expiryState === "expiring")
     .sort(comparePriorityItems);
   const zoneSummaries = buildZoneSummaries(zones, allItems);
+  const editorZone = zones.find((zone) => zone.name === itemForm.storage_zone) || null;
   const modules = getModuleSummaries(overview?.stats || getDefaultStats());
 
   function showToast(message: string) {
@@ -420,6 +450,14 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
     return payload.zones;
   }
 
+  async function refreshStandardItems() {
+    const payload = await fetchJson<{ items: PantryStandardItem[] }>(
+      "/api/pantry-standard-items"
+    );
+    setStandardItems(payload.items);
+    return payload.items;
+  }
+
   async function refreshAllItems() {
     const payload = await fetchJson<{ items: PantryItem[] }>("/api/items");
     setAllItems(payload.items);
@@ -437,6 +475,7 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
     await Promise.all([
       refreshOverview(),
       refreshZones(),
+      refreshStandardItems(),
       refreshAllItems(),
       refreshShoppingLists(preferredShoppingListId)
     ]);
@@ -461,9 +500,11 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
     setEditingItem(item);
 
     if (item) {
+      setItemEntryType(item.standardItemId ? "standardized" : "freeform");
       setItemForm({
         name: item.name,
         category: item.category,
+        standard_item_id: item.standardItemId ? String(item.standardItemId) : "",
         storage_zone: item.storageZone,
         quantity: String(item.quantity),
         unit: item.unit,
@@ -472,6 +513,10 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
         notes: item.notes || ""
       });
     } else {
+      const initialZone = filters.location !== "all"
+        ? zones.find((zone) => zone.name === filters.location)
+        : null;
+      setItemEntryType(initialZone?.acceptanceMode === "standardized_only" ? "standardized" : "freeform");
       setItemForm({
         ...DEFAULT_ITEM_FORM,
         storage_zone: filters.location !== "all" ? filters.location : ""
@@ -497,31 +542,51 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
       name: zone.name,
       floor: zone.floor || "",
       room: zone.room || "",
-      details: zone.details || ""
+      details: zone.details || "",
+      acceptance_mode: zone.acceptanceMode
     });
+  }
+
+  function resetStandardItemForm() {
+    setEditingStandardItem(null);
+    setStandardItemForm(DEFAULT_STANDARD_ITEM_FORM);
+  }
+
+  function startStandardItemEdit(item: PantryStandardItem) {
+    setEditingStandardItem(item);
+    setStandardItemForm({ name: item.name, category: item.category, unit: item.unit });
   }
 
   async function saveItem(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!itemForm.name.trim()) {
-      showToast("Name is required.");
-      return;
-    }
     if (!itemForm.storage_zone.trim()) {
       showToast("Select a storage zone.");
       return;
     }
+    if (itemEntryType === "standardized" && !itemForm.standard_item_id) {
+      showToast("Select a standardized item.");
+      return;
+    }
+    if (itemEntryType === "freeform" && !itemForm.name.trim()) {
+      showToast("Name is required.");
+      return;
+    }
 
     try {
+      const payload = {
+        ...itemForm,
+        standard_item_id:
+          itemEntryType === "standardized" ? Number(itemForm.standard_item_id) : null
+      };
       if (editingItem) {
         await fetchJson(`/api/items/${editingItem.id}`, {
           method: "PATCH",
-          body: JSON.stringify(itemForm)
+          body: JSON.stringify(payload)
         });
       } else {
         await fetchJson("/api/items", {
           method: "POST",
-          body: JSON.stringify(itemForm)
+          body: JSON.stringify(payload)
         });
       }
       closeEditor();
@@ -554,6 +619,32 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
       resetZoneForm();
       await refreshPage(activeShoppingListId);
       showToast(editingZone ? "Zone updated." : "Zone added.");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Request failed.");
+    }
+  }
+
+  async function saveStandardItem(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!standardItemForm.name.trim()) {
+      showToast("Standardized item name is required.");
+      return;
+    }
+    try {
+      if (editingStandardItem) {
+        await fetchJson(`/api/pantry-standard-items/${editingStandardItem.id}`, {
+          method: "PATCH",
+          body: JSON.stringify(standardItemForm)
+        });
+      } else {
+        await fetchJson("/api/pantry-standard-items", {
+          method: "POST",
+          body: JSON.stringify(standardItemForm)
+        });
+      }
+      resetStandardItemForm();
+      await refreshPage(activeShoppingListId);
+      showToast(editingStandardItem ? "Standardized item updated." : "Standardized item added.");
     } catch (error) {
       showToast(error instanceof Error ? error.message : "Request failed.");
     }
@@ -642,6 +733,22 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
       }
       await refreshPage(activeShoppingListId);
       showToast("Zone deleted.");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Request failed.");
+    }
+  }
+
+  async function deleteStandardItemById(id: number) {
+    if (!window.confirm("Delete this standardized item?")) {
+      return;
+    }
+    try {
+      await fetchJson(`/api/pantry-standard-items/${id}`, { method: "DELETE" });
+      if (editingStandardItem?.id === id) {
+        resetStandardItemForm();
+      }
+      await refreshPage(activeShoppingListId);
+      showToast("Standardized item deleted.");
     } catch (error) {
       showToast(error instanceof Error ? error.message : "Request failed.");
     }
@@ -1374,6 +1481,106 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
             </div>
           </header>
 
+          <section className="inventory-panel standard-items-panel">
+            <div className="panel-heading inventory-heading">
+              <div>
+                <p className="panel-kicker">Standardized Pantry items</p>
+                <h2>Reusable item catalog</h2>
+              </div>
+              <span className="panel-badge">
+                {standardItems.length} definition{standardItems.length === 1 ? "" : "s"}
+              </span>
+            </div>
+            <p className="zone-editor-copy">
+              Catalog definitions keep names, categories, and units consistent when the same item is stored in multiple zones.
+            </p>
+            <div className="standard-item-layout">
+              <form className="zone-form standard-item-form" onSubmit={(event) => void saveStandardItem(event)}>
+                <div className="form-grid">
+                  <label>
+                    <span>Item name</span>
+                    <input
+                      type="text"
+                      maxLength={120}
+                      required
+                      value={standardItemForm.name}
+                      onChange={(event) =>
+                        setStandardItemForm((current) => ({ ...current, name: event.target.value }))
+                      }
+                    />
+                  </label>
+                  <label>
+                    <span>Category</span>
+                    <input
+                      type="text"
+                      list="category-options"
+                      value={standardItemForm.category}
+                      onChange={(event) =>
+                        setStandardItemForm((current) => ({ ...current, category: event.target.value }))
+                      }
+                    />
+                  </label>
+                  <label>
+                    <span>Default unit</span>
+                    <select
+                      value={standardItemForm.unit}
+                      onChange={(event) =>
+                        setStandardItemForm((current) => ({ ...current, unit: event.target.value }))
+                      }
+                    >
+                      {PANTRY_UNIT_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>{option.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <div className="drawer-actions">
+                  {editingStandardItem ? (
+                    <button className="button button-secondary" type="button" onClick={resetStandardItemForm}>
+                      Cancel
+                    </button>
+                  ) : null}
+                  <button className="button button-primary" type="submit">
+                    {editingStandardItem ? "Save definition" : "Add definition"}
+                  </button>
+                </div>
+              </form>
+              <div className="standard-item-list">
+                {!standardItems.length ? (
+                  <EmptyState
+                    title="No standardized items yet."
+                    detail="Add a reusable food definition before using a standardized-only zone."
+                  />
+                ) : (
+                  standardItems.map((item) => {
+                    const usageCount = allItems.filter((entry) => entry.standardItemId === item.id).length;
+                    return (
+                      <article className="standard-item-card" key={item.id}>
+                        <div>
+                          <strong>{item.name}</strong>
+                          <span>{item.category} · {item.unit} · {usageCount} assignment{usageCount === 1 ? "" : "s"}</span>
+                        </div>
+                        <div className="item-actions">
+                          <button className="action-chip" type="button" onClick={() => startStandardItemEdit(item)}>
+                            Edit
+                          </button>
+                          <button
+                            className="action-chip"
+                            type="button"
+                            disabled={usageCount > 0}
+                            onClick={() => void deleteStandardItemById(item.id)}
+                          >
+                            {usageCount ? "In use" : "Delete"}
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          </section>
+
           <div className="zone-manager-layout">
             <section className="alert-panel zone-editor-panel">
               <div className="panel-heading">
@@ -1386,7 +1593,7 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
                 </span>
               </div>
               <p className="zone-editor-copy">
-                Define the zone location with structured metadata like floor, room, and position details.
+                Define the location and whether it accepts standardized catalog items, free-form items, or both.
               </p>
 
               <form className="zone-form" onSubmit={(event) => void saveZone(event)}>
@@ -1400,6 +1607,23 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
                       value={zoneForm.name}
                       onChange={(event) => setZoneForm((current) => ({ ...current, name: event.target.value }))}
                     />
+                  </label>
+
+                  <label>
+                    <span>Accepted item type</span>
+                    <select
+                      value={zoneForm.acceptance_mode}
+                      onChange={(event) =>
+                        setZoneForm((current) => ({
+                          ...current,
+                          acceptance_mode: event.target.value as Zone["acceptanceMode"]
+                        }))
+                      }
+                    >
+                      <option value="standardized_only">Standardized only</option>
+                      <option value="universal">Universal (both types)</option>
+                      <option value="freeform_only">Free-form only</option>
+                    </select>
                   </label>
 
                   <label>
@@ -1486,6 +1710,7 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
                         </div>
 
                         <div className="zone-metadata-list">
+                          <span>{ZONE_MODE_LABELS[zone.acceptanceMode]}</span>
                           {metadata.length ? metadata.map((entry) => <span key={entry}>{entry}</span>) : <span>No location metadata yet.</span>}
                         </div>
 
@@ -1545,6 +1770,7 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
               </section>
             </section>
           </div>
+
           </div>
         </section>
 
@@ -1918,37 +2144,26 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
         >
           <div className="form-grid">
             <label>
-              <span>Name</span>
-              <input
-                type="text"
-                data-form-type="other"
-                maxLength={120}
-                required
-                value={itemForm.name}
-                onChange={(event) => setItemForm((current) => ({ ...current, name: event.target.value }))}
-              />
-            </label>
-
-            <label>
-              <span>Category</span>
-              <input
-                type="text"
-                data-form-type="other"
-                list="category-options"
-                value={itemForm.category}
-                onChange={(event) => setItemForm((current) => ({ ...current, category: event.target.value }))}
-              />
-            </label>
-
-            <label>
               <span>Storage zone</span>
               <select
                 data-form-type="other"
                 required
                 value={itemForm.storage_zone}
-                onChange={(event) =>
-                  setItemForm((current) => ({ ...current, storage_zone: event.target.value }))
-                }
+                onChange={(event) => {
+                  const storageZone = event.target.value;
+                  const nextZone = zones.find((zone) => zone.name === storageZone);
+                  const nextType = nextZone?.acceptanceMode === "standardized_only"
+                    ? "standardized"
+                    : nextZone?.acceptanceMode === "freeform_only"
+                      ? "freeform"
+                      : itemEntryType;
+                  setItemEntryType(nextType);
+                  setItemForm((current) => ({
+                    ...current,
+                    storage_zone: storageZone,
+                    standard_item_id: nextType === "freeform" ? "" : current.standard_item_id
+                  }));
+                }}
               >
                 <option value="">Select zone</option>
                 {zones.map((zone) => (
@@ -1958,6 +2173,78 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
                 ))}
               </select>
             </label>
+
+            <label>
+              <span>Entry type</span>
+              <select
+                value={itemEntryType}
+                disabled={Boolean(editorZone && editorZone.acceptanceMode !== "universal")}
+                onChange={(event) => {
+                  const nextType = event.target.value as "standardized" | "freeform";
+                  setItemEntryType(nextType);
+                  setItemForm((current) => ({
+                    ...current,
+                    standard_item_id: nextType === "freeform" ? "" : current.standard_item_id
+                  }));
+                }}
+              >
+                <option value="standardized">Standardized catalog item</option>
+                <option value="freeform">Free-form item</option>
+              </select>
+            </label>
+
+            {itemEntryType === "standardized" ? (
+              <label className="notes-field">
+                <span>Standardized item</span>
+                <select
+                  required
+                  value={itemForm.standard_item_id}
+                  onChange={(event) => {
+                    const standardItemId = event.target.value;
+                    const standardItem = standardItems.find((item) => item.id === Number(standardItemId));
+                    setItemForm((current) => ({
+                      ...current,
+                      standard_item_id: standardItemId,
+                      name: standardItem?.name || "",
+                      category: standardItem?.category || "",
+                      unit: standardItem?.unit || "pcs"
+                    }));
+                  }}
+                >
+                  <option value="">Select catalog item</option>
+                  {standardItems.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name} · {item.category} · {item.unit}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <>
+                <label>
+                  <span>Name</span>
+                  <input
+                    type="text"
+                    data-form-type="other"
+                    maxLength={120}
+                    required
+                    value={itemForm.name}
+                    onChange={(event) => setItemForm((current) => ({ ...current, name: event.target.value }))}
+                  />
+                </label>
+
+                <label>
+                  <span>Category</span>
+                  <input
+                    type="text"
+                    data-form-type="other"
+                    list="category-options"
+                    value={itemForm.category}
+                    onChange={(event) => setItemForm((current) => ({ ...current, category: event.target.value }))}
+                  />
+                </label>
+              </>
+            )}
 
             <label>
               <span>Quantity</span>
@@ -1977,6 +2264,7 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
               <select
                 data-form-type="other"
                 required
+                disabled={itemEntryType === "standardized"}
                 value={itemForm.unit}
                 onChange={(event) => setItemForm((current) => ({ ...current, unit: event.target.value }))}
               >

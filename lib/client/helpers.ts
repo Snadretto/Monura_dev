@@ -246,6 +246,7 @@ export function buildZoneSummaries(zones: Zone[], items: PantryItem[]) {
       floor: string;
       room: string;
       details: string;
+      acceptanceMode: Zone["acceptanceMode"];
       items: PantryItem[];
       categories: Set<string>;
       expired: number;
@@ -261,6 +262,7 @@ export function buildZoneSummaries(zones: Zone[], items: PantryItem[]) {
       floor: zone.floor || "",
       room: zone.room || "",
       details: zone.details || "",
+      acceptanceMode: zone.acceptanceMode,
       items: [],
       categories: new Set(),
       expired: 0,
@@ -278,6 +280,7 @@ export function buildZoneSummaries(zones: Zone[], items: PantryItem[]) {
         floor: "",
         room: "",
         details: "",
+        acceptanceMode: "universal" as const,
         items: [] as PantryItem[],
         categories: new Set<string>(),
         expired: 0,
@@ -303,6 +306,7 @@ export function buildZoneSummaries(zones: Zone[], items: PantryItem[]) {
       floor: zone.floor,
       room: zone.room,
       details: zone.details,
+      acceptanceMode: zone.acceptanceMode,
       items: zone.items,
       categories: zone.categories,
       expired: zone.expired,
@@ -318,6 +322,7 @@ export function buildZoneSummaries(zones: Zone[], items: PantryItem[]) {
       floor: zone.floor,
       room: zone.room,
       details: zone.details,
+      acceptanceMode: zone.acceptanceMode,
       items: [...zone.items].sort(comparePriorityItems),
       total: zone.items.length,
       categories: zone.categories.size,
