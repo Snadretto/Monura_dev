@@ -133,4 +133,15 @@ describe("English budget interface", () => {
     expect(component).toContain('end_date: form.get("end_date") ? String(form.get("end_date")) : null');
     expect(component).toContain('payment_method: String(form.get("payment_method") || "")');
   });
+
+  it("allows reserve account opening balances to be updated", () => {
+    const component = readProjectFile("components/budget-app.tsx");
+
+    expect(component).toContain("async function updateAccountOpeningBalance");
+    expect(component).toContain('fetchJson(`/api/budget/accounts/${account.id}`');
+    expect(component).toContain('body: JSON.stringify({ initial_amount: Number(form.get("initial_amount")) })');
+    expect(component).toContain("Edit opening balance");
+    expect(component).toContain('name="initial_amount"');
+    expect(component).toContain("defaultValue={inputMoney(account.initialRappen)}");
+  });
 });

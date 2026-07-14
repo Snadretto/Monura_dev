@@ -831,6 +831,21 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
     }
   }
 
+  async function updateAccountOpeningBalance(account: BudgetAccount, event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    try {
+      await fetchJson(`/api/budget/accounts/${account.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ initial_amount: Number(form.get("initial_amount")) })
+      });
+      await refreshAfterMutation();
+      notify("Opening balance updated.");
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "The opening balance could not be updated.");
+    }
+  }
+
   async function addGoalContribution(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
@@ -1728,7 +1743,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         <section className="budget-layout-secondary">
           <section className="budget-panel">
             <div className="budget-panel-heading"><div><p className="panel-kicker">Reserve accounts</p><h2>Deposit balances</h2><p className="budget-panel-copy">Link paid transfers as credits and annual bills as debits to keep each reserve balance up to date.</p></div></div>
-            <div className="budget-goal-grid">{dashboardAccounts.length ? dashboardAccounts.map((account) => <article className="budget-goal-card" key={account.id}><div><strong>{account.name}</strong><span>{money(account.currentRappen)}</span></div><p>Planned transfer this budget month: <strong>{money(account.plannedTransferRappen)}</strong></p><p>Opening balance: {money(account.initialRappen)}{account.notes ? ` · ${account.notes}` : ""}</p></article>) : <Empty>No reserve accounts have been created yet.</Empty>}</div>
+            <div className="budget-goal-grid">{dashboardAccounts.length ? dashboardAccounts.map((account) => <article className="budget-goal-card" key={account.id}><div><strong>{account.name}</strong><span>{money(account.currentRappen)}</span></div><p>Planned transfer this budget month: <strong>{money(account.plannedTransferRappen)}</strong></p><p>Opening balance: {money(account.initialRappen)}{account.notes ? ` · ${account.notes}` : ""}</p><details className="budget-account-edit"><summary>Edit opening balance</summary><form className="budget-inline-form" onSubmit={(event) => void updateAccountOpeningBalance(account, event)}><label>Opening balance CHF<input required name="initial_amount" type="number" min="0" step="0.01" defaultValue={inputMoney(account.initialRappen)} /></label><button className="action-chip" type="submit">Save balance</button></form></details></article>) : <Empty>No reserve accounts have been created yet.</Empty>}</div>
             <details className="budget-details">
               <summary>New reserve account</summary>
               <form className="budget-form budget-form-compact" onSubmit={(event) => void createAccount(event)}>

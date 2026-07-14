@@ -1099,6 +1099,9 @@ textarea:focus,
 .budget-goal-grid { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
 .budget-goal-card > div:first-child { justify-content: space-between; margin-bottom: 10px; }
 .budget-goal-card span, .budget-creditor span { color: var(--text-soft); font-size: 0.85rem; }
+.budget-account-edit { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
+.budget-account-edit > summary { color: var(--text-soft); cursor: pointer; font-size: 0.85rem; font-weight: 700; }
+.budget-account-edit .budget-inline-form { margin-top: 10px; }
 .budget-contribution-form { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px; }
 .budget-creditor { display: grid; gap: 6px; }
 .budget-receipt-layout { align-items: start; display: grid; gap: 18px; grid-template-columns: minmax(0, 0.9fr) minmax(280px, 1.1fr); }

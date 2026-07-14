@@ -24,6 +24,7 @@ import {
   getBudgetYearOverview,
   recordBudgetCreditorPayment,
   updateBudgetCategory,
+  updateBudgetAccount,
   updateBudgetItem,
   updateBudgetOverviewStartMonth,
   updateBudgetPeriod,
@@ -866,9 +867,12 @@ describe("budget service", () => {
     });
     expect((await fetchBudgetAccounts())[0]).toMatchObject({ currentRappen: 7_000 });
 
+    await updateBudgetAccount(account.id, { initial_amount: 125 });
+    expect((await fetchBudgetAccounts())[0]).toMatchObject({ initialRappen: 12_500, currentRappen: 9_500 });
+
     await updateBudgetItem(transfer.id, { account_id: null, account_entry_type: null });
     await deleteBudgetTransaction(annualPayment.id);
-    expect((await fetchBudgetAccounts())[0]).toMatchObject({ currentRappen: 15_000 });
+    expect((await fetchBudgetAccounts())[0]).toMatchObject({ currentRappen: 17_500 });
   });
 
   it("excludes reserve-account deposits from annual spending while retaining the final bill", async () => {
