@@ -24,6 +24,7 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Budget compatibility route | `app/budget/page.tsx` | Authenticates and redirects the old `/budget` URL to `/#budget`. Budget is not a separate application shell. |
 | Login UI | `components/login-preview.tsx` | Client-side login preview that loads `/api/auth-config`, auto-redirects to `/auth/login`, and handles error/logout states. |
 | Client helpers | `lib/client/helpers.ts` | Module metadata, demo data, formatting, status labels, priority sorting, zone summaries, and client-side item filtering. |
+| Budget transaction filters | `lib/client/budget-transaction-filters.ts` | Client-side monthly transaction filtering by primary category (including its subcategories), payment method, and exact date. |
 | Pantry units | `lib/pantry-units.ts` | Standard unit options, unit-specific form/adjustment steps, legacy-unit detection, and shared three-decimal quantity rounding. |
 | Pantry service | `lib/server/monura-service.ts` | Pantry validation, normalization, DB reads/writes, row mapping, expiry/low-stock derivation, and overview stats. |
 | Budget service | `lib/server/budget-service.ts` | Budget validation, CHF/Rappen conversion, legacy demo-data reset, recurrence generation, monthly and yearly dashboard calculations, category hierarchy enforcement, CRUD, goals, creditors, exports, and receipt parsing/confirmation. |
@@ -256,6 +257,7 @@ Client fetch helper behavior: a `401` redirects to `/login?next=<current path + 
 - Rules can target a day of month. Automatic cost rules become paid/used on or after that date; automatic income rules become received revenue. Non-automatic rules remain planned until manually marked paid/received.
 - Active recurring rules are shown as compact, transaction-style cards with distinct income/expense accents and a maximum of 10 rules per page. Pagination controls appear below the cards when more than 10 rules exist. Pressing `Edit` expands the selected card into a responsive editor for name, category, amount, frequency, payment method, due day, start/end dates, reserve-account linkage, and automatic posting without requiring horizontal scrolling.
 - Monthly transactions use the same compact card and 10-entry pagination ceiling as recurring rules, keeping both side-by-side panels at the same bounded height. Category reassignment stays collapsed until requested, then expands inside the selected card without widening the panel.
+- Monthly transactions can be filtered together by primary/root category, payment method, and exact transaction date. Selecting a primary category includes bookings assigned directly to it and to any of its subcategories; changing or clearing filters resets transaction pagination and closes the category editor.
 - Manual entry has an explicit Costs/Revenue switch and only offers categories of the corresponding kind. Salary is therefore revenue and never contributes to `spentRappen`.
 - The salary card records income against the currently selected active income category and shows how much has already been received in that category during the selected month.
 - Recurring rules can be reassigned to a different category, and visible transactions can be re-linked to another compatible category from the UI.
@@ -390,7 +392,7 @@ Coverage includes:
 - Reserve-account credits remain visible in monthly Budget vs. Actual and the annual overview's per-month rows, whose budget balance uses planned expenses rather than actual income. Annual totals and category rollups exclude those deposits and include the final linked bill debit.
 - Receipt draft isolation, explicit confirmation before transaction creation, and restoration to draft when its booking is deleted.
 - English-only Budget UI/locale regression coverage, including the empty-budget prompt, collapsed
-  Income/Expense and primary/subcategory setup hierarchy, paginated recurring-rule cards, non-blocking mutation refreshes, and password-manager form-semantics checks.
+  Income/Expense and primary/subcategory setup hierarchy, paginated recurring-rule cards, transaction filtering, non-blocking mutation refreshes, and password-manager form-semantics checks.
 
 Run `npm test` after service, auth, DB, route, or type changes. If the default Vitest worker cannot spawn in a restricted Windows sandbox, use `npx vitest run --pool=threads --maxWorkers=1 --minWorkers=1`. Run `npm audit` after dependency changes; the Docker build should also report `found 0 vulnerabilities`. Run `npm run build`; update the local Docker test instance with `docker compose up -d --build monura` and verify `http://localhost:8000/api/health`.
 

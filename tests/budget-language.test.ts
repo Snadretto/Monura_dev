@@ -157,8 +157,12 @@ describe("English budget interface", () => {
     const styles = readProjectFile("app/globals.css");
 
     expect(component).toContain("const TRANSACTIONS_PER_PAGE = RULES_PER_PAGE");
-    expect(component).toContain("Math.ceil(activeTransactions.length / TRANSACTIONS_PER_PAGE)");
-    expect(component).toContain("activeTransactions.slice(");
+    expect(component).toContain("Math.ceil(filteredTransactions.length / TRANSACTIONS_PER_PAGE)");
+    expect(component).toContain("filteredTransactions.slice(");
+    expect(component).toContain('aria-label="Transaction filters"');
+    expect(component).toContain("<span>Primary category</span>");
+    expect(component).toContain("<span>Payment method</span>");
+    expect(component).toContain('value={transactionFilters.occurredOn}');
     expect(component).toContain('className="budget-transaction-title"');
     expect(component).toContain("const isEditingTransaction = editingTransactionId === transaction.id");
     expect(component).toContain("aria-expanded={isEditingTransaction}");
@@ -166,6 +170,7 @@ describe("English budget interface", () => {
     expect(component).toContain('aria-label="Transaction pagination"');
     expect(component).toContain("transactionPageCount > 1 ?");
     expect(styles).toContain(".budget-transaction-title");
+    expect(styles).toContain(".budget-transaction-filters");
     expect(styles).toContain("grid-template-columns: minmax(0, 1fr) auto");
     expect(styles).toContain(".budget-rule-pagination, .budget-transaction-pagination");
   });

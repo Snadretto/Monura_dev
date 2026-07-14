@@ -978,6 +978,12 @@ textarea:focus,
 .budget-setup-intro .button { flex: 0 0 auto; }
 .budget-category-list, .budget-transaction-list, .budget-creditor-list, .budget-goal-grid, .budget-category-manager { display: grid; gap: 12px; }
 .budget-transaction-list { gap: 10px; }
+.budget-transaction-filters { align-items: end; background: rgba(var(--paper-rgb), 0.32); border: 1px solid var(--line); border-radius: var(--radius-md); display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; margin-bottom: 14px; padding: 12px; }
+.budget-transaction-filters label { display: grid; gap: 5px; min-width: 0; }
+.budget-transaction-filters label > span { color: var(--text-soft); font-size: 0.78rem; font-weight: 700; }
+.budget-transaction-filters input, .budget-transaction-filters select { min-width: 0; padding: 9px 10px; width: 100%; }
+.budget-transaction-filters .action-chip { min-height: 40px; }
+.budget-transaction-filters .action-chip:disabled { cursor: not-allowed; opacity: 0.45; transform: none; }
 .budget-category-groups { display: grid; gap: 20px; margin-bottom: 18px; }
 .budget-category-group { border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 16px; }
 .budget-category-group.is-income { border-color: rgba(var(--calm-accent-rgb), 0.45); }
@@ -1261,6 +1267,14 @@ textarea:focus,
 
   .budget-form {
     grid-template-columns: 1fr;
+  }
+
+  .budget-transaction-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .budget-transaction-filters .action-chip {
+    width: 100%;
   }
 
   .budget-salary-fields {

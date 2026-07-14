@@ -2,6 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 
+import {
+  filterBudgetTransactions,
+  getBudgetTransactionPaymentMethods,
+  NO_PAYMENT_METHOD_FILTER,
+  type BudgetTransactionFilters
+} from "@/lib/client/budget-transaction-filters";
 import type {
   BudgetCategory,
   BudgetCategoryFrequency,
@@ -278,6 +284,11 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   const [rulePage, setRulePage] = useState(1);
   const [editingTransactionId, setEditingTransactionId] = useState<number | null>(null);
   const [transactionPage, setTransactionPage] = useState(1);
+  const [transactionFilters, setTransactionFilters] = useState<BudgetTransactionFilters>({
+    rootCategoryId: "",
+    paymentMethod: "",
+    occurredOn: ""
+  });
   const [categoryForm, setCategoryForm] = useState<CategoryForm>(initialCategoryForm);
   const [goalForm, setGoalForm] = useState<GoalForm>(initialGoalForm);
   const [creditorForm, setCreditorForm] = useState<CreditorForm>(initialCreditorForm);
@@ -371,13 +382,28 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
     () => transactions.filter((transaction) => transaction.status !== "cancelled"),
     [transactions]
   );
-  const transactionPageCount = Math.max(1, Math.ceil(activeTransactions.length / TRANSACTIONS_PER_PAGE));
+  const transactionPaymentMethods = useMemo(
+    () => getBudgetTransactionPaymentMethods(activeTransactions),
+    [activeTransactions]
+  );
+  const hasTransactionsWithoutPaymentMethod = useMemo(
+    () => activeTransactions.some((transaction) => !transaction.paymentMethod.trim()),
+    [activeTransactions]
+  );
+  const filteredTransactions = useMemo(
+    () => filterBudgetTransactions(activeTransactions, categories, transactionFilters),
+    [activeTransactions, categories, transactionFilters]
+  );
+  const hasActiveTransactionFilters = Boolean(
+    transactionFilters.rootCategoryId || transactionFilters.paymentMethod || transactionFilters.occurredOn
+  );
+  const transactionPageCount = Math.max(1, Math.ceil(filteredTransactions.length / TRANSACTIONS_PER_PAGE));
   const visibleTransactions = useMemo(
-    () => activeTransactions.slice(
+    () => filteredTransactions.slice(
       (transactionPage - 1) * TRANSACTIONS_PER_PAGE,
       transactionPage * TRANSACTIONS_PER_PAGE
     ),
-    [activeTransactions, transactionPage]
+    [filteredTransactions, transactionPage]
   );
   const dashboardGoals: BudgetGoal[] = dashboard?.goals || [];
   const dashboardAccounts: BudgetAccount[] = dashboard?.accounts || [];
@@ -390,6 +416,21 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   useEffect(() => {
     setTransactionPage((current) => Math.min(current, transactionPageCount));
   }, [transactionPageCount]);
+
+  function updateTransactionFilter<Key extends keyof BudgetTransactionFilters>(
+    key: Key,
+    value: BudgetTransactionFilters[Key]
+  ): void {
+    setTransactionFilters((current) => ({ ...current, [key]: value }));
+    setEditingTransactionId(null);
+    setTransactionPage(1);
+  }
+
+  function clearTransactionFilters(): void {
+    setTransactionFilters({ rootCategoryId: "", paymentMethod: "", occurredOn: "" });
+    setEditingTransactionId(null);
+    setTransactionPage(1);
+  }
 
   async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> {
     const response = await fetch(url, {
@@ -1716,7 +1757,47 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
             </details>
           </section>
           <section className="budget-panel">
-            <div className="budget-panel-heading"><div><p className="panel-kicker">Month</p><h2>Transactions</h2><p className="budget-panel-copy">Existing transactions can be reassigned to another compatible budget category.</p></div><span className="panel-badge">{activeTransactions.length}</span></div>
+            <div className="budget-panel-heading"><div><p className="panel-kicker">Month</p><h2>Transactions</h2><p className="budget-panel-copy">Filter bookings or reassign them to another compatible budget category.</p></div><span className="panel-badge">{filteredTransactions.length}{hasActiveTransactionFilters ? ` of ${activeTransactions.length}` : ""}</span></div>
+            <div className="budget-transaction-filters" role="search" aria-label="Transaction filters">
+              <label>
+                <span>Primary category</span>
+                <select
+                  value={transactionFilters.rootCategoryId}
+                  onChange={(event) => updateTransactionFilter("rootCategoryId", event.target.value)}
+                >
+                  <option value="">All primary categories</option>
+                  {rootCategories.map((category) => (
+                    <option key={category.id} value={category.id}>{category.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>Payment method</span>
+                <select
+                  value={transactionFilters.paymentMethod}
+                  onChange={(event) => updateTransactionFilter("paymentMethod", event.target.value)}
+                >
+                  <option value="">All payment methods</option>
+                  {transactionPaymentMethods.map((paymentMethod) => (
+                    <option key={paymentMethod} value={paymentMethod}>{paymentMethodLabel(paymentMethod)}</option>
+                  ))}
+                  {hasTransactionsWithoutPaymentMethod ? <option value={NO_PAYMENT_METHOD_FILTER}>No payment method</option> : null}
+                </select>
+              </label>
+              <label>
+                <span>Date</span>
+                <input
+                  type="date"
+                  min={dashboard.periodStart}
+                  max={dashboard.periodEnd}
+                  value={transactionFilters.occurredOn}
+                  onChange={(event) => updateTransactionFilter("occurredOn", event.target.value)}
+                />
+              </label>
+              <button className="action-chip" type="button" disabled={!hasActiveTransactionFilters} onClick={clearTransactionFilters}>
+                Clear filters
+              </button>
+            </div>
             <div className="budget-transaction-list">
               {visibleTransactions.length ? visibleTransactions.map((transaction) => {
                 const isEditingTransaction = editingTransactionId === transaction.id;
@@ -1784,7 +1865,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
                   ) : null}
                 </article>
                 );
-              }) : <Empty>There are no transactions for this month yet.</Empty>}
+              }) : <Empty>{hasActiveTransactionFilters ? "No transactions match the selected filters." : "There are no transactions for this month yet."}</Empty>}
             </div>
             {transactionPageCount > 1 ? (
               <nav className="budget-transaction-pagination" aria-label="Transaction pagination">
