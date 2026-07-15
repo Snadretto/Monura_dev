@@ -1,0 +1,78 @@
+export type ModuleId = "pantry" | "planning" | "budget";
+
+export type ModuleCapability =
+  | "pantry.inventory"
+  | "pantry.expiry-tracking"
+  | "pantry.storage-zones"
+  | "pantry.reusable-item-catalog"
+  | "planning.shopping-lists"
+  | "budget.accounts"
+  | "budget.periods"
+  | "budget.transactions"
+  | "budget.goals"
+  | "budget.receipts"
+  | "budget.reporting"
+  | "pantry.planning.restock"
+  | "pantry.planning.expiry-guidance";
+
+export type ModuleMetadata = {
+  symbol: string;
+  caption: string;
+  description: string;
+  href: `/#${ModuleId}`;
+};
+
+export type PublicModuleManifest = {
+  id: ModuleId;
+  label: string;
+  metadata: ModuleMetadata;
+  capabilities: ModuleCapability[];
+};
+
+export type ModuleExtensionId = "pantry-planning";
+
+export type PublicModuleExtensionManifest = {
+  id: ModuleExtensionId;
+  ownerModuleId: ModuleId;
+  hostModuleId: ModuleId;
+  requiredModuleIds: ModuleId[];
+  label: string;
+  metadata: {
+    description: string;
+  };
+  capabilities: ModuleCapability[];
+};
+
+export type EffectiveModuleManifest = {
+  schemaVersion: 1;
+  enabledModuleIds: ModuleId[];
+  modules: PublicModuleManifest[];
+  extensions: PublicModuleExtensionManifest[];
+  capabilities: ModuleCapability[];
+};
+
+export type ModuleCatalogEntry = Omit<PublicModuleManifest, "metadata" | "capabilities"> & {
+  readonly metadata: Readonly<ModuleMetadata>;
+  readonly capabilities: readonly ModuleCapability[];
+};
+
+export type ModuleExtensionCatalogEntry = Omit<
+  PublicModuleExtensionManifest,
+  "metadata" | "requiredModuleIds" | "capabilities"
+> & {
+  readonly requiredModuleIds: readonly ModuleId[];
+  readonly metadata: Readonly<PublicModuleExtensionManifest["metadata"]>;
+  readonly capabilities: readonly ModuleCapability[];
+};
+
+export class ModuleConfigError extends Error {}
+
+export const MODULE_IDS: readonly ModuleId[];
+export const MODULE_CATALOG: readonly ModuleCatalogEntry[];
+export const MODULE_EXTENSION_CATALOG: readonly ModuleExtensionCatalogEntry[];
+
+export function isKnownModuleId(value: unknown): value is ModuleId;
+export function parseEnabledModuleIds(rawValue: string | undefined): ModuleId[];
+export function resolveEffectiveModuleManifest(
+  moduleIds?: readonly ModuleId[]
+): EffectiveModuleManifest;

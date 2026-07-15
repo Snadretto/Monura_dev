@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { requireApiSession } from "@/lib/server/auth";
+import { requireModuleApiSession } from "@/lib/server/module-guard";
 import { deleteBudgetTransaction, updateBudgetTransaction } from "@/lib/server/budget-service";
 import { handleRouteError, parsePositiveInteger, readJsonBody } from "@/lib/server/http";
 
@@ -9,7 +9,7 @@ type Context = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: NextRequest, context: Context): Promise<NextResponse> {
   try {
-    const auth = await requireApiSession(request);
+    const auth = await requireModuleApiSession(request, "budget");
     if ("response" in auth) return auth.response;
     const { id } = await context.params;
     const transaction = await updateBudgetTransaction(parsePositiveInteger(id, "Transaction id"), await readJsonBody(request));
@@ -23,7 +23,7 @@ export { PATCH as PUT };
 
 export async function DELETE(request: NextRequest, context: Context): Promise<NextResponse> {
   try {
-    const auth = await requireApiSession(request);
+    const auth = await requireModuleApiSession(request, "budget");
     if ("response" in auth) return auth.response;
     const { id } = await context.params;
     const deleted = await deleteBudgetTransaction(parsePositiveInteger(id, "Transaction id"));

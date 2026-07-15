@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { requireApiSession } from "@/lib/server/auth";
+import { requireModuleApiSession } from "@/lib/server/module-guard";
 import {
   handleRouteError,
   parseNumber,
@@ -17,7 +17,7 @@ type RouteContext = {
 
 export async function POST(request: NextRequest, context: RouteContext): Promise<NextResponse> {
   try {
-    const authResult = await requireApiSession(request);
+    const authResult = await requireModuleApiSession(request, "pantry");
     if ("response" in authResult) {
       return authResult.response;
     }

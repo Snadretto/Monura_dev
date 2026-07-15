@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { AuthenticationError, ValidationError } from "@/lib/server/errors";
+import {
+  AuthenticationError,
+  ModuleUnavailableError,
+  ValidationError
+} from "@/lib/server/errors";
 
 export async function readJsonBody(request: NextRequest): Promise<Record<string, unknown>> {
   const rawBody = await request.text();
@@ -42,6 +46,9 @@ export function parseNumber(value: unknown, fieldName: string): number {
 }
 
 export function handleRouteError(error: unknown): NextResponse {
+  if (error instanceof ModuleUnavailableError) {
+    return NextResponse.json({ error: "Not found." }, { status: 404 });
+  }
   if (error instanceof ValidationError) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }

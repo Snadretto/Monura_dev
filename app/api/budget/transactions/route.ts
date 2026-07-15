@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { requireApiSession } from "@/lib/server/auth";
+import { requireModuleApiSession } from "@/lib/server/module-guard";
 import { createBudgetTransaction, fetchBudgetTransactions } from "@/lib/server/budget-service";
 import { handleRouteError, readJsonBody } from "@/lib/server/http";
 import type { BudgetTransactionStatus } from "@/lib/types";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
-    const auth = await requireApiSession(request);
+    const auth = await requireModuleApiSession(request, "budget");
     if ("response" in auth) return auth.response;
     return NextResponse.json({ transactions: await fetchBudgetTransactions({ month: request.nextUrl.searchParams.get("month"), status: (request.nextUrl.searchParams.get("status") || undefined) as BudgetTransactionStatus | undefined }) });
   } catch (error) {
@@ -19,7 +19,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
-    const auth = await requireApiSession(request);
+    const auth = await requireModuleApiSession(request, "budget");
     if ("response" in auth) return auth.response;
     return NextResponse.json({ transaction: await createBudgetTransaction(await readJsonBody(request)) }, { status: 201 });
   } catch (error) {

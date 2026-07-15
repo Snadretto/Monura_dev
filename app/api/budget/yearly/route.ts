@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { requireApiSession } from "@/lib/server/auth";
+import { requireModuleApiSession } from "@/lib/server/module-guard";
 import { getBudgetYearOverview, updateBudgetOverviewStartMonth } from "@/lib/server/budget-service";
 import { handleRouteError, readJsonBody } from "@/lib/server/http";
 import type { BudgetScenario } from "@/lib/types";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
-    const auth = await requireApiSession(request);
+    const auth = await requireModuleApiSession(request, "budget");
     if ("response" in auth) return auth.response;
     const year = request.nextUrl.searchParams.get("year");
     const startMonth = request.nextUrl.searchParams.get("startMonth");
@@ -22,7 +22,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
 export async function PATCH(request: NextRequest): Promise<NextResponse> {
   try {
-    const auth = await requireApiSession(request);
+    const auth = await requireModuleApiSession(request, "budget");
     if ("response" in auth) return auth.response;
     return NextResponse.json({
       startMonth: await updateBudgetOverviewStartMonth(await readJsonBody(request))

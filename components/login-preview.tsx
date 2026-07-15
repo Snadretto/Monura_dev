@@ -116,7 +116,7 @@ export function LoginPreview() {
             tone: "success",
             kicker: "Session",
             title: `Signed in as ${config.user.displayName || config.user.username}.`,
-            detail: "The Monura app shell and pantry API are now protected by the current login session."
+            detail: "The Monura app shell and its enabled modules are protected by the current login session."
           });
           return;
         }
@@ -214,7 +214,7 @@ export function LoginPreview() {
                   {primaryAction.label}
                 </a>
                 <a className="button button-outline" href="/">
-                  Back to pantry
+                  Back to Monura
                 </a>
               </div>
             </div>

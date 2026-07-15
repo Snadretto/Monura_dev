@@ -5,7 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Monura",
   description:
-    "Monura helps users manage food storage with live pantry visibility, expiry tracking, reserve alerts, and module-based workspaces.",
+    "Monura brings enabled personal organization modules together in one secure workspace.",
   icons: {
     icon: [
       {

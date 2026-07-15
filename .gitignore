@@ -14,3 +14,4 @@ node_modules/
 .env.*
 !.env.example
 SECURITY_FINDINGS.md
+ISSUE_29_AUDIT.md
