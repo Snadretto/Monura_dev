@@ -58,6 +58,12 @@ Keycloak settings can be overridden with:
 - `MONURA_KEYCLOAK_CLIENT_ID`
 - `MONURA_KEYCLOAK_REDIRECT_URI`
 
+Optional application modules are selected at runtime with `MONURA_ENABLED_MODULES`. Use a
+comma-separated, non-empty subset of `pantry`, `planning`, and `budget`, for example
+`MONURA_ENABLED_MODULES=planning,budget`. Values are normalized and deduplicated; empty or unknown
+module IDs stop the server with a configuration error. When the setting is absent, all three modules
+remain enabled for compatibility with existing deployments.
+
 ## Docker
 
 ```bash

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import React, { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { BudgetApp } from "@/components/budget-app";
 
@@ -22,8 +22,9 @@ import {
   quantityStep,
   statusLabel,
   statusTone,
-  type ModuleId
+  type ShellModuleId
 } from "@/lib/client/helpers";
+import type { EffectiveModuleManifest } from "@/lib/modules";
 import {
   isStandardPantryUnit,
   PANTRY_UNIT_OPTIONS,
@@ -90,6 +91,7 @@ type ShoppingEntryFormState = {
 
 type MonuraAppProps = {
   initialUser: UserProfile;
+  initialManifest: EffectiveModuleManifest;
 };
 
 type PantrySection = "inventory" | "zones";
@@ -299,7 +301,13 @@ function storeTheme(theme: "light" | "dark"): void {
   }
 }
 
-export function MonuraApp({ initialUser }: MonuraAppProps) {
+export function MonuraApp({ initialUser, initialManifest }: MonuraAppProps) {
+  const pantryEnabled = initialManifest.enabledModuleIds.includes("pantry");
+  const planningEnabled = initialManifest.enabledModuleIds.includes("planning");
+  const budgetEnabled = initialManifest.enabledModuleIds.includes("budget");
+  const pantryPlanningExtensionEnabled = initialManifest.extensions.some(
+    (extension) => extension.id === "pantry-planning"
+  );
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [session, setSession] = useState<SessionPayload>({
     authenticated: true,
@@ -311,7 +319,7 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
   const [allItems, setAllItems] = useState<PantryItem[]>([]);
   const [shoppingLists, setShoppingLists] = useState<ShoppingList[]>([]);
   const [overview, setOverview] = useState<OverviewPayload | null>(null);
-  const [activeModule, setActiveModuleState] = useState<ModuleId>("home");
+  const [activeModule, setActiveModuleState] = useState<ShellModuleId>("home");
   const [pantrySection, setPantrySection] = useState<PantrySection>("inventory");
   const [launcherOpen, setLauncherOpen] = useState(false);
   const [activeShoppingListId, setActiveShoppingListId] = useState<number | null>(null);
@@ -369,7 +377,11 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
     .sort(comparePriorityItems);
   const zoneSummaries = buildZoneSummaries(zones, allItems);
   const editorZone = zones.find((zone) => zone.name === itemForm.storage_zone) || null;
-  const modules = getModuleSummaries(overview?.stats || getDefaultStats());
+  const modules = getModuleSummaries(
+    overview?.stats || getDefaultStats(),
+    initialManifest.modules,
+    pantryPlanningExtensionEnabled
+  );
 
   function showToast(message: string) {
     setToastMessage(message);
@@ -383,7 +395,7 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
 
   function setActiveModule(moduleId: string, options: { updateHash?: boolean } = {}) {
     const requestedModuleId = String(moduleId || "").trim().toLowerCase();
-    const normalizedModuleId = normalizeModuleId(moduleId);
+    const normalizedModuleId = normalizeModuleId(moduleId, initialManifest.enabledModuleIds);
     setActiveModuleState(normalizedModuleId);
     if (normalizedModuleId === "pantry") {
       setPantrySection(requestedModuleId === "zones" ? "zones" : "inventory");
@@ -472,13 +484,16 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
   }
 
   async function refreshPage(preferredShoppingListId: number | null = activeShoppingListId) {
-    await Promise.all([
-      refreshOverview(),
-      refreshZones(),
-      refreshStandardItems(),
-      refreshAllItems(),
-      refreshShoppingLists(preferredShoppingListId)
-    ]);
+    const refreshes: Array<Promise<unknown>> = [];
+
+    if (pantryEnabled) {
+      refreshes.push(refreshOverview(), refreshZones(), refreshStandardItems(), refreshAllItems());
+    }
+    if (planningEnabled) {
+      refreshes.push(refreshShoppingLists(preferredShoppingListId));
+    }
+
+    await Promise.all(refreshes);
   }
 
   function resetPantrySearches() {
@@ -838,7 +853,10 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
   useEffect(() => {
     setTheme(getPreferredTheme());
     const requestedHashModule = window.location.hash.slice(1) || "home";
-    const hashModule = normalizeModuleId(requestedHashModule);
+    const hashModule = normalizeModuleId(
+      requestedHashModule,
+      initialManifest.enabledModuleIds
+    );
     setActiveModuleState(hashModule);
     setPantrySection(requestedHashModule.toLowerCase() === "zones" ? "zones" : "inventory");
     window.history.replaceState(
@@ -848,7 +866,7 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
     );
 
     const handleHashChange = () => {
-      setActiveModule(window.location.hash.slice(1) || "home", { updateHash: false });
+      setActiveModule(window.location.hash.slice(1) || "home");
     };
 
     window.addEventListener("hashchange", handleHashChange);
@@ -987,7 +1005,7 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
   const errorState = dataError ? (
     <EmptyState title="Could not load Monura." detail={dataError} />
   ) : loading ? (
-    <EmptyState title="Loading Monura..." detail="Fetching the current pantry, zones, shopping lists, and alerts." />
+    <EmptyState title="Loading Monura..." detail="Fetching data for the enabled modules." />
   ) : null;
 
   return (
@@ -1064,14 +1082,16 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
             <a className={`button button-outline${session?.user ? "" : " hidden"}`} href={session.logoutUrl}>
               Sign out
             </a>
-            <button
-              className="button button-secondary"
-              type="button"
-              onClick={() => openEditor()}
-              title={topbarPrimaryTitle}
-            >
-              Add pantry item
-            </button>
+            {pantryEnabled ? (
+              <button
+                className="button button-secondary"
+                type="button"
+                onClick={() => openEditor()}
+                title={topbarPrimaryTitle}
+              >
+                Add pantry item
+              </button>
+            ) : null}
             <button
               className="theme-toggle"
               type="button"
@@ -1144,6 +1164,7 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
           </section>
         </section>
 
+        {pantryEnabled ? (
         <section className={`module-view${activeModule === "pantry" ? "" : " hidden"}`} data-module="pantry">
           <nav className="status-tabs pantry-section-tabs" aria-label="Pantry sections">
             <button
@@ -1773,7 +1794,9 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
 
           </div>
         </section>
+        ) : null}
 
+        {planningEnabled ? (
         <section className={`module-view${activeModule === "planning" ? "" : " hidden"}`} data-module="planning">
           <header className="module-header-card">
             <div>
@@ -2040,7 +2063,8 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
             </div>
           </section>
 
-          <div className="module-two-column planning-columns">
+          {pantryPlanningExtensionEnabled ? (
+          <div className="module-two-column planning-columns" data-extension="pantry-planning">
             <section className="inventory-panel">
               <div className="panel-heading inventory-heading">
                 <div>
@@ -2107,13 +2131,19 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
               </div>
             </aside>
           </div>
+          ) : null}
         </section>
+        ) : null}
 
-        <section className={`module-view${activeModule === "budget" ? "" : " hidden"}`} data-module="budget">
-          {activeModule === "budget" ? <BudgetApp initialUser={initialUser} embedded /> : null}
-        </section>
+        {budgetEnabled ? (
+          <section className={`module-view${activeModule === "budget" ? "" : " hidden"}`} data-module="budget">
+            {activeModule === "budget" ? <BudgetApp initialUser={initialUser} embedded /> : null}
+          </section>
+        ) : null}
       </main>
 
+      {pantryEnabled ? (
+      <>
       <div
         className={`drawer-backdrop${drawerOpen ? "" : " hidden"}`}
         onClick={() => closeEditor()}
@@ -2333,6 +2363,8 @@ export function MonuraApp({ initialUser }: MonuraAppProps) {
           <option key={category} value={category}></option>
         ))}
       </datalist>
+      </>
+      ) : null}
 
       <div className={`toast${toastMessage ? "" : " hidden"}`}>{toastMessage}</div>
     </>

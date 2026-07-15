@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { requireApiSession } from "@/lib/server/auth";
+import { requireModuleApiSession } from "@/lib/server/module-guard";
 import { handleRouteError, parsePositiveInteger, readJsonBody } from "@/lib/server/http";
 import { deleteShoppingList, updateShoppingList } from "@/lib/server/monura-service";
 
@@ -12,7 +12,7 @@ type RouteContext = {
 
 export async function PATCH(request: NextRequest, context: RouteContext): Promise<NextResponse> {
   try {
-    const authResult = await requireApiSession(request);
+    const authResult = await requireModuleApiSession(request, "planning");
     if ("response" in authResult) {
       return authResult.response;
     }
@@ -36,7 +36,7 @@ export { PATCH as PUT };
 
 export async function DELETE(request: NextRequest, context: RouteContext): Promise<NextResponse> {
   try {
-    const authResult = await requireApiSession(request);
+    const authResult = await requireModuleApiSession(request, "planning");
     if ("response" in authResult) {
       return authResult.response;
     }

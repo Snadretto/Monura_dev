@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feature/**"
+      - "test/**"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Check installer shell scripts
+        run: |
+          bash -n installation/*.sh
+          shellcheck installation/*.sh
+
+      - name: Validate production Compose
+        env:
+          MONURA_ENABLED_MODULES: pantry,planning,budget
+          MONURA_DB_PASSWORD: ci-monura-db-password
+          KEYCLOAK_DB_PASSWORD: ci-keycloak-db-password
+          KEYCLOAK_ADMIN_USERNAME: ci-admin
+          KEYCLOAK_ADMIN_PASSWORD: ci-admin-password
+          MONURA_APP_DOMAIN: monura.example.test
+          MONURA_AUTH_DOMAIN: auth.example.test
+          MONURA_INITIAL_USER_USERNAME: ci-user
+          MONURA_INITIAL_USER_EMAIL: ci-user@example.test
+          MONURA_INITIAL_USER_PASSWORD: ci-user-password
+        run: docker compose -f installation/compose.production.yml config --quiet
+
+      - name: Build production application
+        run: npm run build

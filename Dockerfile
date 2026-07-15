@@ -16,6 +16,7 @@ COPY app ./app
 COPY components ./components
 COPY lib ./lib
 COPY public ./public
+COPY scripts ./scripts
 
 RUN npm run build
 

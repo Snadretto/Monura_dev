@@ -323,6 +323,7 @@ MONURA_APP_PORT=${MONURA_APP_PORT:-18080}
 MONURA_AUTH_PORT=${MONURA_AUTH_PORT:-18081}
 MONURA_PROXY_NETWORK=${MONURA_PROXY_NETWORK:-unused}
 KEYCLOAK_VERSION=26.6.3
+MONURA_ENABLED_MODULES=pantry,planning,budget
 MONURA_DB_PASSWORD=${MONURA_DB_PASSWORD}
 KEYCLOAK_DB_PASSWORD=${KEYCLOAK_DB_PASSWORD}
 KEYCLOAK_ADMIN_USERNAME=${KEYCLOAK_ADMIN_USERNAME}
@@ -357,6 +358,8 @@ write_compose_file() {
   else
     monura_networks+=$'\n      - proxy'
     keycloak_networks+=$'\n      - proxy'
+    # Keep Compose interpolation literal in the generated file.
+    # shellcheck disable=SC2016
     proxy_network_definition='  proxy:
     external: true
     name: ${MONURA_PROXY_NETWORK:?Select the proxy Docker network in installation/install.sh}'
@@ -402,6 +405,7 @@ services:
       MONURA_DB_USER: monura
       MONURA_DB_PASSWORD: \${MONURA_DB_PASSWORD:?Run installation/install.sh first}
       MONURA_DB_SSLMODE: disable
+      MONURA_ENABLED_MODULES: \${MONURA_ENABLED_MODULES-pantry,planning,budget}
       MONURA_KEYCLOAK_URL: https://\${MONURA_AUTH_DOMAIN:?Run installation/install.sh first}
       MONURA_KEYCLOAK_INTERNAL_URL: http://keycloak:8080
       MONURA_KEYCLOAK_REALM: monura

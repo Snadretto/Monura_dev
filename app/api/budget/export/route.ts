@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { requireApiSession } from "@/lib/server/auth";
+import { requireModuleApiSession } from "@/lib/server/module-guard";
 import { buildBudgetExport } from "@/lib/server/budget-service";
 import { handleRouteError } from "@/lib/server/http";
 
@@ -13,7 +13,7 @@ function csvCell(value: unknown): string {
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
-    const auth = await requireApiSession(request);
+    const auth = await requireModuleApiSession(request, "budget");
     if ("response" in auth) return auth.response;
     const data = await buildBudgetExport();
     if (request.nextUrl.searchParams.get("format") !== "csv") return NextResponse.json(data);

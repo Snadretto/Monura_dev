@@ -11,3 +11,10 @@ export class AuthenticationError extends Error {
     this.name = "AuthenticationError";
   }
 }
+
+export class ModuleUnavailableError extends Error {
+  constructor() {
+    super("Not found.");
+    this.name = "ModuleUnavailableError";
+  }
+}
