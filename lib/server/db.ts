@@ -1,5 +1,9 @@
 import { Pool, type PoolConfig, type QueryResultRow } from "pg";
 
+import type { ModuleId } from "@/lib/modules";
+import { BUDGET_MIGRATIONS } from "@/lib/server/modules/budget/migrations";
+import { PANTRY_MIGRATIONS } from "@/lib/server/modules/pantry/migrations";
+import { PLANNING_MIGRATIONS } from "@/lib/server/modules/planning/migrations";
 import {
   DB_CONNECT_TIMEOUT,
   DB_DSN,
@@ -10,6 +14,9 @@ import {
   DB_SSLMODE,
   DB_USER
 } from "@/lib/server/config";
+import { ModuleUnavailableError } from "@/lib/server/errors";
+import { getEnabledModuleIds } from "@/lib/server/module-config";
+import { migrationPayloadChecksum } from "@/lib/server/module-migration";
 
 export type DatabaseRow = QueryResultRow & Record<string, unknown>;
 
@@ -33,9 +40,47 @@ export type DatabasePool = DatabaseExecutor & {
   connect(): Promise<DatabaseConnection>;
 };
 
+export type DatabaseTestOptions = {
+  advisoryLocks?: boolean;
+  schemaValidation?: boolean;
+};
+
+export type MigrationVerificationOptions = {
+  schemaValidation: boolean;
+};
+
+export type ModuleMigration = {
+  version: number;
+  name: string;
+  checksum: string;
+  payload: string;
+  up(database: DatabaseExecutor): Promise<void>;
+  verify?(
+    database: DatabaseExecutor,
+    options: MigrationVerificationOptions
+  ): Promise<void>;
+};
+
+type AppliedModuleMigration = DatabaseRow & {
+  version: number;
+  name: string;
+  checksum: string;
+};
+
+const MODULE_MIGRATIONS: Record<ModuleId, readonly ModuleMigration[]> = {
+  pantry: PANTRY_MIGRATIONS,
+  planning: PLANNING_MIGRATIONS,
+  budget: BUDGET_MIGRATIONS
+};
+
 let databasePoolOverride: DatabasePool | null = null;
+let databasePoolOverrideOptions: Required<DatabaseTestOptions> = {
+  advisoryLocks: false,
+  schemaValidation: false
+};
 let databasePoolSingleton: DatabasePool | null = null;
-let databaseReadyPromise: Promise<void> | null = null;
+let coreDatabaseReadyPromise: Promise<void> | null = null;
+const moduleDatabaseReadyPromises = new Map<ModuleId, Promise<void>>();
 
 function databaseSslConfig(mode: string): PoolConfig["ssl"] {
   if (mode === "disable") {
@@ -70,7 +115,7 @@ function validateDatabaseDsn(dsn: string): void {
   const legacySsl = parsed.searchParams.get("ssl")?.trim().toLowerCase();
   if (legacySsl === "no-verify" || legacySsl === "0" || legacySsl === "false") {
     throw new Error(
-      'MONURA_DB_DSN must use sslmode=disable for local connections or sslmode=verify-full.'
+      "MONURA_DB_DSN must use sslmode=disable for local connections or sslmode=verify-full."
     );
   }
 }
@@ -117,403 +162,296 @@ export function getDatabasePool(): DatabasePool {
   return databasePoolSingleton;
 }
 
-export function setDatabasePoolForTesting(pool: DatabasePool | null): void {
+export function setDatabasePoolForTesting(
+  pool: DatabasePool | null,
+  options: DatabaseTestOptions = {}
+): void {
   databasePoolOverride = pool;
-  databaseReadyPromise = null;
+  databasePoolOverrideOptions = {
+    advisoryLocks: Boolean(pool && options.advisoryLocks),
+    schemaValidation: Boolean(pool && options.schemaValidation)
+  };
+  coreDatabaseReadyPromise = null;
+  moduleDatabaseReadyPromises.clear();
 }
 
-export async function ensureDatabase(): Promise<void> {
-  if (databaseReadyPromise) {
-    return databaseReadyPromise;
+function databaseSupportsAdvisoryLocks(): boolean {
+  return databasePoolOverride
+    ? databasePoolOverrideOptions.advisoryLocks
+    : true;
+}
+
+function migrationVerificationOptions(): MigrationVerificationOptions {
+  return {
+    schemaValidation: databasePoolOverride
+      ? databasePoolOverrideOptions.schemaValidation
+      : true
+  };
+}
+
+async function acquireMigrationLock(
+  database: DatabaseExecutor,
+  lockName: string
+): Promise<void> {
+  if (!databaseSupportsAdvisoryLocks()) {
+    return;
   }
 
-  databaseReadyPromise = initializeDatabase().catch((error) => {
-    databaseReadyPromise = null;
-    throw error;
-  });
-
-  return databaseReadyPromise;
+  await database.query("SELECT pg_advisory_xact_lock(hashtext($1))", [lockName]);
 }
 
-async function initializeDatabase(): Promise<void> {
-  const pool = getDatabasePool();
-  const now = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+export function resetModuleDatabaseReadinessForTesting(moduleId?: ModuleId): void {
+  if (!databasePoolOverride) {
+    throw new Error("Module database readiness can only be reset with a test pool installed.");
+  }
+  if (moduleId) {
+    moduleDatabaseReadyPromises.delete(moduleId);
+  } else {
+    moduleDatabaseReadyPromises.clear();
+  }
+}
 
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS items (
-      id SERIAL PRIMARY KEY,
-      name TEXT NOT NULL,
-      category TEXT NOT NULL,
-      storage_zone TEXT NOT NULL,
-      quantity DOUBLE PRECISION NOT NULL,
-      unit TEXT NOT NULL,
-      minimum_quantity DOUBLE PRECISION NOT NULL DEFAULT 0,
-      best_before TEXT,
-      notes TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    )
-  `);
+export function invalidateModuleDatabaseReadiness(moduleId: ModuleId): void {
+  moduleDatabaseReadyPromises.delete(moduleId);
+}
 
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS zones (
-      id SERIAL PRIMARY KEY,
-      name TEXT NOT NULL,
-      floor TEXT NOT NULL DEFAULT '',
-      room TEXT NOT NULL DEFAULT '',
-      details TEXT NOT NULL DEFAULT '',
-      acceptance_mode TEXT NOT NULL DEFAULT 'universal',
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    )
-  `);
+function validateMigrationChain(
+  moduleId: ModuleId,
+  migrations: readonly ModuleMigration[]
+): void {
+  const names = new Set<string>();
 
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS pantry_standard_items (
-      id SERIAL PRIMARY KEY,
-      name TEXT NOT NULL,
-      category TEXT NOT NULL,
-      unit TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    )
-  `);
+  migrations.forEach((migration, index) => {
+    const expectedVersion = index + 1;
+    if (migration.version !== expectedVersion) {
+      throw new Error(
+        `Migration chain for ${moduleId} must be contiguous from version 1; expected ${expectedVersion}, received ${migration.version}.`
+      );
+    }
+    if (!migration.name || names.has(migration.name)) {
+      throw new Error(`Migration names for ${moduleId} must be non-empty and unique.`);
+    }
+    if (!/^[a-f0-9]{64}$/.test(migration.checksum)) {
+      throw new Error(`Migration ${moduleId}@${migration.version} has an invalid checksum.`);
+    }
+    if (migrationPayloadChecksum(migration.payload) !== migration.checksum) {
+      throw new Error(
+        `Migration ${moduleId}@${migration.version} checksum does not match its canonical payload.`
+      );
+    }
+    names.add(migration.name);
+  });
+}
 
-  await pool.query(`
-    ALTER TABLE zones
-    ADD COLUMN IF NOT EXISTS acceptance_mode TEXT NOT NULL DEFAULT 'universal'
-  `);
-  await pool.query(`
-    ALTER TABLE items
-    ADD COLUMN IF NOT EXISTS standard_item_id INTEGER REFERENCES pantry_standard_items(id) ON DELETE RESTRICT
-  `);
+async function initializeCoreDatabase(): Promise<void> {
+  const connection = await getDatabasePool().connect();
+  let transactionStarted = false;
 
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS shopping_lists (
-      id SERIAL PRIMARY KEY,
-      name TEXT NOT NULL,
-      notes TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    )
-  `);
+  try {
+    await connection.query("BEGIN");
+    transactionStarted = true;
+    await acquireMigrationLock(connection, "monura:core-migrations");
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS monura_module_migrations (
+        module_id TEXT NOT NULL,
+        version INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        checksum CHAR(64) NOT NULL,
+        applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        duration_ms INTEGER NOT NULL DEFAULT 0,
+        app_revision TEXT,
+        PRIMARY KEY (module_id, version),
+        UNIQUE (module_id, name)
+      )
+    `);
+    await connection.query("COMMIT");
+    transactionStarted = false;
+  } catch (error) {
+    if (transactionStarted) {
+      try {
+        await connection.query("ROLLBACK");
+      } catch {
+        // Preserve the initialization failure as the actionable error.
+      }
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
 
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS shopping_list_items (
-      id SERIAL PRIMARY KEY,
-      shopping_list_id INTEGER NOT NULL REFERENCES shopping_lists(id) ON DELETE CASCADE,
-      name TEXT NOT NULL,
-      amount TEXT NOT NULL DEFAULT '',
-      unit TEXT NOT NULL DEFAULT '',
-      details TEXT NOT NULL DEFAULT '',
-      notes TEXT NOT NULL DEFAULT '',
-      is_checked BOOLEAN NOT NULL DEFAULT FALSE,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    )
-  `);
+export async function ensureCoreDatabase(): Promise<void> {
+  if (!coreDatabaseReadyPromise) {
+    coreDatabaseReadyPromise = initializeCoreDatabase().catch((error) => {
+      coreDatabaseReadyPromise = null;
+      throw error;
+    });
+  }
 
-  await pool.query(`
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_zones_name_lower_unique ON zones (LOWER(name))
-  `);
-  await pool.query(`
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_pantry_standard_items_name_lower_unique
-    ON pantry_standard_items (LOWER(name))
-  `);
-  await pool.query(`
-    CREATE INDEX IF NOT EXISTS idx_items_standard_item_id ON items(standard_item_id)
-  `);
-  await pool.query(`
-    CREATE INDEX IF NOT EXISTS idx_shopping_list_items_list_id ON shopping_list_items(shopping_list_id)
-  `);
+  return coreDatabaseReadyPromise;
+}
 
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS budget_settings (
-      key TEXT PRIMARY KEY,
-      value TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    )
-  `);
+function validateAppliedMigrations(
+  moduleId: ModuleId,
+  migrations: readonly ModuleMigration[],
+  applied: AppliedModuleMigration[]
+): void {
+  for (const [index, row] of applied.entries()) {
+    const version = Number(row.version);
+    const expectedVersion = index + 1;
+    const migration = migrations[version - 1];
 
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS budget_categories (
-      id SERIAL PRIMARY KEY,
-      name TEXT NOT NULL,
-      parent_id INTEGER REFERENCES budget_categories(id) ON DELETE RESTRICT,
-      kind TEXT NOT NULL,
-      budget_amount_rappen INTEGER NOT NULL DEFAULT 0,
-      budget_frequency TEXT NOT NULL DEFAULT 'monthly',
-      monthly_budget_rappen INTEGER NOT NULL DEFAULT 0,
-      yearly_budget_rappen INTEGER NOT NULL DEFAULT 0,
-      active BOOLEAN NOT NULL DEFAULT TRUE,
-      sort_order INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    )
-  `);
+    if (version !== expectedVersion || !migration) {
+      throw new Error(
+        `Database migration history for ${moduleId} contains unknown version ${version}; this application cannot safely continue.`
+      );
+    }
+    if (String(row.name) !== migration.name || String(row.checksum).trim() !== migration.checksum) {
+      throw new Error(
+        `Database migration ${moduleId}@${version} differs from the immutable application migration.`
+      );
+    }
+  }
+}
 
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS budget_category_plans (
-      id SERIAL PRIMARY KEY,
-      category_id INTEGER NOT NULL REFERENCES budget_categories(id) ON DELETE CASCADE,
-      scenario TEXT NOT NULL,
-      budget_amount_rappen INTEGER NOT NULL DEFAULT 0,
-      budget_frequency TEXT NOT NULL DEFAULT 'monthly',
-      monthly_budget_rappen INTEGER NOT NULL DEFAULT 0,
-      yearly_budget_rappen INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    )
-  `);
+async function readAppliedMigrations(moduleId: ModuleId): Promise<AppliedModuleMigration[]> {
+  const result = await getDatabasePool().query<AppliedModuleMigration>(
+    `SELECT version, name, checksum
+     FROM monura_module_migrations
+     WHERE module_id = $1
+     ORDER BY version ASC`,
+    [moduleId]
+  );
+  return result.rows;
+}
 
-  await pool.query(`
-    ALTER TABLE budget_categories
-    ADD COLUMN IF NOT EXISTS budget_amount_rappen INTEGER NOT NULL DEFAULT 0
-  `);
+async function applyModuleMigration(
+  moduleId: ModuleId,
+  migration: ModuleMigration
+): Promise<void> {
+  const connection = await getDatabasePool().connect();
+  let transactionStarted = false;
 
-  await pool.query(`
-    ALTER TABLE budget_categories
-    ADD COLUMN IF NOT EXISTS budget_frequency TEXT NOT NULL DEFAULT 'monthly'
-  `);
+  try {
+    await connection.query("BEGIN");
+    transactionStarted = true;
 
-  await pool.query(`
-    ALTER TABLE budget_category_plans
-    ADD COLUMN IF NOT EXISTS budget_amount_rappen INTEGER NOT NULL DEFAULT 0
-  `);
+    await acquireMigrationLock(
+      connection,
+      `monura:module-migrations:${moduleId}`
+    );
 
-  await pool.query(`
-    ALTER TABLE budget_category_plans
-    ADD COLUMN IF NOT EXISTS budget_frequency TEXT NOT NULL DEFAULT 'monthly'
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS budget_periods (
-      id SERIAL PRIMARY KEY,
-      month_key TEXT NOT NULL,
-      start_date TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    )
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS budget_accounts (
-      id SERIAL PRIMARY KEY,
-      name TEXT NOT NULL,
-      initial_rappen INTEGER NOT NULL DEFAULT 0,
-      notes TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    )
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS budget_items (
-      id SERIAL PRIMARY KEY,
-      name TEXT NOT NULL,
-      category_id INTEGER NOT NULL REFERENCES budget_categories(id) ON DELETE RESTRICT,
-      account_id INTEGER REFERENCES budget_accounts(id) ON DELETE RESTRICT,
-      account_entry_type TEXT,
-      amount_rappen INTEGER NOT NULL,
-      frequency TEXT NOT NULL,
-      due_day INTEGER,
-      due_month INTEGER,
-      start_date TEXT NOT NULL,
-      end_date TEXT,
-      payment_method TEXT NOT NULL DEFAULT '',
-      auto_book BOOLEAN NOT NULL DEFAULT FALSE,
-      is_active BOOLEAN NOT NULL DEFAULT TRUE,
-      notes TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    )
-  `);
-
-  await pool.query(`
-    ALTER TABLE budget_items
-    ADD COLUMN IF NOT EXISTS auto_book BOOLEAN NOT NULL DEFAULT FALSE
-  `);
-
-  await pool.query(`
-    ALTER TABLE budget_items
-    ADD COLUMN IF NOT EXISTS account_id INTEGER REFERENCES budget_accounts(id) ON DELETE RESTRICT
-  `);
-  await pool.query(`
-    ALTER TABLE budget_items
-    ADD COLUMN IF NOT EXISTS account_entry_type TEXT
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS budget_receipts (
-      id SERIAL PRIMARY KEY,
-      merchant TEXT NOT NULL DEFAULT '',
-      receipt_date TEXT,
-      total_rappen INTEGER,
-      payment_method TEXT NOT NULL DEFAULT '',
-      raw_text TEXT NOT NULL DEFAULT '',
-      file_name TEXT NOT NULL DEFAULT '',
-      ocr_confidence DOUBLE PRECISION NOT NULL DEFAULT 0,
-      status TEXT NOT NULL DEFAULT 'uploaded',
-      transaction_id INTEGER,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    )
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS budget_transactions (
-      id SERIAL PRIMARY KEY,
-      occurred_on TEXT NOT NULL,
-      amount_rappen INTEGER NOT NULL,
-      category_id INTEGER NOT NULL REFERENCES budget_categories(id) ON DELETE RESTRICT,
-      account_id INTEGER REFERENCES budget_accounts(id) ON DELETE RESTRICT,
-      account_entry_type TEXT,
-      budget_item_id INTEGER REFERENCES budget_items(id) ON DELETE SET NULL,
-      merchant TEXT NOT NULL DEFAULT '',
-      payment_method TEXT NOT NULL DEFAULT '',
-      source TEXT NOT NULL,
-      description TEXT NOT NULL DEFAULT '',
-      notes TEXT NOT NULL DEFAULT '',
-      status TEXT NOT NULL DEFAULT 'planned',
-      is_budget_relevant BOOLEAN NOT NULL DEFAULT TRUE,
-      is_tax_relevant BOOLEAN NOT NULL DEFAULT FALSE,
-      receipt_id INTEGER REFERENCES budget_receipts(id) ON DELETE SET NULL,
-      occurrence_key TEXT,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    )
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS budget_goals (
-      id SERIAL PRIMARY KEY,
-      name TEXT NOT NULL,
-      target_rappen INTEGER NOT NULL,
-      initial_rappen INTEGER NOT NULL DEFAULT 0,
-      target_date TEXT,
-      priority INTEGER NOT NULL DEFAULT 3,
-      funding_source TEXT NOT NULL DEFAULT '',
-      status TEXT NOT NULL DEFAULT 'active',
-      notes TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    )
-  `);
-
-  await pool.query(`
-    ALTER TABLE budget_transactions
-    ADD COLUMN IF NOT EXISTS account_id INTEGER REFERENCES budget_accounts(id) ON DELETE RESTRICT
-  `);
-  await pool.query(`
-    ALTER TABLE budget_transactions
-    ADD COLUMN IF NOT EXISTS account_entry_type TEXT
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS budget_goal_contributions (
-      id SERIAL PRIMARY KEY,
-      goal_id INTEGER NOT NULL REFERENCES budget_goals(id) ON DELETE CASCADE,
-      transaction_id INTEGER REFERENCES budget_transactions(id) ON DELETE SET NULL,
-      amount_rappen INTEGER NOT NULL,
-      contributed_on TEXT NOT NULL,
-      notes TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL
-    )
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS budget_creditors (
-      id SERIAL PRIMARY KEY,
-      name TEXT NOT NULL,
-      creditor_name TEXT NOT NULL DEFAULT '',
-      original_rappen INTEGER NOT NULL,
-      open_rappen INTEGER NOT NULL,
-      monthly_payment_rappen INTEGER,
-      is_budgeted BOOLEAN NOT NULL DEFAULT FALSE,
-      start_date TEXT,
-      status TEXT NOT NULL DEFAULT 'open',
-      notes TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    )
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS budget_creditor_payments (
-      id SERIAL PRIMARY KEY,
-      creditor_id INTEGER NOT NULL REFERENCES budget_creditors(id) ON DELETE CASCADE,
-      transaction_id INTEGER REFERENCES budget_transactions(id) ON DELETE SET NULL,
-      amount_rappen INTEGER NOT NULL,
-      paid_on TEXT NOT NULL,
-      notes TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL
-    )
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS budget_receipt_line_items (
-      id SERIAL PRIMARY KEY,
-      receipt_id INTEGER NOT NULL REFERENCES budget_receipts(id) ON DELETE CASCADE,
-      raw_text TEXT NOT NULL DEFAULT '',
-      name TEXT NOT NULL DEFAULT '',
-      quantity DOUBLE PRECISION,
-      unit_price_rappen INTEGER,
-      total_price_rappen INTEGER,
-      suggested_category_id INTEGER REFERENCES budget_categories(id) ON DELETE SET NULL,
-      confirmed_category_id INTEGER REFERENCES budget_categories(id) ON DELETE SET NULL,
-      confidence DOUBLE PRECISION NOT NULL DEFAULT 0,
-      is_food BOOLEAN NOT NULL DEFAULT FALSE,
-      is_household BOOLEAN NOT NULL DEFAULT FALSE,
-      is_health BOOLEAN NOT NULL DEFAULT FALSE,
-      notes TEXT NOT NULL DEFAULT ''
-    )
-  `);
-
-  await pool.query(`
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_budget_category_plans_category_scenario
-    ON budget_category_plans(category_id, scenario)
-  `);
-  await pool.query(`
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_budget_periods_month_key
-    ON budget_periods(month_key)
-  `);
-  await pool.query(`
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_budget_transactions_occurrence_key
-    ON budget_transactions(occurrence_key)
-  `);
-  await pool.query(`
-    CREATE INDEX IF NOT EXISTS idx_budget_transactions_month
-    ON budget_transactions(occurred_on)
-  `);
-
-  const zoneBackfillRows = await pool.query<{ storage_zone: string }>(`
-    SELECT DISTINCT storage_zone
-    FROM items
-    WHERE storage_zone <> ''
-  `);
-
-  for (const row of zoneBackfillRows.rows) {
-    const zoneName = String(row.storage_zone || "").trim();
-    if (!zoneName) {
-      continue;
+    const existing = await connection.query<AppliedModuleMigration>(
+      `SELECT version, name, checksum
+       FROM monura_module_migrations
+       WHERE module_id = $1 AND version = $2`,
+      [moduleId, migration.version]
+    );
+    const existingRow = existing.rows[0];
+    if (existingRow) {
+      if (
+        String(existingRow.name) !== migration.name ||
+        String(existingRow.checksum).trim() !== migration.checksum
+      ) {
+        throw new Error(
+          `Database migration ${moduleId}@${migration.version} differs from the immutable application migration.`
+        );
+      }
+      await migration.verify?.(connection, migrationVerificationOptions());
+      await connection.query("COMMIT");
+      transactionStarted = false;
+      return;
     }
 
-    await pool.query(
-      `
-        INSERT INTO zones (name, floor, room, details, created_at, updated_at)
-        VALUES ($1, '', '', '', $2, $3)
-        ON CONFLICT DO NOTHING
-      `,
-      [zoneName, now, now]
+    const startedAt = Date.now();
+    await migration.up(connection);
+    await migration.verify?.(connection, migrationVerificationOptions());
+    const durationMs = Math.max(0, Date.now() - startedAt);
+
+    await connection.query(
+      `INSERT INTO monura_module_migrations
+         (module_id, version, name, checksum, duration_ms, app_revision)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [
+        moduleId,
+        migration.version,
+        migration.name,
+        migration.checksum,
+        durationMs,
+        process.env.MONURA_APP_REVISION || process.env.GITHUB_SHA || null
+      ]
     );
+
+    await connection.query("COMMIT");
+    transactionStarted = false;
+  } catch (error) {
+    if (transactionStarted) {
+      try {
+        await connection.query("ROLLBACK");
+      } catch {
+        // Preserve the migration failure as the actionable error.
+      }
+    }
+    throw error;
+  } finally {
+    connection.release();
   }
 }
 
-export async function withTransaction<T>(
+async function initializeModuleDatabase(moduleId: ModuleId): Promise<void> {
+  await ensureCoreDatabase();
+  const migrations = MODULE_MIGRATIONS[moduleId];
+  validateMigrationChain(moduleId, migrations);
+
+  const applied = await readAppliedMigrations(moduleId);
+  validateAppliedMigrations(moduleId, migrations, applied);
+  for (const migration of migrations.slice(0, applied.length)) {
+    await migration.verify?.(getDatabasePool(), migrationVerificationOptions());
+  }
+
+  for (const migration of migrations.slice(applied.length)) {
+    await applyModuleMigration(moduleId, migration);
+  }
+
+  const completed = await readAppliedMigrations(moduleId);
+  validateAppliedMigrations(moduleId, migrations, completed);
+  if (completed.length !== migrations.length) {
+    throw new Error(`Module ${moduleId} did not reach its expected migration version.`);
+  }
+}
+
+export async function ensureModuleDatabase(
+  moduleId: ModuleId,
+  enabledModuleIds = getEnabledModuleIds()
+): Promise<void> {
+  if (!enabledModuleIds.includes(moduleId)) {
+    throw new ModuleUnavailableError();
+  }
+
+  let readiness = moduleDatabaseReadyPromises.get(moduleId);
+  if (!readiness) {
+    readiness = initializeModuleDatabase(moduleId).catch((error) => {
+      moduleDatabaseReadyPromises.delete(moduleId);
+      throw error;
+    });
+    moduleDatabaseReadyPromises.set(moduleId, readiness);
+  }
+
+  return readiness;
+}
+
+export async function ensureDatabase(
+  enabledModuleIds = getEnabledModuleIds()
+): Promise<void> {
+  await ensureCoreDatabase();
+  for (const moduleId of enabledModuleIds) {
+    await ensureModuleDatabase(moduleId, enabledModuleIds);
+  }
+}
+
+async function executeTransaction<T>(
   callback: (connection: DatabaseConnection) => Promise<T>
 ): Promise<T> {
-  await ensureDatabase();
   const connection = await getDatabasePool().connect();
 
   try {
@@ -529,10 +467,48 @@ export async function withTransaction<T>(
   }
 }
 
+export async function withTransaction<T>(
+  callback: (connection: DatabaseConnection) => Promise<T>
+): Promise<T> {
+  await ensureDatabase();
+  return executeTransaction(callback);
+}
+
+export async function withModuleTransaction<T>(
+  moduleId: ModuleId,
+  callback: (connection: DatabaseConnection) => Promise<T>
+): Promise<T> {
+  await ensureModuleDatabase(moduleId);
+  return executeTransaction(callback);
+}
+
+export async function withModuleMaintenanceTransaction<T>(
+  moduleId: ModuleId,
+  callback: (connection: DatabaseConnection) => Promise<T>
+): Promise<T> {
+  await ensureCoreDatabase();
+  return executeTransaction(async (connection) => {
+    await acquireMigrationLock(
+      connection,
+      `monura:module-migrations:${moduleId}`
+    );
+    return callback(connection);
+  });
+}
+
 export async function queryDatabase<T extends DatabaseRow = DatabaseRow>(
   text: string,
   params: readonly unknown[] = []
 ): Promise<DatabaseQueryResult<T>> {
   await ensureDatabase();
+  return getDatabasePool().query<T>(text, params);
+}
+
+export async function queryModuleDatabase<T extends DatabaseRow = DatabaseRow>(
+  moduleId: ModuleId,
+  text: string,
+  params: readonly unknown[] = []
+): Promise<DatabaseQueryResult<T>> {
+  await ensureModuleDatabase(moduleId);
   return getDatabasePool().query<T>(text, params);
 }

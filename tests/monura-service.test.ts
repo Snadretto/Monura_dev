@@ -17,23 +17,25 @@ import {
 import { ValidationError } from "@/lib/server/errors";
 import {
   createItem,
-  createShoppingList,
-  createShoppingListItem,
   createStandardItem,
   createZone,
   deleteStandardItem,
-  deleteShoppingList,
   deleteZone,
   fetchItems,
-  fetchShoppingLists,
   getItem,
-  getShoppingList,
   adjustQuantity,
   updateItem,
-  updateShoppingListItem,
   updateStandardItem,
   updateZone
-} from "@/lib/server/monura-service";
+} from "@/lib/server/modules/pantry/service";
+import {
+  createShoppingList,
+  createShoppingListItem,
+  deleteShoppingList,
+  fetchShoppingLists,
+  getShoppingList,
+  updateShoppingListItem
+} from "@/lib/server/modules/planning/service";
 
 describe("monura service", () => {
   let pool: DatabasePool & { end?: () => Promise<void> };

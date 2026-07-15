@@ -16,6 +16,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: monura_test
+          POSTGRES_USER: monura
+          POSTGRES_PASSWORD: monura-test-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U monura -d monura_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -30,6 +45,8 @@ jobs:
         run: npm ci
 
       - name: Run tests
+        env:
+          MONURA_TEST_DATABASE_URL: postgresql://monura:monura-test-password@localhost:5432/monura_test?sslmode=disable
         run: npm test
 
       - name: Check installer shell scripts

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { requireModuleApiSession } from "@/lib/server/module-guard";
 import { handleRouteError, readJsonBody } from "@/lib/server/http";
-import { createZone, fetchZones } from "@/lib/server/monura-service";
+import { loadPantryBackend } from "@/lib/server/module-backend-loader";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +13,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return authResult.response;
     }
 
+    const { fetchZones } = await loadPantryBackend();
     return NextResponse.json({ zones: await fetchZones() });
   } catch (error) {
     return handleRouteError(error);
@@ -26,6 +27,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return authResult.response;
     }
 
+    const { createZone } = await loadPantryBackend();
     const zone = await createZone(await readJsonBody(request));
     return NextResponse.json({ zone }, { status: 201 });
   } catch (error) {

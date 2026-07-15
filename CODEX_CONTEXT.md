@@ -26,10 +26,11 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Client helpers | `lib/client/helpers.ts` | Module metadata, demo data, formatting, status labels, priority sorting, zone summaries, and client-side item filtering. |
 | Budget transaction filters | `lib/client/budget-transaction-filters.ts` | Client-side monthly transaction filtering by primary category (including its subcategories), payment method, and exact date. |
 | Pantry units | `lib/pantry-units.ts` | Standard unit options, unit-specific form/adjustment steps, legacy-unit detection, and shared three-decimal quantity rounding. |
-| Pantry service | `lib/server/monura-service.ts` | Pantry validation, standardized-item catalog and zone-policy enforcement, normalization, DB reads/writes, row mapping, expiry/low-stock derivation, and overview stats. |
-| Budget service | `lib/server/budget-service.ts` | Budget validation, CHF/Rappen conversion, legacy demo-data reset, recurrence generation, monthly and yearly dashboard calculations, category hierarchy enforcement, CRUD, goals, creditors, exports, and receipt parsing/confirmation. |
+| Pantry service | `lib/server/modules/pantry/service.ts` | Pantry validation, standardized-item catalog and zone-policy enforcement, normalization, module-bound DB reads/writes, row mapping, expiry/low-stock derivation, and overview stats. |
+| Planning service | `lib/server/modules/planning/service.ts` | Shopping-list validation, CRUD, row mapping, and module-bound DB access without Pantry dependencies. |
+| Budget service | `lib/server/modules/budget/service.ts` | Budget validation, CHF/Rappen conversion, recurrence generation, monthly and yearly dashboard calculations, category hierarchy enforcement, CRUD, goals, creditors, exports, and receipt parsing/confirmation. |
 | Auth service | `lib/server/auth.ts` | Keycloak OIDC/PKCE, in-memory auth state and sessions, session cookie handling, login/callback/logout handlers. |
-| Database | `lib/server/db.ts` | PostgreSQL pool with verified TLS by default, runtime schema creation, transaction helper, testing pool override. |
+| Database | `lib/server/db.ts`, `lib/server/modules/*/migrations.ts` | PostgreSQL pool with verified TLS by default, module-owned locked migration chains, immutable payload checksums, schema postconditions, module-bound transaction helpers, and testing pool override. |
 | Route helpers | `lib/server/http.ts`, `lib/server/errors.ts` | JSON body parsing, id/number parsing, validated 4xx responses, and generic logged 500 responses. |
 | Shared types | `lib/types.ts` | DTOs used by UI and route/service layers. |
 | Styling/assets | `app/globals.css`, `public/assets/*` | Shared app/login styling and icons. Browser hardening headers are configured in `next.config.mjs`. |
@@ -118,11 +119,11 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/auth/callback` | `GET` | `handleCallback`. |
 | `/auth/logout` | `GET` | `handleLogout`. |
 
-Route handlers are intentionally thin. Put pantry rules in `lib/server/monura-service.ts` and budget rules in `lib/server/budget-service.ts`, not in `app/api/**/route.ts`.
+Route handlers are intentionally thin. Put rules in the owning `lib/server/modules/<module>/service.ts`, not in `app/api/**/route.ts`. Module routes authenticate and check availability before dynamically loading that backend.
 
 ## Data Model
 
-Schema is created at runtime by `ensureDatabase()` in `lib/server/db.ts`.
+Core and enabled-module schemas are migrated at runtime by `ensureDatabase()` in `lib/server/db.ts`. Table ownership, lifecycle, purge, and recovery details are documented in `docs/module-backend-boundaries.md`.
 
 | Table | Main columns | Notes |
 | --- | --- | --- |
@@ -421,13 +422,14 @@ Treat this as legacy unless requested. If a task explicitly requires parity acro
 
 ## High-Value Editing Guidance
 
-- For pantry business rules, edit `lib/server/monura-service.ts` and update `tests/monura-service.test.ts`.
-- For budget business rules, edit `lib/server/budget-service.ts` and update `tests/budget-service.test.ts`.
+- For pantry business rules, edit `lib/server/modules/pantry/service.ts` and update `tests/monura-service.test.ts`.
+- For planning business rules, edit `lib/server/modules/planning/service.ts` and the relevant module/service tests.
+- For budget business rules, edit `lib/server/modules/budget/service.ts` and update `tests/budget-service.test.ts`.
 - For API shape, update `lib/types.ts`, service functions, route handlers, and UI fetch/mapping code together.
 - For auth behavior, edit `lib/server/auth.ts`; remember sessions are process-local maps.
 - For shared shell/module navigation, edit `components/monura-app.tsx` and `lib/client/helpers.ts`. Budget-only UI belongs in `components/budget-app.tsx`.
 - For visual changes, use `app/globals.css`; Keycloak theme has separate CSS under `keycloak/themes/monura/login/resources/css/monura-login.css`.
-- For new persistent fields, update runtime schema creation, row mappers, validators, shared types, tests, and any form state.
+- For new persistent fields, append an immutable migration to the owning module, then update row mappers, validators, shared types, tests, and any form state.
 - For budget schema additions, preserve Rappen storage, salary-cycle period boundaries, lazy/idempotent month generation, and current/target scenario separation.
 - Do not edit generated `.next/`, `node_modules/`, or Docker volumes.
 

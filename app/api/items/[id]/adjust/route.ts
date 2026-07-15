@@ -7,7 +7,7 @@ import {
   parsePositiveInteger,
   readJsonBody
 } from "@/lib/server/http";
-import { adjustQuantity } from "@/lib/server/monura-service";
+import { loadPantryBackend } from "@/lib/server/module-backend-loader";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +22,7 @@ export async function POST(request: NextRequest, context: RouteContext): Promise
       return authResult.response;
     }
 
+    const { adjustQuantity } = await loadPantryBackend();
     const payload = await readJsonBody(request);
     const { id } = await context.params;
     const item = await adjustQuantity(

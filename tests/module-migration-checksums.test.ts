@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  canonicalMigrationPayload,
+  migrationPayloadChecksum
+} from "@/lib/server/module-migration";
+import { BUDGET_MIGRATIONS } from "@/lib/server/modules/budget/migrations";
+import { PANTRY_MIGRATIONS } from "@/lib/server/modules/pantry/migrations";
+import { PLANNING_MIGRATIONS } from "@/lib/server/modules/planning/migrations";
+
+const MODULE_MIGRATIONS = {
+  pantry: PANTRY_MIGRATIONS,
+  planning: PLANNING_MIGRATIONS,
+  budget: BUDGET_MIGRATIONS
+} as const;
+
+describe("canonical module migration checksums", () => {
+  it("serializes object keys deterministically", () => {
+    expect(canonicalMigrationPayload({ beta: 2, alpha: [true, "value"] })).toBe(
+      canonicalMigrationPayload({ alpha: [true, "value"], beta: 2 })
+    );
+  });
+
+  for (const [moduleId, migrations] of Object.entries(MODULE_MIGRATIONS)) {
+    for (const migration of migrations) {
+      it(`${moduleId}@${migration.version} matches its declared checksum`, () => {
+        expect(migration.checksum).toBe(migrationPayloadChecksum(migration.payload));
+      });
+    }
+  }
+});

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { requireModuleApiSession } from "@/lib/server/module-guard";
 import { handleRouteError, parsePositiveInteger, readJsonBody } from "@/lib/server/http";
-import { createShoppingListItem } from "@/lib/server/monura-service";
+import { loadPlanningBackend } from "@/lib/server/module-backend-loader";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +17,7 @@ export async function POST(request: NextRequest, context: RouteContext): Promise
       return authResult.response;
     }
 
+    const { createShoppingListItem } = await loadPlanningBackend();
     const { id } = await context.params;
     const item = await createShoppingListItem(
       parsePositiveInteger(id, "Shopping list id"),

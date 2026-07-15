@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { requireModuleApiSession } from "@/lib/server/module-guard";
 import { handleRouteError, parsePositiveInteger, readJsonBody } from "@/lib/server/http";
-import { deleteShoppingList, updateShoppingList } from "@/lib/server/monura-service";
+import { loadPlanningBackend } from "@/lib/server/module-backend-loader";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +17,7 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
       return authResult.response;
     }
 
+    const { updateShoppingList } = await loadPlanningBackend();
     const { id } = await context.params;
     const list = await updateShoppingList(
       parsePositiveInteger(id, "Shopping list id"),
@@ -41,6 +42,7 @@ export async function DELETE(request: NextRequest, context: RouteContext): Promi
       return authResult.response;
     }
 
+    const { deleteShoppingList } = await loadPlanningBackend();
     const { id } = await context.params;
     const deleted = await deleteShoppingList(parsePositiveInteger(id, "Shopping list id"));
     if (!deleted) {
