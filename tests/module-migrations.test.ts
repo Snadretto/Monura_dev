@@ -1,0 +1,281 @@
+import { newDb } from "pg-mem";
+import { afterEach, describe, expect, it } from "vitest";
+
+import type { ModuleId } from "@/lib/modules";
+import {
+  ensureCoreDatabase,
+  ensureDatabase,
+  type DatabasePool,
+  resetModuleDatabaseReadinessForTesting,
+  setDatabasePoolForTesting
+} from "@/lib/server/db";
+import { ModuleUnavailableError } from "@/lib/server/errors";
+import { planModuleDataPurge, purgeModuleData } from "@/lib/server/module-data";
+import { getEffectiveModuleManifest } from "@/lib/server/module-config";
+import { fetchBudgetCategories } from "@/lib/server/modules/budget/service";
+import { BUDGET_MIGRATIONS } from "@/lib/server/modules/budget/migrations";
+import { fetchItems } from "@/lib/server/modules/pantry/service";
+import { PLANNING_MIGRATIONS } from "@/lib/server/modules/planning/migrations";
+import {
+  createShoppingList,
+  fetchShoppingLists
+} from "@/lib/server/modules/planning/service";
+
+const originalEnabledModules = process.env.MONURA_ENABLED_MODULES;
+
+const OWNED_TABLES: Record<ModuleId, readonly string[]> = {
+  pantry: ["items", "pantry_standard_items", "zones"],
+  planning: ["shopping_list_items", "shopping_lists"],
+  budget: [
+    "budget_accounts",
+    "budget_categories",
+    "budget_category_plans",
+    "budget_creditor_payments",
+    "budget_creditors",
+    "budget_goal_contributions",
+    "budget_goals",
+    "budget_items",
+    "budget_periods",
+    "budget_receipt_line_items",
+    "budget_receipts",
+    "budget_settings",
+    "budget_transactions"
+  ]
+};
+
+const MIGRATION_HEADS: Record<ModuleId, number> = {
+  pantry: 2,
+  planning: 1,
+  budget: 4
+};
+
+let pool: (DatabasePool & { end?: () => Promise<void> }) | null = null;
+
+function createMemoryPool(): DatabasePool & { end?: () => Promise<void> } {
+  const memoryDb = newDb();
+  const adapter = memoryDb.adapters.createPg();
+  return new adapter.Pool() as DatabasePool & { end?: () => Promise<void> };
+}
+
+async function useFreshDatabase(enabledModuleIds: readonly ModuleId[]) {
+  process.env.MONURA_ENABLED_MODULES = enabledModuleIds.join(",");
+  pool = createMemoryPool();
+  setDatabasePoolForTesting(pool);
+  await ensureDatabase();
+  return pool;
+}
+
+async function publicTableNames(database: DatabasePool): Promise<string[]> {
+  const result = await database.query<{ table_name: string }>(
+    `SELECT table_name
+     FROM information_schema.tables
+     WHERE table_schema = 'public'
+     ORDER BY table_name ASC`
+  );
+  return result.rows.map((row) => String(row.table_name));
+}
+
+afterEach(async () => {
+  if (pool?.end) await pool.end();
+  pool = null;
+  setDatabasePoolForTesting(null);
+
+  if (originalEnabledModules === undefined) {
+    delete process.env.MONURA_ENABLED_MODULES;
+  } else {
+    process.env.MONURA_ENABLED_MODULES = originalEnabledModules;
+  }
+});
+
+describe("module-owned migrations", () => {
+  it.each([
+    ["pantry", ["pantry"]],
+    ["planning", ["planning"]],
+    ["budget", ["budget"]],
+    ["pantry,planning", ["pantry", "planning"]],
+    ["pantry,budget", ["pantry", "budget"]],
+    ["planning,budget", ["planning", "budget"]],
+    ["pantry,planning,budget", ["pantry", "planning", "budget"]]
+  ] as const)("creates only core plus the %s schema", async (_label, enabledModuleIds) => {
+    const database = await useFreshDatabase(enabledModuleIds);
+    const expectedTables = [
+      "monura_module_migrations",
+      ...enabledModuleIds.flatMap((moduleId) => OWNED_TABLES[moduleId])
+    ].sort();
+
+    expect(await publicTableNames(database)).toEqual(expectedTables);
+
+    const applied = await database.query<{ module_id: string; total: number }>(
+      `SELECT module_id, COUNT(*)::int AS total
+       FROM monura_module_migrations
+       GROUP BY module_id
+       ORDER BY module_id ASC`
+    );
+    expect(applied.rows).toEqual(
+      [...enabledModuleIds]
+        .sort()
+        .map((moduleId) => ({ module_id: moduleId, total: MIGRATION_HEADS[moduleId] }))
+    );
+  });
+
+  it("is idempotent and preserves disabled module data through reactivation", async () => {
+    const database = await useFreshDatabase(["planning"]);
+    const created = await createShoppingList({ name: "Preserved list", notes: "Keep me" });
+
+    process.env.MONURA_ENABLED_MODULES = "budget";
+    await ensureDatabase();
+    expect(await publicTableNames(database)).toContain("shopping_lists");
+    await expect(fetchShoppingLists()).rejects.toBeInstanceOf(ModuleUnavailableError);
+
+    process.env.MONURA_ENABLED_MODULES = "planning,budget";
+    await ensureDatabase();
+    await ensureDatabase();
+
+    expect(await fetchShoppingLists()).toEqual([
+      expect.objectContaining({ id: created.id, name: "Preserved list", notes: "Keep me" })
+    ]);
+    const ledgerCount = await database.query<{ total: number }>(
+      "SELECT COUNT(*)::int AS total FROM monura_module_migrations"
+    );
+    expect(ledgerCount.rows[0]?.total).toBe(
+      MIGRATION_HEADS.planning + MIGRATION_HEADS.budget
+    );
+  });
+
+  it("rejects direct disabled-service access before creating its schema", async () => {
+    const database = await useFreshDatabase(["planning"]);
+
+    await expect(fetchItems()).rejects.toBeInstanceOf(ModuleUnavailableError);
+    await expect(fetchBudgetCategories()).rejects.toBeInstanceOf(ModuleUnavailableError);
+    expect(await publicTableNames(database)).toEqual([
+      "monura_module_migrations",
+      "shopping_list_items",
+      "shopping_lists"
+    ]);
+  });
+
+  it("adds Pantry after Planning without changing Planning data and activates the extension", async () => {
+    const database = await useFreshDatabase(["planning"]);
+    const created = await createShoppingList({ name: "Planning came first", notes: "" });
+
+    process.env.MONURA_ENABLED_MODULES = "planning,pantry";
+    await ensureDatabase();
+
+    expect(await fetchShoppingLists()).toEqual([
+      expect.objectContaining({ id: created.id, name: "Planning came first" })
+    ]);
+    expect(await publicTableNames(database)).toContain("items");
+    expect(await publicTableNames(database)).not.toContain("budget_settings");
+    expect(getEffectiveModuleManifest().extensions.map((extension) => extension.id)).toEqual([
+      "pantry-planning"
+    ]);
+  });
+
+  it("fails safely when an applied migration checksum no longer matches", async () => {
+    const database = await useFreshDatabase(["planning"]);
+    await database.query(
+      "UPDATE monura_module_migrations SET checksum = $1 WHERE module_id = 'planning' AND version = 1",
+      ["0".repeat(64)]
+    );
+
+    resetModuleDatabaseReadinessForTesting("planning");
+    await expect(ensureDatabase()).rejects.toThrow("immutable application migration");
+  });
+
+  it("rejects a migration whose canonical payload changed without a checksum update", async () => {
+    await useFreshDatabase(["planning"]);
+    const migration = PLANNING_MIGRATIONS[0];
+    const originalPayload = migration.payload;
+
+    try {
+      migration.payload = `${originalPayload}\nchanged`;
+      resetModuleDatabaseReadinessForTesting("planning");
+      await expect(ensureDatabase()).rejects.toThrow(
+        "checksum does not match its canonical payload"
+      );
+    } finally {
+      migration.payload = originalPayload;
+    }
+  });
+
+  it("refuses a database with a newer module migration version", async () => {
+    const database = await useFreshDatabase(["planning"]);
+    await database.query(
+      `INSERT INTO monura_module_migrations
+         (module_id, version, name, checksum, duration_ms)
+       VALUES ('planning', 2, 'future-version', $1, 0)`,
+      ["f".repeat(64)]
+    );
+
+    resetModuleDatabaseReadinessForTesting("planning");
+    await expect(ensureDatabase()).rejects.toThrow("unknown version 2");
+  });
+
+  it("adopts legacy Budget seed markers without deleting user data", async () => {
+    process.env.MONURA_ENABLED_MODULES = "budget";
+    pool = createMemoryPool();
+    setDatabasePoolForTesting(pool);
+    await ensureCoreDatabase();
+    for (const migration of BUDGET_MIGRATIONS.slice(0, 3)) {
+      await migration.up(pool);
+      await pool.query(
+        `INSERT INTO monura_module_migrations
+           (module_id, version, name, checksum, duration_ms)
+         VALUES ('budget', $1, $2, $3, 0)`,
+        [migration.version, migration.name, migration.checksum]
+      );
+    }
+    const database = pool;
+    const now = "2026-07-15T12:00:00Z";
+    await database.query(
+      `INSERT INTO budget_categories
+         (name, parent_id, kind, budget_amount_rappen, budget_frequency,
+          monthly_budget_rappen, yearly_budget_rappen, active, sort_order, created_at, updated_at)
+       VALUES ('User category', NULL, 'expense', 0, 'monthly', 0, 0, TRUE, 0, $1, $1)`,
+      [now]
+    );
+    await database.query(
+      `INSERT INTO budget_settings (key, value, created_at, updated_at)
+       VALUES ('seed_version', '1', $1, $1)`,
+      [now]
+    );
+
+    await ensureDatabase();
+    expect(await fetchBudgetCategories()).toEqual([
+      expect.objectContaining({ name: "User category" })
+    ]);
+    const marker = await database.query<{ value: string }>(
+      "SELECT value FROM budget_settings WHERE key = 'budget_reset_version'"
+    );
+    expect(marker.rows[0]?.value).toBe("1");
+  });
+
+  it("requires an exact disabled-module plan and purges no other module", async () => {
+    const database = await useFreshDatabase(["planning", "budget"]);
+    await createShoppingList({ name: "Remove only after confirmation", notes: "" });
+
+    await expect(planModuleDataPurge("planning")).rejects.toThrow("must be disabled");
+
+    process.env.MONURA_ENABLED_MODULES = "budget";
+    const plan = await planModuleDataPurge("planning");
+    expect(plan.tables).toEqual([
+      { name: "shopping_list_items", exists: true, rowCount: 0 },
+      { name: "shopping_lists", exists: true, rowCount: 1 }
+    ]);
+    expect(plan.appliedMigrationVersions).toEqual([1]);
+
+    await expect(purgeModuleData("planning", "0".repeat(64))).rejects.toThrow(
+      "changed after the purge plan"
+    );
+    await purgeModuleData("planning", plan.planHash);
+
+    const remainingTables = await publicTableNames(database);
+    expect(remainingTables).not.toContain("shopping_lists");
+    expect(remainingTables).not.toContain("shopping_list_items");
+    expect(remainingTables).toContain("budget_transactions");
+    const remainingLedger = await database.query<{ module_id: string }>(
+      "SELECT DISTINCT module_id FROM monura_module_migrations ORDER BY module_id"
+    );
+    expect(remainingLedger.rows).toEqual([{ module_id: "budget" }]);
+  });
+});

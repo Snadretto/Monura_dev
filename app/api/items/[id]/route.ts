@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { requireModuleApiSession } from "@/lib/server/module-guard";
 import { handleRouteError, parsePositiveInteger, readJsonBody } from "@/lib/server/http";
-import { deleteItem, updateItem } from "@/lib/server/monura-service";
+import { loadPantryBackend } from "@/lib/server/module-backend-loader";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +17,7 @@ export async function PATCH(request: NextRequest, context: RouteContext): Promis
       return authResult.response;
     }
 
+    const { updateItem } = await loadPantryBackend();
     const { id } = await context.params;
     const item = await updateItem(parsePositiveInteger(id, "Item id"), await readJsonBody(request));
     if (!item) {
@@ -38,6 +39,7 @@ export async function DELETE(request: NextRequest, context: RouteContext): Promi
       return authResult.response;
     }
 
+    const { deleteItem } = await loadPantryBackend();
     const { id } = await context.params;
     const deleted = await deleteItem(parsePositiveInteger(id, "Item id"));
     if (!deleted) {

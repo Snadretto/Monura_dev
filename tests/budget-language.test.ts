@@ -43,7 +43,7 @@ describe("English budget interface", () => {
   });
 
   it("stores an English description for confirmed receipt transactions", () => {
-    const service = readProjectFile("lib/server/budget-service.ts");
+    const service = readProjectFile("lib/server/modules/budget/service.ts");
 
     expect(service).toContain("'receipt_ocr', 'Receipt'");
     expect(service).not.toContain("'receipt_ocr', 'Beleg'");

@@ -29,8 +29,13 @@ import {
   updateBudgetOverviewStartMonth,
   updateBudgetPeriod,
   confirmBudgetReceipt
-} from "@/lib/server/budget-service";
-import { ensureDatabase, type DatabasePool, setDatabasePoolForTesting } from "@/lib/server/db";
+} from "@/lib/server/modules/budget/service";
+import {
+  ensureDatabase,
+  type DatabasePool,
+  resetModuleDatabaseReadinessForTesting,
+  setDatabasePoolForTesting
+} from "@/lib/server/db";
 
 describe("budget service", () => {
   let pool: DatabasePool & { end?: () => Promise<void> };
@@ -60,6 +65,25 @@ describe("budget service", () => {
       active: true,
       sort_order: options.sort ?? 0
     });
+  }
+
+  async function migrateInsertedLegacyBudgetFixture(): Promise<void> {
+    await pool.query(
+      `DELETE FROM budget_settings
+       WHERE key IN (
+         'budget_reset_version',
+         'budget_rules_version',
+         'budget_period_label_version',
+         'budget_recommended_category_defaults_version',
+         'budget_category_rollups_version',
+         'budget_reserve_account_direction_version'
+       )`
+    );
+    await pool.query(
+      "DELETE FROM monura_module_migrations WHERE module_id = 'budget' AND version = 4"
+    );
+    resetModuleDatabaseReadinessForTesting("budget");
+    await ensureDatabase();
   }
 
   it("starts with an empty budget instead of seeded demo data", async () => {
@@ -353,6 +377,7 @@ describe("budget service", () => {
       );
     }
 
+    await migrateInsertedLegacyBudgetFixture();
     const categories = await fetchBudgetCategories();
     expect(categories.find((category) => category.id === housingId)).toMatchObject({
       name: "Wohnen",
@@ -955,6 +980,7 @@ describe("budget service", () => {
          ('2026-07', '2026-07-23', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`
     );
 
+    await migrateInsertedLegacyBudgetFixture();
     expect(await getBudgetPeriod("2026-07")).toEqual({
       month: "2026-07",
       startDate: "2026-06-24",

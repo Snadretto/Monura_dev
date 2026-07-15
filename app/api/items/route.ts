@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { requireModuleApiSession } from "@/lib/server/module-guard";
 import { handleRouteError, readJsonBody } from "@/lib/server/http";
-import { createItem, fetchItems } from "@/lib/server/monura-service";
+import { loadPantryBackend } from "@/lib/server/module-backend-loader";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +13,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return authResult.response;
     }
 
+    const { fetchItems } = await loadPantryBackend();
     const { searchParams } = request.nextUrl;
     return NextResponse.json({
       items: await fetchItems({
@@ -34,6 +35,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return authResult.response;
     }
 
+    const { createItem } = await loadPantryBackend();
     const item = await createItem(await readJsonBody(request));
     return NextResponse.json({ item }, { status: 201 });
   } catch (error) {

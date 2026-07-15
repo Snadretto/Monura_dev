@@ -64,6 +64,9 @@ comma-separated, non-empty subset of `pantry`, `planning`, and `budget`, for exa
 module IDs stop the server with a configuration error. When the setting is absent, all three modules
 remain enabled for compatibility with existing deployments.
 
+Backend table, route, migration, disable/reactivation, purge, and recovery ownership is documented in
+[`docs/module-backend-boundaries.md`](docs/module-backend-boundaries.md).
+
 ## Docker
 
 ```bash
@@ -101,6 +104,10 @@ administration console, or use the guided production installer to generate an in
 ```bash
 npm test
 ```
+
+The PostgreSQL migration integration tests run when `MONURA_TEST_DATABASE_URL` points to a disposable
+PostgreSQL 16 database. They create and remove a uniquely named test schema inside that database and
+never reset its `public` schema. Leave the variable unset to run only the in-memory test suite.
 
 ## Production Build
 

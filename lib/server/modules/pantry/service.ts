@@ -1,37 +1,25 @@
 import {
   ALLOWED_CATEGORIES,
   EXPIRY_WARNING_DAYS,
-  KEYCLOAK_CLIENT_ID,
-  KEYCLOAK_REALM,
-  KEYCLOAK_REDIRECT_URI,
-  KEYCLOAK_URL,
   MAX_NOTE_LENGTH,
-  MAX_SHOPPING_ENTRY_AMOUNT_LENGTH,
-  MAX_SHOPPING_ENTRY_DETAILS_LENGTH,
-  MAX_SHOPPING_ENTRY_UNIT_LENGTH,
-  MAX_SHOPPING_LIST_NAME_LENGTH,
-  MAX_SHOPPING_LIST_NOTE_LENGTH,
   MAX_ZONE_DETAILS_LENGTH,
   MAX_ZONE_FLOOR_LENGTH,
   MAX_ZONE_NAME_LENGTH,
   MAX_ZONE_ROOM_LENGTH
 } from "@/lib/server/config";
-import { buildRealmUrl } from "@/lib/server/auth";
 import {
   type DatabaseConnection,
   type DatabaseExecutor,
+  type DatabaseQueryResult,
   type DatabaseRow,
-  queryDatabase,
-  withTransaction
+  queryModuleDatabase,
+  withModuleTransaction
 } from "@/lib/server/db";
 import { ValidationError } from "@/lib/server/errors";
 import type {
-  AuthConfigPayload,
   OverviewPayload,
   PantryItem,
   PantryStandardItem,
-  ShoppingList,
-  ShoppingListItem,
   Zone,
   ZoneAcceptanceMode
 } from "@/lib/types";
@@ -76,19 +64,18 @@ const ZONE_ACCEPTANCE_MODES = new Set<ZoneAcceptanceMode>([
   "freeform_only"
 ]);
 
-type ShoppingListPayload = {
-  name: string;
-  notes: string;
-};
+function queryDatabase<T extends DatabaseRow = DatabaseRow>(
+  text: string,
+  params: readonly unknown[] = []
+): Promise<DatabaseQueryResult<T>> {
+  return queryModuleDatabase<T>("pantry", text, params);
+}
 
-type ShoppingListEntryPayload = {
-  name: string;
-  amount: string;
-  unit: string;
-  details: string;
-  notes: string;
-  is_checked: boolean;
-};
+function withTransaction<T>(
+  callback: (connection: DatabaseConnection) => Promise<T>
+): Promise<T> {
+  return withModuleTransaction("pantry", callback);
+}
 
 function currentTimestamp(): string {
   return new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -158,26 +145,6 @@ function parseBestBefore(value: unknown): string | null {
     throw new ValidationError("best_before must use YYYY-MM-DD format.");
   }
   return normalized;
-}
-
-function parseBoolean(value: unknown, fieldName: string): boolean {
-  if (typeof value === "boolean") {
-    return value;
-  }
-
-  if (typeof value === "number" && (value === 0 || value === 1)) {
-    return Boolean(value);
-  }
-
-  const normalized = String(value).trim().toLowerCase();
-  if (["true", "1", "yes", "on"].includes(normalized)) {
-    return true;
-  }
-  if (["false", "0", "no", "off"].includes(normalized)) {
-    return false;
-  }
-
-  throw new ValidationError(`${fieldName} must be a boolean.`);
 }
 
 function normalizeCategory(value: unknown): string {
@@ -325,71 +292,6 @@ function normalizeStandardItemPayload(
   return normalized;
 }
 
-function normalizeShoppingListPayload(
-  payload: Record<string, unknown>,
-  partial = false
-): Partial<ShoppingListPayload> {
-  const allowedFields = new Set(["name", "notes"]);
-  const unexpected = Object.keys(payload).filter((key) => !allowedFields.has(key)).sort();
-  if (unexpected.length) {
-    throw new ValidationError(`Unexpected field(s): ${unexpected.join(", ")}.`);
-  }
-
-  const normalized: Partial<ShoppingListPayload> = {};
-  if (!partial || "name" in payload) {
-    normalized.name = cleanText(payload.name, "name", {
-      required: true,
-      maxLength: MAX_SHOPPING_LIST_NAME_LENGTH
-    });
-  }
-  if (!partial || "notes" in payload) {
-    normalized.notes = cleanText(payload.notes || "", "notes", {
-      maxLength: MAX_SHOPPING_LIST_NOTE_LENGTH
-    });
-  }
-  return normalized;
-}
-
-function normalizeShoppingListEntryPayload(
-  payload: Record<string, unknown>,
-  partial = false
-): Partial<ShoppingListEntryPayload> {
-  const allowedFields = new Set(["name", "amount", "unit", "details", "notes", "is_checked"]);
-  const unexpected = Object.keys(payload).filter((key) => !allowedFields.has(key)).sort();
-  if (unexpected.length) {
-    throw new ValidationError(`Unexpected field(s): ${unexpected.join(", ")}.`);
-  }
-
-  const normalized: Partial<ShoppingListEntryPayload> = {};
-  if (!partial || "name" in payload) {
-    normalized.name = cleanText(payload.name, "name", { required: true });
-  }
-  if (!partial || "amount" in payload) {
-    normalized.amount = cleanText(payload.amount || "", "amount", {
-      maxLength: MAX_SHOPPING_ENTRY_AMOUNT_LENGTH
-    });
-  }
-  if (!partial || "unit" in payload) {
-    normalized.unit = cleanText(payload.unit || "", "unit", {
-      maxLength: MAX_SHOPPING_ENTRY_UNIT_LENGTH
-    });
-  }
-  if (!partial || "details" in payload) {
-    normalized.details = cleanText(payload.details || "", "details", {
-      maxLength: MAX_SHOPPING_ENTRY_DETAILS_LENGTH
-    });
-  }
-  if (!partial || "notes" in payload) {
-    normalized.notes = cleanText(payload.notes || "", "notes", {
-      maxLength: MAX_NOTE_LENGTH
-    });
-  }
-  if (!partial || "is_checked" in payload) {
-    normalized.is_checked = parseBoolean(payload.is_checked ?? false, "is_checked");
-  }
-  return normalized;
-}
-
 function asNumber(value: unknown): number {
   return typeof value === "number" ? value : Number(value);
 }
@@ -470,36 +372,6 @@ function rowToItem(row: DatabaseRow): PantryItem {
   };
 }
 
-function rowToShoppingListItem(row: DatabaseRow): ShoppingListItem {
-  return {
-    id: asNumber(row.id),
-    shoppingListId: asNumber(row.shopping_list_id),
-    name: String(row.name),
-    amount: String(row.amount),
-    unit: String(row.unit),
-    details: String(row.details),
-    notes: String(row.notes),
-    isChecked: Boolean(row.is_checked),
-    createdAt: String(row.created_at),
-    updatedAt: String(row.updated_at)
-  };
-}
-
-function buildShoppingListPayload(row: DatabaseRow, items: ShoppingListItem[]): ShoppingList {
-  const checkedItems = items.filter((item) => item.isChecked).length;
-  return {
-    id: asNumber(row.id),
-    name: String(row.name),
-    notes: String(row.notes),
-    createdAt: String(row.created_at),
-    updatedAt: String(row.updated_at),
-    totalItems: items.length,
-    checkedItems,
-    pendingItems: items.length - checkedItems,
-    items
-  };
-}
-
 async function resolveStorageZone(
   connection: DatabaseExecutor,
   zoneName: string
@@ -544,51 +416,6 @@ function validateZoneItemPolicy(
   if (acceptanceMode === "freeform_only" && standardItem) {
     throw new ValidationError("This zone accepts free-form items only.");
   }
-}
-
-async function fetchShoppingListItemsMap(
-  connection: DatabaseExecutor,
-  shoppingListIds: number[]
-): Promise<Map<number, ShoppingListItem[]>> {
-  if (!shoppingListIds.length) {
-    return new Map();
-  }
-
-  const placeholders = shoppingListIds.map((_, index) => `$${index + 1}`).join(", ");
-  const rows = await connection.query(
-    `
-      SELECT *
-      FROM shopping_list_items
-      WHERE shopping_list_id IN (${placeholders})
-      ORDER BY is_checked ASC, updated_at DESC, LOWER(name) ASC
-    `,
-    shoppingListIds
-  );
-
-  const grouped = new Map<number, ShoppingListItem[]>();
-  for (const shoppingListId of shoppingListIds) {
-    grouped.set(shoppingListId, []);
-  }
-
-  for (const row of rows.rows) {
-    const item = rowToShoppingListItem(row);
-    const entries = grouped.get(item.shoppingListId) || [];
-    entries.push(item);
-    grouped.set(item.shoppingListId, entries);
-  }
-
-  return grouped;
-}
-
-async function touchShoppingList(
-  connection: DatabaseExecutor,
-  shoppingListId: number,
-  timestamp: string
-): Promise<void> {
-  await connection.query("UPDATE shopping_lists SET updated_at = $1 WHERE id = $2", [
-    timestamp,
-    shoppingListId
-  ]);
 }
 
 function matchesStatus(item: PantryItem, status: string): boolean {
@@ -648,47 +475,6 @@ export async function fetchStandardItems(): Promise<PantryStandardItem[]> {
 export async function getItem(itemId: number): Promise<PantryItem | null> {
   const rows = await queryDatabase("SELECT * FROM items WHERE id = $1", [itemId]);
   return rows.rows[0] ? rowToItem(rows.rows[0]) : null;
-}
-
-export async function fetchShoppingLists(): Promise<ShoppingList[]> {
-  const rows = await queryDatabase(
-    `
-      SELECT *
-      FROM shopping_lists
-      ORDER BY updated_at DESC, created_at DESC, LOWER(name) ASC
-    `
-  );
-
-  const shoppingListIds = rows.rows.map((row) => asNumber(row.id));
-  const itemsByList = await fetchShoppingListItemsMap(
-    {
-      query: queryDatabase
-    },
-    shoppingListIds
-  );
-
-  return rows.rows.map((row) => buildShoppingListPayload(row, itemsByList.get(asNumber(row.id)) || []));
-}
-
-export async function getShoppingList(shoppingListId: number): Promise<ShoppingList | null> {
-  const rows = await queryDatabase("SELECT * FROM shopping_lists WHERE id = $1", [shoppingListId]);
-  const row = rows.rows[0];
-  if (!row) {
-    return null;
-  }
-
-  const itemsByList = await fetchShoppingListItemsMap(
-    {
-      query: queryDatabase
-    },
-    [shoppingListId]
-  );
-  return buildShoppingListPayload(row, itemsByList.get(shoppingListId) || []);
-}
-
-export async function getShoppingListItem(shoppingItemId: number): Promise<ShoppingListItem | null> {
-  const rows = await queryDatabase("SELECT * FROM shopping_list_items WHERE id = $1", [shoppingItemId]);
-  return rows.rows[0] ? rowToShoppingListItem(rows.rows[0]) : null;
 }
 
 export async function fetchItems(filters: ItemFilters = {}): Promise<PantryItem[]> {
@@ -1097,164 +883,6 @@ export async function deleteZone(zoneId: number): Promise<boolean> {
   });
 }
 
-export async function createShoppingList(payload: unknown): Promise<ShoppingList> {
-  const shoppingList = normalizeShoppingListPayload(
-    requireObjectPayload(payload)
-  ) as ShoppingListPayload;
-  const now = currentTimestamp();
-
-  return withTransaction(async (connection) => {
-    const created = await connection.query(
-      `
-        INSERT INTO shopping_lists (name, notes, created_at, updated_at)
-        VALUES ($1, $2, $3, $4)
-        RETURNING *
-      `,
-      [shoppingList.name, shoppingList.notes, now, now]
-    );
-
-    const row = created.rows[0];
-    if (!row) {
-      throw new Error("Failed to load the created shopping list.");
-    }
-    return buildShoppingListPayload(row, []);
-  });
-}
-
-export async function updateShoppingList(
-  shoppingListId: number,
-  payload: unknown
-): Promise<ShoppingList | null> {
-  const updates = normalizeShoppingListPayload(requireObjectPayload(payload), true);
-  const columns = Object.keys(updates);
-  if (!columns.length) {
-    throw new ValidationError("Provide at least one field to update.");
-  }
-
-  await withTransaction(async (connection) => {
-    const nextUpdates = { ...updates, updated_at: currentTimestamp() };
-    const nextColumns = Object.keys(nextUpdates);
-    await connection.query(
-      `UPDATE shopping_lists SET ${buildAssignments(nextColumns)} WHERE id = $${nextColumns.length + 1}`,
-      [...nextColumns.map((column) => nextUpdates[column as keyof typeof nextUpdates]), shoppingListId]
-    );
-  });
-
-  return getShoppingList(shoppingListId);
-}
-
-export async function deleteShoppingList(shoppingListId: number): Promise<boolean> {
-  return withTransaction(async (connection) => {
-    await connection.query("DELETE FROM shopping_list_items WHERE shopping_list_id = $1", [shoppingListId]);
-    const deleted = await connection.query("DELETE FROM shopping_lists WHERE id = $1", [shoppingListId]);
-    return (deleted.rowCount || 0) > 0;
-  });
-}
-
-export async function createShoppingListItem(
-  shoppingListId: number,
-  payload: unknown
-): Promise<ShoppingListItem | null> {
-  const shoppingItem = normalizeShoppingListEntryPayload(
-    requireObjectPayload(payload)
-  ) as ShoppingListEntryPayload;
-  const now = currentTimestamp();
-
-  return withTransaction(async (connection) => {
-    const shoppingList = await connection.query("SELECT id FROM shopping_lists WHERE id = $1", [
-      shoppingListId
-    ]);
-    if (!shoppingList.rows[0]) {
-      return null;
-    }
-
-    const created = await connection.query(
-      `
-        INSERT INTO shopping_list_items (
-          shopping_list_id,
-          name,
-          amount,
-          unit,
-          details,
-          notes,
-          is_checked,
-          created_at,
-          updated_at
-        )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-        RETURNING *
-      `,
-      [
-        shoppingListId,
-        shoppingItem.name,
-        shoppingItem.amount,
-        shoppingItem.unit,
-        shoppingItem.details,
-        shoppingItem.notes,
-        shoppingItem.is_checked,
-        now,
-        now
-      ]
-    );
-    await touchShoppingList(connection, shoppingListId, now);
-
-    return created.rows[0] ? rowToShoppingListItem(created.rows[0]) : null;
-  });
-}
-
-export async function updateShoppingListItem(
-  shoppingItemId: number,
-  payload: unknown
-): Promise<ShoppingListItem | null> {
-  const updates = normalizeShoppingListEntryPayload(requireObjectPayload(payload), true);
-  const columns = Object.keys(updates);
-  if (!columns.length) {
-    throw new ValidationError("Provide at least one field to update.");
-  }
-
-  return withTransaction(async (connection) => {
-    const currentItemResult = await connection.query<{ shopping_list_id: number }>(
-      "SELECT shopping_list_id FROM shopping_list_items WHERE id = $1",
-      [shoppingItemId]
-    );
-    const currentItem = currentItemResult.rows[0];
-    if (!currentItem) {
-      return null;
-    }
-
-    const updatedAt = currentTimestamp();
-    const nextUpdates = { ...updates, updated_at: updatedAt };
-    const nextColumns = Object.keys(nextUpdates);
-    const updated = await connection.query(
-      `UPDATE shopping_list_items SET ${buildAssignments(nextColumns)} WHERE id = $${nextColumns.length + 1} RETURNING *`,
-      [...nextColumns.map((column) => nextUpdates[column as keyof typeof nextUpdates]), shoppingItemId]
-    );
-    await touchShoppingList(connection, asNumber(currentItem.shopping_list_id), updatedAt);
-
-    return updated.rows[0] ? rowToShoppingListItem(updated.rows[0]) : null;
-  });
-}
-
-export async function deleteShoppingListItem(shoppingItemId: number): Promise<boolean> {
-  return withTransaction(async (connection) => {
-    const currentItemResult = await connection.query<{ shopping_list_id: number }>(
-      "SELECT shopping_list_id FROM shopping_list_items WHERE id = $1",
-      [shoppingItemId]
-    );
-    const currentItem = currentItemResult.rows[0];
-    if (!currentItem) {
-      return false;
-    }
-
-    const updatedAt = currentTimestamp();
-    const deleted = await connection.query("DELETE FROM shopping_list_items WHERE id = $1", [
-      shoppingItemId
-    ]);
-    await touchShoppingList(connection, asNumber(currentItem.shopping_list_id), updatedAt);
-    return (deleted.rowCount || 0) > 0;
-  });
-}
-
 export async function computeOverview(items: PantryItem[]): Promise<OverviewPayload> {
   const expiredItems = items.filter((item) => item.expiryState === "expired");
   const expiringItems = items.filter((item) => item.expiryState === "expiring");
@@ -1304,21 +932,5 @@ export async function computeOverview(items: PantryItem[]): Promise<OverviewPayl
     categories,
     storageZones,
     alerts: alerts.slice(0, 6)
-  };
-}
-
-export function buildLegacyAuthConfig(user: AuthConfigPayload["user"] = null): AuthConfigPayload {
-  return {
-    enabled: Boolean(KEYCLOAK_URL && KEYCLOAK_REALM && KEYCLOAK_CLIENT_ID && KEYCLOAK_REDIRECT_URI),
-    authenticated: Boolean(user),
-    keycloakUrl: KEYCLOAK_URL,
-    realm: KEYCLOAK_REALM,
-    clientId: KEYCLOAK_CLIENT_ID,
-    redirectUri: KEYCLOAK_REDIRECT_URI,
-    realmUrl: buildRealmUrl(),
-    loginUrl: "/auth/login",
-    logoutUrl: "/auth/logout",
-    appUrl: "/",
-    user
   };
 }

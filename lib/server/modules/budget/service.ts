@@ -2,10 +2,11 @@ import { ValidationError } from "@/lib/server/errors";
 import {
   type DatabaseConnection,
   type DatabaseExecutor,
+  type DatabaseQueryResult,
   type DatabaseRow,
-  getDatabasePool,
-  queryDatabase,
-  withTransaction
+  ensureModuleDatabase,
+  queryModuleDatabase,
+  withModuleTransaction
 } from "@/lib/server/db";
 import type {
   BudgetCategory,
@@ -29,6 +30,19 @@ import type {
   BudgetYearMonthSummary,
   BudgetYearOverview
 } from "@/lib/types";
+
+function queryDatabase<T extends DatabaseRow = DatabaseRow>(
+  text: string,
+  params: readonly unknown[] = []
+): Promise<DatabaseQueryResult<T>> {
+  return queryModuleDatabase<T>("budget", text, params);
+}
+
+function withTransaction<T>(
+  callback: (connection: DatabaseConnection) => Promise<T>
+): Promise<T> {
+  return withModuleTransaction("budget", callback);
+}
 
 const CURRENCY = "CHF" as const;
 const MAX_TEXT_LENGTH = 240;
@@ -913,246 +927,8 @@ async function insertRecommendedBudgetCategory(
   return categoryId;
 }
 
-async function resetLegacyBudgetSeed(): Promise<void> {
-  await withTransaction(async (connection) => {
-    const marker = await connection.query("SELECT value FROM budget_settings WHERE key = 'budget_reset_version'");
-    if (marker.rows[0] && Number(marker.rows[0].value) >= 1) return;
-
-    const legacySeed = await connection.query("SELECT value FROM budget_settings WHERE key = 'seed_version'");
-    const now = timestamp();
-    if (legacySeed.rows[0]) {
-      await connection.query("DELETE FROM budget_goal_contributions");
-      await connection.query("DELETE FROM budget_creditor_payments");
-      await connection.query("DELETE FROM budget_transactions");
-      await connection.query("DELETE FROM budget_receipt_line_items");
-      await connection.query("DELETE FROM budget_receipts");
-      await connection.query("DELETE FROM budget_items");
-      await connection.query("DELETE FROM budget_goals");
-      await connection.query("DELETE FROM budget_creditors");
-      await connection.query("DELETE FROM budget_category_plans");
-      await connection.query("DELETE FROM budget_categories");
-      await connection.query("DELETE FROM budget_periods");
-      await connection.query("DELETE FROM budget_settings WHERE key IN ('seed_version', 'budget_rules_version')");
-    }
-    await connection.query(
-      `INSERT INTO budget_settings (key, value, created_at, updated_at)
-       VALUES ('budget_reset_version', '1', $1, $1)
-       ON CONFLICT (key) DO UPDATE SET value = '1', updated_at = $1`,
-      [now]
-    );
-  });
-}
-
-async function migrateRecommendedCategoryDefaultsV2(): Promise<void> {
-  await withTransaction(async (connection) => {
-    const marker = await connection.query(
-      "SELECT value FROM budget_settings WHERE key = 'budget_recommended_category_defaults_version'"
-    );
-    if (marker.rows[0] && Number(marker.rows[0].value) >= 2) {
-      return;
-    }
-
-    const now = timestamp();
-    for (const definition of RECOMMENDED_BUDGET_CATEGORIES) {
-      if (
-        definition.legacyCurrentMonthlyRappen === 0 &&
-        definition.legacyTargetMonthlyRappen === 0
-      ) {
-        continue;
-      }
-      const roots = await connection.query<{ id: number }>(
-        `SELECT id
-         FROM budget_categories
-         WHERE parent_id IS NULL AND LOWER(name) = LOWER($1)
-         ORDER BY id ASC
-         LIMIT 1`,
-        [definition.name]
-      );
-      const root = roots.rows[0];
-      if (!root) {
-        continue;
-      }
-
-      const categoryId = asNumber(root.id);
-      const children = await connection.query<{ name: string }>(
-        "SELECT name FROM budget_categories WHERE parent_id = $1",
-        [categoryId]
-      );
-      const childNames = new Set(children.rows.map((row) => String(row.name).toLowerCase()));
-      const hasCompleteImportedHierarchy = definition.children.every((name) =>
-        childNames.has(name.toLowerCase())
-      );
-      if (!hasCompleteImportedHierarchy) {
-        continue;
-      }
-
-      await connection.query(
-        `UPDATE budget_categories
-         SET monthly_budget_rappen = 0, updated_at = $1
-         WHERE id = $2 AND monthly_budget_rappen = $3`,
-        [now, categoryId, definition.legacyCurrentMonthlyRappen]
-      );
-      await connection.query(
-        `UPDATE budget_category_plans
-         SET monthly_budget_rappen = 0, updated_at = $1
-         WHERE category_id = $2 AND scenario = 'current' AND monthly_budget_rappen = $3`,
-        [now, categoryId, definition.legacyCurrentMonthlyRappen]
-      );
-      await connection.query(
-        `UPDATE budget_category_plans
-         SET monthly_budget_rappen = 0, updated_at = $1
-         WHERE category_id = $2 AND scenario = 'target' AND monthly_budget_rappen = $3`,
-        [now, categoryId, definition.legacyTargetMonthlyRappen]
-      );
-    }
-
-    await connection.query(
-      `INSERT INTO budget_settings (key, value, created_at, updated_at)
-       VALUES ('budget_recommended_category_defaults_version', '2', $1, $1)
-       ON CONFLICT (key) DO UPDATE SET value = '2', updated_at = $1`,
-      [now]
-    );
-  });
-}
-
-async function migrateBudgetCategoryRollupsV1(): Promise<void> {
-  await withTransaction(async (connection) => {
-    const marker = await connection.query(
-      "SELECT value FROM budget_settings WHERE key = 'budget_category_rollups_version'"
-    );
-    if (marker.rows[0] && Number(marker.rows[0].value) >= 1) {
-      return;
-    }
-
-    const roots = await connection.query<{ id: number }>(
-      `SELECT DISTINCT root.id
-       FROM budget_categories root
-       JOIN budget_categories child ON child.parent_id = root.id
-       WHERE root.parent_id IS NULL
-       ORDER BY root.id ASC`
-    );
-    const now = timestamp();
-    await synchronizeParentCategoryBudgets(
-      connection,
-      roots.rows.map((row) => asNumber(row.id)),
-      now
-    );
-    await connection.query(
-      `INSERT INTO budget_settings (key, value, created_at, updated_at)
-       VALUES ('budget_category_rollups_version', '1', $1, $1)
-       ON CONFLICT (key) DO UPDATE SET value = '1', updated_at = $1`,
-      [now]
-    );
-  });
-}
-
-const budgetReadyPromises = new WeakMap<object, Promise<void>>();
-
 async function ensureBudgetReady(): Promise<void> {
-  const pool = getDatabasePool();
-  const existing = budgetReadyPromises.get(pool);
-  if (existing) {
-    await existing;
-    return;
-  }
-
-  const initialization = (async () => {
-    await resetLegacyBudgetSeed();
-    await migrateBudgetRulesV2();
-    await migrateBudgetPeriodLabelsV2();
-    await migrateRecommendedCategoryDefaultsV2();
-    await migrateBudgetCategoryRollupsV1();
-    await migrateReserveAccountDirectionsV1();
-  })().catch((error) => {
-    budgetReadyPromises.delete(pool);
-    throw error;
-  });
-  budgetReadyPromises.set(pool, initialization);
-  await initialization;
-}
-
-async function migrateReserveAccountDirectionsV1(): Promise<void> {
-  await withTransaction(async (connection) => {
-    const marker = await connection.query(
-      "SELECT value FROM budget_settings WHERE key = 'budget_reserve_account_direction_version'"
-    );
-    if (marker.rows[0] && Number(marker.rows[0].value) >= 1) return;
-
-    await connection.query(
-      `UPDATE budget_items
-       SET account_entry_type = 'credit'
-       WHERE account_id IS NOT NULL
-         AND category_id IN (SELECT id FROM budget_categories WHERE kind = 'saving')`
-    );
-    await connection.query(
-      `UPDATE budget_transactions
-       SET account_entry_type = 'credit'
-       WHERE account_id IS NOT NULL
-         AND category_id IN (SELECT id FROM budget_categories WHERE kind = 'saving')`
-    );
-    const now = timestamp();
-    await connection.query(
-      `INSERT INTO budget_settings (key, value, created_at, updated_at)
-       VALUES ('budget_reserve_account_direction_version', '1', $1, $1)
-       ON CONFLICT (key) DO UPDATE SET value = '1', updated_at = $1`,
-      [now]
-    );
-  });
-}
-
-async function migrateBudgetRulesV2(): Promise<void> {
-  await withTransaction(async (connection) => {
-    const marker = await connection.query(
-      "SELECT value FROM budget_settings WHERE key = 'budget_rules_version'"
-    );
-    if (marker.rows[0] && Number(marker.rows[0].value) >= 2) {
-      return;
-    }
-
-    await connection.query(
-      `UPDATE budget_items
-       SET auto_book = TRUE
-       WHERE category_id IN (
-         SELECT id FROM budget_categories WHERE kind <> 'income'
-       )`
-    );
-    const now = timestamp();
-    await connection.query(
-      `INSERT INTO budget_settings (key, value, created_at, updated_at)
-       VALUES ('budget_rules_version', '2', $1, $1)
-       ON CONFLICT (key) DO UPDATE SET value = '2', updated_at = $1`,
-      [now]
-    );
-  });
-}
-
-async function migrateBudgetPeriodLabelsV2(): Promise<void> {
-  await withTransaction(async (connection) => {
-    const marker = await connection.query(
-      "SELECT value FROM budget_settings WHERE key = 'budget_period_label_version'"
-    );
-    if (marker.rows[0] && Number(marker.rows[0].value) >= 2) {
-      return;
-    }
-
-    const periods = await connection.query<{ id: number; month_key: string }>(
-      "SELECT id, month_key FROM budget_periods ORDER BY month_key DESC"
-    );
-    for (const period of periods.rows) {
-      await connection.query(
-        "UPDATE budget_periods SET month_key = $1 WHERE id = $2",
-        [shiftMonth(String(period.month_key), 1), asNumber(period.id)]
-      );
-    }
-
-    const now = timestamp();
-    await connection.query(
-      `INSERT INTO budget_settings (key, value, created_at, updated_at)
-       VALUES ('budget_period_label_version', '2', $1, $1)
-       ON CONFLICT (key) DO UPDATE SET value = '2', updated_at = $1`,
-      [now]
-    );
-  });
+  await ensureModuleDatabase("budget");
 }
 
 function isDueInMonth(item: BudgetItem, month: string): boolean {

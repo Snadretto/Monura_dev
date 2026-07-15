@@ -1,0 +1,142 @@
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import type { ModuleId } from "@/lib/modules";
+import { getModuleOwnedTables } from "@/lib/server/module-data";
+
+function readProjectFile(relativePath: string): string {
+  return readFileSync(path.join(process.cwd(), relativePath), "utf8");
+}
+
+function listRouteFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const entryPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) return listRouteFiles(entryPath);
+    return entry.name === "route.ts"
+      ? [path.relative(process.cwd(), entryPath).replaceAll("\\", "/")]
+      : [];
+  });
+}
+
+function routeOwner(routeFile: string): ModuleId | "core" {
+  if (routeFile.startsWith("app/api/budget/")) return "budget";
+  if (
+    routeFile.startsWith("app/api/shopping-lists/") ||
+    routeFile.startsWith("app/api/shopping-items/") ||
+    routeFile === "app/api/shopping-lists/route.ts"
+  ) {
+    return "planning";
+  }
+  if (
+    routeFile.startsWith("app/api/items/") ||
+    routeFile.startsWith("app/api/zones/") ||
+    routeFile.startsWith("app/api/pantry-standard-items/") ||
+    routeFile === "app/api/items/route.ts" ||
+    routeFile === "app/api/zones/route.ts" ||
+    routeFile === "app/api/pantry-standard-items/route.ts" ||
+    routeFile === "app/api/overview/route.ts"
+  ) {
+    return "pantry";
+  }
+  return "core";
+}
+
+function handlerSegments(source: string): string[] {
+  const declarations = [...source.matchAll(/export async function (GET|POST|PUT|PATCH|DELETE)\(/g)];
+  return declarations.map((declaration, index) =>
+    source.slice(declaration.index, declarations[index + 1]?.index ?? source.length)
+  );
+}
+
+describe("module backend boundaries", () => {
+  it("keeps schema DDL out of the core database layer", () => {
+    const database = readProjectFile("lib/server/db.ts");
+
+    expect(database).toContain("CREATE TABLE IF NOT EXISTS monura_module_migrations");
+    expect(database).not.toMatch(/CREATE TABLE IF NOT EXISTS (items|zones|shopping_|budget_)/);
+  });
+
+  it("keeps every module service on its own executor and tables", () => {
+    const pantry = readProjectFile("lib/server/modules/pantry/service.ts");
+    const planning = readProjectFile("lib/server/modules/planning/service.ts");
+    const budget = readProjectFile("lib/server/modules/budget/service.ts");
+
+    expect(pantry).toContain('queryModuleDatabase<T>("pantry"');
+    expect(pantry).toContain('withModuleTransaction("pantry"');
+    expect(pantry).not.toMatch(/shopping_lists|shopping_list_items|budget_/);
+
+    expect(planning).toContain('queryModuleDatabase<T>("planning"');
+    expect(planning).toContain('withModuleTransaction("planning"');
+    expect(planning).not.toMatch(
+      /pantry_standard_items|(?:FROM|INTO|UPDATE|DELETE FROM) items|(?:FROM|INTO|UPDATE|DELETE FROM) zones|budget_/
+    );
+
+    expect(budget).toContain('queryModuleDatabase<T>("budget"');
+    expect(budget).toContain('withModuleTransaction("budget"');
+    expect(budget).not.toMatch(/pantry_standard_items|shopping_lists|shopping_list_items/);
+  });
+
+  it("loads module backends only after each route guard", () => {
+    const loaderNames: Record<ModuleId, string> = {
+      pantry: "loadPantryBackend",
+      planning: "loadPlanningBackend",
+      budget: "loadBudgetBackend"
+    };
+    const routeFiles = listRouteFiles(path.join(process.cwd(), "app", "api"));
+
+    for (const routeFile of routeFiles) {
+      const owner = routeOwner(routeFile);
+      if (owner === "core") continue;
+
+      const source = readProjectFile(routeFile);
+      const loaderName = loaderNames[owner];
+      expect(source, routeFile).not.toMatch(/from "@\/lib\/server\/modules\/.+\/service"/);
+      expect(source, routeFile).toContain(
+        `import { ${loaderName} } from "@/lib/server/module-backend-loader";`
+      );
+
+      for (const segment of handlerSegments(source)) {
+        const guardPosition = segment.indexOf(`requireModuleApiSession(request, "${owner}")`);
+        const loaderPosition = segment.indexOf(`await ${loaderName}()`);
+        expect(guardPosition, `${routeFile} must guard the handler`).toBeGreaterThan(-1);
+        expect(loaderPosition, `${routeFile} must load its backend`).toBeGreaterThan(guardPosition);
+      }
+    }
+  });
+
+  it("owns every application table exactly once and keeps purge restrictive", () => {
+    const inventories = (["pantry", "planning", "budget"] as const).flatMap((moduleId) =>
+      getModuleOwnedTables(moduleId).map((table) => ({ moduleId, table }))
+    );
+    const names = inventories.map(({ table }) => table);
+
+    expect(new Set(names).size).toBe(names.length);
+    expect(names.sort()).toEqual([
+      "budget_accounts",
+      "budget_categories",
+      "budget_category_plans",
+      "budget_creditor_payments",
+      "budget_creditors",
+      "budget_goal_contributions",
+      "budget_goals",
+      "budget_items",
+      "budget_periods",
+      "budget_receipt_line_items",
+      "budget_receipts",
+      "budget_settings",
+      "budget_transactions",
+      "items",
+      "pantry_standard_items",
+      "shopping_list_items",
+      "shopping_lists",
+      "zones"
+    ]);
+
+    const purge = readProjectFile("lib/server/module-data.ts");
+    expect(purge).not.toContain("CASCADE");
+    expect(purge).toContain("expectedPlanHash");
+    expect(purge).toContain("assertModuleDisabled(moduleId)");
+  });
+});

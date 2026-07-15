@@ -1,0 +1,49 @@
+import { defineSqlMigration } from "@/lib/server/module-migration";
+import { withSchemaVerification } from "@/lib/server/migration-schema";
+import { PLANNING_SCHEMA_V1 } from "@/lib/server/modules/planning/schema-contracts";
+
+export const PLANNING_OWNED_TABLES = [
+  "shopping_list_items",
+  "shopping_lists"
+] as const;
+
+export const PLANNING_MIGRATIONS = [
+  withSchemaVerification(
+    defineSqlMigration({
+      version: 1,
+      name: "create-planning-schema",
+      checksum: "df2298c421499d3b6471bddd07ddde2d6faad59e507d1abb0e3ab264fbcc19ce",
+      statements: [
+        `
+        CREATE TABLE IF NOT EXISTS shopping_lists (
+          id SERIAL PRIMARY KEY,
+          name TEXT NOT NULL,
+          notes TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )
+      `,
+        `
+        CREATE TABLE IF NOT EXISTS shopping_list_items (
+          id SERIAL PRIMARY KEY,
+          shopping_list_id INTEGER NOT NULL REFERENCES shopping_lists(id) ON DELETE CASCADE,
+          name TEXT NOT NULL,
+          amount TEXT NOT NULL DEFAULT '',
+          unit TEXT NOT NULL DEFAULT '',
+          details TEXT NOT NULL DEFAULT '',
+          notes TEXT NOT NULL DEFAULT '',
+          is_checked BOOLEAN NOT NULL DEFAULT FALSE,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )
+      `,
+      `
+        CREATE INDEX IF NOT EXISTS idx_shopping_list_items_list_id
+        ON shopping_list_items(shopping_list_id)
+        `
+      ]
+    }),
+    "planning@1",
+    PLANNING_SCHEMA_V1
+  )
+] as const;

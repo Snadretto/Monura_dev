@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { requireModuleApiSession } from "@/lib/server/module-guard";
-import { buildBudgetExport } from "@/lib/server/budget-service";
+import { loadBudgetBackend } from "@/lib/server/module-backend-loader";
 import { handleRouteError } from "@/lib/server/http";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +15,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
     const auth = await requireModuleApiSession(request, "budget");
     if ("response" in auth) return auth.response;
+    const { buildBudgetExport } = await loadBudgetBackend();
     const data = await buildBudgetExport();
     if (request.nextUrl.searchParams.get("format") !== "csv") return NextResponse.json(data);
     const transactions = (data.transactions || []) as Array<Record<string, unknown>>;
