@@ -56,7 +56,6 @@ jobs:
 
       - name: Validate production Compose
         env:
-          MONURA_ENABLED_MODULES: pantry,planning,budget
           MONURA_DB_PASSWORD: ci-monura-db-password
           KEYCLOAK_DB_PASSWORD: ci-keycloak-db-password
           KEYCLOAK_ADMIN_USERNAME: ci-admin
@@ -66,7 +65,21 @@ jobs:
           MONURA_INITIAL_USER_USERNAME: ci-user
           MONURA_INITIAL_USER_EMAIL: ci-user@example.test
           MONURA_INITIAL_USER_PASSWORD: ci-user-password
-        run: docker compose -f installation/compose.production.yml config --quiet
+        run: |
+          for modules in \
+            pantry \
+            planning \
+            budget \
+            pantry,planning \
+            pantry,budget \
+            planning,budget \
+            pantry,planning,budget
+          do
+            MONURA_ENABLED_MODULES="${modules}" docker compose \
+              -f installation/compose.production.yml \
+              -f installation/compose.modules.yml \
+              config --quiet
+          done
 
       - name: Build production application
         run: npm run build

@@ -59,8 +59,8 @@ rows.
 
 ## Purge contract
 
-Ordinary disable and remove operations never purge. The backend exposes a separate maintenance
-contract for a future installer command:
+Ordinary disablement never purges. `installation/modules.sh purge <module>` is the separate
+destructive entry point and invokes the backend maintenance contract:
 
 - `planModuleDataPurge(moduleId)` requires the module to be disabled and returns the exact allowlisted
   tables, existence flags, row counts, applied versions, and a SHA-256 plan hash.
@@ -71,18 +71,37 @@ contract for a future installer command:
 - A module must remain disabled throughout the transaction. Core and bulk/all-module purge are not
   valid targets.
 
-The installer remains responsible for stopping application traffic, creating and verifying a fresh
-backup, presenting the plan, and obtaining explicit human confirmation before it invokes this
-contract.
+The shell command prints the allowlisted owned tables, existence and row counts, applied migration
+versions, and plan hash before doing destructive work. It stops only the Monura app container,
+creates and verifies a fresh full Monura/Keycloak backup, rebuilds the plan, and then requires either
+exact `PURGE <module>` input or the exact target-bound automation flag
+`--confirm-purge-module-data=<module>`. The final hash is passed to `purgeModuleData`, which rejects a
+plan changed since confirmation. The target's tables and ledger rows are the only deleted database
+objects; the Core ledger table, other module state, Keycloak, database containers, and Docker volumes
+remain outside the purge boundary.
 
 ## Deployment, recovery, and rollback
 
 No data migration requires a volume replacement. Deploy the new image and recreate only the Monura
 application container; startup migrates enabled modules before it accepts traffic. Backups continue
-to include disabled module tables.
+to include disabled module tables. Installer module changes persist the canonical non-empty module
+set atomically, validate Compose, and restore the prior set/application container if the target does
+not become healthy. This selection rollback is not a schema rollback: any safely committed module
+migration and all module data remain present but disabled.
+
+Install/retry, module changes, purge, update, backup, and restore share an atomic-directory
+maintenance lock. Multi-step operations publish a private stage journal that `status.sh` reports.
+Rerunning an interrupted module mutation resumes the target or restores the prior selection;
+rerunning an interrupted purge first restores the app's previous running/stopped state and then
+creates a new plan and fresh backup. Current-format backups are published only after archive and
+checksum verification and contain a manifest, canonical module selection, and `COMPLETE` marker.
+Restore validates checksums and archives plus current-format metadata before stopping traffic and
+persists that backed-up selection; legacy backups or deployments without a module setting default to
+all modules.
 
 There are no automatic down migrations. If a migration fails, repair the cause and restart; the
 failed version is rolled back and retried. An older post-boundary image refuses a database containing
 unknown newer ledger versions. Rolling back to a pre-boundary image is not a safe way to preserve a
 reduced schema because the old global bootstrap recreates every module; use the pre-deployment
-database backup when such a rollback is unavoidable.
+database backup when such a rollback is unavoidable. Full operational commands, exit codes, and
+failure recovery steps are documented in [`installation/README.md`](../installation/README.md).

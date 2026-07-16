@@ -1,0 +1,21 @@
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
+
+import { build } from "esbuild";
+
+const outputDirectory = path.resolve(".next", "standalone", "scripts");
+const outputFile = path.join(outputDirectory, "module-maintenance.mjs");
+
+await mkdir(outputDirectory, { recursive: true });
+await build({
+  entryPoints: [path.resolve("scripts", "module-maintenance.ts")],
+  outfile: outputFile,
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  target: "node24",
+  packages: "external",
+  sourcemap: false,
+  logLevel: "info",
+  tsconfig: path.resolve("tsconfig.json")
+});

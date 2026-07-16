@@ -37,7 +37,7 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Shared types | `lib/types.ts` | DTOs used by UI and route/service layers. |
 | Styling/assets | `app/globals.css`, `public/assets/*` | Shared app/login styling and icons. Browser hardening headers are configured in `next.config.mjs`. |
 | Android client | `android-app/` | Stateless Android WebView shell. Uses the public Monura/Keycloak routes, keeps the selected instance URL in memory only, and clears WebView state between sessions. |
-| Production installer | `installation/` | Interactive Linux/Docker deployment kit with production Compose files, proxy modes, Keycloak realm bootstrap, non-sensitive deployment info, status, update, backup, and restore scripts. |
+| Production installer | `installation/` | Interactive Linux/Docker deployment kit with production Compose files, selectable modules, proxy modes, Keycloak realm bootstrap, non-sensitive deployment info, serialized lifecycle maintenance, verified backup, and restore scripts. |
 
 Do not start with `backend/` or `frontend/` unless the task explicitly mentions the legacy implementation.
 
@@ -53,10 +53,12 @@ Do not start with `backend/` or `frontend/` unless the task explicitly mentions 
 | Docker stack | `docker compose up --build` |
 | Legacy Python tests | `python -m unittest backend.tests.test_app` |
 | Android debug APK | `cd android-app; .\gradlew.bat assembleDebug` (requires JDK 17 and Android SDK 35) |
-| Production install | `bash installation/install.sh` on the target Linux Docker server |
+| Production install | `bash installation/install.sh [--modules pantry,planning,budget]` on the target Linux Docker server |
 | Production status | `bash installation/status.sh` |
+| Production modules | `bash installation/modules.sh list|enable|disable|purge ...` |
 | Production update | `bash installation/update.sh` (backs up before rebuilding) |
 | Production backup | `bash installation/backup.sh` |
+| Production restore | `bash installation/restore.sh <completed-backup-directory>` |
 
 `package.json` uses Next `^15.5.20`, React `^19.0.0`, TypeScript `^5.7.2`, `pg`, Vitest `^3.2.7`, and `pg-mem`. It also pins npm `overrides` for `postcss`, `vite`, and `esbuild` to keep `npm audit` clean across both local npm and the Docker Node `24-alpine` build. Docker uses Node `24-alpine` and Next standalone output.
 
@@ -365,7 +367,30 @@ installer asks for `/srv/docker` as the Docker base directory and writes the dep
   or passwords.
 - `initial-credentials.txt` stores the generated initial credentials, mode `0600`.
 - `installation/.runtime/deployment.env` is only a pointer back to the active compose directory so
-  status, update, backup, and restore scripts can find the deployment.
+  status, module lifecycle, update, backup, and restore scripts can find the deployment.
+
+First installation accepts an interactive module selection or `--modules <csv>`. The authoritative
+`MONURA_ENABLED_MODULES` value is a canonical non-empty subset of `pantry,planning,budget` stored in
+the private deployment `.env`; missing legacy configuration means all three. `installation/modules.sh`
+lists, enables, disables, re-enables, and explicitly purges one disabled module. Enable/disable
+atomically persist the selection and recreate only the `monura` service; disable preserves schema,
+ledger entries, and rows. The Pantry/Planning extension is recomputed from the effective set and is
+present only when both owners are enabled. Core and Keycloak are never lifecycle targets.
+
+Purge requires a disabled target, prints the allowlisted owned-table/existence/row-count/migration
+plan, stops only the app, creates a fresh verified full backup, replans, and requires either exact
+`PURGE <module>` input or the exact automation flag
+`--confirm-purge-module-data=<same-module>`. The hashed backend plan prevents stale execution and
+drops no Core/Keycloak data. Maintenance scripts share an atomic-directory PID/token lock and an
+atomic stage journal; `status.sh` reports the journal and configured/running module mismatch.
+
+Current-format backups are atomically published only after custom-archive checks and strict SHA-256
+verification; they contain a manifest with the canonical module selection and a `COMPLETE` marker.
+Restore validates checksums and both archives plus current-format metadata before stopping app
+services, then persists the backed-up selection before startup. Legacy backups default to all
+modules. Update holds the same lock, creates a verified backup, and preserves the configured
+selection across `git pull` and rebuild. See `installation/README.md` for exit codes, interruption
+recovery, rollback, and the required Planning-only through all-modules acceptance sequence.
 
 The installer supports three proxy layouts: Nginx installed directly on the Docker host, Nginx on
 another host connecting to published Docker-host ports, or Nginx/Nginx Proxy Manager running in

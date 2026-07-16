@@ -3,7 +3,7 @@
 This folder is a self-contained, guided deployment kit for one Monura production server. It starts
 the complete application:
 
-- Monura with Pantry, Alerts, Zones, Planning, and Budget
+- Monura with any non-empty selection of the Pantry, Planning, and Budget top-level modules
 - PostgreSQL for Monura
 - Keycloak for login
 - PostgreSQL for Keycloak
@@ -17,7 +17,7 @@ You need:
 
 1. SSH access to a Linux server.
 2. Docker Engine with the `docker compose` command.
-3. Git and OpenSSL.
+3. Git, OpenSSL, and `sha256sum` (normally provided by GNU coreutils).
 4. Two public domains pointing to the server:
    - One for Monura, for example `monura.example.com`
    - One for login, for example `login.example.com`
@@ -42,6 +42,17 @@ cd Monura_dev
 bash installation/install.sh
 ```
 
+The wizard asks which modules to enable. For a repeatable first installation, pass the same
+selection non-interactively; the remaining installation questions are still interactive:
+
+```bash
+bash installation/install.sh --modules planning
+bash installation/install.sh --modules=pantry,budget
+```
+
+`--modules` is accepted only for a first installation. Manage an existing deployment with
+`installation/modules.sh` instead.
+
 If Docker requires administrator permission on this server, use:
 
 ```bash
@@ -52,6 +63,7 @@ The wizard asks for:
 
 - The Monura domain
 - The Keycloak/login domain
+- One or more enabled modules: Pantry, Planning, and/or Budget
 - The Docker base directory, defaulting to `/srv/docker`
 - Whether Nginx runs on this host, another host, or in Docker
 - The published bind address and ports when Nginx runs outside Docker
@@ -89,6 +101,7 @@ the maintenance scripts to the compose project directory.
 | `initial-credentials.txt` | Initial administrator and application credentials. Private, mode `0600`. |
 | `nginx-monura.conf` | Generated only for host-installed Nginx. |
 | `backups/` | Created by `backup.sh` when backups are made. |
+| `maintenance-journal.env` | Present only while an interrupted or failed maintenance operation needs attention. Private, mode `0600`. |
 
 You can inspect the deployment from that directory:
 
@@ -99,6 +112,124 @@ docker compose ps
 
 Save the credentials in a password manager. Do not email or commit `.env`,
 `initial-credentials.txt`, or backup files.
+
+## Module selection
+
+The deployment stores its authoritative module selection as `MONURA_ENABLED_MODULES` in the private
+Compose `.env` file and repeats the non-sensitive result in `deployment-info.txt`. The value is
+always a canonical, non-empty comma-separated set in `pantry`, `planning`, `budget` order. These are
+all supported selections:
+
+| Canonical value | Pantry/Planning integration |
+| --- | --- |
+| `pantry` | disabled |
+| `planning` | disabled |
+| `budget` | disabled |
+| `pantry,planning` | enabled |
+| `pantry,budget` | disabled |
+| `planning,budget` | disabled |
+| `pantry,planning,budget` | enabled |
+
+Input is trimmed, lowercased, deduplicated, and reordered canonically. An empty selection, an empty
+comma element, or an unknown module name is rejected. For compatibility, an older deployment whose
+`.env` has no `MONURA_ENABLED_MODULES` line behaves as `pantry,planning,budget`; the next module
+mutation or update persists that canonical value.
+
+The optional Pantry-owned projection inside Planning is recomputed after every selection change. It
+is enabled only while both Pantry and Planning are enabled, independent of the order in which they
+were enabled. Disabling either module removes the extension without deleting either module's data.
+
+## Enable, disable, and re-enable modules
+
+Inspect the configured modules, effective integration, and any pending maintenance journal:
+
+```bash
+bash installation/modules.sh list
+bash installation/modules.sh list --json
+```
+
+The text form includes journal status. The JSON form emits only `enabledModuleIds` and active
+`extensions` for automation.
+
+Change one or several modules in one operation:
+
+```bash
+bash installation/modules.sh enable budget
+bash installation/modules.sh disable pantry planning
+bash installation/modules.sh enable pantry planning
+```
+
+`enable` also re-enables a previously disabled module. Enable and disable operations atomically
+update the private `.env`, validate the resulting Compose configuration, and recreate only the
+`monura` application container. They do not restart Keycloak or either database. Startup applies
+any pending migrations for newly enabled modules before the command reports success.
+
+Normal disablement is non-destructive: tables, migration history, IDs, and rows remain in PostgreSQL.
+Re-enabling the module makes that data available again after applying any newer migrations. At least
+one top-level module must remain enabled. Core authentication/health/session behavior and Keycloak
+are not module targets and cannot be disabled.
+
+`modules.sh` uses these exit codes:
+
+| Code | Meaning |
+| --- | --- |
+| `0` | Success, including an already-satisfied no-op. |
+| `1` | Operational failure such as invalid deployment state, Docker/Compose, health, backup, or database verification failure. |
+| `2` | Command usage error or invalid module argument. |
+| `3` | Safety refusal, such as disabling the last module, purging an enabled module, a missing/mismatched automation confirmation, or cancelling the exact interactive confirmation. |
+
+## Permanently purge one disabled module
+
+Purge is a separate destructive operation. Disable exactly the intended module first, verify that
+its normal data-preserving disabled state is correct, and then run, for example:
+
+```bash
+bash installation/modules.sh disable planning
+bash installation/modules.sh purge planning
+```
+
+The purge command first prints the allowlisted Planning-owned tables, whether each exists, its row
+count, the module's applied migration versions, and a hash of that plan. If there is owned state to
+remove, it then:
+
+1. records the prior Monura app state and stops only the `monura` application container,
+2. creates and verifies a fresh backup of both Monura and Keycloak databases,
+3. rebuilds and prints the final owned-data plan after that backup,
+4. requires typing exactly `PURGE planning`,
+5. rejects a changed/stale plan hash, then drops only Planning-owned tables in safe order and removes
+   only Planning's migration-ledger rows, and
+6. restores the previous Monura app running/stopped state.
+
+Pantry and Budget work the same way. Purge accepts exactly one disabled top-level module; it cannot
+target Core, Keycloak, all modules, or an enabled module. It never uses `CASCADE`. The Keycloak app,
+Keycloak database, Monura database service, and Docker volumes are not stopped or deleted by purge.
+
+For deliberate non-interactive automation, the target-bound safety flag must name the exact same
+module:
+
+```bash
+bash installation/modules.sh purge planning --confirm-purge-module-data=planning
+```
+
+Without a terminal, omitting that flag is a safety error. The flag replaces only the typed
+confirmation; planning, the fresh verified backup, plan-hash validation, and app recovery still run.
+
+## Required lifecycle acceptance sequence
+
+The end-to-end lifecycle can be checked with this exact progression. Create a Planning list before
+step 3 so that step 5 also proves ordinary disable/re-enable data preservation.
+
+| Step | Command | Expected enabled set | Integration |
+| --- | --- | --- | --- |
+| 1 | `bash installation/install.sh --modules planning` | `planning` | disabled |
+| 2 | `bash installation/modules.sh enable budget` | `planning,budget` | disabled |
+| 3 | `bash installation/modules.sh disable planning` | `budget` | disabled |
+| 4 | `bash installation/modules.sh enable pantry` | `pantry,budget` | disabled |
+| 5 | `bash installation/modules.sh enable planning` | `pantry,planning,budget` | enabled |
+
+After every step, run `bash installation/modules.sh list` and `bash installation/status.sh`, then
+sign in and confirm that only the expected navigation entries are available. At step 5, confirm that
+the earlier Planning list is present and the Pantry/Planning extension is available.
 
 ## Connect the existing Nginx proxy
 
@@ -171,6 +302,10 @@ Run:
 bash installation/status.sh
 ```
 
+The status command compares the configured and running module sets, reports the effective
+Pantry/Planning integration, prints any maintenance journal, and checks Monura and Keycloak from
+inside the deployment. A configured/running mismatch or pending journal makes the command fail.
+
 Then open the health URL shown in the generated `deployment-info.txt`. It must display:
 
 ```json
@@ -187,8 +322,12 @@ cd Monura_dev
 bash installation/update.sh
 ```
 
-The update script creates a database backup, downloads the latest `main` branch, rebuilds the
-application, and verifies both Monura and Keycloak.
+The update script creates a database backup, fast-forwards the checked-out upstream branch, rebuilds the
+application, and verifies Monura, Keycloak, and the enabled module databases. It holds the deployment
+maintenance lock throughout the operation and preserves the exact canonical module selection across
+the source pull and rebuild. A legacy deployment without a stored selection is persisted as all
+modules before updating. If an update is interrupted, fix the error shown in the maintenance journal
+and run `installation/update.sh` again.
 
 ## Back up
 
@@ -200,6 +339,16 @@ bash installation/backup.sh
 
 Backups are stored under `/srv/docker/compose/monura/backups/<UTC timestamp>/`. They contain private
 household and authentication data. Copy them to encrypted storage on another machine.
+
+A completed backup contains `monura.dump`, `keycloak.dump`, `deployment-info.txt`,
+`backup-manifest.env`, `SHA256SUMS`, and a `COMPLETE` marker. The manifest records the UTC creation
+time, source revision, enabled module selection, reason, and operation ID. `backup.sh` writes into a
+private partial directory, verifies both custom PostgreSQL archives with `pg_restore --list`, creates
+and strictly checks the SHA-256 manifest, and only then atomically publishes the completed directory.
+A handled interrupt or failure removes its partial directory. Even after an uncatchable process or
+host failure, an incomplete hidden partial directory has no `COMPLETE` marker and is never published
+under a completed backup name. Disabled-module tables are still part of the full Monura database
+dump.
 
 For a daily backup at 03:15, open `crontab -e` and add one line using the absolute repository path:
 
@@ -218,6 +367,53 @@ bash installation/restore.sh /srv/docker/compose/monura/backups/YYYY-MM-DDTHH-MM
 ```
 
 The script requires typing `RESTORE` before it changes either database.
+
+Before asking for confirmation or stopping services, restore verifies the allowed checksum entries,
+all SHA-256 values, both PostgreSQL archive structures, and, for current-format backups, the manifest
+and `COMPLETE` marker. It then replaces both databases, restores the module selection recorded in the
+backup, starts the deployment, and verifies the module databases. A legacy backup without module
+metadata defaults to all three modules.
+
+If restore fails before either database is replaced, the previously running application services are
+started again. If replacement has begun, Monura and Keycloak are deliberately left stopped so they
+cannot serve partial state; fix the reported cause and rerun `restore.sh` with the same verified
+backup directory.
+
+## Maintenance lock, journal, and recovery
+
+The install deployment/retry phase, module mutations, purge, update, backup, and restore are
+serialized by a portable atomic-directory lock in the active Compose directory. Its owner metadata
+includes a PID, owner token, operation, and start time. A dead owner's stale lock is reclaimed
+automatically; a live owner is never displaced. Do not delete the lock while that PID is running. If
+owner metadata is missing, first verify that no maintenance process is active, then remove only the
+reported lock directory.
+
+Operations that span several steps write `maintenance-journal.env` atomically. Inspect it with:
+
+```bash
+bash installation/status.sh
+bash installation/modules.sh list
+```
+
+The journal reports the operation, stage, timestamps, previous/target module sets, prior app state
+when relevant, and a specific recovery instruction. Do not delete it merely to make status green.
+Use the matching recovery path:
+
+- For an interrupted enable/disable, rerun the intended `modules.sh` command. It first resumes the
+  pending target; if the target cannot become healthy, it restores the previous selection and
+  recreates the app. A failed automatic rollback remains journaled; repair Docker/application startup
+  and rerun the command.
+- For an interrupted purge, rerun the same purge command. It first restores the app's prior
+  running/stopped state, clears the interrupted attempt, and creates a new plan and fresh backup.
+- For an interrupted install/retry or update, correct the error named by the journal and rerun that
+  same script.
+- A successful restore clears a pending maintenance journal. After a restore failure that began
+  database replacement, keep the app services stopped and rerun the same verified backup as printed.
+
+There are no automatic database down migrations. Rolling a module selection back preserves any
+newly created module schema and data while disabling access to it. If older application code cannot
+read a newer migration ledger, restore the verified pre-deployment backup instead of manually
+editing the ledger or dropping tables.
 
 ## Important production limits
 

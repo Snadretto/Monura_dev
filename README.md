@@ -130,7 +130,18 @@ instructions.
 ## Production Installation
 
 `installation/` contains the guided Linux/Docker production installer, proxy instructions, generated
-deployment-information format, status checks, updates, and database backup/restore scripts.
+deployment-information format, module lifecycle commands, status checks, updates, and verified
+database backup/restore scripts. A first install accepts any non-empty Pantry/Planning/Budget
+selection interactively or through `--modules`, for example:
+
+```bash
+bash installation/install.sh --modules planning,budget
+```
+
+Existing deployments use `installation/modules.sh` to list, enable, disable, re-enable, or explicitly
+purge one disabled module. Ordinary disablement preserves all module tables and data; purge requires
+an owned-data plan, a fresh verified backup, and exact target confirmation. Updates preserve the
+configured module set, and restores reinstate the set recorded in the backup manifest.
 
 Start with [`installation/README.md`](installation/README.md). Do not deploy the development
 `docker-compose.yml` unchanged to a public server.

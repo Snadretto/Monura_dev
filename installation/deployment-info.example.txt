@@ -10,6 +10,12 @@ Monura:        https://monura.example.com
 Login:        https://login.example.com
 Health check: https://monura.example.com/api/health
 
+Modules
+-------
+Enabled:                     pantry,planning,budget
+Pantry planning integration: enabled
+Manage:                      bash /path/to/Monura/installation/modules.sh list
+
 Proxy targets
 -------------
 The generated file contains published host ports for a host/external Nginx proxy
@@ -20,5 +26,6 @@ Installation
 Docker base directory: /srv/docker
 Compose directory: /srv/docker/compose/monura
 Compose file:      /srv/docker/compose/monura/compose.yml
+Maintenance journal: /srv/docker/compose/monura/maintenance-journal.env
 
 No usernames or passwords are written to deployment-info.txt.
