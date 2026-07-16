@@ -19,11 +19,13 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Area | Files | Notes |
 | --- | --- | --- |
 | App shell | `app/layout.tsx`, `app/page.tsx`, `app/login/page.tsx` | Home is protected and redirects unauthenticated users to `/login?next=/`. Login page renders the Keycloak preview/redirect UI. |
-| Main UI | `components/monura-app.tsx` | Large client component that owns the shared shell, module navigation, pantry CRUD state, fetch calls, toasts, filtering, and rendering. |
-| Budget UI | `components/budget-app.tsx` | Client component rendered as the `budget` module inside `MonuraApp`; owns budget month/scenario selection, forms, API calls, exports, and receipt confirmation. |
+| Main UI shell | `components/monura-app.tsx`, `components/modules/module-host.tsx`, `components/shell/module-error-boundary.tsx` | Authenticated shell, manifest-driven navigation, active-module loading, and per-module render error boundaries. The shell only revalidates `/api/session` and `/api/modules`. |
+| Module UIs | `components/modules/pantry/pantry-app.tsx`, `components/modules/planning/planning-app.tsx`, `components/modules/budget/budget-app.tsx` | Independently mounted Pantry, Planning, and Budget clients. Each owns its state, requests, loading/error handling, and mutations. |
+| Pantry/Planning integration | `components/modules/pantry/pantry-planning-extension.tsx` | Optional Pantry-owned restock/expiry projection mounted inside Planning only when both modules and their integration are enabled. |
 | Budget compatibility route | `app/budget/page.tsx` | Authenticates and redirects the old `/budget` URL to `/#budget`. Budget is not a separate application shell. |
 | Login UI | `components/login-preview.tsx` | Client-side login preview that loads `/api/auth-config`, auto-redirects to `/auth/login`, and handles error/logout states. |
-| Client helpers | `lib/client/helpers.ts` | Module metadata, demo data, formatting, status labels, priority sorting, zone summaries, and client-side item filtering. |
+| Client shell/API helpers | `lib/client/shell-navigation.ts`, `lib/client/api-client.ts` | Module metadata and hash normalization plus the shared JSON request/401 redirect behavior. |
+| Pantry client helpers | `lib/client/pantry-helpers.ts` | Pantry demo data, formatting, status labels, priority sorting, zone summaries, and client-side item filtering. |
 | Budget transaction filters | `lib/client/budget-transaction-filters.ts` | Client-side monthly transaction filtering by primary category (including its subcategories), payment method, and exact date. |
 | Pantry units | `lib/pantry-units.ts` | Standard unit options, unit-specific form/adjustment steps, legacy-unit detection, and shared three-decimal quantity rounding. |
 | Pantry service | `lib/server/modules/pantry/service.ts` | Pantry validation, standardized-item catalog and zone-policy enforcement, normalization, module-bound DB reads/writes, row mapping, expiry/low-stock derivation, and overview stats. |
@@ -208,19 +210,15 @@ Notable rules:
 
 ## UI Architecture
 
-`components/monura-app.tsx` is one large client component. It fetches full datasets and applies most view filtering client-side through `lib/client/helpers.ts`.
+`components/monura-app.tsx` is a small authenticated shell. It owns session/module metadata,
+theme, launcher/navigation state, and hash canonicalization, then delegates the active workspace to
+`components/modules/module-host.tsx`. Module entries are dynamically imported and only the active
+entry is mounted, so an inactive module performs no data requests. Disabled or unknown hashes fall
+back to Home; legacy `#alerts` and `#zones` hashes still resolve into Pantry when Pantry is enabled.
 
-State groups:
-
-| State | Purpose |
-| --- | --- |
-| `session` | User display and logout URL. |
-| `zones`, `allItems`, `shoppingLists`, `overview` | Server data snapshots. |
-| `activeModule`, `pantrySection`, `launcherOpen` | Module navigation, the Pantry inventory/zones view, and launcher state. Hash mirrors the active top-level module, including `#budget`; legacy `#alerts` and `#zones` hashes resolve into Pantry. |
-| `filters` | Pantry search/category/location/status/global search. |
-| `editingItem`, `editingZone`, form states | Drawer and inline zone/list forms. |
-| `activeShoppingListId` | Selected planning list. |
-| `theme`, `toastMessage`, `loading`, `dataError` | UI shell behavior. |
+Each module owns its server snapshots, forms, loading/error/retry state, mutations, and toast state.
+Changing the active module unmounts the previous entry. `ModuleErrorBoundary` contains unexpected
+render failures to that module rather than replacing the shell or another module.
 
 Modules:
 
@@ -228,10 +226,12 @@ Modules:
 | --- | --- |
 | `home` | Launcher cards for the other workspaces. |
 | `pantry` | Inventory and Zones subviews. Inventory contains stats, filters, the prioritized expired/expiring/low-stock alert rail, item cards, a zone-policy-aware add/edit drawer, and consume/restock actions. Zones contains zone create/edit/delete, summary cards, acceptance-mode controls, and the standardized item catalog. |
-| `planning` | Shopping lists, list items, restock pressure, expiry timeline. |
-| `budget` | Embedded `BudgetApp`: monthly current/target plan, category setup, separate cost/revenue entry, dated automatic rules, category progress, goals, creditors, exports, and receipt drafts. |
+| `planning` | Standalone shopping-list and item CRUD. It only requests Planning APIs. When both Pantry and Planning plus `pantry-planning` are enabled, its optional extension slot mounts the Pantry-owned restock pressure and expiry timeline. |
+| `budget` | Standalone `BudgetApp`: monthly current/target plan, category setup, separate cost/revenue entry, dated automatic rules, category progress, goals, creditors, exports, and receipt drafts. |
 
-Client fetch helper behavior: a `401` redirects to `/login?next=<current path + hash>`. Mutations refresh page data afterward using `refreshPage()` or `refreshShoppingLists()`.
+`lib/client/api-client.ts` provides the shared JSON fetch behavior: a `401` redirects to
+`/login?next=<current path + search + hash>`. Successful mutations refresh only data owned by the
+same module. The Pantry/Planning extension similarly refreshes only its Pantry projection.
 
 - The pantry item editor disables credential autofill and marks all fields as non-credential data so
   password managers do not mistake pantry item names for usernames.
@@ -242,8 +242,8 @@ Client fetch helper behavior: a `401` redirects to `/login?next=<current path + 
 
 ### Budget Module Details
 
-- `lib/client/helpers.ts` registers the top-level Pantry, Planning, and Budget workspaces. Alerts and Zones are Pantry-owned views, so they do not appear in the launcher or top module pills.
-- `components/monura-app.tsx` only mounts `BudgetApp` while Budget is active, avoiding budget fetches during normal pantry use.
+- `lib/client/shell-navigation.ts` registers the top-level Pantry, Planning, and Budget workspaces. Alerts and Zones are Pantry-owned views, so they do not appear in the launcher or top module pills.
+- `components/modules/module-host.tsx` only mounts `BudgetApp` while Budget is active, avoiding budget fetches in every other workspace.
 - `/budget` is compatibility-only and redirects to `/#budget`.
 - Budget initialization is serialized per database pool with a `WeakMap` promise so parallel first-load API requests only run the one-time legacy cleanup and rule migration once.
 - The dashboard displays the selected `YYYY-MM` month and either the `current` or `target` category plan. The collapsible annual overview uses a separate `YYYY` selector plus a persisted, application-wide start-month setting and covers the same salary-cycle month calculations from that start month through December of the selected year. Yearly category plans retain their full annual target in annual totals and category rollups even when the overview starts mid-year, while monthly rows and category copy keep the normalized monthly allocation. Its monthly rows retain credits into linked reserve accounts and show budget balance as the planned monthly expense budget minus paid expenses, independent of actual income. Its annual totals and category rollups exclude reserve-account credits.
@@ -427,7 +427,7 @@ Treat this as legacy unless requested. If a task explicitly requires parity acro
 - For budget business rules, edit `lib/server/modules/budget/service.ts` and update `tests/budget-service.test.ts`.
 - For API shape, update `lib/types.ts`, service functions, route handlers, and UI fetch/mapping code together.
 - For auth behavior, edit `lib/server/auth.ts`; remember sessions are process-local maps.
-- For shared shell/module navigation, edit `components/monura-app.tsx` and `lib/client/helpers.ts`. Budget-only UI belongs in `components/budget-app.tsx`.
+- For shared shell/module navigation, edit `components/monura-app.tsx`, `components/modules/module-host.tsx`, and `lib/client/shell-navigation.ts`. Module-only UI belongs below `components/modules/<module>/`; keep cross-module projections in an explicitly gated integration component.
 - For visual changes, use `app/globals.css`; Keycloak theme has separate CSS under `keycloak/themes/monura/login/resources/css/monura-login.css`.
 - For new persistent fields, append an immutable migration to the owning module, then update row mappers, validators, shared types, tests, and any form state.
 - For budget schema additions, preserve Rappen storage, salary-cycle period boundaries, lazy/idempotent month generation, and current/target scenario separation.
@@ -437,7 +437,7 @@ Treat this as legacy unless requested. If a task explicitly requires parity acro
 
 - `items.storage_zone` is denormalized text. A zone rename has explicit code to propagate the new name to items.
 - Deleting a zone is intentionally blocked while items reference it.
-- Main UI fetches all items and filters locally, even though `/api/items` also supports query filters.
+- Pantry fetches all items and filters them locally, even though `/api/items` also supports query filters.
 - Auth callbacks depend on in-memory pending state. Restarting the server during login invalidates the callback.
 - Multi-instance deployment would need external shared session storage before scaling.
 - `GET /api/auth-config` is public so `/login` can render and redirect.
@@ -453,6 +453,6 @@ Treat this as legacy unless requested. If a task explicitly requires parity acro
 - Do not hard-delete recurring occurrences from the UI: they would be regenerated from their rule. Set their status to `cancelled` for that period instead.
 - Annual, semiannual, and quarterly items generate their full cash amount in the due month, while category plans use normalized monthly budget amounts.
 - Budget money DTOs use integer `*Rappen` fields. Do not perform financial persistence with floating-point CHF values.
-- `/budget` redirects to `/#budget`; the actual Budget UI is mounted within `MonuraApp`.
+- `/budget` redirects to `/#budget`; the actual Budget UI is mounted by the active-module host within `MonuraApp`.
 - The receipt parser is not an image/PDF OCR engine. It requires OCR text and must not create expenses before explicit confirmation.
 - PowerShell treats `[id]` as a wildcard pattern. Use `-LiteralPath` when reading files in bracketed route directories.

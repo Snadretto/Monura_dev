@@ -4,7 +4,15 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const readProjectFile = (filePath: string) =>
-  readFileSync(path.resolve(process.cwd(), filePath), "utf8");
+  readFileSync(
+    path.resolve(
+      process.cwd(),
+      filePath === "components/budget-app.tsx"
+        ? "components/modules/budget/budget-app.tsx"
+        : filePath
+    ),
+    "utf8"
+  );
 
 describe("English budget interface", () => {
   it("uses English copy and locale formatting throughout the budget module", () => {

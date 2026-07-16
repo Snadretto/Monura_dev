@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 describe("password-manager form semantics", () => {
   it("marks the pantry item editor and all of its fields as non-credential data", () => {
     const component = readFileSync(
-      path.resolve(process.cwd(), "components/monura-app.tsx"),
+      path.resolve(process.cwd(), "components/modules/pantry/pantry-app.tsx"),
       "utf8"
     );
     const itemForm = component.match(

@@ -1,24 +1,5 @@
-import type { OverviewStats, PantryItem, Zone } from "@/lib/types";
 import { pantryQuantityAdjustmentStep } from "@/lib/pantry-units";
-import type { ModuleId, PublicModuleManifest } from "@/lib/modules";
-
-export type ShellModuleId = "home" | ModuleId;
-
-export type ModuleRegistryEntry = {
-  id: ShellModuleId;
-  label: string;
-  symbol: string;
-  caption: string;
-  description: string;
-};
-
-export const coreModuleRegistryEntry: ModuleRegistryEntry = {
-  id: "home",
-  label: "Home",
-  symbol: "HM",
-  caption: "Module launcher",
-  description: "Jump back here to open any Monura workspace."
-};
+import type { OverviewStats, PantryItem, Zone } from "@/lib/types";
 
 export function dateOffset(days: number): string {
   const nextDate = new Date();
@@ -79,82 +60,6 @@ export function getDefaultStats(): OverviewStats {
     urgentItems: 0,
     storageZonesUsed: 0
   };
-}
-
-export function getEnabledModuleRegistry(
-  enabledModules: readonly PublicModuleManifest[]
-): ModuleRegistryEntry[] {
-  return [
-    coreModuleRegistryEntry,
-    ...enabledModules.map((module) => ({
-      id: module.id,
-      label: module.label,
-      symbol: module.metadata.symbol,
-      caption: module.metadata.caption,
-      description: module.metadata.description
-    }))
-  ];
-}
-
-export function getModuleSummaries(
-  stats: OverviewStats,
-  enabledModules: readonly PublicModuleManifest[],
-  pantryPlanningExtensionEnabled = false
-) {
-  return getEnabledModuleRegistry(enabledModules).map((module) => {
-    switch (module.id) {
-      case "home":
-        return {
-          ...module,
-          badge: "Core",
-          meta: [
-            `${enabledModules.length} module${enabledModules.length === 1 ? "" : "s"}`,
-            "secure workspace"
-          ]
-        };
-      case "pantry":
-        return {
-          ...module,
-          badge: `${stats.totalItems} items`,
-          meta: [`${stats.urgentItems} urgent`, `${stats.storageZonesUsed} zones`]
-        };
-      case "planning":
-        return {
-          ...module,
-          badge: pantryPlanningExtensionEnabled ? `${stats.lowStockItems} restock` : "Lists",
-          meta: pantryPlanningExtensionEnabled
-            ? [
-                `${stats.expiredItems + stats.expiringSoon} use soon`,
-                `${stats.storageZonesUsed} zones`
-              ]
-            : ["shopping lists", "trip planning"]
-        };
-      case "budget":
-        return {
-          ...module,
-          badge: "CHF",
-          meta: ["monthly plan", "goals and reserves"]
-        };
-      default:
-        return { ...module, badge: "0", meta: [] };
-    }
-  });
-}
-
-export function normalizeModuleId(
-  value: string | null | undefined,
-  enabledModules: readonly ModuleId[]
-): ShellModuleId {
-  const normalized = String(value || "").trim().toLowerCase();
-  if (normalized === "alerts" || normalized === "zones") {
-    return enabledModules.includes("pantry") ? "pantry" : "home";
-  }
-  if (normalized === "home") {
-    return "home";
-  }
-  return enabledModules.includes(normalized as ModuleId)
-    ? (normalized as ModuleId)
-    : "home";
 }
 
 export function formatQuantity(quantity: number, unit: string): string {

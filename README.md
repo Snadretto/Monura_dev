@@ -66,6 +66,9 @@ remain enabled for compatibility with existing deployments.
 
 Backend table, route, migration, disable/reactivation, purge, and recovery ownership is documented in
 [`docs/module-backend-boundaries.md`](docs/module-backend-boundaries.md).
+Frontend shell, module entry, standalone Planning, request-isolation, and optional integration
+ownership is documented in
+[`docs/module-frontend-boundaries.md`](docs/module-frontend-boundaries.md).
 
 ## Docker
 

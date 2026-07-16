@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 
+import { requestJson } from "@/lib/client/api-client";
 import {
   filterBudgetTransactions,
   getBudgetTransactionPaymentMethods,
@@ -24,9 +25,15 @@ import type {
   UserProfile
 } from "@/lib/types";
 
-type BudgetAppProps = { initialUser: UserProfile; embedded?: boolean };
+export type BudgetAppProps = { initialUser: UserProfile; embedded?: boolean };
 type EntryKind = "expense" | "income";
 type BudgetRefreshOptions = { showLoading?: boolean };
+type BudgetRefreshSelection = {
+  month: string;
+  year: string;
+  overviewStartMonth: string;
+  scenario: BudgetScenario;
+};
 
 type TransactionForm = {
   date: string;
@@ -266,6 +273,16 @@ function Empty({ children }: { children: string }) {
   return <p className="budget-empty">{children}</p>;
 }
 
+function abortError(): Error {
+  const error = new Error("The request was aborted.");
+  error.name = "AbortError";
+  return error;
+}
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof Error && error.name === "AbortError";
+}
+
 export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   const [month, setMonth] = useState(localMonth);
   const [year, setYear] = useState(localYear);
@@ -311,9 +328,24 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   const [receiptDate, setReceiptDate] = useState(localToday());
   const [receiptMerchant, setReceiptMerchant] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [addingRecommendedCategories, setAddingRecommendedCategories] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const recommendedCategoryPromptShown = useRef(false);
+  const lifecycleControllerRef = useRef<AbortController | null>(null);
+  const refreshControllerRef = useRef<AbortController | null>(null);
+  const refreshGenerationRef = useRef(0);
+  const messageTimeoutRef = useRef<number | null>(null);
+  const dashboardRef = useRef<BudgetDashboard | null>(dashboard);
+  const refreshSelectionRef = useRef<BudgetRefreshSelection>({
+    month,
+    year,
+    overviewStartMonth,
+    scenario
+  });
+
+  dashboardRef.current = dashboard;
+  refreshSelectionRef.current = { month, year, overviewStartMonth, scenario };
 
   const categoryMap = useMemo(
     () => new Map(categories.map((category) => [category.id, category])),
@@ -410,6 +442,30 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   const dashboardCreditors: BudgetCreditor[] = dashboard?.creditors || [];
 
   useEffect(() => {
+    const controller = new AbortController();
+    lifecycleControllerRef.current = controller;
+
+    return () => {
+      controller.abort();
+      if (lifecycleControllerRef.current === controller) {
+        lifecycleControllerRef.current = null;
+      }
+      refreshControllerRef.current?.abort();
+      refreshControllerRef.current = null;
+      refreshGenerationRef.current += 1;
+      if (messageTimeoutRef.current !== null) {
+        window.clearTimeout(messageTimeoutRef.current);
+        messageTimeoutRef.current = null;
+      }
+    };
+  }, []);
+
+  function isLifecycleActive(): boolean {
+    const controller = lifecycleControllerRef.current;
+    return Boolean(controller && !controller.signal.aborted);
+  }
+
+  useEffect(() => {
     setRulePage((current) => Math.min(current, rulePageCount));
   }, [rulePageCount]);
 
@@ -433,33 +489,62 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   }
 
   async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> {
-    const response = await fetch(url, {
-      cache: "no-store",
-      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-      ...options
-    });
-    const payload = response.headers.get("content-type")?.includes("application/json") ? await response.json() : null;
-    if (response.status === 401) {
-      window.location.href = `/login?next=${encodeURIComponent(embedded ? "/#budget" : "/budget")}`;
-      throw new Error("Authentication required.");
+    const signal = options.signal ?? lifecycleControllerRef.current?.signal;
+    if (!signal || signal.aborted) {
+      throw abortError();
     }
-    if (!response.ok) throw new Error(payload?.error || "Request failed.");
-    return payload as T;
+    return requestJson<T>(url, { ...options, signal });
   }
 
   async function refresh(options: BudgetRefreshOptions = {}): Promise<void> {
+    const lifecycleController = lifecycleControllerRef.current;
+    if (!lifecycleController || lifecycleController.signal.aborted) return;
+
     const showLoading = options.showLoading ?? true;
+    const selection = { ...refreshSelectionRef.current };
+    const generation = refreshGenerationRef.current + 1;
+    refreshGenerationRef.current = generation;
+    refreshControllerRef.current?.abort();
+    const controller = new AbortController();
+    refreshControllerRef.current = controller;
+    const ownsRefreshSlot = () =>
+      !lifecycleController.signal.aborted &&
+      lifecycleControllerRef.current === lifecycleController &&
+      refreshControllerRef.current === controller &&
+      refreshGenerationRef.current === generation;
+    const isCurrentRefresh = () =>
+      !controller.signal.aborted && ownsRefreshSlot();
+
     if (showLoading) setLoading(true);
+    if (showLoading) setLoadError(null);
     try {
-      const overviewYear = /^\d{4}$/.test(year) ? year : localYear();
-      const startMonthQuery = overviewStartMonth ? `&startMonth=${overviewStartMonth}` : "";
+      const overviewYear = /^\d{4}$/.test(selection.year) ? selection.year : localYear();
+      const startMonthQuery = selection.overviewStartMonth
+        ? `&startMonth=${selection.overviewStartMonth}`
+        : "";
       const [nextDashboard, nextYearOverview, categoryPayload, itemPayload, transactionPayload] = await Promise.all([
-        fetchJson<BudgetDashboard>(`/api/budget/dashboard?month=${month}&scenario=${scenario}`),
-        fetchJson<BudgetYearOverview>(`/api/budget/yearly?year=${overviewYear}&scenario=${scenario}${startMonthQuery}`),
-        fetchJson<{ categories: BudgetCategory[] }>("/api/budget/categories"),
-        fetchJson<{ items: BudgetItem[] }>("/api/budget/items"),
-        fetchJson<{ transactions: BudgetTransaction[] }>(`/api/budget/transactions?month=${month}`)
+        fetchJson<BudgetDashboard>(
+          `/api/budget/dashboard?month=${selection.month}&scenario=${selection.scenario}`,
+          { signal: controller.signal }
+        ),
+        fetchJson<BudgetYearOverview>(
+          `/api/budget/yearly?year=${overviewYear}&scenario=${selection.scenario}${startMonthQuery}`,
+          { signal: controller.signal }
+        ),
+        fetchJson<{ categories: BudgetCategory[] }>("/api/budget/categories", {
+          signal: controller.signal
+        }),
+        fetchJson<{ items: BudgetItem[] }>("/api/budget/items", {
+          signal: controller.signal
+        }),
+        fetchJson<{ transactions: BudgetTransaction[] }>(
+          `/api/budget/transactions?month=${selection.month}`,
+          { signal: controller.signal }
+        )
       ]);
+      if (!isCurrentRefresh()) return;
+
+      dashboardRef.current = nextDashboard;
       setDashboard(nextDashboard);
       setYearOverview(nextYearOverview);
       setOverviewStartMonth((current) => current || String(nextYearOverview.startMonth));
@@ -469,10 +554,21 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
       setSalaryAmount((current) => current || (nextDashboard.safeIncomeRappen > 0 ? inputMoney(nextDashboard.safeIncomeRappen) : ""));
       setPeriodStart(nextDashboard.periodStart);
       setSalaryDate(nextDashboard.periodStart);
+      setLoadError(null);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not load the budget.");
+      if (isAbortError(error) || !isCurrentRefresh()) return;
+      const nextMessage = error instanceof Error ? error.message : "Could not load the budget.";
+      if (dashboardRef.current === null) {
+        setLoadError(nextMessage);
+      } else {
+        setMessage(nextMessage);
+      }
     } finally {
-      if (showLoading) setLoading(false);
+      if (ownsRefreshSlot()) {
+        controller.abort();
+        refreshControllerRef.current = null;
+        setLoading(false);
+      }
     }
   }
 
@@ -488,9 +584,11 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         method: "PATCH",
         body: JSON.stringify({ start_month: Number(startMonth) })
       });
+      if (!isLifecycleActive()) return;
       setOverviewStartMonth(String(payload.startMonth));
       setMessage("Overview start month saved.");
     } catch (error) {
+      if (!isLifecycleActive() || isAbortError(error)) return;
       setOverviewStartMonth(previousStartMonth);
       setMessage(error instanceof Error ? error.message : "Could not save the overview start month.");
     }
@@ -557,8 +655,16 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   }, [dashboardCreditors, creditorId]);
 
   function notify(text: string) {
+    if (!isLifecycleActive()) return;
     setMessage(text);
-    window.setTimeout(() => setMessage((current) => (current === text ? null : current)), 3_400);
+    if (messageTimeoutRef.current !== null) {
+      window.clearTimeout(messageTimeoutRef.current);
+    }
+    messageTimeoutRef.current = window.setTimeout(() => {
+      if (!isLifecycleActive()) return;
+      setMessage((current) => (current === text ? null : current));
+      messageTimeoutRef.current = null;
+    }, 3_400);
   }
 
   function categoryPayloadFromFormData(formData: FormData) {
@@ -738,6 +844,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         })
       });
       await refreshAfterMutation();
+      if (!isLifecycleActive()) return;
       setEditingRuleId(null);
       notify("Rule updated.");
     } catch (error) {
@@ -830,7 +937,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
     } catch (error) {
       notify(error instanceof Error ? error.message : "The recommended categories could not be added.");
     } finally {
-      setAddingRecommendedCategories(false);
+      if (isLifecycleActive()) setAddingRecommendedCategories(false);
     }
   }
 
@@ -984,7 +1091,8 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
       notify("The local OCR adapter currently expects recognized text. Paste the OCR text from the photo or PDF below.");
       return;
     }
-    setReceiptText(await file.text());
+    const text = await file.text();
+    if (isLifecycleActive()) setReceiptText(text);
   }
 
   async function createReceiptDraft(event: FormEvent<HTMLFormElement>) {
@@ -1198,7 +1306,10 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   }
 
   return (
-    <div className={`budget-shell${embedded ? " budget-embedded" : ""}`}>
+    <section
+      className={`budget-shell${embedded ? " budget-embedded" : ""}`}
+      data-module="budget"
+    >
       {embedded ? (
         <header className="module-header-card budget-module-header">
           <div>
@@ -1219,7 +1330,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
           <p className="budget-subtitle">Personal finance cockpit · {initialUser.displayName || initialUser.username}</p>
         </div>
         <div className="budget-topbar-actions">
-          <a className="button button-outline" href="/">Pantry</a>
+          <a className="button button-outline" href="/">Home</a>
           <a className="button button-outline" href="/api/budget/export">JSON Export</a>
           <a className="button button-outline" href="/api/budget/export?format=csv">CSV Export</a>
           <a className="button button-secondary" href="/auth/logout">Sign out</a>
@@ -1274,7 +1385,17 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         </p>
       </section>
 
-      {loading || !dashboard ? <section className="budget-panel"><p>Loading budget …</p></section> : <>
+      {loading ? (
+        <section className="budget-panel"><p>Loading budget …</p></section>
+      ) : loadError || !dashboard ? (
+        <section className="budget-panel" role="alert">
+          <h2>Could not load Budget.</h2>
+          <p>{loadError || "The Budget dashboard is unavailable."}</p>
+          <button className="button button-secondary" type="button" onClick={() => void refresh()}>
+            Retry Budget
+          </button>
+        </section>
+      ) : <>
         <section className="budget-panel budget-setup-panel">
           <details className="budget-setup-details">
             <summary className="budget-setup-summary">
@@ -1944,6 +2065,6 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         </section>
       </>}
       {message ? <div className="toast">{message}</div> : null}
-    </div>
+    </section>
   );
 }
