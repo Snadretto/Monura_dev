@@ -19,6 +19,7 @@ import type {
   OverviewPayload,
   PantryItem,
   SessionPayload,
+  ShoppingList,
   UserProfile
 } from "@/lib/types";
 
@@ -133,6 +134,74 @@ const BUDGET_YEAR_OVERVIEW: BudgetYearOverview = {
   actualBalanceRappen: 0,
   months: [],
   categories: []
+};
+
+const PRESERVED_SHOPPING_LIST: ShoppingList = {
+  id: 41,
+  name: "Deployment groceries",
+  notes: "Must survive module transitions",
+  createdAt: "2026-07-15T12:00:00Z",
+  updatedAt: "2026-07-16T12:00:00Z",
+  totalItems: 1,
+  checkedItems: 0,
+  pendingItems: 1,
+  items: [
+    {
+      id: 410,
+      shoppingListId: 41,
+      name: "Oat milk",
+      amount: "2",
+      unit: "cartons",
+      details: "unsweetened",
+      notes: "",
+      isChecked: false,
+      createdAt: "2026-07-15T12:00:00Z",
+      updatedAt: "2026-07-16T12:00:00Z"
+    }
+  ]
+};
+
+const MODULE_MATRIX: Array<{ name: string; enabledModuleIds: ModuleId[] }> = [
+  { name: "Pantry", enabledModuleIds: ["pantry"] },
+  { name: "Planning", enabledModuleIds: ["planning"] },
+  { name: "Budget", enabledModuleIds: ["budget"] },
+  { name: "Pantry + Planning", enabledModuleIds: ["pantry", "planning"] },
+  { name: "Pantry + Budget", enabledModuleIds: ["pantry", "budget"] },
+  { name: "Planning + Budget", enabledModuleIds: ["planning", "budget"] },
+  {
+    name: "Pantry + Planning + Budget",
+    enabledModuleIds: ["pantry", "planning", "budget"]
+  }
+];
+
+const MATRIX_FIXTURES: Record<string, JsonFixture> = {
+  "/api/overview": EMPTY_OVERVIEW,
+  "/api/zones": { zones: [] },
+  "/api/pantry-standard-items": { items: [] },
+  "/api/items": { items: [] },
+  "/api/shopping-lists": { lists: [] },
+  "/api/budget/dashboard": BUDGET_DASHBOARD,
+  "/api/budget/yearly": BUDGET_YEAR_OVERVIEW,
+  "/api/budget/categories": { categories: [BUDGET_CATEGORY] },
+  "/api/budget/items": { items: [] },
+  "/api/budget/transactions": { transactions: [] }
+};
+
+const MODULE_REQUEST_PATHS: Record<ModuleId, string[]> = {
+  pantry: [
+    "/api/items",
+    "/api/overview",
+    "/api/pantry-standard-items",
+    "/api/zones"
+  ],
+  planning: ["/api/shopping-lists"],
+  budget: [
+    "/api/budget/categories",
+    "/api/budget/dashboard",
+    "/api/budget/items",
+    "/api/budget/transactions",
+    "/api/budget/yearly"
+  ]
 };
 
 afterEach(() => {
@@ -252,6 +321,65 @@ function expectOnlyGetRequests(requests: RecordedRequest[]): void {
   expect(requests.every(({ method }) => method === "GET")).toBe(true);
 }
 
+function moduleForRequest(path: string): ModuleId | null {
+  if (
+    path === "/api/items" ||
+    path === "/api/overview" ||
+    path === "/api/pantry-standard-items" ||
+    path === "/api/zones"
+  ) {
+    return "pantry";
+  }
+  if (path.startsWith("/api/shopping-")) return "planning";
+  if (path.startsWith("/api/budget/")) return "budget";
+  return null;
+}
+
+function expectNoDisabledModuleRequests(
+  requests: RecordedRequest[],
+  enabledModuleIds: readonly ModuleId[]
+): void {
+  for (const { path } of requests) {
+    const ownerModuleId = moduleForRequest(path);
+    if (ownerModuleId) expect(enabledModuleIds).toContain(ownerModuleId);
+  }
+}
+
+function navigateToHash(hash: string): void {
+  act(() => {
+    window.history.replaceState(null, "", `/#${hash}`);
+    window.dispatchEvent(new Event("hashchange"));
+  });
+}
+
+async function waitForModule(
+  container: HTMLElement,
+  moduleId: ModuleId
+): Promise<void> {
+  await waitFor(() =>
+    expect(container.querySelector(`[data-module="${moduleId}"]`)).toBeInTheDocument()
+  );
+
+  switch (moduleId) {
+    case "pantry":
+      expect(await screen.findByText("No items match this view.")).toBeInTheDocument();
+      break;
+    case "planning":
+      expect(await screen.findByText("No shopping lists yet.")).toBeInTheDocument();
+      break;
+    case "budget":
+      expect(await screen.findByText("Budget structure")).toBeInTheDocument();
+      break;
+  }
+}
+
+function resetTransitionStage(): void {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
+}
+
 describe("module UI network isolation", () => {
   it("loads Planning alone without Pantry, Budget, or the Pantry extension", async () => {
     const { container, requests } = renderMode(["planning"], "planning", {
@@ -272,6 +400,15 @@ describe("module UI network isolation", () => {
     expect(container.querySelector('[data-module="pantry"]')).not.toBeInTheDocument();
     expect(container.querySelector('[data-extension="pantry-planning"]')).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add pantry item" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Reserve pressure" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Expiry timeline" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Priority items" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Current stock" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Reusable item catalog" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Standardized catalog item")).not.toBeInTheDocument();
+    expect(screen.queryByText("Total items")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Restock(?:\s|$)/ })).not.toBeInTheDocument();
+    expect(requests.some(({ path }) => moduleForRequest(path) === "pantry")).toBe(false);
 
     const moduleNavigation = within(screen.getByRole("navigation", { name: "Modules" }));
     expect(moduleNavigation.getByRole("button", { name: "Planning" })).toBeInTheDocument();
@@ -421,6 +558,167 @@ describe("module UI network isolation", () => {
     expect(container.querySelector('[data-extension="pantry-planning"]')).toBeInTheDocument();
     expect(container.querySelector('[data-module="pantry"]')).not.toBeInTheDocument();
     expect(requests.some(({ path }) => path.startsWith("/api/budget/"))).toBe(false);
+  });
+
+  it.each(MODULE_MATRIX)(
+    "$name exposes only its enabled launchers, hashes, requests, and integrations",
+    async ({ enabledModuleIds }) => {
+      const { container, manifest, requests } = renderMode(
+        enabledModuleIds,
+        "home",
+        MATRIX_FIXTURES
+      );
+      const user = userEvent.setup();
+
+      await waitFor(() => {
+        expect(window.location.hash).toBe("#home");
+        expect(container.querySelector('[data-module="home"]')).toBeInTheDocument();
+      });
+
+      const expectedModuleLabels = manifest.modules.map(({ label }) => label);
+      const expectedDestinationLabels = ["Home", ...expectedModuleLabels];
+      const moduleNavigation = within(
+        screen.getByRole("navigation", { name: "Modules" })
+      );
+      expect(
+        Array.from(moduleNavigation.getAllByRole("button"), (button) =>
+          button.textContent?.trim()
+        )
+      ).toEqual(expectedDestinationLabels);
+      expect(
+        Array.from(container.querySelectorAll(".module-card h2"), (heading) =>
+          heading.textContent?.trim()
+        )
+      ).toEqual(expectedModuleLabels);
+
+      await user.click(screen.getByRole("button", { name: "Open module launcher" }));
+      const launcherPanel = container.querySelector(".launcher-panel");
+      expect(launcherPanel).not.toHaveClass("hidden");
+      expect(
+        Array.from(container.querySelectorAll(".launcher-card h3"), (heading) =>
+          heading.textContent?.trim()
+        )
+      ).toEqual(expectedDestinationLabels);
+
+      expect(requestPaths(requests)).toEqual(["/api/modules", "/api/session"]);
+      expect(manifest.extensions.map(({ id }) => id)).toEqual(
+        enabledModuleIds.includes("pantry") && enabledModuleIds.includes("planning")
+          ? ["pantry-planning"]
+          : []
+      );
+
+      for (const moduleId of manifest.enabledModuleIds) {
+        requests.length = 0;
+        navigateToHash(moduleId);
+        await waitForModule(container, moduleId);
+        expect(window.location.hash).toBe(`#${moduleId}`);
+
+        const expectedPaths = [...MODULE_REQUEST_PATHS[moduleId]];
+        if (
+          moduleId === "planning" &&
+          enabledModuleIds.includes("pantry")
+        ) {
+          expectedPaths.push("/api/items");
+        }
+        await waitFor(() =>
+          expect([...new Set(requestPaths(requests))]).toEqual(expectedPaths.sort())
+        );
+        expectOnlyGetRequests(requests);
+        expectNoDisabledModuleRequests(requests, enabledModuleIds);
+
+        if (moduleId === "planning") {
+          const integrationExpected = enabledModuleIds.includes("pantry");
+          expect(
+            container.querySelector('[data-extension="pantry-planning"]') !== null
+          ).toBe(integrationExpected);
+          expect(
+            screen.queryByRole("heading", { name: "Reserve pressure" }) !== null
+          ).toBe(integrationExpected);
+          expect(
+            screen.queryByRole("heading", { name: "Expiry timeline" }) !== null
+          ).toBe(integrationExpected);
+          expect(requests.some(({ path }) => path === "/api/items")).toBe(
+            integrationExpected
+          );
+        }
+      }
+
+      for (const moduleId of (["pantry", "planning", "budget"] as ModuleId[]).filter(
+        (candidate) => !enabledModuleIds.includes(candidate)
+      )) {
+        requests.length = 0;
+        navigateToHash(moduleId);
+        await waitFor(() => {
+          expect(window.location.hash).toBe("#home");
+          expect(container.querySelector('[data-module="home"]')).toBeInTheDocument();
+        });
+        expect(requests).toEqual([]);
+        expect(container.querySelector(`[data-module="${moduleId}"]`)).not.toBeInTheDocument();
+      }
+    }
+  );
+
+  it.each([
+    {
+      name: "Planning -> add Pantry -> disable Pantry",
+      stages: [
+        { enabledModuleIds: ["planning"] as ModuleId[], activeModuleId: "planning" as ModuleId },
+        {
+          enabledModuleIds: ["pantry", "planning"] as ModuleId[],
+          activeModuleId: "planning" as ModuleId
+        },
+        { enabledModuleIds: ["planning"] as ModuleId[], activeModuleId: "planning" as ModuleId }
+      ]
+    },
+    {
+      name: "Pantry -> add Planning -> disable Pantry",
+      stages: [
+        { enabledModuleIds: ["pantry"] as ModuleId[], activeModuleId: "pantry" as ModuleId },
+        {
+          enabledModuleIds: ["pantry", "planning"] as ModuleId[],
+          activeModuleId: "planning" as ModuleId
+        },
+        { enabledModuleIds: ["planning"] as ModuleId[], activeModuleId: "planning" as ModuleId }
+      ]
+    }
+  ])("keeps standalone Planning data through $name", async ({ stages }) => {
+    let observedPlanningStages = 0;
+
+    for (const { enabledModuleIds, activeModuleId } of stages) {
+      const { container, requests } = renderMode(enabledModuleIds, activeModuleId, {
+        ...MATRIX_FIXTURES,
+        "/api/shopping-lists": { lists: [PRESERVED_SHOPPING_LIST] },
+        "/api/items": { items: [EXTENSION_ITEM] }
+      });
+
+      if (activeModuleId === "pantry") {
+        expect(await screen.findByRole("heading", { name: "Rice" })).toBeInTheDocument();
+        expect(requests.some(({ path }) => path.startsWith("/api/shopping-"))).toBe(false);
+      } else {
+        observedPlanningStages += 1;
+        expect(
+          await screen.findByRole("button", { name: /Deployment groceries/ })
+        ).toBeInTheDocument();
+        expect(screen.getByText("Oat milk")).toBeInTheDocument();
+
+        const pantryEnabled = enabledModuleIds.includes("pantry");
+        if (pantryEnabled) {
+          expect(await screen.findByText("Reserve pressure")).toBeInTheDocument();
+          expect(await screen.findByText("Expiry timeline")).toBeInTheDocument();
+        } else {
+          expect(container.querySelector('[data-extension="pantry-planning"]')).not.toBeInTheDocument();
+          expect(screen.queryByText("Reserve pressure")).not.toBeInTheDocument();
+          expect(screen.queryByText("Expiry timeline")).not.toBeInTheDocument();
+          expect(requests.some(({ path }) => moduleForRequest(path) === "pantry")).toBe(false);
+        }
+        expect(requests.some(({ path }) => path === "/api/items")).toBe(pantryEnabled);
+      }
+
+      expectNoDisabledModuleRequests(requests, enabledModuleIds);
+      resetTransitionStage();
+    }
+
+    expect(observedPlanningStages).toBeGreaterThanOrEqual(2);
   });
 
   it("preserves a deep link that is enabled by the revalidated manifest", async () => {

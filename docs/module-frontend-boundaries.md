@@ -40,6 +40,12 @@ restock action still uses the Pantry-owned adjustment API. If the extension fail
 CRUD remains available. With Pantry disabled, the extension is absent rather than rendered as an
 empty or disabled placeholder.
 
+Consequently, Planning-only has no Pantry alert/expiry panels, standardized-item controls, inventory
+or reserve summaries, direct-restock actions, Pantry requests, or Pantry schema initialization.
+This remains true after both supported transitions: Planning -> enable Pantry -> disable Pantry and
+Pantry -> enable Planning -> disable Pantry. In either order, the integration exists only in the
+middle state and Planning shopping-list data remains available afterward.
+
 ## Request matrix
 
 After the two core metadata requests, an active single-module workspace may issue only:

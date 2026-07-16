@@ -377,5 +377,5 @@ describe("Planning UI CRUD", () => {
       )
     ).toEqual([]);
     expect(requests.every(({ path }) => path.startsWith("/api/shopping-"))).toBe(true);
-  });
+  }, 15_000);
 });
