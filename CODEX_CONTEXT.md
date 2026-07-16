@@ -9,7 +9,8 @@ Monura is a private household cockpit with two connected domains:
 - Food storage: pantry inventory, storage zones, expiry pressure, reserve levels, and shopping lists.
 - Personal budget: monthly plans, fixed and variable transactions, income, reserves, annual goals, creditors, exports, and confirmation-only receipt drafts.
 
-Users sign in through Keycloak and open each workspace as a module in the same application shell.
+Users sign in through permanent Keycloak/Core services and open each selectable workspace as a
+module in the same application shell. Core is not a module or lifecycle target.
 The active GUI is English-only. Additional interface languages are intentionally deferred.
 
 ## Active Runtime
@@ -38,6 +39,7 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Styling/assets | `app/globals.css`, `public/assets/*` | Shared app/login styling and icons. Browser hardening headers are configured in `next.config.mjs`. |
 | Android client | `android-app/` | Stateless Android WebView shell. Uses the public Monura/Keycloak routes, keeps the selected instance URL in memory only, and clears WebView state between sessions. |
 | Production installer | `installation/` | Interactive Linux/Docker deployment kit with production Compose files, selectable modules, proxy modes, Keycloak realm bootstrap, non-sensitive deployment info, serialized lifecycle maintenance, verified backup, and restore scripts. |
+| Module configuration/guards | `lib/modules/index.ts`, `lib/modules/catalog.ts`, `lib/server/module-config.ts`, `lib/server/module-guard.ts`, `lib/server/module-backend-loader.ts`, `scripts/module-config.mjs` | Canonical enabled set and manifest, standalone prestart parser, auth-before-availability checks, generic disabled-route 404s, and lazy backend loading. Missing `MONURA_ENABLED_MODULES` means all modules for legacy compatibility. |
 
 Do not start with `backend/` or `frontend/` unless the task explicitly mentions the legacy implementation.
 
@@ -72,8 +74,10 @@ Do not start with `backend/` or `frontend/` unless the task explicitly mentions 
 6. `/auth/login` creates PKCE verifier/challenge and pending state in memory, then redirects to Keycloak.
 7. Keycloak redirects to `/auth/callback`.
 8. Callback exchanges code for tokens, builds a user profile from JWT claims, stores an in-memory app session, sets `monura_session`, and redirects back to the sanitized next path.
-9. Authenticated UI loads `/api/session`, `/api/overview`, `/api/zones`, `/api/pantry-standard-items`, `/api/items`, and `/api/shopping-lists`.
-10. Module navigation is hash-based. Selecting Budget changes the URL to `/#budget` and mounts `BudgetApp`, which loads the selected month from `/api/budget/**`.
+9. The authenticated Core shell loads `/api/session` and `/api/modules`, then only the active enabled
+   module loads its owned APIs. Home and disabled hashes load no module data.
+10. Module navigation is hash-based. Selecting Budget changes the URL to `/#budget` and mounts
+    `BudgetApp` only when Budget is enabled; a disabled or unknown hash returns to `#home`.
 
 Important auth constraint: sessions and pending auth state are stored in process memory in `lib/server/auth.ts`. They are lost on server restart and are not shared across multiple app instances.
 
@@ -86,6 +90,7 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/health` | `GET` | Returns `{ status: "ok" }`. |
 | `/api/auth-config` | `GET` | `getRequestSession`, `buildAuthConfig`; clears stale session cookie if needed. |
 | `/api/session` | `GET` | Returns active session payload. |
+| `/api/modules` | `GET` | Returns the authenticated effective module manifest and optional integrations. |
 | `/api/overview` | `GET` | `computeOverview(await fetchItems())`. |
 | `/api/items` | `GET`, `POST` | `fetchItems(filters)`, `createItem(body)`. Query filters: `search`, `category`, `location`, `status`. |
 | `/api/items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateItem(id, body)`, `deleteItem(id)`. |
@@ -131,6 +136,7 @@ Core and enabled-module schemas are migrated at runtime by `ensureDatabase()` in
 
 | Table | Main columns | Notes |
 | --- | --- | --- |
+| `monura_module_migrations` | `module_id`, `version`, immutable name/checksum, timing/revision metadata | Core-owned forward-only migration ledger. It is never a module purge target; purge removes only rows for the selected disabled owner. |
 | `items` | `id`, `name`, `category`, optional `standard_item_id`, `storage_zone`, `quantity`, `unit`, `minimum_quantity`, `best_before`, `notes`, timestamps | `storage_zone` is text, not a DB foreign key. Service validates it against `zones`; standardized rows inherit name/category/unit from their catalog definition. |
 | `zones` | `id`, `name`, `floor`, `room`, `details`, `acceptance_mode`, timestamps | Unique index on `LOWER(name)`. Modes are `standardized_only`, `universal`, and `freeform_only`; existing zones migrate to `universal`. |
 | `pantry_standard_items` | `id`, `name`, `category`, `unit`, timestamps | Reusable case-insensitively unique definitions that may be linked from inventory records in multiple compatible zones. |
@@ -404,11 +410,27 @@ the runtime-validation scripts to the standalone image. It does not include lega
 
 ## Tests
 
-Primary tests are in `tests/monura-service.test.ts` and `tests/budget-service.test.ts`.
+Use this routing map before changing module lifecycle behavior:
+
+| Concern | Primary tests |
+| --- | --- |
+| Configuration, manifests, all seven selections | `tests/module-config.test.ts`, `tests/modules-route.test.ts`, `tests/module-shell.test.tsx` |
+| Browser navigation, hashes, request isolation, integrations, both Pantry/Planning orders | `tests/module-ui-network.test.tsx`, `tests/planning-ui-crud.test.tsx`, `tests/pantry-planning-extension.test.tsx` |
+| API ownership, auth-first guards, disabled 404s, lazy backends | `tests/module-route-enforcement.test.ts`, `tests/module-route-guards.test.ts`, `tests/module-backend-boundaries.test.ts` |
+| Owned schemas, idempotence, disabled data, pending re-enable migrations, purge | `tests/module-migrations.test.ts`, `tests/postgres-module-migrations.test.ts`, `tests/module-migration-checksums.test.ts` |
+| Real installer orchestration through a deterministic Docker/Git boundary | `tests/installer-module-lifecycle.test.ts`, `tests/installer-operations.test.ts`, `tests/module-maintenance-cli.test.ts` |
+| HTTPS, Keycloak, cookies, headers, authenticated errors, credentials | `tests/security-regressions.test.ts`, run explicitly in Planning-only and all-module modes |
+| Module business rules and CRUD | `tests/monura-service.test.ts`, `tests/planning-ui-crud.test.tsx`, `tests/budget-service.test.ts` |
 
 Coverage includes:
 
 - Runtime schema creation via `pg-mem`.
+- Exact owned-schema and authenticated manifest coverage for all seven non-empty module combinations,
+  including idempotent PostgreSQL restarts and pending migration application only on re-enable.
+- Executed installer lifecycle, invalid-config recovery, target rollback, update selection retention,
+  verified backup/restore of disabled data, and backup-confirmed single-module purge.
+- Exact enabled/disabled navigation, direct hashes, browser request ownership, server-side 404s, and
+  both Pantry/Planning activation orders while Planning data remains usable.
 - Item creation, update, filtering, expiry/low-stock derivation.
 - Standard pantry unit options, unit-specific input/adjustment steps, and three-decimal quantity preservation.
 - Zone existence requirement, rename propagation, delete guard.

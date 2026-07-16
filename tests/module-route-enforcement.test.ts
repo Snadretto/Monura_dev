@@ -62,42 +62,76 @@ function authenticatedRequest(
 }
 
 describe("disabled module route enforcement", () => {
-  it("keeps authentication ahead of module availability", async () => {
-    process.env.MONURA_ENABLED_MODULES = "planning";
+  it.each(["planning", "pantry,planning,budget"])(
+    "keeps authentication ahead of every module under %s",
+    async (enabled) => {
+      process.env.MONURA_ENABLED_MODULES = enabled;
 
-    const response = await getPantryItems(new NextRequest("http://localhost/api/items"));
+      const responses = await Promise.all([
+        getPantryItems(new NextRequest("http://localhost/api/items")),
+        getShoppingLists(new NextRequest("http://localhost/api/shopping-lists")),
+        getBudgetDashboard(
+          new NextRequest("http://localhost/api/budget/dashboard?month=2026-07")
+        )
+      ]);
 
-    expect(response.status).toBe(401);
-    expect(await response.json()).toEqual({
-      error: "Authentication required.",
-      loginUrl: "/login"
-    });
-  });
+      for (const response of responses) {
+        expect(response.status).toBe(401);
+        expect(await response.json()).toEqual({
+          error: "Authentication required.",
+          loginUrl: "/login"
+        });
+      }
+      expect(backendLoaderMocks.loadPantryBackend).not.toHaveBeenCalled();
+      expect(backendLoaderMocks.loadPlanningBackend).not.toHaveBeenCalled();
+      expect(backendLoaderMocks.loadBudgetBackend).not.toHaveBeenCalled();
+    }
+  );
 
   it.each([
-    {
-      enabled: "planning",
-      url: "http://localhost/api/items",
-      request: getPantryItems
-    },
-    {
-      enabled: "pantry",
-      url: "http://localhost/api/shopping-lists",
-      request: getShoppingLists
-    },
-    {
-      enabled: "pantry",
-      url: "http://localhost/api/budget/dashboard?month=2026-07",
-      request: getBudgetDashboard
+    ["pantry", "planning", "http://localhost/api/shopping-lists", getShoppingLists],
+    [
+      "pantry",
+      "budget",
+      "http://localhost/api/budget/dashboard?month=2026-07",
+      getBudgetDashboard
+    ],
+    ["planning", "pantry", "http://localhost/api/items", getPantryItems],
+    [
+      "planning",
+      "budget",
+      "http://localhost/api/budget/dashboard?month=2026-07",
+      getBudgetDashboard
+    ],
+    ["budget", "pantry", "http://localhost/api/items", getPantryItems],
+    ["budget", "planning", "http://localhost/api/shopping-lists", getShoppingLists],
+    [
+      "pantry,planning",
+      "budget",
+      "http://localhost/api/budget/dashboard?month=2026-07",
+      getBudgetDashboard
+    ],
+    [
+      "pantry,budget",
+      "planning",
+      "http://localhost/api/shopping-lists",
+      getShoppingLists
+    ],
+    ["planning,budget", "pantry", "http://localhost/api/items", getPantryItems]
+  ] as const)(
+    "returns 404 under %s when the %s API is disabled",
+    async (enabled, _disabled, url, request) => {
+      process.env.MONURA_ENABLED_MODULES = enabled;
+
+      const response = await request(authenticatedRequest(url));
+
+      expect(response.status).toBe(404);
+      expect(await response.json()).toEqual({ error: "Not found." });
+      expect(backendLoaderMocks.loadPantryBackend).not.toHaveBeenCalled();
+      expect(backendLoaderMocks.loadPlanningBackend).not.toHaveBeenCalled();
+      expect(backendLoaderMocks.loadBudgetBackend).not.toHaveBeenCalled();
     }
-  ])("returns a generic 404 for the disabled module behind $url", async ({ enabled, url, request }) => {
-    process.env.MONURA_ENABLED_MODULES = enabled;
-
-    const response = await request(authenticatedRequest(url));
-
-    expect(response.status).toBe(404);
-    expect(await response.json()).toEqual({ error: "Not found." });
-  });
+  );
 
   it.each([
     {

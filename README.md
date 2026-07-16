@@ -64,6 +64,11 @@ comma-separated, non-empty subset of `pantry`, `planning`, and `budget`, for exa
 module IDs stop the server with a configuration error. When the setting is absent, all three modules
 remain enabled for compatibility with existing deployments.
 
+The authenticated Core shell, health/session/module APIs, migration ledger, and Keycloak identity
+services are permanent parts of every deployment; they are not selectable modules or purge targets.
+Planning remains a complete shopping-list workspace without Pantry. Its reserve/expiry guidance and
+direct-restock controls are Pantry-owned additions that appear only while both modules are enabled.
+
 Backend table, route, migration, disable/reactivation, purge, and recovery ownership is documented in
 [`docs/module-backend-boundaries.md`](docs/module-backend-boundaries.md).
 Frontend shell, module entry, standalone Planning, request-isolation, and optional integration
@@ -140,8 +145,14 @@ bash installation/install.sh --modules planning,budget
 
 Existing deployments use `installation/modules.sh` to list, enable, disable, re-enable, or explicitly
 purge one disabled module. Ordinary disablement preserves all module tables and data; purge requires
-an owned-data plan, a fresh verified backup, and exact target confirmation. Updates preserve the
-configured module set, and restores reinstate the set recorded in the backup manifest.
+an owned-data plan, a fresh verified backup, and exact target confirmation, and is irreversible
+except through a full restore. Updates preserve the configured module set, and restores reinstate
+the set recorded in the backup manifest.
+
+There is no separate `remove` operation: operational removal means the reversible `disable` command.
+See the installation guide for the seven supported combinations, both Pantry/Planning transition
+orders, recovery procedures, and troubleshooting for invalid configuration, migrations, disabled
+URLs, updates, and restores.
 
 Start with [`installation/README.md`](installation/README.md). Do not deploy the development
 `docker-compose.yml` unchanged to a public server.

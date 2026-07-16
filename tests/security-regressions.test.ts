@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   shouldUseSecureCookies,
@@ -15,7 +15,24 @@ function readRepositoryFile(filePath: string): string {
   return readFileSync(path.resolve(process.cwd(), filePath), "utf8");
 }
 
-describe("security regressions", () => {
+const originalEnabledModules = process.env.MONURA_ENABLED_MODULES;
+
+afterAll(() => {
+  if (originalEnabledModules === undefined) {
+    delete process.env.MONURA_ENABLED_MODULES;
+  } else {
+    process.env.MONURA_ENABLED_MODULES = originalEnabledModules;
+  }
+});
+
+describe.each([
+  ["single-module", "planning"],
+  ["all-modules", "pantry,planning,budget"]
+])("security regressions in %s mode", (_label, enabledModules) => {
+  beforeEach(() => {
+    process.env.MONURA_ENABLED_MODULES = enabledModules;
+  });
+
   it("rejects insecure production OIDC endpoints and always secures production cookies", () => {
     expect(() =>
       validateProductionSecurityConfig(

@@ -154,6 +154,88 @@ describeWithPostgres("PostgreSQL module migration integration", () => {
     ).toEqual([{ value: "1" }]);
   });
 
+  it("keeps an old disabled Pantry schema untouched until re-enable applies pending migrations", async () => {
+    const database = await resetDatabase();
+    process.env.MONURA_ENABLED_MODULES = "planning";
+    await ensureDatabase();
+
+    await PANTRY_MIGRATIONS[0].up(database);
+    await database.query(
+      `INSERT INTO monura_module_migrations
+         (module_id, version, name, checksum, duration_ms)
+       VALUES ('pantry', $1, $2, $3, 0)`,
+      [
+        PANTRY_MIGRATIONS[0].version,
+        PANTRY_MIGRATIONS[0].name,
+        PANTRY_MIGRATIONS[0].checksum
+      ]
+    );
+    await database.query(
+      `INSERT INTO items
+         (name, category, storage_zone, quantity, unit, minimum_quantity,
+          best_before, notes, created_at, updated_at)
+       VALUES
+         ('Preserved rice', 'Pantry', 'Old shelf', 2, 'pcs', 1,
+          NULL, 'Created before Pantry v2', $1, $1)`,
+      ["2026-07-15T12:00:00Z"]
+    );
+
+    await ensureDatabase();
+    const disabledLedger = await database.query<{ version: number }>(
+      `SELECT version
+       FROM monura_module_migrations
+       WHERE module_id = 'pantry'
+       ORDER BY version`
+    );
+    expect(disabledLedger.rows).toEqual([{ version: 1 }]);
+    const columnsWhileDisabled = await database.query<{ column_name: string }>(
+      `SELECT column_name
+       FROM information_schema.columns
+       WHERE table_schema = $1 AND table_name = 'items'
+       ORDER BY ordinal_position`,
+      [testSchema]
+    );
+    expect(columnsWhileDisabled.rows.map((row) => row.column_name)).not.toContain(
+      "standard_item_id"
+    );
+
+    process.env.MONURA_ENABLED_MODULES = "pantry,planning";
+    await ensureDatabase();
+
+    const enabledLedger = await database.query<{ version: number }>(
+      `SELECT version
+       FROM monura_module_migrations
+       WHERE module_id = 'pantry'
+       ORDER BY version`
+    );
+    expect(enabledLedger.rows).toEqual([{ version: 1 }, { version: 2 }]);
+    const migratedColumns = await database.query<{ column_name: string }>(
+      `SELECT column_name
+       FROM information_schema.columns
+       WHERE table_schema = $1 AND table_name = 'items'
+       ORDER BY ordinal_position`,
+      [testSchema]
+    );
+    expect(migratedColumns.rows.map((row) => row.column_name)).toContain(
+      "standard_item_id"
+    );
+    const preservedItems = await database.query<{
+      name: string;
+      notes: string;
+      standard_item_id: number | null;
+    }>(
+      `SELECT name, notes, standard_item_id
+       FROM items`
+    );
+    expect(preservedItems.rows).toEqual([
+      {
+        name: "Preserved rice",
+        notes: "Created before Pantry v2",
+        standard_item_id: null
+      }
+    ]);
+  });
+
   it("does not ledger an incompatible unversioned legacy schema", async () => {
     const database = await resetDatabase();
     process.env.MONURA_ENABLED_MODULES = "planning";

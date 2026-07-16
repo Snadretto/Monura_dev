@@ -118,6 +118,29 @@ describe("effective module manifest", () => {
 });
 
 describe("runtime module configuration", () => {
+  it.each([
+    "pantry",
+    "planning",
+    "budget",
+    "pantry,planning",
+    "pantry,budget",
+    "planning,budget",
+    "pantry,planning,budget"
+  ])("accepts %s in the standalone production pre-start validator", (enabledModules) => {
+    const result = spawnSync(process.execPath, ["scripts/validate-runtime-config.mjs"], {
+      cwd: path.resolve(process.cwd()),
+      env: {
+        ...process.env,
+        MONURA_ENABLED_MODULES: enabledModules,
+        MONURA_KEYCLOAK_URL: "https://keycloak.example.com",
+        MONURA_KEYCLOAK_REDIRECT_URI: "https://monura.example.com/auth/callback"
+      },
+      encoding: "utf8"
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+  });
+
   it("reads the deployment environment as the authoritative module selection", () => {
     process.env.MONURA_ENABLED_MODULES = "budget, planning";
 

@@ -139,6 +139,14 @@ The optional Pantry-owned projection inside Planning is recomputed after every s
 is enabled only while both Pantry and Planning are enabled, independent of the order in which they
 were enabled. Disabling either module removes the extension without deleting either module's data.
 
+Core is permanent: the authenticated shell, login/session/module/health behavior, the migration
+ledger, both PostgreSQL services, and Keycloak remain in every installation. They cannot be selected,
+disabled, or purged. A Planning-only deployment provides shopping-list and item CRUD, but it does not
+activate Pantry alert/expiry panels, standardized-item controls, inventory summaries, direct-restock
+actions, Pantry browser requests, or Pantry schema initialization. Those features are Pantry-owned;
+the Pantry-derived panels inside Planning are conditional integration UI, not part of standalone
+Planning.
+
 ## Enable, disable, and re-enable modules
 
 Inspect the configured modules, effective integration, and any pending maintenance journal:
@@ -164,6 +172,9 @@ update the private `.env`, validate the resulting Compose configuration, and rec
 `monura` application container. They do not restart Keycloak or either database. Startup applies
 any pending migrations for newly enabled modules before the command reports success.
 
+There is no `remove` subcommand. In lifecycle discussions, removing a module means `disable`, which
+is reversible and data-preserving. Only the separately confirmed `purge` operation deletes data.
+
 Normal disablement is non-destructive: tables, migration history, IDs, and rows remain in PostgreSQL.
 Re-enabling the module makes that data available again after applying any newer migrations. At least
 one top-level module must remain enabled. Core authentication/health/session behavior and Keycloak
@@ -180,8 +191,9 @@ are not module targets and cannot be disabled.
 
 ## Permanently purge one disabled module
 
-Purge is a separate destructive operation. Disable exactly the intended module first, verify that
-its normal data-preserving disabled state is correct, and then run, for example:
+Purge is a separate destructive operation. It is irreversible except by restoring a verified full
+backup. Disable exactly the intended module first, verify that its normal data-preserving disabled
+state is correct, and then run, for example:
 
 ```bash
 bash installation/modules.sh disable planning
@@ -230,6 +242,16 @@ step 3 so that step 5 also proves ordinary disable/re-enable data preservation.
 After every step, run `bash installation/modules.sh list` and `bash installation/status.sh`, then
 sign in and confirm that only the expected navigation entries are available. At step 5, confirm that
 the earlier Planning list is present and the Pantry/Planning extension is available.
+
+Also verify both Pantry/Planning activation orders against a Planning list that already exists:
+
+| Order | Commands | Expected result |
+| --- | --- | --- |
+| Planning first | Start with `planning`; enable `pantry`; disable `pantry` | The integration appears only in the middle step. The final set is `planning`, the list remains usable, and all Pantry UI/requests are absent. |
+| Pantry first | Start with `pantry`; enable `planning`; disable `pantry` | The integration appears only in the middle step. The final set is `planning`, and Planning list/item CRUD remains usable without Pantry. |
+
+Use `bash installation/modules.sh list --json` after each transition to verify the exact canonical
+set and that `pantry-planning` is present only while both owners are enabled.
 
 ## Connect the existing Nginx proxy
 
@@ -414,6 +436,56 @@ There are no automatic database down migrations. Rolling a module selection back
 newly created module schema and data while disabling access to it. If older application code cannot
 read a newer migration ledger, restore the verified pre-deployment backup instead of manually
 editing the ledger or dropping tables.
+
+## Troubleshooting module lifecycle
+
+### Invalid module configuration
+
+If `modules.sh`, `status.sh`, or Monura startup reports an invalid `MONURA_ENABLED_MODULES`, no module
+change is applied. Open the private `.env` in the active Compose directory and set exactly one
+non-empty canonical combination from the table above. Do not delete the deployment directory or its
+volumes. Then run:
+
+```bash
+bash installation/modules.sh list
+bash installation/status.sh
+```
+
+The setting is authoritative only in that deployment file; an environment value exported in the
+calling shell does not override a missing or invalid stored value.
+
+### Failed migration or module change
+
+A module migration and its ledger row commit in one transaction. A failed version is therefore not
+recorded as successful. Inspect `bash installation/status.sh` and the Monura container logs, repair
+the reported database/schema or image problem, and rerun the same `modules.sh` command. If the target
+cannot verify, the command restores the previous module selection and recreates the previous app;
+an unsuccessful rollback remains in the maintenance journal with its exact recovery instruction.
+Never hand-edit `monura_module_migrations` or drop module tables to make startup pass.
+
+### Disabled direct URL or API
+
+An unknown or disabled hash such as `/#budget` canonicalizes to `#home` and starts no disabled-module
+browser request. The compatibility `/budget` page authenticates first and then returns Next.js 404
+when Budget is disabled. An authenticated request to any disabled module API returns the generic
+`404 {"error":"Not found."}` response without loading that module backend; an unauthenticated request
+still returns 401 first. Re-enable the owning module instead of bypassing these guards.
+
+### Update failure
+
+`update.sh` refuses tracked local changes, backs up before pulling, and verifies that the configured
+module set did not change across the fast-forward. Read the journal stage with `status.sh`, correct
+the Git, Compose, or verification error, and rerun `bash installation/update.sh`. Do not clear the
+journal or manually change the module setting merely to continue; the pre-update backup remains the
+rollback point for an incompatible newer migration.
+
+### Restore failure
+
+A checksum, archive, or manifest failure occurs before confirmation and leaves running services
+untouched. A failure after database replacement starts deliberately leaves Monura and Keycloak
+stopped. Fix the reported cause and rerun `restore.sh` with the exact same verified backup directory
+recorded in the journal. Do not combine dumps or metadata from different backups. A successful retry
+restores both databases, the backed-up module set, disabled-module data, and normal service startup.
 
 ## Important production limits
 
