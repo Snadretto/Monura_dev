@@ -1,0 +1,4 @@
+services:
+  monura:
+    environment:
+      MONURA_ENABLED_MODULES: ${MONURA_ENABLED_MODULES-pantry,planning,budget}

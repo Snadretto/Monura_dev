@@ -38,6 +38,7 @@ export type DatabaseConnection = DatabaseExecutor & {
 
 export type DatabasePool = DatabaseExecutor & {
   connect(): Promise<DatabaseConnection>;
+  end?(): Promise<void>;
 };
 
 export type DatabaseTestOptions = {
@@ -160,6 +161,21 @@ export function getDatabasePool(): DatabasePool {
   }
 
   return databasePoolSingleton;
+}
+
+export async function closeDatabasePool(): Promise<void> {
+  if (databasePoolOverride) {
+    return;
+  }
+
+  const pool = databasePoolSingleton;
+  databasePoolSingleton = null;
+  coreDatabaseReadyPromise = null;
+  moduleDatabaseReadyPromises.clear();
+
+  if (pool?.end) {
+    await pool.end();
+  }
 }
 
 export function setDatabasePoolForTesting(
