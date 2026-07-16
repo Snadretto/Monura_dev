@@ -1,0 +1,528 @@
+// @vitest-environment jsdom
+
+import "@testing-library/jest-dom/vitest";
+
+import React from "react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { MonuraApp } from "@/components/monura-app";
+import {
+  resolveEffectiveModuleManifest,
+  type ModuleId
+} from "@/lib/modules";
+import type {
+  BudgetCategory,
+  BudgetDashboard,
+  BudgetYearOverview,
+  OverviewPayload,
+  PantryItem,
+  SessionPayload,
+  UserProfile
+} from "@/lib/types";
+
+type RecordedRequest = {
+  method: string;
+  path: string;
+  search: string;
+};
+
+type JsonFixture = unknown | ((url: URL) => unknown);
+
+const TEST_USER: UserProfile = {
+  username: "module-network-tester",
+  displayName: "Module Network Tester",
+  email: "module-network-tester@example.com"
+};
+
+const SESSION: SessionPayload = {
+  authenticated: true,
+  user: TEST_USER,
+  logoutUrl: "/auth/logout"
+};
+
+const EMPTY_OVERVIEW: OverviewPayload = {
+  stats: {
+    totalItems: 0,
+    expiredItems: 0,
+    expiringSoon: 0,
+    lowStockItems: 0,
+    urgentItems: 0,
+    storageZonesUsed: 0
+  },
+  categories: [],
+  storageZones: [],
+  alerts: []
+};
+
+const EXTENSION_ITEM: PantryItem = {
+  id: 7,
+  name: "Rice",
+  category: "Pantry",
+  standardItemId: null,
+  storageZone: "Shelf",
+  quantity: 0,
+  unit: "pcs",
+  minimumQuantity: 2,
+  bestBefore: "2026-07-16",
+  notes: "",
+  createdAt: "2026-07-15T12:00:00Z",
+  updatedAt: "2026-07-15T12:00:00Z",
+  expiryState: "expiring",
+  daysUntilExpiry: 1,
+  isLowStock: true,
+  isTrackedCategory: true
+};
+
+const BUDGET_CATEGORY: BudgetCategory = {
+  id: 1,
+  name: "Food",
+  parentId: null,
+  kind: "expense",
+  budgetAmountRappen: 0,
+  budgetFrequency: "monthly",
+  monthlyBudgetRappen: 0,
+  yearlyBudgetRappen: 0,
+  active: true,
+  sortOrder: 0,
+  createdAt: "2026-07-15T12:00:00Z",
+  updatedAt: "2026-07-15T12:00:00Z"
+};
+
+const BUDGET_DASHBOARD: BudgetDashboard = {
+  month: "2026-07",
+  periodStart: "2026-06-25",
+  periodEnd: "2026-07-24",
+  scenario: "current",
+  currency: "CHF",
+  safeIncomeRappen: 0,
+  plannedBudgetRappen: 0,
+  fixedPlannedRappen: 0,
+  spentRappen: 0,
+  budgetRemainingRappen: 0,
+  unallocatedRappen: 0,
+  budgetProgressPercent: 0,
+  plannedRevenueRappen: 0,
+  actualRevenueRappen: 0,
+  actualBalanceRappen: 0,
+  categories: [],
+  goals: [],
+  accounts: [],
+  creditors: [],
+  recentTransactions: []
+};
+
+const BUDGET_YEAR_OVERVIEW: BudgetYearOverview = {
+  year: 2026,
+  startMonth: 1,
+  endMonth: 12,
+  scenario: "current",
+  currency: "CHF",
+  periodStart: "2026-01-01",
+  periodEnd: "2026-12-31",
+  safeIncomeRappen: 0,
+  plannedRevenueRappen: 0,
+  actualRevenueRappen: 0,
+  plannedBudgetRappen: 0,
+  fixedPlannedRappen: 0,
+  spentRappen: 0,
+  budgetRemainingRappen: 0,
+  unallocatedRappen: 0,
+  budgetProgressPercent: 0,
+  actualBalanceRappen: 0,
+  months: [],
+  categories: []
+};
+
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+  window.history.replaceState(null, "", "/");
+  delete document.documentElement.dataset.theme;
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function jsonResponse(payload: unknown): Response {
+  return new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: { "Content-Type": "application/json" }
+  });
+}
+
+function createStrictFetchFake(
+  fixtures: Record<string, JsonFixture>,
+  requests: RecordedRequest[]
+) {
+  return vi.fn(
+    async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const rawUrl =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.toString()
+            : input.url;
+      const url = new URL(rawUrl, "http://localhost");
+      const method = (
+        init?.method || (input instanceof Request ? input.method : "GET")
+      ).toUpperCase();
+      requests.push({ method, path: url.pathname, search: url.search });
+
+      if (method !== "GET" || !Object.hasOwn(fixtures, url.pathname)) {
+        throw new Error(`Unexpected request: ${method} ${url.pathname}${url.search}`);
+      }
+
+      const fixture = fixtures[url.pathname];
+      return jsonResponse(typeof fixture === "function" ? fixture(url) : fixture);
+    }
+  );
+}
+
+function matchMediaStub(query: string): MediaQueryList {
+  return {
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(() => false)
+  };
+}
+
+function renderMode(
+  enabledModuleIds: ModuleId[],
+  hash: string,
+  moduleFixtures: Record<string, JsonFixture> = {}
+) {
+  const manifest = resolveEffectiveModuleManifest(enabledModuleIds);
+  const requests: RecordedRequest[] = [];
+  const fixtures: Record<string, JsonFixture> = {
+    "/api/session": SESSION,
+    "/api/modules": manifest,
+    ...moduleFixtures
+  };
+
+  vi.stubGlobal("fetch", createStrictFetchFake(fixtures, requests));
+  vi.stubGlobal("matchMedia", vi.fn(matchMediaStub));
+  vi.stubGlobal("React", React);
+  vi.spyOn(window, "confirm").mockReturnValue(false);
+  window.history.replaceState(null, "", `/#${hash}`);
+
+  const view = render(
+    <MonuraApp initialUser={TEST_USER} initialManifest={manifest} />
+  );
+  return { ...view, manifest, requests };
+}
+
+function renderManifestTransition(
+  initialModuleIds: ModuleId[],
+  freshModuleIds: ModuleId[],
+  hash: string,
+  moduleFixtures: Record<string, JsonFixture> = {}
+) {
+  const initialManifest = resolveEffectiveModuleManifest(initialModuleIds);
+  const freshManifest = resolveEffectiveModuleManifest(freshModuleIds);
+  const requests: RecordedRequest[] = [];
+  const fixtures: Record<string, JsonFixture> = {
+    "/api/session": SESSION,
+    "/api/modules": freshManifest,
+    ...moduleFixtures
+  };
+
+  vi.stubGlobal("fetch", createStrictFetchFake(fixtures, requests));
+  vi.stubGlobal("matchMedia", vi.fn(matchMediaStub));
+  vi.stubGlobal("React", React);
+  vi.spyOn(window, "confirm").mockReturnValue(false);
+  window.history.replaceState(null, "", `/#${hash}`);
+
+  const view = render(
+    <MonuraApp initialUser={TEST_USER} initialManifest={initialManifest} />
+  );
+  return { ...view, freshManifest, requests };
+}
+
+function requestPaths(requests: RecordedRequest[]): string[] {
+  return requests.map(({ path }) => path).sort();
+}
+
+function expectOnlyGetRequests(requests: RecordedRequest[]): void {
+  expect(requests.every(({ method }) => method === "GET")).toBe(true);
+}
+
+describe("module UI network isolation", () => {
+  it("loads Planning alone without Pantry, Budget, or the Pantry extension", async () => {
+    const { container, requests } = renderMode(["planning"], "planning", {
+      "/api/shopping-lists": { lists: [] }
+    });
+
+    expect(await screen.findByText("No shopping lists yet.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(requestPaths(requests)).toEqual([
+        "/api/modules",
+        "/api/session",
+        "/api/shopping-lists"
+      ])
+    );
+
+    expectOnlyGetRequests(requests);
+    expect(container.querySelector('[data-module="planning"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-module="pantry"]')).not.toBeInTheDocument();
+    expect(container.querySelector('[data-extension="pantry-planning"]')).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add pantry item" })).not.toBeInTheDocument();
+
+    const moduleNavigation = within(screen.getByRole("navigation", { name: "Modules" }));
+    expect(moduleNavigation.getByRole("button", { name: "Planning" })).toBeInTheDocument();
+    expect(moduleNavigation.queryByRole("button", { name: "Pantry" })).not.toBeInTheDocument();
+    expect(moduleNavigation.queryByRole("button", { name: "Budget" })).not.toBeInTheDocument();
+  });
+
+  it("loads Pantry alone with exactly the four Pantry reads", async () => {
+    const { container, requests } = renderMode(["pantry"], "pantry", {
+      "/api/overview": EMPTY_OVERVIEW,
+      "/api/zones": { zones: [] },
+      "/api/pantry-standard-items": { items: [] },
+      "/api/items": { items: [] }
+    });
+
+    expect(await screen.findByText("No items match this view.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(requestPaths(requests)).toEqual([
+        "/api/items",
+        "/api/modules",
+        "/api/overview",
+        "/api/pantry-standard-items",
+        "/api/session",
+        "/api/zones"
+      ])
+    );
+
+    expectOnlyGetRequests(requests);
+    expect(container.querySelector('[data-module="pantry"]')).toBeInTheDocument();
+    expect(requests.some(({ path }) => path.startsWith("/api/shopping-"))).toBe(false);
+    expect(requests.some(({ path }) => path.startsWith("/api/budget/"))).toBe(false);
+
+    act(() => {
+      window.history.replaceState(null, "", "/#zones");
+      window.dispatchEvent(new Event("hashchange"));
+    });
+    expect(screen.getByRole("heading", { name: "Storage zones" })).toBeInTheDocument();
+
+    act(() => {
+      window.history.replaceState(null, "", "/#alerts");
+      window.dispatchEvent(new Event("hashchange"));
+    });
+    expect(screen.getByRole("heading", { name: "Current stock" })).toBeInTheDocument();
+    expect(window.location.hash).toBe("#pantry");
+  });
+
+  it("acknowledges the global Pantry editor request before a module remount", async () => {
+    const { container } = renderMode(["pantry", "planning"], "pantry", {
+      "/api/overview": EMPTY_OVERVIEW,
+      "/api/zones": {
+        zones: [
+          {
+            id: 1,
+            name: "Main shelf",
+            floor: "Ground floor",
+            room: "Kitchen",
+            details: "",
+            acceptanceMode: "universal",
+            createdAt: "2026-07-15T12:00:00Z",
+            updatedAt: "2026-07-15T12:00:00Z"
+          }
+        ]
+      },
+      "/api/pantry-standard-items": { items: [] },
+      "/api/items": { items: [] },
+      "/api/shopping-lists": { lists: [] }
+    });
+    const user = userEvent.setup();
+
+    expect(await screen.findByText("No items match this view.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add pantry item" }));
+    expect(
+      screen.getByRole("heading", { name: "Add a storage item" })
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Close editor" }));
+
+    const moduleNavigation = within(screen.getByRole("navigation", { name: "Modules" }));
+    await user.click(moduleNavigation.getByRole("button", { name: "Planning" }));
+    expect(await screen.findByText("No shopping lists yet.")).toBeInTheDocument();
+    await user.click(moduleNavigation.getByRole("button", { name: "Pantry" }));
+    expect(await screen.findByText("No items match this view.")).toBeInTheDocument();
+
+    expect(container.querySelector(".editor-drawer")).toHaveClass("hidden");
+    expect(
+      screen.queryByRole("heading", { name: "Add a storage item" })
+    ).not.toBeInTheDocument();
+  });
+
+  it("loads Budget alone and keeps every module request under /api/budget/", async () => {
+    const { requests } = renderMode(["budget"], "budget", {
+      "/api/budget/dashboard": BUDGET_DASHBOARD,
+      "/api/budget/yearly": BUDGET_YEAR_OVERVIEW,
+      "/api/budget/categories": { categories: [BUDGET_CATEGORY] },
+      "/api/budget/items": { items: [] },
+      "/api/budget/transactions": { transactions: [] }
+    });
+
+    expect(await screen.findByText("Budget structure")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        requests.some(
+          ({ path, search }) =>
+            path === "/api/budget/yearly" && search.includes("startMonth=1")
+        )
+      ).toBe(true)
+    );
+
+    expectOnlyGetRequests(requests);
+    const moduleRequests = requests.filter(
+      ({ path }) => path !== "/api/session" && path !== "/api/modules"
+    );
+    expect(moduleRequests.every(({ path }) => path.startsWith("/api/budget/"))).toBe(true);
+    expect([...new Set(moduleRequests.map(({ path }) => path))].sort()).toEqual([
+      "/api/budget/categories",
+      "/api/budget/dashboard",
+      "/api/budget/items",
+      "/api/budget/transactions",
+      "/api/budget/yearly"
+    ]);
+    expect(requests.filter(({ path }) => path === "/api/session")).toHaveLength(1);
+    expect(requests.filter(({ path }) => path === "/api/modules")).toHaveLength(1);
+  });
+
+  it("loads Planning plus its Pantry extension when both modules are enabled", async () => {
+    const { container, requests } = renderMode(
+      ["pantry", "planning"],
+      "planning",
+      {
+        "/api/shopping-lists": { lists: [] },
+        "/api/items": { items: [EXTENSION_ITEM] }
+      }
+    );
+
+    expect(await screen.findByText("No shopping lists yet.")).toBeInTheDocument();
+    expect(await screen.findByText("Reserve pressure")).toBeInTheDocument();
+    expect(await screen.findByText("Expiry timeline")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(requestPaths(requests)).toEqual([
+        "/api/items",
+        "/api/modules",
+        "/api/session",
+        "/api/shopping-lists"
+      ])
+    );
+
+    expectOnlyGetRequests(requests);
+    expect(container.querySelector('[data-extension="pantry-planning"]')).toBeInTheDocument();
+    expect(container.querySelector('[data-module="pantry"]')).not.toBeInTheDocument();
+    expect(requests.some(({ path }) => path.startsWith("/api/budget/"))).toBe(false);
+  });
+
+  it("preserves a deep link that is enabled by the revalidated manifest", async () => {
+    const { container, requests } = renderManifestTransition(
+      ["planning"],
+      ["budget"],
+      "budget",
+      {
+        "/api/budget/dashboard": BUDGET_DASHBOARD,
+        "/api/budget/yearly": BUDGET_YEAR_OVERVIEW,
+        "/api/budget/categories": { categories: [BUDGET_CATEGORY] },
+        "/api/budget/items": { items: [] },
+        "/api/budget/transactions": { transactions: [] }
+      }
+    );
+
+    expect(await screen.findByText("Budget structure")).toBeInTheDocument();
+    expect(window.location.hash).toBe("#budget");
+    expect(container.querySelector('[data-module="budget"]')).toBeInTheDocument();
+    expect(requests.some(({ path }) => path.startsWith("/api/shopping-"))).toBe(false);
+  });
+
+  it("does not mount a stale deep-linked module before manifest revalidation", async () => {
+    const { container, requests } = renderManifestTransition(
+      ["budget"],
+      ["planning"],
+      "budget"
+    );
+
+    await waitFor(() => {
+      expect(window.location.hash).toBe("#home");
+      expect(container.querySelector('[data-module="home"]')).toBeInTheDocument();
+    });
+
+    expect(requestPaths(requests)).toEqual(["/api/modules", "/api/session"]);
+    expect(requests.some(({ path }) => path.startsWith("/api/budget/"))).toBe(false);
+  });
+
+  it("falls back to the server-rendered manifest without losing its deep link", async () => {
+    const manifest = resolveEffectiveModuleManifest(["planning"]);
+    const requests: RecordedRequest[] = [];
+    vi.stubGlobal("matchMedia", vi.fn(matchMediaStub));
+    vi.stubGlobal("React", React);
+    window.history.replaceState(null, "", "/#planning");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+        const rawUrl =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url;
+        const url = new URL(rawUrl, "http://localhost");
+        const method = (init?.method || "GET").toUpperCase();
+        requests.push({ method, path: url.pathname, search: url.search });
+
+        if (method !== "GET") {
+          throw new Error(`Unexpected request: ${method} ${url.pathname}`);
+        }
+        if (url.pathname === "/api/session") return jsonResponse(SESSION);
+        if (url.pathname === "/api/modules") {
+          return new Response(JSON.stringify({ error: "Manifest unavailable." }), {
+            status: 503,
+            statusText: "Service Unavailable",
+            headers: { "Content-Type": "application/json" }
+          });
+        }
+        if (url.pathname === "/api/shopping-lists") return jsonResponse({ lists: [] });
+        throw new Error(`Unexpected request: GET ${url.pathname}`);
+      })
+    );
+
+    const { container } = render(
+      <MonuraApp initialUser={TEST_USER} initialManifest={manifest} />
+    );
+
+    expect(await screen.findByText("No shopping lists yet.")).toBeInTheDocument();
+    expect(window.location.hash).toBe("#planning");
+    expect(container.querySelector('[data-module="planning"]')).toBeInTheDocument();
+    expect(screen.getByText("Core metadata refresh failed.")).toBeInTheDocument();
+    expect(requestPaths(requests)).toEqual([
+      "/api/modules",
+      "/api/session",
+      "/api/shopping-lists"
+    ]);
+  });
+
+  it.each(["pantry", "zones", "budget"])(
+    "canonicalizes disabled #%s to #home without starting a module request",
+    async (hash) => {
+      const { container, requests } = renderMode(["planning"], hash);
+
+      await waitFor(() => {
+        expect(window.location.hash).toBe("#home");
+        expect(container.querySelector('[data-module="home"]')).toBeInTheDocument();
+        expect(requestPaths(requests)).toEqual(["/api/modules", "/api/session"]);
+      });
+
+      expectOnlyGetRequests(requests);
+      expect(container.querySelector('[data-module="pantry"]')).not.toBeInTheDocument();
+      expect(container.querySelector('[data-module="budget"]')).not.toBeInTheDocument();
+    }
+  );
+});

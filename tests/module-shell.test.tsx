@@ -21,22 +21,22 @@ function renderShell(enabledModuleIds: ModuleId[]): string {
 }
 
 describe("manifest-driven module shell", () => {
-  it("does not render disabled module workspaces, launchers, or Pantry actions", () => {
+  it("does not expose disabled launchers or Pantry actions before client navigation", () => {
     const markup = renderShell(["planning"]);
 
-    expect(markup).toContain('data-module="home"');
-    expect(markup).toContain('data-module="planning"');
-    expect(markup).not.toContain('data-module="pantry"');
-    expect(markup).not.toContain('data-module="budget"');
+    expect(markup).toContain('data-module-loading="navigation"');
+    expect(markup).toContain(">Home</button>");
+    expect(markup).toContain(">Planning</button>");
+    expect(markup).not.toContain(">Pantry</button>");
+    expect(markup).not.toContain(">Budget</button>");
     expect(markup).not.toContain('data-extension="pantry-planning"');
     expect(markup).not.toContain("Add pantry item");
   });
 
-  it("renders the Pantry-owned Planning extension only when the manifest enables it", () => {
-    expect(renderShell(["pantry", "planning"])).toContain(
-      'data-extension="pantry-planning"'
-    );
-    expect(renderShell(["pantry"])).not.toContain('data-extension="pantry-planning"');
-    expect(renderShell(["planning"])).not.toContain('data-extension="pantry-planning"');
+  it("advertises Pantry guidance only when the effective manifest enables the extension", () => {
+    expect(renderShell(["pantry", "planning"])).toContain("Lists + Pantry");
+    expect(renderShell(["pantry", "planning"])).toContain("restock guidance");
+    expect(renderShell(["pantry"])).not.toContain("Lists + Pantry");
+    expect(renderShell(["planning"])).not.toContain("Lists + Pantry");
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatQuantity, quantityStep } from "@/lib/client/helpers";
+import { formatQuantity, quantityStep } from "@/lib/client/pantry-helpers";
 import {
   isStandardPantryUnit,
   PANTRY_UNIT_OPTIONS,

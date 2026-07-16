@@ -1,0 +1,79 @@
+# Module frontend boundaries
+
+Monura's authenticated page is a core shell. It owns the session summary, effective module
+manifest, theme, launcher, top navigation, Home cards, and hash normalization. It does not load or
+mutate Pantry, Planning, or Budget data.
+
+## Component ownership
+
+| Owner | Entry point | Browser requests |
+| --- | --- | --- |
+| Core | `components/monura-app.tsx` | `/api/session`, `/api/modules` |
+| Pantry | `components/modules/pantry/pantry-app.tsx` | `/api/overview`, `/api/zones`, `/api/pantry-standard-items`, `/api/items/**` |
+| Planning | `components/modules/planning/planning-app.tsx` | `/api/shopping-lists/**`, `/api/shopping-items/**` |
+| Budget | `components/modules/budget/budget-app.tsx` | `/api/budget/**` |
+| Pantry-to-Planning extension | `components/modules/pantry/pantry-planning-extension.tsx` | `/api/items`, `/api/items/:id/adjust` |
+
+`components/modules/module-host.tsx` dynamically imports only the active enabled module. Disabled
+modules are not mounted, and Home mounts no module entry. Changing the active hash unmounts the old
+entry, so its loading, error, form, and mutation state cannot leak into another module.
+
+The shell initially receives the authoritative manifest from the authenticated server page and
+revalidates it through `/api/modules`. The static catalog is never treated as the enabled set. An
+unknown or disabled hash resolves to `#home`; the historic `#alerts` and `#zones` aliases resolve to
+Pantry only when Pantry is enabled.
+
+## Standalone behavior
+
+- Planning loads only shopping lists and supports create, read, edit, check/reopen, and delete for
+  lists and their items. It has no Pantry import, state, or request path.
+- Pantry loads only inventory, overview, reusable catalog, and storage-zone data. Its mutations
+  refresh only Pantry.
+- Budget loads only when `#budget` is active and never requests Pantry or Planning APIs.
+- Loading and request failures are displayed inside the owning module. A render error is contained
+  by the module error boundary so Home and navigation remain usable.
+
+The Pantry-owned Planning extension is derived from the effective `pantry-planning` manifest entry,
+which exists only when both Pantry and Planning are enabled. The extension independently reads
+Pantry items and contributes restock and expiry guidance to the Planning host slot. Its direct
+restock action still uses the Pantry-owned adjustment API. If the extension fails, shopping-list
+CRUD remains available. With Pantry disabled, the extension is absent rather than rendered as an
+empty or disabled placeholder.
+
+## Request matrix
+
+After the two core metadata requests, an active single-module workspace may issue only:
+
+- Pantry-only: Pantry requests.
+- Planning-only: Planning requests.
+- Budget-only: Budget requests.
+- Pantry + Planning while Planning is active: Planning requests plus the explicit extension's
+  Pantry item requests.
+
+Browser component tests use a strict fetch router: every undeclared or cross-module request fails
+the test. The tests also exercise Planning list/item CRUD, disabled hashes, extension restock,
+extension failure isolation, and module-specific retry behavior.
+
+## Compatibility and recovery
+
+When `MONURA_ENABLED_MODULES` is absent, the manifest still enables all three modules. Existing CSS
+class names, responsive layouts, same-origin links, and Budget export anchors remain unchanged for
+the Android WebView shell.
+
+The frontend split contains no database or destructive operation. Roll back by restoring the
+previous application image. If the configured module set changes, recreate only the Monura
+container and reload open browser/WebView sessions so they receive the new server manifest.
+
+## Verification
+
+Run:
+
+```bash
+npm test
+npm run build
+```
+
+For manual verification, deploy Pantry-only, Planning-only, Budget-only, Pantry + Planning, and then
+Planning-only again against the same database. Confirm enabled navigation and hashes, inspect the
+browser Network panel for cross-module requests, exercise Planning CRUD, use the extension restock
+action, and verify that Planning data remains after Pantry is disabled.

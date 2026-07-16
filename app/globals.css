@@ -888,12 +888,25 @@ textarea:focus,
 .editor-drawer {
   border-radius: 28px 0 0 28px;
   bottom: 0;
+  box-sizing: border-box;
+  max-height: 100vh;
+  max-height: 100dvh;
   max-width: 520px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding: 26px;
+  padding:
+    max(26px, env(safe-area-inset-top))
+    max(26px, env(safe-area-inset-right))
+    max(26px, env(safe-area-inset-bottom))
+    max(26px, env(safe-area-inset-left));
   position: fixed;
   right: 0;
+  scrollbar-gutter: stable;
+  touch-action: pan-y;
   top: 0;
   width: min(100%, 520px);
+  -webkit-overflow-scrolling: touch;
   z-index: 20;
 }
 
@@ -1300,9 +1313,21 @@ textarea:focus,
   .editor-drawer {
     border-radius: 24px 24px 0 0;
     left: 0;
+    max-height: 92vh;
+    max-height: 92dvh;
     max-width: none;
+    padding:
+      max(20px, env(safe-area-inset-top))
+      max(20px, env(safe-area-inset-right))
+      max(20px, env(safe-area-inset-bottom))
+      max(20px, env(safe-area-inset-left));
     top: auto;
     width: 100%;
+  }
+
+  .editor-drawer .item-form {
+    height: auto;
+    min-height: 0;
   }
 
   .budget-shell {
