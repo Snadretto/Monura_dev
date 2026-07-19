@@ -54,6 +54,7 @@ trap 'exit 143' TERM
 
 require_command docker
 require_command sha256sum
+require_command tar
 load_runtime
 
 if [[ "${MONURA_MAINTENANCE_LOCK_HELD:-0}" != "1" ]]; then
@@ -129,6 +130,14 @@ compose exec -T keycloak-db pg_dump \
   --no-privileges >"${PARTIAL_BACKUP_DIR}/keycloak.dump"
 [[ -s "${PARTIAL_BACKUP_DIR}/keycloak.dump" ]] || die "The Keycloak database dump is empty."
 
+printf 'Backing up protected uploads...\n'
+compose run --rm --no-deps -T monura \
+  sh -c 'mkdir -p /var/lib/monura/uploads && tar -C /var/lib/monura/uploads -czf - .' \
+  >"${PARTIAL_BACKUP_DIR}/monura-uploads.tar.gz"
+[[ -s "${PARTIAL_BACKUP_DIR}/monura-uploads.tar.gz" ]] || die "The protected upload archive is empty."
+tar -tzf "${PARTIAL_BACKUP_DIR}/monura-uploads.tar.gz" >/dev/null || \
+  die "The protected upload archive failed verification."
+
 printf 'Verifying backup archive structure...\n'
 compose exec -T monura-db pg_restore --list \
   <"${PARTIAL_BACKUP_DIR}/monura.dump" >/dev/null || \
@@ -140,7 +149,7 @@ compose exec -T keycloak-db pg_restore --list \
 cp -- "${INFO_FILE}" "${PARTIAL_BACKUP_DIR}/deployment-info.txt"
 
 {
-  printf 'MONURA_BACKUP_FORMAT_VERSION=1\n'
+  printf 'MONURA_BACKUP_FORMAT_VERSION=2\n'
   printf 'MONURA_BACKUP_CREATED_AT=%s\n' "${BACKUP_CREATED_AT}"
   printf 'MONURA_BACKUP_GIT_REVISION=%s\n' "${BACKUP_GIT_REVISION}"
   printf 'MONURA_ENABLED_MODULES=%s\n' "${MONURA_ENABLED_MODULES}"
@@ -153,6 +162,7 @@ cp -- "${INFO_FILE}" "${PARTIAL_BACKUP_DIR}/deployment-info.txt"
   sha256sum \
     monura.dump \
     keycloak.dump \
+    monura-uploads.tar.gz \
     deployment-info.txt \
     backup-manifest.env >SHA256SUMS
   sha256sum --check --strict SHA256SUMS >/dev/null

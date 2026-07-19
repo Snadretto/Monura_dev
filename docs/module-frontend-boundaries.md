@@ -32,7 +32,7 @@ Pantry only when Pantry is enabled.
   refresh only Pantry.
 - Budget loads only when `#budget` is active and never requests Pantry or Planning APIs.
 - Vehicles loads only when `#vehicles` is active and owns its fleet CRUD plus lazily opened
-  per-vehicle mileage and fuel/charging history requests.
+  per-vehicle mileage, fuel/charging, events, tires, protected documents, and vignette requests.
 - Loading and request failures are displayed inside the owning module. A render error is contained
   by the module error boundary so Home and navigation remain usable.
 

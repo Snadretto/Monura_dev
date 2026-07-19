@@ -13,6 +13,7 @@ import { BUDGET_OWNED_TABLES } from "@/lib/server/modules/budget/migrations";
 import { PANTRY_OWNED_TABLES } from "@/lib/server/modules/pantry/migrations";
 import { PLANNING_OWNED_TABLES } from "@/lib/server/modules/planning/migrations";
 import { VEHICLES_OWNED_TABLES } from "@/lib/server/modules/vehicles/migrations";
+import { inspectModuleFiles, purgeModuleFiles, type ModuleFileStoreSummary } from "@/lib/server/module-files";
 
 const MODULE_OWNED_TABLES: Record<ModuleId, readonly string[]> = {
   pantry: PANTRY_OWNED_TABLES,
@@ -31,6 +32,7 @@ export type ModuleDataPurgePlan = {
   moduleId: ModuleId;
   tables: ModuleDataTable[];
   appliedMigrationVersions: number[];
+  fileStore: ModuleFileStoreSummary;
   planHash: string;
 };
 
@@ -47,10 +49,11 @@ function assertModuleDisabled(moduleId: ModuleId): void {
 function buildPlanHash(
   moduleId: ModuleId,
   tables: ModuleDataTable[],
-  appliedMigrationVersions: number[]
+  appliedMigrationVersions: number[],
+  fileStore: ModuleFileStoreSummary
 ): string {
   return createHash("sha256")
-    .update(JSON.stringify({ moduleId, tables, appliedMigrationVersions }))
+    .update(JSON.stringify({ moduleId, tables, appliedMigrationVersions, fileStore }))
     .digest("hex");
 }
 
@@ -85,12 +88,14 @@ async function buildModuleDataPurgePlan(
     [moduleId]
   );
   const appliedMigrationVersions = migrations.rows.map((row) => Number(row.version));
+  const fileStore = await inspectModuleFiles(moduleId);
 
   return {
     moduleId,
     tables,
     appliedMigrationVersions,
-    planHash: buildPlanHash(moduleId, tables, appliedMigrationVersions)
+    fileStore,
+    planHash: buildPlanHash(moduleId, tables, appliedMigrationVersions, fileStore)
   };
 }
 
@@ -128,5 +133,6 @@ export async function purgeModuleData(
   });
 
   invalidateModuleDatabaseReadiness(moduleId);
+  await purgeModuleFiles(moduleId);
   return appliedPlan;
 }

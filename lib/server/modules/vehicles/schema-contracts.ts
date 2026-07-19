@@ -171,3 +171,65 @@ export const VEHICLES_SCHEMA_V4: MigrationSchemaContract = {
     {name:"idx_vehicle_tire_sets_vehicle",table:"vehicle_tire_sets",unique:false,definitionIncludes:["vehicle_id"]},
     {name:"idx_vehicle_tire_mounts_set",table:"vehicle_tire_mounts",unique:false,definitionIncludes:["tire_set_id"]}]
 };
+
+export const VEHICLES_SCHEMA_V5: MigrationSchemaContract = {
+  tables: [
+    ...VEHICLES_SCHEMA_V4.tables,
+    defineSchemaTable("vehicle_documents", {
+      id: "integer",
+      vehicle_id: "integer",
+      document_type: "text",
+      title: "text",
+      file_name: "text",
+      storage_name: "text",
+      mime_type: "text",
+      size_bytes: "integer",
+      sha256: "text",
+      notes: "text",
+      created_at: "text",
+      updated_at: "text"
+    }, {
+      defaults: { id: "@sequence", notes: "''::text" },
+      primaryKey: ["id"]
+    }),
+    defineSchemaTable("vehicle_vignettes", {
+      id: "integer",
+      vehicle_id: "integer",
+      country: "text",
+      region: "text",
+      vignette_type: "text",
+      registration_reference: "text",
+      valid_from: "text",
+      valid_until: "text",
+      cost_rappen: "integer",
+      remind_on: "text",
+      document_id: "integer",
+      notes: "text",
+      created_at: "text",
+      updated_at: "text"
+    }, {
+      defaults: {
+        id: "@sequence",
+        region: "''::text",
+        registration_reference: "''::text",
+        cost_rappen: "0",
+        notes: "''::text"
+      },
+      nullable: ["valid_until", "remind_on", "document_id"],
+      primaryKey: ["id"]
+    })
+  ],
+  foreignKeys: [
+    ...(VEHICLES_SCHEMA_V4.foreignKeys || []),
+    { table: "vehicle_documents", column: "vehicle_id", referencedTable: "vehicles", referencedColumn: "id", deleteRule: "CASCADE" },
+    { table: "vehicle_vignettes", column: "vehicle_id", referencedTable: "vehicles", referencedColumn: "id", deleteRule: "CASCADE" },
+    { table: "vehicle_vignettes", column: "document_id", referencedTable: "vehicle_documents", referencedColumn: "id", deleteRule: "SET NULL" }
+  ],
+  indexes: [
+    ...(VEHICLES_SCHEMA_V4.indexes || []),
+    { name: "vehicle_documents_storage_name_key", table: "vehicle_documents", unique: true, definitionIncludes: ["storage_name"] },
+    { name: "idx_vehicle_documents_vehicle", table: "vehicle_documents", unique: false, definitionIncludes: ["vehicle_id"] },
+    { name: "idx_vehicle_vignettes_vehicle_validity", table: "vehicle_vignettes", unique: false, definitionIncludes: ["vehicle_id", "valid_until"] },
+    { name: "idx_vehicle_vignettes_document", table: "vehicle_vignettes", unique: false, definitionIncludes: ["document_id"] }
+  ]
+};

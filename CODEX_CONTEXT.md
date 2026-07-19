@@ -35,7 +35,7 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Pantry service | `lib/server/modules/pantry/service.ts` | Pantry validation, standardized-item catalog and zone-policy enforcement, normalization, module-bound DB reads/writes, row mapping, expiry/low-stock derivation, and overview stats. |
 | Planning service | `lib/server/modules/planning/service.ts` | Shopping-list validation, CRUD, row mapping, and module-bound DB access without Pantry dependencies. |
 | Budget service | `lib/server/modules/budget/service.ts` | Budget validation, CHF/Rappen conversion, recurrence generation, monthly and yearly dashboard calculations, category hierarchy enforcement, CRUD, goals, creditors, exports, and receipt parsing/confirmation. |
-| Vehicles service | `lib/server/modules/vehicles/service.ts`, `lib/server/modules/vehicles/activity-service.ts`, `lib/server/modules/vehicles/event-service.ts`, `lib/server/modules/vehicles/tire-service.ts`, `lib/server/modules/vehicles/cost-service.ts` | Vehicle CRUD; mileage/fuel/charging; service and insurance events; tire sets/mounting intervals; cost summaries and Vehicles-bound DB access. |
+| Vehicles service | `lib/server/modules/vehicles/service.ts`, `lib/server/modules/vehicles/activity-service.ts`, `lib/server/modules/vehicles/event-service.ts`, `lib/server/modules/vehicles/tire-service.ts`, `lib/server/modules/vehicles/document-service.ts`, `lib/server/modules/vehicles/cost-service.ts` | Vehicle CRUD; mileage/fuel/charging; service and insurance events; tire sets/mounting intervals; protected documents and vignettes; cost summaries and Vehicles-bound DB access. |
 | Auth service | `lib/server/auth.ts` | Keycloak OIDC/PKCE, in-memory auth state and sessions, session cookie handling, login/callback/logout handlers. |
 | Database | `lib/server/db.ts`, `lib/server/modules/*/migrations.ts` | PostgreSQL pool with verified TLS by default, module-owned locked migration chains, immutable payload checksums, schema postconditions, module-bound transaction helpers, and testing pool override. |
 | Route helpers | `lib/server/http.ts`, `lib/server/errors.ts` | JSON body parsing, id/number parsing, validated 4xx responses, and generic logged 500 responses. |
@@ -141,6 +141,11 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/vehicles/[id]/tires/[tireSetId]` | `PATCH`, `PUT`, `DELETE` | Fully update a tire set or delete it together with its mounting history. |
 | `/api/vehicles/[id]/tires/[tireSetId]/mount` | `POST` | Mount a tire set with date and odometer; only one set can be active per vehicle. |
 | `/api/vehicles/[id]/tires/[tireSetId]/remove` | `POST` | End the active mounting with a date and odometer that do not precede its mounting values. |
+| `/api/vehicles/[id]/documents` | `GET`, `POST` | List vehicle documents or upload authenticated multipart data. PDFs and JPEG/PNG/WebP images are limited to 10 MB, signature checked, hashed, and privately stored under a random name. |
+| `/api/vehicles/[id]/documents/[documentId]` | `PATCH`, `PUT`, `DELETE` | Update document metadata or delete its database row and private file. |
+| `/api/vehicles/[id]/documents/[documentId]/file` | `GET` | Integrity-check and download a protected document with private/no-store and `nosniff` headers. |
+| `/api/vehicles/[id]/vignettes` | `GET`, `POST` | List the document/vignette summary or create a generic country/region permit with validity, reminder, cost, and optional same-vehicle document. |
+| `/api/vehicles/[id]/vignettes/[vignetteId]` | `PATCH`, `PUT`, `DELETE` | Fully update or delete a vignette/permit. |
 | `/auth/login` | `GET` | `handleLogin`. |
 | `/auth/callback` | `GET` | `handleCallback`. |
 | `/auth/logout` | `GET` | `handleLogout`. |
@@ -176,6 +181,8 @@ Core and enabled-module schemas are migrated at runtime by `ensureDatabase()` in
 | `vehicle_event_items` | event, description, cost in Rappen | Itemized labour, parts, material, or cleaning costs; event deletion cascades and totals are derived. |
 | `vehicle_tire_sets` | identity/type, manufacturer/model/dimension, production date, expected distance, purchase cost, storage, notes | Vehicles-owned tire inventory; purchase costs contribute to cost/km. |
 | `vehicle_tire_mounts` | tire set, mount/removal dates and odometers | Mounted distance is derived only from active/completed intervals; set deletion cascades. |
+| `vehicle_documents` | type/title, original and random storage names, MIME type, byte size, SHA-256, notes | Metadata for files stored outside the public tree under the private Vehicles upload directory. Vehicle deletion cascades and removes the corresponding files. |
+| `vehicle_vignettes` | country/region/type/reference, validity, cost, reminder, optional document, notes | Generic motorway vignettes, low-emission permits, and similar authorizations; document deletion clears only the optional link. |
 
 Derived DTO fields:
 
@@ -188,8 +195,9 @@ Derived DTO fields:
 | `BudgetDashboard` | salary-cycle `periodStart`/`periodEnd`, current/target cost plan, planned/actual revenue, actual spending, expense-budget remainder, cash balance, category summaries, goals, creditors, and recent transactions. |
 | `VehicleMileageSummary` | tracking mode, total travelled kilometres, current odometer, and chronological manual/energy-sourced entry deltas and cumulative distance. |
 | `VehicleEnergySummary` | total cost, total quantity, per-entry unit price, and consumption between compatible full fills. |
-| `VehicleCostSummary` | acquisition/energy/event cost breakdown, total cost, distance since the one-time manually entered initial odometer, and Rappen per kilometre; price is null at zero distance. Non-energy distance mode uses its summed tracked distance. |
+| `VehicleCostSummary` | acquisition/energy/event/tire/vignette cost breakdown, total cost, distance since the one-time manually entered initial odometer, and Rappen per kilometre; price is null at zero distance. Non-energy distance mode uses its summed tracked distance. |
 | `VehicleTireSummary` | tire purchase total plus sets with mounting intervals, mounted distance, active state, age, and distance/age warnings. |
+| `VehicleDocumentsSummary` | protected document metadata, total vignette cost, validity status, due reminders, and optional document links. |
 
 Date handling uses `YYYY-MM-DD` local dates for `best_before`. Items expiring within `EXPIRY_WARNING_DAYS = 7` are `"expiring"`; dates before today are `"expired"`; no date is `"none"`.
 
@@ -459,7 +467,7 @@ Use this routing map before changing module lifecycle behavior:
 | Real installer orchestration through a deterministic Docker/Git boundary | `tests/installer-module-lifecycle.test.ts`, `tests/installer-operations.test.ts`, `tests/module-maintenance-cli.test.ts` |
 | HTTPS, Keycloak, cookies, headers, authenticated errors, credentials | `tests/security-regressions.test.ts`, run explicitly in Planning-only and all-module modes |
 | Module business rules and CRUD | `tests/monura-service.test.ts`, `tests/planning-ui-crud.test.tsx`, `tests/budget-service.test.ts` |
-| Vehicles CRUD, mileage, fuel/charging, service/event history, tires, and cost/km | `tests/vehicles-service.test.ts`, `tests/vehicles-activity-ui.test.tsx`, `tests/vehicles-tires-ui.test.tsx`, plus the shared module migration, route-guard, boundary, and UI-network suites |
+| Vehicles CRUD, mileage, fuel/charging, service/event history, tires, protected documents/vignettes, and cost/km | `tests/vehicles-service.test.ts`, `tests/vehicles-activity-ui.test.tsx`, `tests/vehicles-tires-ui.test.tsx`, `tests/vehicles-documents-service.test.ts`, `tests/vehicles-documents-ui.test.tsx`, plus the shared module migration, route-guard, boundary, installer, and UI-network suites |
 
 Coverage includes:
 

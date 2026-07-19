@@ -6,6 +6,10 @@ import {
   withModuleTransaction
 } from "@/lib/server/db";
 import { ValidationError } from "@/lib/server/errors";
+import {
+  deleteStoredVehicleDocumentFiles,
+  getVehicleDocumentStorageNames
+} from "@/lib/server/modules/vehicles/document-service";
 import type {
   Vehicle,
   VehicleEnergyType,
@@ -327,9 +331,11 @@ export async function updateVehicle(vehicleId: number, payload: unknown): Promis
 }
 
 export async function deleteVehicle(vehicleId: number): Promise<boolean> {
+  const storageNames = await getVehicleDocumentStorageNames(vehicleId);
   const deleted = await withVehiclesTransaction((connection) =>
     connection.query("DELETE FROM vehicles WHERE id = $1", [vehicleId])
   );
+  if (deleted.rowCount) await deleteStoredVehicleDocumentFiles(storageNames);
   return (deleted.rowCount || 0) > 0;
 }
 
@@ -354,3 +360,13 @@ export {
 export { getVehicleCostSummary } from "@/lib/server/modules/vehicles/cost-service";
 
 export { createVehicleTireSet, deleteVehicleTireSet, getVehicleTires, mountVehicleTireSet, removeVehicleTireSet, updateVehicleTireSet } from "@/lib/server/modules/vehicles/tire-service";
+export {
+  createVehicleDocument,
+  createVehicleVignette,
+  deleteVehicleDocument,
+  deleteVehicleVignette,
+  getVehicleDocumentFile,
+  getVehicleDocuments,
+  updateVehicleDocument,
+  updateVehicleVignette
+} from "@/lib/server/modules/vehicles/document-service";

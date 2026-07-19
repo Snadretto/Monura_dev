@@ -71,6 +71,9 @@ const MODULE_ROUTE_INVENTORY = {
   ],
   vehicles: [
     "app/api/vehicles/[id]/costs/route.ts",
+    "app/api/vehicles/[id]/documents/[documentId]/file/route.ts",
+    "app/api/vehicles/[id]/documents/[documentId]/route.ts",
+    "app/api/vehicles/[id]/documents/route.ts",
     "app/api/vehicles/[id]/energy/[entryId]/route.ts",
     "app/api/vehicles/[id]/energy/route.ts",
     "app/api/vehicles/[id]/events/[eventId]/route.ts",
@@ -81,6 +84,8 @@ const MODULE_ROUTE_INVENTORY = {
     "app/api/vehicles/[id]/tires/[tireSetId]/remove/route.ts",
     "app/api/vehicles/[id]/tires/[tireSetId]/route.ts",
     "app/api/vehicles/[id]/tires/route.ts",
+    "app/api/vehicles/[id]/vignettes/[vignetteId]/route.ts",
+    "app/api/vehicles/[id]/vignettes/route.ts",
     "app/api/vehicles/[id]/route.ts",
     "app/api/vehicles/route.ts"
   ]

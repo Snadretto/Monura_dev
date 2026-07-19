@@ -34,7 +34,8 @@ function requireModuleId(value: string | undefined): ModuleId {
 export function planIsEmpty(plan: ModuleDataPurgePlan): boolean {
   return (
     plan.appliedMigrationVersions.length === 0 &&
-    plan.tables.every((table) => !table.exists)
+    plan.tables.every((table) => !table.exists) &&
+    plan.fileStore.fileCount === 0
   );
 }
 

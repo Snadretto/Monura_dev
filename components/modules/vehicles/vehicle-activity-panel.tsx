@@ -5,6 +5,7 @@ import React, { useEffect, useState, type FormEvent } from "react";
 import { requestJson } from "@/lib/client/api-client";
 import { VehicleEventsPanel } from "@/components/modules/vehicles/vehicle-events-panel";
 import { VehicleTiresPanel } from "@/components/modules/vehicles/vehicle-tires-panel";
+import { VehicleDocumentsPanel } from "@/components/modules/vehicles/vehicle-documents-panel";
 import type {
   Vehicle,
   VehicleCostSummary,
@@ -242,7 +243,7 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
         <div><span>Total vehicle costs</span><strong>{CHF.format(costs.totalCostRappen / 100)}</strong></div>
         <div><span>Cost per kilometre</span><strong>{costs.costPerKmRappen == null ? "—" : CHF.format(costs.costPerKmRappen / 100)}</strong></div>
         <div><span>Calculation distance</span><strong>{costs.trackedDistanceKm.toLocaleString("en-CH")} km</strong></div>
-        <small>Purchase {CHF.format(costs.acquisitionCostRappen / 100)} · Energy {CHF.format(costs.energyCostRappen / 100)} · Events {CHF.format(costs.eventCostRappen / 100)} · Tires {CHF.format(costs.tireCostRappen / 100)} · Distance starts at the manually recorded initial odometer.</small>
+        <small>Purchase {CHF.format(costs.acquisitionCostRappen / 100)} · Energy {CHF.format(costs.energyCostRappen / 100)} · Events {CHF.format(costs.eventCostRappen / 100)} · Tires {CHF.format(costs.tireCostRappen / 100)} · Vignettes {CHF.format(costs.vignetteCostRappen / 100)} · Distance starts at the manually recorded initial odometer.</small>
       </section> : null}
       {loading ? <article className="empty-state"><strong>Loading vehicle history...</strong></article> : (
         <div className="vehicle-activity-columns">
@@ -297,6 +298,7 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
       )}
       {!loading ? <VehicleEventsPanel vehicle={vehicle} onCostsChanged={() => void loadCosts()} /> : null}
       {!loading ? <VehicleTiresPanel vehicle={vehicle} onCostsChanged={() => void loadCosts()} /> : null}
+      {!loading ? <VehicleDocumentsPanel vehicle={vehicle} onCostsChanged={() => void loadCosts()} /> : null}
     </section>
   );
 }

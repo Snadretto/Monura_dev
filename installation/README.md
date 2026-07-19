@@ -370,10 +370,11 @@ bash installation/backup.sh
 Backups are stored under `/srv/docker/compose/monura/backups/<UTC timestamp>/`. They contain private
 household and authentication data. Copy them to encrypted storage on another machine.
 
-A completed backup contains `monura.dump`, `keycloak.dump`, `deployment-info.txt`,
+A completed backup contains `monura.dump`, `keycloak.dump`, `monura-uploads.tar.gz`, `deployment-info.txt`,
 `backup-manifest.env`, `SHA256SUMS`, and a `COMPLETE` marker. The manifest records the UTC creation
 time, source revision, enabled module selection, reason, and operation ID. `backup.sh` writes into a
-private partial directory, verifies both custom PostgreSQL archives with `pg_restore --list`, creates
+private partial directory, verifies both custom PostgreSQL archives with `pg_restore --list`, verifies
+the protected upload archive with `tar`, creates
 and strictly checks the SHA-256 manifest, and only then atomically publishes the completed directory.
 A handled interrupt or failure removes its partial directory. Even after an uncatchable process or
 host failure, an incomplete hidden partial directory has no `COMPLETE` marker and is never published
@@ -399,9 +400,9 @@ bash installation/restore.sh /srv/docker/compose/monura/backups/YYYY-MM-DDTHH-MM
 The script requires typing `RESTORE` before it changes either database.
 
 Before asking for confirmation or stopping services, restore verifies the allowed checksum entries,
-all SHA-256 values, both PostgreSQL archive structures, and, for current-format backups, the manifest
+all SHA-256 values, both PostgreSQL archive structures, the protected upload archive, and, for current-format backups, the manifest
 and `COMPLETE` marker. It then replaces both databases, restores the module selection recorded in the
-backup, starts the deployment, and verifies the module databases. A legacy backup without module
+backup, restores the protected upload volume, starts the deployment, and verifies the module databases. A legacy backup without module
 metadata defaults to the pre-Vehicles Pantry/Planning/Budget set.
 
 If restore fails before either database is replaced, the previously running application services are

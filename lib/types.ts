@@ -477,6 +477,7 @@ export type VehicleCostSummary = {
   energyCostRappen: number;
   eventCostRappen: number;
   tireCostRappen: number;
+  vignetteCostRappen: number;
   totalCostRappen: number;
   trackedDistanceKm: number;
   costPerKmRappen: number | null;
@@ -520,4 +521,57 @@ export type VehicleTireSummary = {
   vehicleId: number;
   totalCostRappen: number;
   sets: VehicleTireSet[];
+};
+
+export type VehicleDocumentType =
+  | "registration"
+  | "insurance"
+  | "invoice"
+  | "receipt"
+  | "contract"
+  | "vignette"
+  | "service"
+  | "other";
+
+export type VehicleDocument = {
+  id: number;
+  vehicleId: number;
+  documentType: VehicleDocumentType;
+  title: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  sha256: string;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type VehicleVignetteStatus = "upcoming" | "valid" | "expired";
+
+export type VehicleVignette = {
+  id: number;
+  vehicleId: number;
+  country: string;
+  region: string;
+  vignetteType: string;
+  registrationReference: string;
+  validFrom: string;
+  validUntil: string | null;
+  costRappen: number;
+  remindOn: string | null;
+  reminderDue: boolean;
+  status: VehicleVignetteStatus;
+  documentId: number | null;
+  documentTitle: string | null;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type VehicleDocumentsSummary = {
+  vehicleId: number;
+  documents: VehicleDocument[];
+  vignetteCostRappen: number;
+  vignettes: VehicleVignette[];
 };

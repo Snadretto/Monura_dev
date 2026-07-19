@@ -63,9 +63,10 @@ describe("Vehicles activity UI", () => {
 
       if (method === "GET" && url.pathname.endsWith("/mileage")) return Response.json({ mileage });
       if (method === "GET" && url.pathname.endsWith("/energy")) return Response.json({ energy });
-      if (method === "GET" && url.pathname.endsWith("/costs")) return Response.json({ costs: { vehicleId: 7, acquisitionCostRappen: 0, energyCostRappen: energy.totalCostRappen, eventCostRappen: 0, tireCostRappen: 0, totalCostRappen: energy.totalCostRappen, trackedDistanceKm: mileage.trackedDistanceKm, costPerKmRappen: mileage.trackedDistanceKm ? Math.round(energy.totalCostRappen / mileage.trackedDistanceKm) : null } });
+      if (method === "GET" && url.pathname.endsWith("/costs")) return Response.json({ costs: { vehicleId: 7, acquisitionCostRappen: 0, energyCostRappen: energy.totalCostRappen, eventCostRappen: 0, tireCostRappen: 0, vignetteCostRappen: 0, totalCostRappen: energy.totalCostRappen, trackedDistanceKm: mileage.trackedDistanceKm, costPerKmRappen: mileage.trackedDistanceKm ? Math.round(energy.totalCostRappen / mileage.trackedDistanceKm) : null } });
       if (method === "GET" && url.pathname.endsWith("/events")) return Response.json({ events: { vehicleId: 7, totalCostRappen: 0, entries: [] } });
       if (method === "GET" && url.pathname.endsWith("/tires")) return Response.json({ tires: { vehicleId: 7, totalCostRappen: 0, sets: [] } });
+      if (method === "GET" && url.pathname.endsWith("/documents")) return Response.json({ documents: { vehicleId: 7, documents: [], vignetteCostRappen: 0, vignettes: [] } });
       if (method === "POST" && url.pathname.endsWith("/mileage") && body) {
         mileage = {
           vehicleId: 7,
@@ -156,14 +157,14 @@ describe("Vehicles activity UI", () => {
     expect(await within(energyRegion).findByText(/45 l/)).toBeInTheDocument();
     await waitFor(() => expect(within(mileageRegion).getAllByText(/1['’]200 km/)).toHaveLength(2));
 
-    await waitFor(() => expect(requests.map(({ method }) => method)).toEqual(["GET", "GET", "GET", "GET", "GET", "POST", "GET", "POST", "GET", "GET"]));
-    expect(requests[5]?.body).toEqual({
+    await waitFor(() => expect(requests.map(({ method }) => method)).toEqual(["GET", "GET", "GET", "GET", "GET", "GET", "POST", "GET", "POST", "GET", "GET"]));
+    expect(requests[6]?.body).toEqual({
       occurred_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       entry_type: "odometer",
       odometer_km: "1125",
       notes: ""
     });
-    expect(requests[7]?.body).toMatchObject({ energy_type: "petrol", quantity: "45", unit: "l", total_cost: "76.5", is_full: true });
+    expect(requests[8]?.body).toMatchObject({ energy_type: "petrol", quantity: "45", unit: "l", total_cost: "76.5", is_full: true });
   });
 
   it("sends only the value that belongs to the selected mileage mode", async () => {
@@ -189,9 +190,10 @@ describe("Vehicles activity UI", () => {
       const method = (init?.method || "GET").toUpperCase();
       if (method === "GET" && url.pathname.endsWith("/mileage")) return Response.json({ mileage: emptyMileage });
       if (method === "GET" && url.pathname.endsWith("/energy")) return Response.json({ energy: emptyEnergy });
-      if (method === "GET" && url.pathname.endsWith("/costs")) return Response.json({ costs: { vehicleId: 7, acquisitionCostRappen: 0, energyCostRappen: 0, eventCostRappen: 0, tireCostRappen: 0, totalCostRappen: 0, trackedDistanceKm: 0, costPerKmRappen: null } });
+      if (method === "GET" && url.pathname.endsWith("/costs")) return Response.json({ costs: { vehicleId: 7, acquisitionCostRappen: 0, energyCostRappen: 0, eventCostRappen: 0, tireCostRappen: 0, vignetteCostRappen: 0, totalCostRappen: 0, trackedDistanceKm: 0, costPerKmRappen: null } });
       if (method === "GET" && url.pathname.endsWith("/events")) return Response.json({ events: { vehicleId: 7, totalCostRappen: 0, entries: [] } });
       if (method === "GET" && url.pathname.endsWith("/tires")) return Response.json({ tires: { vehicleId: 7, totalCostRappen: 0, sets: [] } });
+      if (method === "GET" && url.pathname.endsWith("/documents")) return Response.json({ documents: { vehicleId: 7, documents: [], vignetteCostRappen: 0, vignettes: [] } });
       if (method === "POST" && url.pathname.endsWith("/mileage")) {
         postedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
         return Response.json({

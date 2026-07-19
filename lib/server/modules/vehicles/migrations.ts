@@ -4,10 +4,13 @@ import {
   VEHICLES_SCHEMA_V1,
   VEHICLES_SCHEMA_V2,
   VEHICLES_SCHEMA_V3,
-  VEHICLES_SCHEMA_V4
+  VEHICLES_SCHEMA_V4,
+  VEHICLES_SCHEMA_V5
 } from "@/lib/server/modules/vehicles/schema-contracts";
 
 export const VEHICLES_OWNED_TABLES = [
+  "vehicle_vignettes",
+  "vehicle_documents",
   "vehicle_event_items",
   "vehicle_tire_mounts",
   "vehicle_tire_sets",
@@ -138,5 +141,33 @@ export const VEHICLES_MIGRATIONS = [
       )`,
       `CREATE INDEX IF NOT EXISTS idx_vehicle_tire_mounts_set ON vehicle_tire_mounts(tire_set_id)`
     ] }), "vehicles@4", VEHICLES_SCHEMA_V4
+  ),
+  withSchemaVerification(
+    defineSqlMigration({
+      version: 5,
+      name: "add-documents-and-vignettes",
+      checksum: "a3e74c8a1cba789cd79f469531660d498bac44e4ac58ef314e84ab66a98f2a77",
+      statements: [
+        `CREATE TABLE IF NOT EXISTS vehicle_documents (
+          id SERIAL PRIMARY KEY, vehicle_id INTEGER NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+          document_type TEXT NOT NULL, title TEXT NOT NULL, file_name TEXT NOT NULL,
+          storage_name TEXT NOT NULL UNIQUE, mime_type TEXT NOT NULL, size_bytes INTEGER NOT NULL,
+          sha256 TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        )`,
+        `CREATE INDEX IF NOT EXISTS idx_vehicle_documents_vehicle ON vehicle_documents(vehicle_id)`,
+        `CREATE TABLE IF NOT EXISTS vehicle_vignettes (
+          id SERIAL PRIMARY KEY, vehicle_id INTEGER NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+          country TEXT NOT NULL, region TEXT NOT NULL DEFAULT '', vignette_type TEXT NOT NULL,
+          registration_reference TEXT NOT NULL DEFAULT '', valid_from TEXT NOT NULL, valid_until TEXT,
+          cost_rappen INTEGER NOT NULL DEFAULT 0, remind_on TEXT,
+          document_id INTEGER REFERENCES vehicle_documents(id) ON DELETE SET NULL,
+          notes TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        )`,
+        `CREATE INDEX IF NOT EXISTS idx_vehicle_vignettes_vehicle_validity ON vehicle_vignettes(vehicle_id, valid_until)`,
+        `CREATE INDEX IF NOT EXISTS idx_vehicle_vignettes_document ON vehicle_vignettes(document_id)`
+      ]
+    }),
+    "vehicles@5",
+    VEHICLES_SCHEMA_V5
   )
 ] as const;

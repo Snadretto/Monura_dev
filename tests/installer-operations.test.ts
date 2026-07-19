@@ -229,6 +229,12 @@ handle_run() {
     module_position=__D__(( __D__# - 1 ))
     module_id="__D__{!module_position}"
     apply_purge "__D__{module_id}" "__D__{expected_hash}"
+  elif [[ "__D__{command_line}" == *"tar -C /var/lib/monura/uploads -czf - ."* ]]; then
+    tar -czf - --files-from /dev/null
+    event "UPLOAD_BACKUP"
+  elif [[ "__D__{command_line}" == *"tar -C /var/lib/monura/uploads -xzf -"* ]]; then
+    cat >/dev/null
+    event "UPLOAD_RESTORE"
   else
     # This includes the Keycloak-realm fetch probe.
     return 0

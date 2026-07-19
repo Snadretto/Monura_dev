@@ -138,12 +138,14 @@ describe("module backend boundaries", () => {
       "pantry_standard_items",
       "shopping_list_items",
       "shopping_lists",
+      "vehicle_documents",
       "vehicle_energy_entries",
       "vehicle_event_items",
       "vehicle_events",
       "vehicle_mileage_entries",
       "vehicle_tire_mounts",
       "vehicle_tire_sets",
+      "vehicle_vignettes",
       "vehicles",
       "zones"
     ]);
