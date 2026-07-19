@@ -154,3 +154,20 @@ export const VEHICLES_SCHEMA_V3: MigrationSchemaContract = {
     { name: "idx_vehicle_event_items_event", table: "vehicle_event_items", unique: false, definitionIncludes: ["event_id"] }
   ]
 };
+
+export const VEHICLES_SCHEMA_V4: MigrationSchemaContract = {
+  tables: [...VEHICLES_SCHEMA_V3.tables,
+    defineSchemaTable("vehicle_tire_sets", {
+      id:"integer",vehicle_id:"integer",name:"text",tire_type:"text",manufacturer:"text",model:"text",dimension:"text",
+      manufactured_on:"text",expected_distance_meters:"integer",purchase_cost_rappen:"integer",storage_location:"text",notes:"text",created_at:"text",updated_at:"text"
+    }, { defaults:{id:"@sequence",manufacturer:"''::text",model:"''::text",dimension:"''::text",purchase_cost_rappen:"0",storage_location:"''::text",notes:"''::text"}, nullable:["manufactured_on","expected_distance_meters"], primaryKey:["id"] }),
+    defineSchemaTable("vehicle_tire_mounts", {
+      id:"integer",tire_set_id:"integer",mounted_on:"text",mounted_odometer_meters:"integer",removed_on:"text",removed_odometer_meters:"integer",created_at:"text",updated_at:"text"
+    }, { defaults:{id:"@sequence"}, nullable:["removed_on","removed_odometer_meters"], primaryKey:["id"] })],
+  foreignKeys:[...(VEHICLES_SCHEMA_V3.foreignKeys||[]),
+    {table:"vehicle_tire_sets",column:"vehicle_id",referencedTable:"vehicles",referencedColumn:"id",deleteRule:"CASCADE"},
+    {table:"vehicle_tire_mounts",column:"tire_set_id",referencedTable:"vehicle_tire_sets",referencedColumn:"id",deleteRule:"CASCADE"}],
+  indexes:[...(VEHICLES_SCHEMA_V3.indexes||[]),
+    {name:"idx_vehicle_tire_sets_vehicle",table:"vehicle_tire_sets",unique:false,definitionIncludes:["vehicle_id"]},
+    {name:"idx_vehicle_tire_mounts_set",table:"vehicle_tire_mounts",unique:false,definitionIncludes:["tire_set_id"]}]
+};

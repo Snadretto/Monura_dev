@@ -476,7 +476,48 @@ export type VehicleCostSummary = {
   acquisitionCostRappen: number;
   energyCostRappen: number;
   eventCostRappen: number;
+  tireCostRappen: number;
   totalCostRappen: number;
   trackedDistanceKm: number;
   costPerKmRappen: number | null;
+};
+
+export type VehicleTireType = "summer" | "winter" | "all_season" | "offroad";
+
+export type VehicleTireMount = {
+  id: number;
+  mountedOn: string;
+  mountedOdometerKm: number;
+  removedOn: string | null;
+  removedOdometerKm: number | null;
+  distanceKm: number;
+};
+
+export type VehicleTireSet = {
+  id: number;
+  vehicleId: number;
+  name: string;
+  tireType: VehicleTireType;
+  manufacturer: string;
+  model: string;
+  dimension: string;
+  manufacturedOn: string | null;
+  expectedDistanceKm: number | null;
+  purchaseCostRappen: number;
+  storageLocation: string;
+  notes: string;
+  isMounted: boolean;
+  mountedDistanceKm: number;
+  ageMonths: number | null;
+  distanceWarning: boolean;
+  ageWarning: boolean;
+  createdAt: string;
+  updatedAt: string;
+  mounts: VehicleTireMount[];
+};
+
+export type VehicleTireSummary = {
+  vehicleId: number;
+  totalCostRappen: number;
+  sets: VehicleTireSet[];
 };

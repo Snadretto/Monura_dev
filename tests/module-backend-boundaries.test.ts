@@ -142,6 +142,8 @@ describe("module backend boundaries", () => {
       "vehicle_event_items",
       "vehicle_events",
       "vehicle_mileage_entries",
+      "vehicle_tire_mounts",
+      "vehicle_tire_sets",
       "vehicles",
       "zones"
     ]);

@@ -11,6 +11,7 @@ import {
   createVehicleEnergyEntry,
   createVehicleEvent,
   createVehicleMileageEntry,
+  createVehicleTireSet,
   createVehicle,
   deleteVehicleEnergyEntry,
   deleteVehicleEvent,
@@ -21,6 +22,9 @@ import {
   getVehicleCostSummary,
   getVehicleEvents,
   getVehicleMileage,
+  getVehicleTires,
+  mountVehicleTireSet,
+  removeVehicleTireSet,
   getVehicle,
   updateVehicleEnergyEntry,
   updateVehicleEvent,
@@ -382,5 +386,21 @@ describe("vehicles service", () => {
       trackedDistanceKm: 0,
       costPerKmRappen: null
     });
+  });
+
+  it("tracks tire mounting intervals, warnings, and tire costs", async () => {
+    const vehicle = await createVehicle({ name: "Tire car", vehicle_type: "car", energy_type: "petrol" });
+    let tires = await createVehicleTireSet(vehicle.id, {
+      name: "Winter set", tire_type: "winter", manufacturer: "Test", model: "Snow",
+      dimension: "225/45 R18", manufactured_on: "2018-01-01", expected_distance_km: 100,
+      purchase_cost: 1000, storage_location: "Garage"
+    });
+    const setId = tires!.sets[0]!.id;
+    tires = await mountVehicleTireSet(vehicle.id, setId, { mounted_on: "2026-07-01", odometer_km: 70_000 });
+    expect(tires?.sets[0]).toMatchObject({ isMounted: true, ageWarning: true });
+    tires = await removeVehicleTireSet(vehicle.id, setId, { removed_on: "2026-07-20", odometer_km: 70_120 });
+    expect(tires?.sets[0]).toMatchObject({ isMounted: false, mountedDistanceKm: 120, distanceWarning: true });
+    expect((await getVehicleTires(vehicle.id))?.totalCostRappen).toBe(100_000);
+    expect(await getVehicleCostSummary(vehicle.id)).toMatchObject({ tireCostRappen: 100_000, totalCostRappen: 100_000 });
   });
 });

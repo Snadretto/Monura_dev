@@ -77,6 +77,10 @@ const MODULE_ROUTE_INVENTORY = {
     "app/api/vehicles/[id]/events/route.ts",
     "app/api/vehicles/[id]/mileage/[entryId]/route.ts",
     "app/api/vehicles/[id]/mileage/route.ts",
+    "app/api/vehicles/[id]/tires/[tireSetId]/mount/route.ts",
+    "app/api/vehicles/[id]/tires/[tireSetId]/remove/route.ts",
+    "app/api/vehicles/[id]/tires/[tireSetId]/route.ts",
+    "app/api/vehicles/[id]/tires/route.ts",
     "app/api/vehicles/[id]/route.ts",
     "app/api/vehicles/route.ts"
   ]

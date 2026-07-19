@@ -352,3 +352,5 @@ export {
 } from "@/lib/server/modules/vehicles/event-service";
 
 export { getVehicleCostSummary } from "@/lib/server/modules/vehicles/cost-service";
+
+export { createVehicleTireSet, deleteVehicleTireSet, getVehicleTires, mountVehicleTireSet, removeVehicleTireSet, updateVehicleTireSet } from "@/lib/server/modules/vehicles/tire-service";

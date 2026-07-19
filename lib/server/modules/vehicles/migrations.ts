@@ -3,11 +3,14 @@ import { withSchemaVerification } from "@/lib/server/migration-schema";
 import {
   VEHICLES_SCHEMA_V1,
   VEHICLES_SCHEMA_V2,
-  VEHICLES_SCHEMA_V3
+  VEHICLES_SCHEMA_V3,
+  VEHICLES_SCHEMA_V4
 } from "@/lib/server/modules/vehicles/schema-contracts";
 
 export const VEHICLES_OWNED_TABLES = [
   "vehicle_event_items",
+  "vehicle_tire_mounts",
+  "vehicle_tire_sets",
   "vehicle_events",
   "vehicle_energy_entries",
   "vehicle_mileage_entries",
@@ -117,5 +120,23 @@ export const VEHICLES_MIGRATIONS = [
     }),
     "vehicles@3",
     VEHICLES_SCHEMA_V3
+  ),
+  withSchemaVerification(
+    defineSqlMigration({ version: 4, name: "add-tire-management", checksum: "dde6df640f77f67890e76c8dfb222a30624d46d072b5958a155c4ef42a6d5fcd", statements: [
+      `CREATE TABLE IF NOT EXISTS vehicle_tire_sets (
+        id SERIAL PRIMARY KEY, vehicle_id INTEGER NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+        name TEXT NOT NULL, tire_type TEXT NOT NULL, manufacturer TEXT NOT NULL DEFAULT '', model TEXT NOT NULL DEFAULT '',
+        dimension TEXT NOT NULL DEFAULT '', manufactured_on TEXT, expected_distance_meters INTEGER,
+        purchase_cost_rappen INTEGER NOT NULL DEFAULT 0, storage_location TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX IF NOT EXISTS idx_vehicle_tire_sets_vehicle ON vehicle_tire_sets(vehicle_id)`,
+      `CREATE TABLE IF NOT EXISTS vehicle_tire_mounts (
+        id SERIAL PRIMARY KEY, tire_set_id INTEGER NOT NULL REFERENCES vehicle_tire_sets(id) ON DELETE CASCADE,
+        mounted_on TEXT NOT NULL, mounted_odometer_meters INTEGER NOT NULL,
+        removed_on TEXT, removed_odometer_meters INTEGER, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX IF NOT EXISTS idx_vehicle_tire_mounts_set ON vehicle_tire_mounts(tire_set_id)`
+    ] }), "vehicles@4", VEHICLES_SCHEMA_V4
   )
 ] as const;
