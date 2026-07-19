@@ -383,6 +383,7 @@ export type VehicleMileageMode = "odometer" | "distance";
 export type VehicleMileageEntry = {
   id: number;
   vehicleId: number;
+  source: "manual" | "energy";
   occurredOn: string;
   entryType: VehicleMileageMode;
   odometerKm: number | null;

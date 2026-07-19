@@ -73,6 +73,7 @@ describe("Vehicles activity UI", () => {
           entries: [{
             id: 1,
             vehicleId: 7,
+            source: "manual",
             occurredOn: String(body.occurred_on),
             entryType: "odometer",
             odometerKm: 1125,
@@ -87,6 +88,26 @@ describe("Vehicles activity UI", () => {
         return Response.json({ mileage }, { status: 201 });
       }
       if (method === "POST" && url.pathname.endsWith("/energy") && body) {
+        mileage = {
+          ...mileage,
+          currentOdometerKm: 1200,
+          trackedDistanceKm: 200,
+          latestEntryOn: String(body.occurred_on),
+          entries: [{
+            id: 2,
+            vehicleId: 7,
+            source: "energy",
+            occurredOn: String(body.occurred_on),
+            entryType: "odometer",
+            odometerKm: 1200,
+            distanceKm: null,
+            deltaKm: 75,
+            cumulativeDistanceKm: 200,
+            notes: "",
+            createdAt: "2026-07-19T13:00:00Z",
+            updatedAt: "2026-07-19T13:00:00Z"
+          }, ...mileage.entries]
+        };
         energy = {
           vehicleId: 7,
           totalCostRappen: 7650,
@@ -95,7 +116,7 @@ describe("Vehicles activity UI", () => {
             id: 2,
             vehicleId: 7,
             occurredOn: String(body.occurred_on),
-            odometerKm: 1125,
+            odometerKm: 1200,
             energyType: "petrol",
             quantity: 45,
             unit: "l",
@@ -118,20 +139,21 @@ describe("Vehicles activity UI", () => {
 
     const mileageRegion = screen.getByRole("region", { name: "Mileage history" });
     await user.type(within(mileageRegion).getByLabelText("Odometer reading (km)"), "1125");
-    await user.click(within(mileageRegion).getByRole("button", { name: "Add mileage" }));
+    await user.click(within(mileageRegion).getByRole("button", { name: "Save initial odometer" }));
     await waitFor(() => {
       expect(within(mileageRegion).getAllByText(/1['’]125 km/)).toHaveLength(2);
     });
 
     const energyRegion = screen.getByRole("region", { name: "Energy history" });
-    await user.type(within(energyRegion).getByLabelText("Odometer (km)"), "1125");
+    await user.type(within(energyRegion).getByLabelText("Odometer reading (km)"), "1200");
     await user.type(within(energyRegion).getByLabelText("Quantity (l)"), "45");
     await user.type(within(energyRegion).getByLabelText("Total cost (CHF)"), "76.50");
     await user.click(within(energyRegion).getByLabelText("Full tank / full charge"));
     await user.click(within(energyRegion).getByRole("button", { name: "Add energy entry" }));
     expect(await within(energyRegion).findByText(/45 l/)).toBeInTheDocument();
+    await waitFor(() => expect(within(mileageRegion).getAllByText(/1['’]200 km/)).toHaveLength(2));
 
-    await waitFor(() => expect(requests.map(({ method }) => method)).toEqual(["GET", "GET", "POST", "POST"]));
+    await waitFor(() => expect(requests.map(({ method }) => method)).toEqual(["GET", "GET", "POST", "POST", "GET"]));
     expect(requests[2]?.body).toEqual({
       occurred_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       entry_type: "odometer",
@@ -179,9 +201,10 @@ describe("Vehicles activity UI", () => {
       throw new Error(`Unexpected request: ${method} ${url.pathname}`);
     }));
 
-    render(<VehicleActivityPanel vehicle={VEHICLE} onClose={vi.fn()} />);
+    render(<VehicleActivityPanel vehicle={{ ...VEHICLE, energyType: "human", acquisitionOdometerKm: null }} onClose={vi.fn()} />);
     const mileageRegion = await screen.findByRole("region", { name: "Mileage history" });
     const mode = within(mileageRegion).getByLabelText("Tracking mode");
+    await user.selectOptions(mode, "odometer");
     await user.type(within(mileageRegion).getByLabelText("Odometer reading (km)"), "1200");
     await user.selectOptions(mode, "distance");
     await user.type(within(mileageRegion).getByLabelText("Driven distance (km)"), "12.5");

@@ -17,7 +17,7 @@ The application now runs as a single `Next.js` + `TypeScript` codebase:
 - Track reserve thresholds and best-before dates
 - Manage storage zones with floor, room, and details
 - Build shopping lists with optional flexible item metadata
-- Manage vehicle master data, odometer or trip-distance history, and fuel/charging records
+- Manage vehicle master data, a one-time starting odometer with fuel/charge-derived progress, or trip-distance history for vehicles without energy tracking
 - Derive current mileage, travelled distance, energy costs, unit prices, and full-fill consumption
 - Keycloak-backed login flow with app sessions
 

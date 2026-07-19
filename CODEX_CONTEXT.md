@@ -130,7 +130,7 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/budget/export` | `GET` | `buildBudgetExport()` as JSON; `?format=csv` exports transactions as CSV. |
 | `/api/vehicles` | `GET`, `POST` | `fetchVehicles()`, `createVehicle(body)` for Vehicles-owned fleet records. |
 | `/api/vehicles/[id]` | `GET`, `PATCH`, `PUT`, `DELETE` | `getVehicle(id)`, `updateVehicle(id, body)`, `deleteVehicle(id)`. |
-| `/api/vehicles/[id]/mileage` | `GET`, `POST` | `getVehicleMileage(id)`, `createVehicleMileageEntry(id, body)` for one consistent odometer or trip-distance history. |
+| `/api/vehicles/[id]/mileage` | `GET`, `POST` | `getVehicleMileage(id)`, `createVehicleMileageEntry(id, body)`. Motorized vehicles accept one manual initial odometer; later odometer progress is derived from energy entries. Vehicles without energy tracking retain distance-mode entries. |
 | `/api/vehicles/[id]/mileage/[entryId]` | `PATCH`, `PUT`, `DELETE` | `updateVehicleMileageEntry(id, entryId, body)`, `deleteVehicleMileageEntry(id, entryId)`. |
 | `/api/vehicles/[id]/energy` | `GET`, `POST` | `getVehicleEnergy(id)`, `createVehicleEnergyEntry(id, body)` for fuel and charging history. |
 | `/api/vehicles/[id]/energy/[entryId]` | `PATCH`, `PUT`, `DELETE` | `updateVehicleEnergyEntry(id, entryId, body)`, `deleteVehicleEnergyEntry(id, entryId)`. |
@@ -163,8 +163,8 @@ Core and enabled-module schemas are migrated at runtime by `ensureDatabase()` in
 | `budget_creditors` / `budget_creditor_payments` | original/open amounts, optional payment, budget flag, status; dated payments | Payments reduce the open balance and create paid budget transactions in an explicitly selected category. |
 | `budget_receipts` / `budget_receipt_line_items` | parsed receipt header/raw text/status; extracted line details and category suggestions | A parsed receipt is a draft until the user explicitly confirms it. |
 | `vehicles` | identity, type, manufacturer/model/variant/year, VIN/frame number, registration, ownership, acquisition date/odometer/cost, energy type, notes, timestamps | Vehicles-owned master table. Acquisition costs use integer Rappen. |
-| `vehicle_mileage_entries` | vehicle/date, odometer-or-distance mode, optional odometer/distance in metres, notes, timestamps | Per vehicle, entries use exactly one tracking mode. Integer metres preserve kilometre inputs to three decimals; vehicle deletion cascades. |
-| `vehicle_energy_entries` | vehicle/date, optional odometer in metres, energy type, quantity in milliunits, unit, total cost in Rappen, full-fill flag, notes, timestamps | Stores fuel/charging records exactly; vehicle deletion cascades. Full compatible fills with odometer readings derive interval consumption. |
+| `vehicle_mileage_entries` | vehicle/date, odometer-or-distance mode, optional odometer/distance in metres, notes, timestamps | Stores the one-time manual starting odometer for motorized vehicles or repeated distance entries for vehicles without energy tracking. Integer metres preserve kilometre inputs to three decimals; vehicle deletion cascades. |
+| `vehicle_energy_entries` | vehicle/date, optional odometer in metres, energy type, quantity in milliunits, unit, total cost in Rappen, full-fill flag, notes, timestamps | Stores fuel/charging records exactly; motorized vehicles require the current odometer and use it to advance their mileage history. Vehicle deletion cascades. Full compatible fills derive interval consumption. |
 
 Derived DTO fields:
 
@@ -175,7 +175,7 @@ Derived DTO fields:
 | `OverviewPayload` | Stats, categories, storage zones, up to 6 alerts. |
 | `BudgetGoal` | `currentRappen` from initial value plus contribution rows. |
 | `BudgetDashboard` | salary-cycle `periodStart`/`periodEnd`, current/target cost plan, planned/actual revenue, actual spending, expense-budget remainder, cash balance, category summaries, goals, creditors, and recent transactions. |
-| `VehicleMileageSummary` | tracking mode, total travelled kilometres, current odometer, and chronological entry deltas/cumulative distance. |
+| `VehicleMileageSummary` | tracking mode, total travelled kilometres, current odometer, and chronological manual/energy-sourced entry deltas and cumulative distance. |
 | `VehicleEnergySummary` | total cost, total quantity, per-entry unit price, and consumption between compatible full fills. |
 
 Date handling uses `YYYY-MM-DD` local dates for `best_before`. Items expiring within `EXPIRY_WARNING_DAYS = 7` are `"expiring"`; dates before today are `"expired"`; no date is `"none"`.
@@ -202,7 +202,7 @@ Payload validators reject unexpected fields. Empty bodies are allowed by `readJs
 | Receipt confirmation | date, amount, category, merchant, payment method, notes |
 | Vehicle | `name`, `vehicle_type`, manufacturer/model/variant/year, VIN/frame number, registration number, ownership type, acquisition date/odometer/cost, energy type, notes |
 | Vehicle mileage entry | `occurred_on`, `entry_type=odometer|distance`, the matching `odometer_km` or `distance_km`, notes |
-| Vehicle energy entry | `occurred_on`, optional `odometer_km`, `energy_type`, `quantity`, `unit`, optional `total_cost`, `is_full`, notes |
+| Vehicle energy entry | `occurred_on`, motorized vehicles' required `odometer_km`, `energy_type`, `quantity`, `unit`, optional `total_cost`, `is_full`, notes |
 
 Notable rules:
 
@@ -233,8 +233,9 @@ Notable rules:
 - Reserve accounts are optional links on manual transactions and recurring rules. Savings-category links are always credits; use an expense category for annual bills that debit the account. Planned and cancelled entries do not affect its balance.
 - Receipt parsing alone never creates a transaction; only the confirmation endpoint does.
 - Deleting a confirmed receipt transaction returns the receipt to `parsed`. Deleting a creditor-payment transaction restores the creditor’s open balance.
-- A vehicle mileage history cannot mix odometer and trip-distance entries. Odometer readings must be chronological and non-decreasing, using the acquisition odometer as the baseline when present.
-- Energy units must match the carrier (`kwh` for electric, `kg` for CNG/hydrogen, and `l` for petrol/diesel/LPG); `other` accepts any supported unit. Energy odometers cannot decrease chronologically.
+- A motorized vehicle accepts exactly one manual initial odometer reading. Every later fuel/charging entry requires a chronological, non-decreasing odometer and automatically contributes its delta to the mileage summary. The initial reading cannot be deleted while such progress entries exist.
+- Vehicles with `none` or `human` energy retain repeatable odometer-or-distance tracking because they have no fuel/charging workflow. A history cannot mix those two manual modes.
+- Energy units must match the carrier (`kwh` for electric, `kg` for CNG/hydrogen, and `l` for petrol/diesel/LPG); `other` accepts any supported unit.
 - Mileage and energy quantities accept at most three decimals and are stored as integer metres/milliunits. Vehicle money accepts two decimals and is stored as integer Rappen.
 
 ## UI Architecture
@@ -470,7 +471,7 @@ Coverage includes:
 - Annual reserve settlements: a CHF 2,000 paid yearly invoice against a CHF 1,860 plan leaves July's monthly spending unchanged and reports a CHF 140 annual overrun.
 - Reserve-account credits remain visible in monthly Budget vs. Actual and the annual overview's per-month rows, whose budget balance uses planned expenses rather than actual income. Annual totals and category rollups exclude those deposits and include the final linked bill debit.
 - Receipt draft isolation, explicit confirmation before transaction creation, and restoration to draft when its booking is deleted.
-- Vehicle odometer/distance-mode isolation, chronology and acquisition baselines, recalculated mileage summaries, exact energy costs, unit validation, and full-fill consumption.
+- One-time motor-vehicle odometer baselines, Energy-derived chronological mileage progress, non-energy distance-mode isolation, recalculated mileage summaries, exact energy costs, unit validation, and full-fill consumption.
 - English-only Budget UI/locale regression coverage, including the empty-budget prompt, collapsed
   Income/Expense and primary/subcategory setup hierarchy, paginated recurring-rule cards, transaction filtering, non-blocking mutation refreshes, and password-manager form-semantics checks.
 

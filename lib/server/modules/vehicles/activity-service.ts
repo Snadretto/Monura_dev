@@ -11,6 +11,7 @@ import type {
   VehicleEnergyEntry,
   VehicleEnergyEntryType,
   VehicleEnergySummary,
+  VehicleEnergyType,
   VehicleEnergyUnit,
   VehicleMileageEntry,
   VehicleMileageMode,
@@ -140,17 +141,22 @@ async function withVehiclesTransaction<T>(
 async function vehicleBaseline(
   database: DatabaseExecutor,
   vehicleId: number
-): Promise<{ acquisitionOdometerMeters: number | null } | null> {
-  const result = await database.query<{ acquisition_odometer_km: number | null }>(
-    "SELECT acquisition_odometer_km FROM vehicles WHERE id = $1",
+): Promise<{ acquisitionOdometerMeters: number | null; energyType: VehicleEnergyType } | null> {
+  const result = await database.query<{ acquisition_odometer_km: number | null; energy_type: VehicleEnergyType }>(
+    "SELECT acquisition_odometer_km, energy_type FROM vehicles WHERE id = $1",
     [vehicleId]
   );
   const row = result.rows[0];
   if (!row) return null;
   return {
     acquisitionOdometerMeters:
-      row.acquisition_odometer_km == null ? null : asNumber(row.acquisition_odometer_km) * 1000
+      row.acquisition_odometer_km == null ? null : asNumber(row.acquisition_odometer_km) * 1000,
+    energyType: row.energy_type
   };
+}
+
+function usesEnergyMileage(energyType: VehicleEnergyType): boolean {
+  return energyType !== "none" && energyType !== "human";
 }
 
 async function touchVehicle(database: DatabaseExecutor, vehicleId: number, updatedAt: string): Promise<void> {
@@ -245,6 +251,7 @@ function mileageRowsToSummary(
     entries.push({
       id: asNumber(row.id),
       vehicleId,
+      source: String(row.source || "manual") as "manual" | "energy",
       occurredOn: String(row.occurred_on),
       entryType,
       odometerKm: odometerMeters == null ? null : odometerMeters / 1000,
@@ -273,13 +280,32 @@ async function buildMileageSummary(
 ): Promise<VehicleMileageSummary | null> {
   const baseline = await vehicleBaseline(database, vehicleId);
   if (!baseline) return null;
-  const rows = await database.query(
+  const mileageRows = await database.query(
     `SELECT * FROM vehicle_mileage_entries
      WHERE vehicle_id = $1
      ORDER BY occurred_on ASC, id ASC`,
     [vehicleId]
   );
-  return mileageRowsToSummary(vehicleId, rows.rows, baseline.acquisitionOdometerMeters);
+  const energyRows = usesEnergyMileage(baseline.energyType)
+    ? await database.query(
+        `SELECT id, vehicle_id, occurred_on, 'odometer' AS entry_type, odometer_meters,
+                NULL AS distance_meters, notes, created_at, updated_at
+         FROM vehicle_energy_entries
+         WHERE vehicle_id = $1 AND odometer_meters IS NOT NULL`,
+        [vehicleId]
+      )
+    : { rows: [] as DatabaseRow[] };
+  const rows: DatabaseRow[] = [
+    ...mileageRows.rows.map((row) => ({ ...row, source: "manual" })),
+    ...energyRows.rows.map((row) => ({ ...row, source: "energy" }))
+  ];
+  rows.sort((left, right) => {
+    const byDate = String(left.occurred_on).localeCompare(String(right.occurred_on));
+    if (byDate) return byDate;
+    const bySource = (left.source === "manual" ? 0 : 1) - (right.source === "manual" ? 0 : 1);
+    return bySource || asNumber(left.id) - asNumber(right.id);
+  });
+  return mileageRowsToSummary(vehicleId, rows, baseline.acquisitionOdometerMeters);
 }
 
 export async function getVehicleMileage(vehicleId: number): Promise<VehicleMileageSummary | null> {
@@ -300,6 +326,14 @@ export async function createVehicleMileageEntry(
     );
     if (existingMode.rows[0] && existingMode.rows[0].entry_type !== entry.entry_type) {
       throw new ValidationError("A vehicle cannot mix odometer and distance mileage histories.");
+    }
+    if (usesEnergyMileage(baseline.energyType)) {
+      if (entry.entry_type !== "odometer") {
+        throw new ValidationError("Motorized vehicles require one initial odometer reading; later progress comes from energy entries.");
+      }
+      if (existingMode.rows[0]) {
+        throw new ValidationError("The initial odometer reading can only be recorded once. Add later odometer readings through energy entries.");
+      }
     }
     const now = timestamp();
     await connection.query(
@@ -348,6 +382,15 @@ export async function updateVehicleMileageEntry(
 
 export async function deleteVehicleMileageEntry(vehicleId: number, entryId: number): Promise<boolean> {
   return withVehiclesTransaction(async (connection) => {
+    const energyProgress = await connection.query(
+      `SELECT 1 FROM vehicle_energy_entries
+       WHERE vehicle_id = $1 AND odometer_meters IS NOT NULL
+       LIMIT 1`,
+      [vehicleId]
+    );
+    if (energyProgress.rows[0]) {
+      throw new ValidationError("The initial odometer reading cannot be deleted while energy entries use it as their baseline.");
+    }
     const deleted = await connection.query(
       "DELETE FROM vehicle_mileage_entries WHERE id = $1 AND vehicle_id = $2",
       [entryId, vehicleId]
@@ -367,6 +410,42 @@ type EnergyStoragePayload = {
   is_full?: boolean;
   notes?: string;
 };
+
+async function initialOdometerReading(
+  database: DatabaseExecutor,
+  vehicleId: number
+): Promise<{ occurredOn: string; odometerMeters: number } | null> {
+  const result = await database.query<{ occurred_on: string; odometer_meters: number }>(
+    `SELECT occurred_on, odometer_meters
+     FROM vehicle_mileage_entries
+     WHERE vehicle_id = $1 AND entry_type = 'odometer' AND odometer_meters IS NOT NULL
+     ORDER BY occurred_on ASC, id ASC
+     LIMIT 1`,
+    [vehicleId]
+  );
+  const row = result.rows[0];
+  return row
+    ? { occurredOn: String(row.occurred_on), odometerMeters: asNumber(row.odometer_meters) }
+    : null;
+}
+
+function requireEnergyMileageProgress(
+  entry: { occurred_on?: string; odometer_meters?: number | null },
+  initial: { occurredOn: string; odometerMeters: number } | null
+): void {
+  if (!initial) {
+    throw new ValidationError("Record the one-time initial odometer reading before adding energy entries.");
+  }
+  if (entry.odometer_meters == null) {
+    throw new ValidationError("odometer_km is required for energy entries after the initial reading.");
+  }
+  if (entry.occurred_on! < initial.occurredOn) {
+    throw new ValidationError("Energy entries cannot be dated before the initial odometer reading.");
+  }
+  if (entry.odometer_meters < initial.odometerMeters) {
+    throw new ValidationError("Energy-entry odometer readings must not be below the initial reading.");
+  }
+}
 
 function assertEnergyUnit(type: VehicleEnergyEntryType, unit: VehicleEnergyUnit): void {
   const expected =
@@ -463,11 +542,18 @@ function energyRowsToSummary(
 async function buildEnergySummary(database: DatabaseExecutor, vehicleId: number): Promise<VehicleEnergySummary | null> {
   const baseline = await vehicleBaseline(database, vehicleId);
   if (!baseline) return null;
+  const initial = usesEnergyMileage(baseline.energyType)
+    ? await initialOdometerReading(database, vehicleId)
+    : null;
   const rows = await database.query(
     `SELECT * FROM vehicle_energy_entries WHERE vehicle_id = $1 ORDER BY occurred_on ASC, id ASC`,
     [vehicleId]
   );
-  return energyRowsToSummary(vehicleId, rows.rows, baseline.acquisitionOdometerMeters);
+  return energyRowsToSummary(
+    vehicleId,
+    rows.rows,
+    initial?.odometerMeters ?? baseline.acquisitionOdometerMeters
+  );
 }
 
 export async function getVehicleEnergy(vehicleId: number): Promise<VehicleEnergySummary | null> {
@@ -477,7 +563,11 @@ export async function getVehicleEnergy(vehicleId: number): Promise<VehicleEnergy
 export async function createVehicleEnergyEntry(vehicleId: number, payload: unknown): Promise<VehicleEnergySummary | null> {
   const entry = normalizeEnergyPayload(requireObject(payload));
   return withVehiclesTransaction(async (connection) => {
-    if (!(await vehicleBaseline(connection, vehicleId))) return null;
+    const baseline = await vehicleBaseline(connection, vehicleId);
+    if (!baseline) return null;
+    if (usesEnergyMileage(baseline.energyType)) {
+      requireEnergyMileageProgress(entry, await initialOdometerReading(connection, vehicleId));
+    }
     const now = timestamp();
     await connection.query(
       `INSERT INTO vehicle_energy_entries
@@ -510,6 +600,18 @@ export async function updateVehicleEnergyEntry(
     const nextType = (updates.energy_type ?? String(row.energy_type)) as VehicleEnergyEntryType;
     const nextUnit = (updates.unit ?? String(row.unit)) as VehicleEnergyUnit;
     assertEnergyUnit(nextType, nextUnit);
+    const baseline = await vehicleBaseline(connection, vehicleId);
+    if (baseline && usesEnergyMileage(baseline.energyType)) {
+      requireEnergyMileageProgress(
+        {
+          occurred_on: updates.occurred_on ?? String(row.occurred_on),
+          odometer_meters: updates.odometer_meters !== undefined
+            ? updates.odometer_meters
+            : row.odometer_meters == null ? null : asNumber(row.odometer_meters)
+        },
+        await initialOdometerReading(connection, vehicleId)
+      );
+    }
     const now = timestamp();
     const next = { ...updates, updated_at: now };
     const nextColumns = Object.keys(next);
