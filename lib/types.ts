@@ -438,3 +438,45 @@ export type VehicleEnergySummary = {
   latestConsumptionPer100Km: number | null;
   entries: VehicleEnergyEntry[];
 };
+
+export type VehicleEventType = "service" | "repair" | "cleaning" | "modification" | "insurance";
+export type VehicleModificationStatus = "active" | "replaced" | "reverted";
+export type VehicleCleaningScope = "interior" | "exterior" | "both";
+
+export type VehicleEventItem = {
+  id: number;
+  description: string;
+  costRappen: number;
+};
+
+export type VehicleEvent = {
+  id: number;
+  vehicleId: number;
+  eventType: VehicleEventType;
+  occurredOn: string;
+  odometerKm: number | null;
+  provider: string;
+  description: string;
+  modificationStatus: VehicleModificationStatus | null;
+  cleaningScope: VehicleCleaningScope | null;
+  totalCostRappen: number;
+  items: VehicleEventItem[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type VehicleEventSummary = {
+  vehicleId: number;
+  totalCostRappen: number;
+  entries: VehicleEvent[];
+};
+
+export type VehicleCostSummary = {
+  vehicleId: number;
+  acquisitionCostRappen: number;
+  energyCostRappen: number;
+  eventCostRappen: number;
+  totalCostRappen: number;
+  trackedDistanceKm: number;
+  costPerKmRappen: number | null;
+};

@@ -139,6 +139,8 @@ describe("module backend boundaries", () => {
       "shopping_list_items",
       "shopping_lists",
       "vehicle_energy_entries",
+      "vehicle_event_items",
+      "vehicle_events",
       "vehicle_mileage_entries",
       "vehicles",
       "zones"

@@ -2,10 +2,13 @@ import { defineSqlMigration } from "@/lib/server/module-migration";
 import { withSchemaVerification } from "@/lib/server/migration-schema";
 import {
   VEHICLES_SCHEMA_V1,
-  VEHICLES_SCHEMA_V2
+  VEHICLES_SCHEMA_V2,
+  VEHICLES_SCHEMA_V3
 } from "@/lib/server/modules/vehicles/schema-contracts";
 
 export const VEHICLES_OWNED_TABLES = [
+  "vehicle_event_items",
+  "vehicle_events",
   "vehicle_energy_entries",
   "vehicle_mileage_entries",
   "vehicles"
@@ -91,5 +94,28 @@ export const VEHICLES_MIGRATIONS = [
     }),
     "vehicles@2",
     VEHICLES_SCHEMA_V2
+  ),
+  withSchemaVerification(
+    defineSqlMigration({
+      version: 3,
+      name: "add-vehicle-events-and-items",
+      checksum: "b47ee4cf0418c22ee77e1554c9bad48b4e5581812f126dea09e70536bcf3a7b6",
+      statements: [
+        `CREATE TABLE IF NOT EXISTS vehicle_events (
+          id SERIAL PRIMARY KEY, vehicle_id INTEGER NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+          event_type TEXT NOT NULL, occurred_on TEXT NOT NULL, odometer_meters INTEGER,
+          provider TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',
+          modification_status TEXT, cleaning_scope TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        )`,
+        `CREATE INDEX IF NOT EXISTS idx_vehicle_events_vehicle_date ON vehicle_events(vehicle_id, occurred_on)`,
+        `CREATE TABLE IF NOT EXISTS vehicle_event_items (
+          id SERIAL PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES vehicle_events(id) ON DELETE CASCADE,
+          description TEXT NOT NULL, cost_rappen INTEGER NOT NULL DEFAULT 0
+        )`,
+        `CREATE INDEX IF NOT EXISTS idx_vehicle_event_items_event ON vehicle_event_items(event_id)`
+      ]
+    }),
+    "vehicles@3",
+    VEHICLES_SCHEMA_V3
   )
 ] as const;

@@ -999,6 +999,31 @@ textarea:focus,
   color: var(--text-soft);
 }
 
+.vehicle-events-section {
+  margin-top: 1rem;
+}
+
+.vehicle-cost-overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface-soft);
+}
+
+.vehicle-cost-overview div { display: grid; gap: 0.2rem; }
+.vehicle-cost-overview span, .vehicle-cost-overview small { color: var(--text-muted); }
+.vehicle-cost-overview small { grid-column: 1 / -1; }
+
+.vehicle-history-entry small {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--text-muted);
+}
+
 .vehicle-activity-columns {
   display: grid;
   gap: 18px;
@@ -1515,6 +1540,10 @@ textarea:focus,
   }
 
   .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .vehicle-cost-overview {
     grid-template-columns: 1fr;
   }
 

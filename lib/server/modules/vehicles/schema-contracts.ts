@@ -127,3 +127,30 @@ export const VEHICLES_SCHEMA_V2: MigrationSchemaContract = {
     }
   ]
 };
+
+export const VEHICLES_SCHEMA_V3: MigrationSchemaContract = {
+  tables: [
+    ...VEHICLES_SCHEMA_V2.tables,
+    defineSchemaTable("vehicle_events", {
+      id: "integer", vehicle_id: "integer", event_type: "text", occurred_on: "text",
+      odometer_meters: "integer", provider: "text", description: "text",
+      modification_status: "text", cleaning_scope: "text", created_at: "text", updated_at: "text"
+    }, {
+      defaults: { id: "@sequence", provider: "''::text", description: "''::text" },
+      nullable: ["odometer_meters", "modification_status", "cleaning_scope"], primaryKey: ["id"]
+    }),
+    defineSchemaTable("vehicle_event_items", {
+      id: "integer", event_id: "integer", description: "text", cost_rappen: "integer"
+    }, { defaults: { id: "@sequence", cost_rappen: "0" }, primaryKey: ["id"] })
+  ],
+  foreignKeys: [
+    ...(VEHICLES_SCHEMA_V2.foreignKeys || []),
+    { table: "vehicle_events", column: "vehicle_id", referencedTable: "vehicles", referencedColumn: "id", deleteRule: "CASCADE" },
+    { table: "vehicle_event_items", column: "event_id", referencedTable: "vehicle_events", referencedColumn: "id", deleteRule: "CASCADE" }
+  ],
+  indexes: [
+    ...(VEHICLES_SCHEMA_V2.indexes || []),
+    { name: "idx_vehicle_events_vehicle_date", table: "vehicle_events", unique: false, definitionIncludes: ["vehicle_id", "occurred_on"] },
+    { name: "idx_vehicle_event_items_event", table: "vehicle_event_items", unique: false, definitionIncludes: ["event_id"] }
+  ]
+};

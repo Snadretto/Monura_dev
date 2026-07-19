@@ -35,7 +35,7 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Pantry service | `lib/server/modules/pantry/service.ts` | Pantry validation, standardized-item catalog and zone-policy enforcement, normalization, module-bound DB reads/writes, row mapping, expiry/low-stock derivation, and overview stats. |
 | Planning service | `lib/server/modules/planning/service.ts` | Shopping-list validation, CRUD, row mapping, and module-bound DB access without Pantry dependencies. |
 | Budget service | `lib/server/modules/budget/service.ts` | Budget validation, CHF/Rappen conversion, recurrence generation, monthly and yearly dashboard calculations, category hierarchy enforcement, CRUD, goals, creditors, exports, and receipt parsing/confirmation. |
-| Vehicles service | `lib/server/modules/vehicles/service.ts`, `lib/server/modules/vehicles/activity-service.ts` | Vehicle-record CRUD plus mileage and fuel/charging validation, exact unit conversion, chronological rules, summaries, consumption calculation, and Vehicles-bound DB access. |
+| Vehicles service | `lib/server/modules/vehicles/service.ts`, `lib/server/modules/vehicles/activity-service.ts`, `lib/server/modules/vehicles/event-service.ts` | Vehicle-record CRUD; mileage/fuel/charging rules; service, repair, cleaning, modification, and insurance events with cost items; summaries and Vehicles-bound DB access. |
 | Auth service | `lib/server/auth.ts` | Keycloak OIDC/PKCE, in-memory auth state and sessions, session cookie handling, login/callback/logout handlers. |
 | Database | `lib/server/db.ts`, `lib/server/modules/*/migrations.ts` | PostgreSQL pool with verified TLS by default, module-owned locked migration chains, immutable payload checksums, schema postconditions, module-bound transaction helpers, and testing pool override. |
 | Route helpers | `lib/server/http.ts`, `lib/server/errors.ts` | JSON body parsing, id/number parsing, validated 4xx responses, and generic logged 500 responses. |
@@ -134,6 +134,9 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/vehicles/[id]/mileage/[entryId]` | `PATCH`, `PUT`, `DELETE` | `updateVehicleMileageEntry(id, entryId, body)`, `deleteVehicleMileageEntry(id, entryId)`. |
 | `/api/vehicles/[id]/energy` | `GET`, `POST` | `getVehicleEnergy(id)`, `createVehicleEnergyEntry(id, body)` for fuel and charging history. |
 | `/api/vehicles/[id]/energy/[entryId]` | `PATCH`, `PUT`, `DELETE` | `updateVehicleEnergyEntry(id, entryId, body)`, `deleteVehicleEnergyEntry(id, entryId)`. |
+| `/api/vehicles/[id]/events` | `GET`, `POST` | `getVehicleEvents(id)`, `createVehicleEvent(id, body)` for service, repair, cleaning, modification, and insurance history. |
+| `/api/vehicles/[id]/events/[eventId]` | `PATCH`, `PUT`, `DELETE` | `updateVehicleEvent(id, eventId, body)`, `deleteVehicleEvent(id, eventId)`. |
+| `/api/vehicles/[id]/costs` | `GET` | `getVehicleCostSummary(id)` combines acquisition, energy, and event costs with tracked distance. |
 | `/auth/login` | `GET` | `handleLogin`. |
 | `/auth/callback` | `GET` | `handleCallback`. |
 | `/auth/logout` | `GET` | `handleLogout`. |
@@ -165,6 +168,8 @@ Core and enabled-module schemas are migrated at runtime by `ensureDatabase()` in
 | `vehicles` | identity, type, manufacturer/model/variant/year, VIN/frame number, registration, ownership, acquisition date/odometer/cost, energy type, notes, timestamps | Vehicles-owned master table. Acquisition costs use integer Rappen. |
 | `vehicle_mileage_entries` | vehicle/date, odometer-or-distance mode, optional odometer/distance in metres, notes, timestamps | Stores the one-time manual starting odometer for motorized vehicles or repeated distance entries for vehicles without energy tracking. Integer metres preserve kilometre inputs to three decimals; vehicle deletion cascades. |
 | `vehicle_energy_entries` | vehicle/date, optional odometer in metres, energy type, quantity in milliunits, unit, total cost in Rappen, full-fill flag, notes, timestamps | Stores fuel/charging records exactly; motorized vehicles require the current odometer and use it to advance their mileage history. Vehicle deletion cascades. Full compatible fills derive interval consumption. |
+| `vehicle_events` | vehicle/date/type, optional odometer, provider, description, modification status, cleaning scope, timestamps | Histories for service, repair, cleaning, modifications, and insurance. Type-specific fields are normalized by the service; vehicle deletion cascades. |
+| `vehicle_event_items` | event, description, cost in Rappen | Itemized labour, parts, material, or cleaning costs; event deletion cascades and totals are derived. |
 
 Derived DTO fields:
 
@@ -177,6 +182,7 @@ Derived DTO fields:
 | `BudgetDashboard` | salary-cycle `periodStart`/`periodEnd`, current/target cost plan, planned/actual revenue, actual spending, expense-budget remainder, cash balance, category summaries, goals, creditors, and recent transactions. |
 | `VehicleMileageSummary` | tracking mode, total travelled kilometres, current odometer, and chronological manual/energy-sourced entry deltas and cumulative distance. |
 | `VehicleEnergySummary` | total cost, total quantity, per-entry unit price, and consumption between compatible full fills. |
+| `VehicleCostSummary` | acquisition/energy/event cost breakdown, total cost, distance since the one-time manually entered initial odometer, and Rappen per kilometre; price is null at zero distance. Non-energy distance mode uses its summed tracked distance. |
 
 Date handling uses `YYYY-MM-DD` local dates for `best_before`. Items expiring within `EXPIRY_WARNING_DAYS = 7` are `"expiring"`; dates before today are `"expired"`; no date is `"none"`.
 
@@ -203,6 +209,7 @@ Payload validators reject unexpected fields. Empty bodies are allowed by `readJs
 | Vehicle | `name`, `vehicle_type`, manufacturer/model/variant/year, VIN/frame number, registration number, ownership type, acquisition date/odometer/cost, energy type, notes |
 | Vehicle mileage entry | `occurred_on`, `entry_type=odometer|distance`, the matching `odometer_km` or `distance_km`, notes |
 | Vehicle energy entry | `occurred_on`, motorized vehicles' required `odometer_km`, `energy_type`, `quantity`, `unit`, optional `total_cost`, `is_full`, notes |
+| Vehicle event | `event_type`, `occurred_on`, optional `odometer_km`, provider, required description, type-specific `modification_status`/`cleaning_scope`, and `items[{description,cost}]` |
 
 Notable rules:
 
@@ -236,6 +243,7 @@ Notable rules:
 - A motorized vehicle accepts exactly one manual initial odometer reading. Every later fuel/charging entry requires a chronological, non-decreasing odometer and automatically contributes its delta to the mileage summary. The initial reading cannot be deleted while such progress entries exist.
 - Vehicles with `none` or `human` energy retain repeatable odometer-or-distance tracking because they have no fuel/charging workflow. A history cannot mix those two manual modes.
 - Energy units must match the carrier (`kwh` for electric, `kg` for CNG/hydrogen, and `l` for petrol/diesel/LPG); `other` accepts any supported unit.
+- Vehicle event types are `service`, `repair`, `cleaning`, `modification`, and `insurance`. Cleaning scope is interior/exterior/both; modification status is active/replaced/reverted. Insurance premiums are itemized costs and therefore participate in the shared vehicle-cost basis. Event totals are always derived from their itemized Rappen costs.
 - Mileage and energy quantities accept at most three decimals and are stored as integer metres/milliunits. Vehicle money accepts two decimals and is stored as integer Rappen.
 
 ## UI Architecture
@@ -443,7 +451,7 @@ Use this routing map before changing module lifecycle behavior:
 | Real installer orchestration through a deterministic Docker/Git boundary | `tests/installer-module-lifecycle.test.ts`, `tests/installer-operations.test.ts`, `tests/module-maintenance-cli.test.ts` |
 | HTTPS, Keycloak, cookies, headers, authenticated errors, credentials | `tests/security-regressions.test.ts`, run explicitly in Planning-only and all-module modes |
 | Module business rules and CRUD | `tests/monura-service.test.ts`, `tests/planning-ui-crud.test.tsx`, `tests/budget-service.test.ts` |
-| Vehicles CRUD, mileage, fuel/charging history, and UI | `tests/vehicles-service.test.ts`, `tests/vehicles-activity-ui.test.tsx`, plus the shared module migration, route-guard, boundary, and UI-network suites |
+| Vehicles CRUD, mileage, fuel/charging and service/event history | `tests/vehicles-service.test.ts`, `tests/vehicles-activity-ui.test.tsx`, plus the shared module migration, route-guard, boundary, and UI-network suites |
 
 Coverage includes:
 

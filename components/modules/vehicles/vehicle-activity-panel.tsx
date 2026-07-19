@@ -3,8 +3,10 @@
 import React, { useEffect, useState, type FormEvent } from "react";
 
 import { requestJson } from "@/lib/client/api-client";
+import { VehicleEventsPanel } from "@/components/modules/vehicles/vehicle-events-panel";
 import type {
   Vehicle,
+  VehicleCostSummary,
   VehicleEnergyEntryType,
   VehicleEnergySummary,
   VehicleEnergyUnit,
@@ -55,6 +57,7 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
   const initialEnergy = defaultEnergy(vehicle);
   const [mileage, setMileage] = useState<VehicleMileageSummary | null>(null);
   const [energy, setEnergy] = useState<VehicleEnergySummary | null>(null);
+  const [costs, setCosts] = useState<VehicleCostSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -86,16 +89,22 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
   ) || false;
 
   async function loadHistories(signal?: AbortSignal): Promise<void> {
-    const [mileagePayload, energyPayload] = await Promise.all([
+    const [mileagePayload, energyPayload, costPayload] = await Promise.all([
       requestJson<{ mileage: VehicleMileageSummary }>(`/api/vehicles/${vehicle.id}/mileage`, { signal }),
-      requestJson<{ energy: VehicleEnergySummary }>(`/api/vehicles/${vehicle.id}/energy`, { signal })
+      requestJson<{ energy: VehicleEnergySummary }>(`/api/vehicles/${vehicle.id}/energy`, { signal }),
+      requestJson<{ costs: VehicleCostSummary }>(`/api/vehicles/${vehicle.id}/costs`, { signal })
     ]);
     if (signal?.aborted) return;
     setMileage(mileagePayload.mileage);
     setEnergy(energyPayload.energy);
+    setCosts(costPayload.costs);
     if (mileagePayload.mileage.mode) {
       setMileageForm((current) => ({ ...current, entry_type: mileagePayload.mileage.mode! }));
     }
+  }
+
+  async function loadCosts(): Promise<void> {
+    setCosts((await requestJson<{ costs: VehicleCostSummary }>(`/api/vehicles/${vehicle.id}/costs`)).costs);
   }
 
   useEffect(() => {
@@ -137,6 +146,7 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
         { method: "POST", body: JSON.stringify(requestBody) }
       );
       setMileage(payload.mileage);
+      await loadCosts();
       setMileageForm((current) => ({
         ...current,
         entry_type: payload.mileage.mode || current.entry_type,
@@ -167,6 +177,7 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
         `/api/vehicles/${vehicle.id}/mileage`
       );
       setMileage(mileagePayload.mileage);
+      await loadCosts();
       setEnergyForm((current) => ({
         ...current,
         odometer_km: "",
@@ -205,6 +216,7 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
       await requestJson(`/api/vehicles/${vehicle.id}/energy/${entryId}`, { method: "DELETE" });
       const payload = await requestJson<{ energy: VehicleEnergySummary }>(`/api/vehicles/${vehicle.id}/energy`);
       setEnergy(payload.energy);
+      await loadCosts();
       setNotice("Energy entry deleted.");
     } catch (error) {
       setNotice(errorMessage(error));
@@ -225,6 +237,12 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
       </div>
 
       {notice ? <p className="vehicles-notice" role="status">{notice}</p> : null}
+      {!loading && costs ? <section className="vehicle-cost-overview" aria-label="Vehicle cost per kilometre">
+        <div><span>Total vehicle costs</span><strong>{CHF.format(costs.totalCostRappen / 100)}</strong></div>
+        <div><span>Cost per kilometre</span><strong>{costs.costPerKmRappen == null ? "—" : CHF.format(costs.costPerKmRappen / 100)}</strong></div>
+        <div><span>Calculation distance</span><strong>{costs.trackedDistanceKm.toLocaleString("en-CH")} km</strong></div>
+        <small>Purchase {CHF.format(costs.acquisitionCostRappen / 100)} · Energy {CHF.format(costs.energyCostRappen / 100)} · Other costs {CHF.format(costs.eventCostRappen / 100)} · Distance starts at the manually recorded initial odometer.</small>
+      </section> : null}
       {loading ? <article className="empty-state"><strong>Loading vehicle history...</strong></article> : (
         <div className="vehicle-activity-columns">
           <section className="vehicle-activity-section" aria-label="Mileage history">
@@ -276,6 +294,7 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
           </section>
         </div>
       )}
+      {!loading ? <VehicleEventsPanel vehicle={vehicle} onCostsChanged={() => void loadCosts()} /> : null}
     </section>
   );
 }

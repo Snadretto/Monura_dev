@@ -1,0 +1,31 @@
+import { queryModuleDatabase } from "@/lib/server/db";
+import { getVehicleMileage } from "@/lib/server/modules/vehicles/activity-service";
+import type { VehicleCostSummary } from "@/lib/types";
+
+function asNumber(value: unknown): number { return typeof value === "number" ? value : Number(value); }
+
+export async function getVehicleCostSummary(vehicleId: number): Promise<VehicleCostSummary | null> {
+  const [vehicle, energy, events, mileage] = await Promise.all([
+    queryModuleDatabase<{ acquisition_cost_rappen: number }>("vehicles", "SELECT acquisition_cost_rappen FROM vehicles WHERE id=$1", [vehicleId]),
+    queryModuleDatabase<{ total: number }>("vehicles", "SELECT COALESCE(SUM(total_cost_rappen),0) AS total FROM vehicle_energy_entries WHERE vehicle_id=$1", [vehicleId]),
+    queryModuleDatabase<{ total: number }>("vehicles", `SELECT COALESCE(SUM(i.cost_rappen),0) AS total FROM vehicle_event_items i JOIN vehicle_events e ON e.id=i.event_id WHERE e.vehicle_id=$1`, [vehicleId]),
+    getVehicleMileage(vehicleId)
+  ]);
+  if (!vehicle.rows[0] || !mileage) return null;
+  const acquisitionCostRappen = asNumber(vehicle.rows[0].acquisition_cost_rappen);
+  const energyCostRappen = asNumber(energy.rows[0]?.total || 0);
+  const eventCostRappen = asNumber(events.rows[0]?.total || 0);
+  const totalCostRappen = acquisitionCostRappen + energyCostRappen + eventCostRappen;
+  const initialManualOdometer = [...mileage.entries]
+    .reverse()
+    .find((entry) => entry.source === "manual" && entry.entryType === "odometer")
+    ?.odometerKm;
+  const trackedDistanceKm = mileage.mode === "odometer" && initialManualOdometer != null && mileage.currentOdometerKm != null
+    ? Math.max(0, mileage.currentOdometerKm - initialManualOdometer)
+    : mileage.trackedDistanceKm;
+  return {
+    vehicleId, acquisitionCostRappen, energyCostRappen, eventCostRappen, totalCostRappen,
+    trackedDistanceKm,
+    costPerKmRappen: trackedDistanceKm > 0 ? Math.round(totalCostRappen / trackedDistanceKm) : null
+  };
+}

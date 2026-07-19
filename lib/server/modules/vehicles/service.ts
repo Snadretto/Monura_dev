@@ -343,3 +343,12 @@ export {
   updateVehicleEnergyEntry,
   updateVehicleMileageEntry
 } from "@/lib/server/modules/vehicles/activity-service";
+
+export {
+  createVehicleEvent,
+  deleteVehicleEvent,
+  getVehicleEvents,
+  updateVehicleEvent
+} from "@/lib/server/modules/vehicles/event-service";
+
+export { getVehicleCostSummary } from "@/lib/server/modules/vehicles/cost-service";

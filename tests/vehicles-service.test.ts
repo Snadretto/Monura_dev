@@ -9,16 +9,21 @@ import {
 import { ValidationError } from "@/lib/server/errors";
 import {
   createVehicleEnergyEntry,
+  createVehicleEvent,
   createVehicleMileageEntry,
   createVehicle,
   deleteVehicleEnergyEntry,
+  deleteVehicleEvent,
   deleteVehicleMileageEntry,
   deleteVehicle,
   fetchVehicles,
   getVehicleEnergy,
+  getVehicleCostSummary,
+  getVehicleEvents,
   getVehicleMileage,
   getVehicle,
   updateVehicleEnergyEntry,
+  updateVehicleEvent,
   updateVehicleMileageEntry,
   updateVehicle
 } from "@/lib/server/modules/vehicles/service";
@@ -234,6 +239,12 @@ describe("vehicles service", () => {
         expect.objectContaining({ source: "manual", odometerKm: 1000, deltaKm: 0 })
       ]
     });
+    expect(await getVehicleCostSummary(vehicle.id)).toMatchObject({
+      energyCostRappen: 16_750,
+      totalCostRappen: 16_750,
+      trackedDistanceKm: 600,
+      costPerKmRappen: 28
+    });
 
     const latestId = energy!.entries[0]!.id;
     energy = await updateVehicleEnergyEntry(vehicle.id, latestId, { total_cost: 100 });
@@ -291,7 +302,8 @@ describe("vehicles service", () => {
     const vehicle = await createVehicle({
       name: "Single baseline car",
       vehicle_type: "car",
-      energy_type: "petrol"
+      energy_type: "petrol",
+      acquisition_odometer_km: 65_000
     });
 
     await expect(createVehicleEnergyEntry(vehicle.id, {
@@ -326,7 +338,49 @@ describe("vehicles service", () => {
     });
     expect(await getVehicleMileage(vehicle.id)).toMatchObject({
       currentOdometerKm: 70_100,
-      trackedDistanceKm: 100
+      trackedDistanceKm: 5_100
+    });
+    expect(await getVehicleCostSummary(vehicle.id)).toMatchObject({
+      energyCostRappen: 3_500,
+      trackedDistanceKm: 100,
+      costPerKmRappen: 35
+    });
+  });
+
+  it("tracks service, repair, cleaning, and modification events with cost items", async () => {
+    const vehicle = await createVehicle({ name: "Workshop car", vehicle_type: "car", energy_type: "petrol" });
+    let events = await createVehicleEvent(vehicle.id, {
+      event_type: "service", occurred_on: "2026-07-10", odometer_km: 50_000,
+      provider: "Garage", description: "Annual service",
+      items: [{ description: "Labour", cost: 180 }, { description: "Oil", cost: 75.5 }]
+    });
+    expect(events).toMatchObject({ totalCostRappen: 25_550, entries: [expect.objectContaining({ eventType: "service", totalCostRappen: 25_550 })] });
+    const id = events!.entries[0]!.id;
+    events = await updateVehicleEvent(vehicle.id, id, {
+      event_type: "modification", occurred_on: "2026-07-11", odometer_km: 50_050,
+      provider: "Custom shop", description: "Roof rack", modification_status: "active",
+      items: [{ description: "Rack", cost: 450 }]
+    });
+    expect(events?.entries[0]).toMatchObject({ eventType: "modification", modificationStatus: "active", totalCostRappen: 45_000 });
+    expect(await deleteVehicleEvent(vehicle.id, id)).toBe(true);
+    expect((await getVehicleEvents(vehicle.id))?.entries).toHaveLength(0);
+
+    events = await createVehicleEvent(vehicle.id, {
+      event_type: "insurance", occurred_on: "2026-07-12", provider: "Test Insurance",
+      description: "Annual comprehensive cover",
+      items: [{ description: "Annual insurance premium", cost: 1240.8 }]
+    });
+    expect(events).toMatchObject({
+      totalCostRappen: 124_080,
+      entries: [expect.objectContaining({ eventType: "insurance", provider: "Test Insurance", totalCostRappen: 124_080 })]
+    });
+    expect(await getVehicleCostSummary(vehicle.id)).toMatchObject({
+      acquisitionCostRappen: 0,
+      energyCostRappen: 0,
+      eventCostRappen: 124_080,
+      totalCostRappen: 124_080,
+      trackedDistanceKm: 0,
+      costPerKmRappen: null
     });
   });
 });
