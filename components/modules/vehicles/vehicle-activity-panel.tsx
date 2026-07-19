@@ -108,12 +108,26 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
   async function addMileage(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (pending) return;
+    const entryType = mileage?.mode || mileageForm.entry_type;
+    const requestBody = entryType === "odometer"
+      ? {
+          occurred_on: mileageForm.occurred_on,
+          entry_type: entryType,
+          odometer_km: mileageForm.odometer_km,
+          notes: mileageForm.notes
+        }
+      : {
+          occurred_on: mileageForm.occurred_on,
+          entry_type: entryType,
+          distance_km: mileageForm.distance_km,
+          notes: mileageForm.notes
+        };
     setPending(true);
     setNotice(null);
     try {
       const payload = await requestJson<{ mileage: VehicleMileageSummary }>(
         `/api/vehicles/${vehicle.id}/mileage`,
-        { method: "POST", body: JSON.stringify(mileageForm) }
+        { method: "POST", body: JSON.stringify(requestBody) }
       );
       setMileage(payload.mileage);
       setMileageForm((current) => ({
@@ -205,14 +219,14 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
           <section className="vehicle-activity-section" aria-label="Mileage history">
             <div className="vehicle-activity-summary">
               <div><span>Tracked distance</span><strong>{(mileage?.trackedDistanceKm || 0).toLocaleString("en-CH")} km</strong></div>
-              <div><span>Current odometer</span><strong>{mileage?.currentOdometerKm == null ? "—" : `${mileage.currentOdometerKm.toLocaleString("en-CH")} km`}</strong></div>
+              <div><span>Current odometer reading</span><strong>{mileage?.currentOdometerKm == null ? "—" : `${mileage.currentOdometerKm.toLocaleString("en-CH")} km`}</strong></div>
             </div>
             <form className="vehicle-activity-form" onSubmit={(event) => void addMileage(event)}>
               <h3>Add mileage</h3>
               <div className="form-grid">
                 <label><span>Date</span><input type="date" required value={mileageForm.occurred_on} onChange={(event) => setMileageForm((current) => ({ ...current, occurred_on: event.target.value }))} /></label>
-                <label><span>Tracking mode</span><select disabled={mileage?.mode != null} value={mileage?.mode || mileageForm.entry_type} onChange={(event) => setMileageForm((current) => ({ ...current, entry_type: event.target.value as VehicleMileageMode }))}><option value="odometer">Odometer reading</option><option value="distance">Driven distance</option></select></label>
-                {(mileage?.mode || mileageForm.entry_type) === "odometer" ? <label><span>Odometer (km)</span><input type="number" min="0" step="0.001" required value={mileageForm.odometer_km} onChange={(event) => setMileageForm((current) => ({ ...current, odometer_km: event.target.value }))} /></label> : <label><span>Distance (km)</span><input type="number" min="0.001" step="0.001" required value={mileageForm.distance_km} onChange={(event) => setMileageForm((current) => ({ ...current, distance_km: event.target.value }))} /></label>}
+                <label><span>Tracking mode</span><select disabled={mileage?.mode != null} value={mileage?.mode || mileageForm.entry_type} onChange={(event) => setMileageForm((current) => ({ ...current, entry_type: event.target.value as VehicleMileageMode, odometer_km: "", distance_km: "" }))}><option value="odometer">Odometer reading</option><option value="distance">Driven distance</option></select></label>
+                {(mileage?.mode || mileageForm.entry_type) === "odometer" ? <label><span>Odometer reading (km)</span><input key="odometer" type="number" min="0" step="0.001" required value={mileageForm.odometer_km} onChange={(event) => setMileageForm((current) => ({ ...current, odometer_km: event.target.value }))} /></label> : <label><span>Driven distance (km)</span><input key="distance" type="number" min="0.001" step="0.001" required value={mileageForm.distance_km} onChange={(event) => setMileageForm((current) => ({ ...current, distance_km: event.target.value }))} /></label>}
               </div>
               <label><span>Notes</span><input value={mileageForm.notes} onChange={(event) => setMileageForm((current) => ({ ...current, notes: event.target.value }))} /></label>
               <button className="button button-primary" type="submit" disabled={pending}>Add mileage</button>

@@ -117,7 +117,7 @@ describe("Vehicles activity UI", () => {
     expect(await screen.findByText("No mileage entries yet.")).toBeInTheDocument();
 
     const mileageRegion = screen.getByRole("region", { name: "Mileage history" });
-    await user.type(within(mileageRegion).getByLabelText("Odometer (km)"), "1125");
+    await user.type(within(mileageRegion).getByLabelText("Odometer reading (km)"), "1125");
     await user.click(within(mileageRegion).getByRole("button", { name: "Add mileage" }));
     await waitFor(() => {
       expect(within(mileageRegion).getAllByText(/1['’]125 km/)).toHaveLength(2);
@@ -132,7 +132,63 @@ describe("Vehicles activity UI", () => {
     expect(await within(energyRegion).findByText(/45 l/)).toBeInTheDocument();
 
     await waitFor(() => expect(requests.map(({ method }) => method)).toEqual(["GET", "GET", "POST", "POST"]));
-    expect(requests[2]?.body).toMatchObject({ entry_type: "odometer", odometer_km: "1125" });
+    expect(requests[2]?.body).toEqual({
+      occurred_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      entry_type: "odometer",
+      odometer_km: "1125",
+      notes: ""
+    });
     expect(requests[3]?.body).toMatchObject({ energy_type: "petrol", quantity: "45", unit: "l", total_cost: "76.5", is_full: true });
+  });
+
+  it("sends only the value that belongs to the selected mileage mode", async () => {
+    const user = userEvent.setup();
+    let postedBody: Record<string, unknown> | null = null;
+    const emptyMileage: VehicleMileageSummary = {
+      vehicleId: VEHICLE.id,
+      mode: null,
+      currentOdometerKm: null,
+      trackedDistanceKm: 0,
+      latestEntryOn: null,
+      entries: []
+    };
+    const emptyEnergy: VehicleEnergySummary = {
+      vehicleId: VEHICLE.id,
+      totalCostRappen: 0,
+      latestConsumptionPer100Km: null,
+      entries: []
+    };
+
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input : input.url, "http://localhost");
+      const method = (init?.method || "GET").toUpperCase();
+      if (method === "GET" && url.pathname.endsWith("/mileage")) return Response.json({ mileage: emptyMileage });
+      if (method === "GET" && url.pathname.endsWith("/energy")) return Response.json({ energy: emptyEnergy });
+      if (method === "POST" && url.pathname.endsWith("/mileage")) {
+        postedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return Response.json({
+          mileage: {
+            ...emptyMileage,
+            mode: "distance",
+            trackedDistanceKm: 12.5,
+            latestEntryOn: String(postedBody.occurred_on),
+            entries: []
+          }
+        }, { status: 201 });
+      }
+      throw new Error(`Unexpected request: ${method} ${url.pathname}`);
+    }));
+
+    render(<VehicleActivityPanel vehicle={VEHICLE} onClose={vi.fn()} />);
+    const mileageRegion = await screen.findByRole("region", { name: "Mileage history" });
+    const mode = within(mileageRegion).getByLabelText("Tracking mode");
+    await user.type(within(mileageRegion).getByLabelText("Odometer reading (km)"), "1200");
+    await user.selectOptions(mode, "distance");
+    await user.type(within(mileageRegion).getByLabelText("Driven distance (km)"), "12.5");
+    await user.click(within(mileageRegion).getByRole("button", { name: "Add mileage" }));
+
+    await waitFor(() => expect(postedBody).not.toBeNull());
+    expect(postedBody).toMatchObject({ entry_type: "distance", distance_km: "12.5" });
+    expect(postedBody).not.toHaveProperty("odometer_km");
   });
 });
