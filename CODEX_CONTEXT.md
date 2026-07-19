@@ -8,8 +8,9 @@ Monura is a private household cockpit with three domains:
 
 - Food storage: pantry inventory, storage zones, expiry pressure, reserve levels, and shopping lists.
 - Personal budget: monthly plans, fixed and variable transactions, income, reserves, annual goals, creditors, exports, and confirmation-only receipt drafts.
-- Private vehicles: vehicle identity, ownership, acquisition, and technical records. Mileage, energy,
-  service, tires, documents/OCR, vignettes, leasing, and cost-per-kilometre are planned follow-up slices.
+- Private vehicles: vehicle identity, ownership, acquisition, technical records, mileage, and
+  fuel/charging history. Service, tires, documents/OCR, vignettes, leasing, and comprehensive
+  cost-per-kilometre calculations are planned follow-up slices.
 
 Users sign in through permanent Keycloak/Core services and open each selectable workspace as a
 module in the same application shell. Core is not a module or lifecycle target.
@@ -23,7 +24,7 @@ The active application is the root `Next.js` + `TypeScript` app.
 | --- | --- | --- |
 | App shell | `app/layout.tsx`, `app/page.tsx`, `app/login/page.tsx` | Home is protected and redirects unauthenticated users to `/login?next=/`. Login page renders the Keycloak preview/redirect UI. |
 | Main UI shell | `components/monura-app.tsx`, `components/modules/module-host.tsx`, `components/shell/module-error-boundary.tsx` | Authenticated shell, manifest-driven navigation, active-module loading, and per-module render error boundaries. The shell only revalidates `/api/session` and `/api/modules`. |
-| Module UIs | `components/modules/pantry/pantry-app.tsx`, `components/modules/planning/planning-app.tsx`, `components/modules/budget/budget-app.tsx`, `components/modules/vehicles/vehicles-app.tsx` | Independently mounted module clients. Vehicles currently provides fleet summary and vehicle-record CRUD. Each client owns its state, requests, loading/error handling, and mutations. |
+| Module UIs | `components/modules/pantry/pantry-app.tsx`, `components/modules/planning/planning-app.tsx`, `components/modules/budget/budget-app.tsx`, `components/modules/vehicles/vehicles-app.tsx` | Independently mounted module clients. Vehicles provides fleet CRUD plus per-vehicle mileage and fuel/charging history. Each client owns its state, requests, loading/error handling, and mutations. |
 | Pantry/Planning integration | `components/modules/pantry/pantry-planning-extension.tsx` | Optional Pantry-owned restock/expiry projection mounted inside Planning only when both modules and their integration are enabled. |
 | Budget compatibility route | `app/budget/page.tsx` | Authenticates and redirects the old `/budget` URL to `/#budget`. Budget is not a separate application shell. |
 | Login UI | `components/login-preview.tsx` | Client-side login preview that loads `/api/auth-config`, auto-redirects to `/auth/login`, and handles error/logout states. |
@@ -34,7 +35,7 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Pantry service | `lib/server/modules/pantry/service.ts` | Pantry validation, standardized-item catalog and zone-policy enforcement, normalization, module-bound DB reads/writes, row mapping, expiry/low-stock derivation, and overview stats. |
 | Planning service | `lib/server/modules/planning/service.ts` | Shopping-list validation, CRUD, row mapping, and module-bound DB access without Pantry dependencies. |
 | Budget service | `lib/server/modules/budget/service.ts` | Budget validation, CHF/Rappen conversion, recurrence generation, monthly and yearly dashboard calculations, category hierarchy enforcement, CRUD, goals, creditors, exports, and receipt parsing/confirmation. |
-| Vehicles service | `lib/server/modules/vehicles/service.ts` | Vehicle-record validation, CHF/Rappen acquisition-cost conversion, enum/date normalization, CRUD, row mapping, and Vehicles-bound DB access. |
+| Vehicles service | `lib/server/modules/vehicles/service.ts`, `lib/server/modules/vehicles/activity-service.ts` | Vehicle-record CRUD plus mileage and fuel/charging validation, exact unit conversion, chronological rules, summaries, consumption calculation, and Vehicles-bound DB access. |
 | Auth service | `lib/server/auth.ts` | Keycloak OIDC/PKCE, in-memory auth state and sessions, session cookie handling, login/callback/logout handlers. |
 | Database | `lib/server/db.ts`, `lib/server/modules/*/migrations.ts` | PostgreSQL pool with verified TLS by default, module-owned locked migration chains, immutable payload checksums, schema postconditions, module-bound transaction helpers, and testing pool override. |
 | Route helpers | `lib/server/http.ts`, `lib/server/errors.ts` | JSON body parsing, id/number parsing, validated 4xx responses, and generic logged 500 responses. |
@@ -129,6 +130,10 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/budget/export` | `GET` | `buildBudgetExport()` as JSON; `?format=csv` exports transactions as CSV. |
 | `/api/vehicles` | `GET`, `POST` | `fetchVehicles()`, `createVehicle(body)` for Vehicles-owned fleet records. |
 | `/api/vehicles/[id]` | `GET`, `PATCH`, `PUT`, `DELETE` | `getVehicle(id)`, `updateVehicle(id, body)`, `deleteVehicle(id)`. |
+| `/api/vehicles/[id]/mileage` | `GET`, `POST` | `getVehicleMileage(id)`, `createVehicleMileageEntry(id, body)` for one consistent odometer or trip-distance history. |
+| `/api/vehicles/[id]/mileage/[entryId]` | `PATCH`, `PUT`, `DELETE` | `updateVehicleMileageEntry(id, entryId, body)`, `deleteVehicleMileageEntry(id, entryId)`. |
+| `/api/vehicles/[id]/energy` | `GET`, `POST` | `getVehicleEnergy(id)`, `createVehicleEnergyEntry(id, body)` for fuel and charging history. |
+| `/api/vehicles/[id]/energy/[entryId]` | `PATCH`, `PUT`, `DELETE` | `updateVehicleEnergyEntry(id, entryId, body)`, `deleteVehicleEnergyEntry(id, entryId)`. |
 | `/auth/login` | `GET` | `handleLogin`. |
 | `/auth/callback` | `GET` | `handleCallback`. |
 | `/auth/logout` | `GET` | `handleLogout`. |
@@ -157,7 +162,9 @@ Core and enabled-module schemas are migrated at runtime by `ensureDatabase()` in
 | `budget_goals` / `budget_goal_contributions` | targets, initial amount, funding source, status; dated contributions | Current goal value is derived from initial amount plus contributions. |
 | `budget_creditors` / `budget_creditor_payments` | original/open amounts, optional payment, budget flag, status; dated payments | Payments reduce the open balance and create paid budget transactions in an explicitly selected category. |
 | `budget_receipts` / `budget_receipt_line_items` | parsed receipt header/raw text/status; extracted line details and category suggestions | A parsed receipt is a draft until the user explicitly confirms it. |
-| `vehicles` | identity, type, manufacturer/model/variant/year, VIN/frame number, registration, ownership, acquisition date/odometer/cost, energy type, notes, timestamps | Vehicles-owned foundation table. Acquisition costs use integer Rappen; operational histories will be added through forward-only Vehicles migrations. |
+| `vehicles` | identity, type, manufacturer/model/variant/year, VIN/frame number, registration, ownership, acquisition date/odometer/cost, energy type, notes, timestamps | Vehicles-owned master table. Acquisition costs use integer Rappen. |
+| `vehicle_mileage_entries` | vehicle/date, odometer-or-distance mode, optional odometer/distance in metres, notes, timestamps | Per vehicle, entries use exactly one tracking mode. Integer metres preserve kilometre inputs to three decimals; vehicle deletion cascades. |
+| `vehicle_energy_entries` | vehicle/date, optional odometer in metres, energy type, quantity in milliunits, unit, total cost in Rappen, full-fill flag, notes, timestamps | Stores fuel/charging records exactly; vehicle deletion cascades. Full compatible fills with odometer readings derive interval consumption. |
 
 Derived DTO fields:
 
@@ -168,6 +175,8 @@ Derived DTO fields:
 | `OverviewPayload` | Stats, categories, storage zones, up to 6 alerts. |
 | `BudgetGoal` | `currentRappen` from initial value plus contribution rows. |
 | `BudgetDashboard` | salary-cycle `periodStart`/`periodEnd`, current/target cost plan, planned/actual revenue, actual spending, expense-budget remainder, cash balance, category summaries, goals, creditors, and recent transactions. |
+| `VehicleMileageSummary` | tracking mode, total travelled kilometres, current odometer, and chronological entry deltas/cumulative distance. |
+| `VehicleEnergySummary` | total cost, total quantity, per-entry unit price, and consumption between compatible full fills. |
 
 Date handling uses `YYYY-MM-DD` local dates for `best_before`. Items expiring within `EXPIRY_WARNING_DAYS = 7` are `"expiring"`; dates before today are `"expired"`; no date is `"none"`.
 
@@ -192,6 +201,8 @@ Payload validators reject unexpected fields. Empty bodies are allowed by `readJs
 | Receipt draft | `raw_text`, `file_name` |
 | Receipt confirmation | date, amount, category, merchant, payment method, notes |
 | Vehicle | `name`, `vehicle_type`, manufacturer/model/variant/year, VIN/frame number, registration number, ownership type, acquisition date/odometer/cost, energy type, notes |
+| Vehicle mileage entry | `occurred_on`, `entry_type=odometer|distance`, the matching `odometer_km` or `distance_km`, notes |
+| Vehicle energy entry | `occurred_on`, optional `odometer_km`, `energy_type`, `quantity`, `unit`, optional `total_cost`, `is_full`, notes |
 
 Notable rules:
 
@@ -222,6 +233,9 @@ Notable rules:
 - Reserve accounts are optional links on manual transactions and recurring rules. Savings-category links are always credits; use an expense category for annual bills that debit the account. Planned and cancelled entries do not affect its balance.
 - Receipt parsing alone never creates a transaction; only the confirmation endpoint does.
 - Deleting a confirmed receipt transaction returns the receipt to `parsed`. Deleting a creditor-payment transaction restores the creditor’s open balance.
+- A vehicle mileage history cannot mix odometer and trip-distance entries. Odometer readings must be chronological and non-decreasing, using the acquisition odometer as the baseline when present.
+- Energy units must match the carrier (`kwh` for electric, `kg` for CNG/hydrogen, and `l` for petrol/diesel/LPG); `other` accepts any supported unit. Energy odometers cannot decrease chronologically.
+- Mileage and energy quantities accept at most three decimals and are stored as integer metres/milliunits. Vehicle money accepts two decimals and is stored as integer Rappen.
 
 ## UI Architecture
 
@@ -428,7 +442,7 @@ Use this routing map before changing module lifecycle behavior:
 | Real installer orchestration through a deterministic Docker/Git boundary | `tests/installer-module-lifecycle.test.ts`, `tests/installer-operations.test.ts`, `tests/module-maintenance-cli.test.ts` |
 | HTTPS, Keycloak, cookies, headers, authenticated errors, credentials | `tests/security-regressions.test.ts`, run explicitly in Planning-only and all-module modes |
 | Module business rules and CRUD | `tests/monura-service.test.ts`, `tests/planning-ui-crud.test.tsx`, `tests/budget-service.test.ts` |
-| Vehicles foundation and CRUD | `tests/vehicles-service.test.ts`, plus the shared module migration, route-guard, boundary, and UI-network suites |
+| Vehicles CRUD, mileage, fuel/charging history, and UI | `tests/vehicles-service.test.ts`, `tests/vehicles-activity-ui.test.tsx`, plus the shared module migration, route-guard, boundary, and UI-network suites |
 
 Coverage includes:
 
@@ -456,6 +470,7 @@ Coverage includes:
 - Annual reserve settlements: a CHF 2,000 paid yearly invoice against a CHF 1,860 plan leaves July's monthly spending unchanged and reports a CHF 140 annual overrun.
 - Reserve-account credits remain visible in monthly Budget vs. Actual and the annual overview's per-month rows, whose budget balance uses planned expenses rather than actual income. Annual totals and category rollups exclude those deposits and include the final linked bill debit.
 - Receipt draft isolation, explicit confirmation before transaction creation, and restoration to draft when its booking is deleted.
+- Vehicle odometer/distance-mode isolation, chronology and acquisition baselines, recalculated mileage summaries, exact energy costs, unit validation, and full-fill consumption.
 - English-only Budget UI/locale regression coverage, including the empty-budget prompt, collapsed
   Income/Expense and primary/subcategory setup hierarchy, paginated recurring-rule cards, transaction filtering, non-blocking mutation refreshes, and password-manager form-semantics checks.
 

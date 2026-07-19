@@ -332,3 +332,14 @@ export async function deleteVehicle(vehicleId: number): Promise<boolean> {
   );
   return (deleted.rowCount || 0) > 0;
 }
+
+export {
+  createVehicleEnergyEntry,
+  createVehicleMileageEntry,
+  deleteVehicleEnergyEntry,
+  deleteVehicleMileageEntry,
+  getVehicleEnergy,
+  getVehicleMileage,
+  updateVehicleEnergyEntry,
+  updateVehicleMileageEntry
+} from "@/lib/server/modules/vehicles/activity-service";

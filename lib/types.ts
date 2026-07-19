@@ -377,3 +377,63 @@ export type Vehicle = {
   createdAt: string;
   updatedAt: string;
 };
+
+export type VehicleMileageMode = "odometer" | "distance";
+
+export type VehicleMileageEntry = {
+  id: number;
+  vehicleId: number;
+  occurredOn: string;
+  entryType: VehicleMileageMode;
+  odometerKm: number | null;
+  distanceKm: number | null;
+  deltaKm: number;
+  cumulativeDistanceKm: number;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type VehicleMileageSummary = {
+  vehicleId: number;
+  mode: VehicleMileageMode | null;
+  currentOdometerKm: number | null;
+  trackedDistanceKm: number;
+  latestEntryOn: string | null;
+  entries: VehicleMileageEntry[];
+};
+
+export type VehicleEnergyEntryType =
+  | "petrol"
+  | "diesel"
+  | "electric"
+  | "lpg"
+  | "cng"
+  | "hydrogen"
+  | "other";
+
+export type VehicleEnergyUnit = "l" | "kwh" | "kg";
+
+export type VehicleEnergyEntry = {
+  id: number;
+  vehicleId: number;
+  occurredOn: string;
+  odometerKm: number | null;
+  energyType: VehicleEnergyEntryType;
+  quantity: number;
+  unit: VehicleEnergyUnit;
+  totalCostRappen: number;
+  unitPriceRappen: number;
+  isFull: boolean;
+  consumptionPer100Km: number | null;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type VehicleEnergySummary = {
+  vehicleId: number;
+  totalCostRappen: number;
+  latestConsumptionPer100Km: number | null;
+  entries: VehicleEnergyEntry[];
+};

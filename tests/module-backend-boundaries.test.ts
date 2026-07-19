@@ -138,6 +138,8 @@ describe("module backend boundaries", () => {
       "pantry_standard_items",
       "shopping_list_items",
       "shopping_lists",
+      "vehicle_energy_entries",
+      "vehicle_mileage_entries",
       "vehicles",
       "zones"
     ]);

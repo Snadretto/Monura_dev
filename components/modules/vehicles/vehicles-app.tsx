@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState, type FormEvent } from "rea
 
 import { requestJson } from "@/lib/client/api-client";
 import type { Vehicle, VehicleEnergyType, VehicleType } from "@/lib/types";
+import { VehicleActivityPanel } from "@/components/modules/vehicles/vehicle-activity-panel";
 
 const VEHICLE_TYPES: Array<{ value: VehicleType; label: string }> = [
   { value: "car", label: "Car" },
@@ -109,6 +110,7 @@ export function VehiclesApp() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [mutationPending, setMutationPending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [activeHistoryVehicleId, setActiveHistoryVehicleId] = useState<number | null>(null);
   const lifecycleControllerRef = useRef<AbortController | null>(null);
 
   const acquisitionTotalRappen = useMemo(
@@ -209,6 +211,7 @@ export function VehiclesApp() {
         signal: lifecycleControllerRef.current?.signal
       });
       await loadVehicles(lifecycleControllerRef.current?.signal);
+      if (activeHistoryVehicleId === vehicle.id) setActiveHistoryVehicleId(null);
       setNotice("Vehicle deleted.");
     } catch (error) {
       setNotice(messageFor(error, "The vehicle could not be deleted."));
@@ -289,6 +292,7 @@ export function VehiclesApp() {
               </div>
               {vehicle.notes ? <p className="vehicle-notes">{vehicle.notes}</p> : null}
               <div className="vehicle-actions">
+                <button className="button button-secondary" type="button" onClick={() => setActiveHistoryVehicleId(vehicle.id)}>Open history</button>
                 <button className="button button-outline" type="button" onClick={() => openEdit(vehicle)}>Edit</button>
                 <button className="action-chip" type="button" disabled={mutationPending} onClick={() => void removeVehicle(vehicle)}>Delete</button>
               </div>
@@ -296,6 +300,11 @@ export function VehiclesApp() {
           ))}
         </section>
       )}
+
+      {activeHistoryVehicleId != null ? (() => {
+        const activeVehicle = vehicles.find((vehicle) => vehicle.id === activeHistoryVehicleId);
+        return activeVehicle ? <VehicleActivityPanel vehicle={activeVehicle} onClose={() => setActiveHistoryVehicleId(null)} /> : null;
+      })() : null}
 
       {editorOpen ? (
         <>

@@ -31,7 +31,8 @@ Pantry only when Pantry is enabled.
 - Pantry loads only inventory, overview, reusable catalog, and storage-zone data. Its mutations
   refresh only Pantry.
 - Budget loads only when `#budget` is active and never requests Pantry or Planning APIs.
-- Vehicles loads only when `#vehicles` is active and owns its fleet-record CRUD requests.
+- Vehicles loads only when `#vehicles` is active and owns its fleet CRUD plus lazily opened
+  per-vehicle mileage and fuel/charging history requests.
 - Loading and request failures are displayed inside the owning module. A render error is contained
   by the module error boundary so Home and navigation remain usable.
 

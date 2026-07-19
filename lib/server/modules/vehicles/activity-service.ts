@@ -1,0 +1,536 @@
+import {
+  type DatabaseConnection,
+  type DatabaseExecutor,
+  type DatabaseQueryResult,
+  type DatabaseRow,
+  queryModuleDatabase,
+  withModuleTransaction
+} from "@/lib/server/db";
+import { ValidationError } from "@/lib/server/errors";
+import type {
+  VehicleEnergyEntry,
+  VehicleEnergyEntryType,
+  VehicleEnergySummary,
+  VehicleEnergyUnit,
+  VehicleMileageEntry,
+  VehicleMileageMode,
+  VehicleMileageSummary
+} from "@/lib/types";
+
+const MILEAGE_MODES: VehicleMileageMode[] = ["odometer", "distance"];
+const ENERGY_ENTRY_TYPES: VehicleEnergyEntryType[] = [
+  "petrol",
+  "diesel",
+  "electric",
+  "lpg",
+  "cng",
+  "hydrogen",
+  "other"
+];
+const ENERGY_UNITS: VehicleEnergyUnit[] = ["l", "kwh", "kg"];
+
+function timestamp(): string {
+  return new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+}
+
+function asNumber(value: unknown): number {
+  return typeof value === "number" ? value : Number(value);
+}
+
+function requireObject(payload: unknown): Record<string, unknown> {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new ValidationError("Request body must be a JSON object.");
+  }
+  return payload as Record<string, unknown>;
+}
+
+function rejectUnexpected(payload: Record<string, unknown>, allowed: readonly string[]): void {
+  const allowedSet = new Set(allowed);
+  const unexpected = Object.keys(payload).filter((key) => !allowedSet.has(key)).sort();
+  if (unexpected.length) {
+    throw new ValidationError(`Unexpected field(s): ${unexpected.join(", ")}.`);
+  }
+}
+
+function cleanText(value: unknown, fieldName: string, maxLength = 2000): string {
+  const text = String(value ?? "").trim();
+  if (text.length > maxLength) {
+    throw new ValidationError(`${fieldName} must be at most ${maxLength} characters.`);
+  }
+  return text;
+}
+
+function parseEnum<T extends string>(value: unknown, fieldName: string, values: readonly T[]): T {
+  const normalized = String(value ?? "").trim().toLowerCase();
+  if (!values.includes(normalized as T)) {
+    throw new ValidationError(`${fieldName} must be one of: ${values.join(", ")}.`);
+  }
+  return normalized as T;
+}
+
+function parseDate(value: unknown, fieldName: string): string {
+  const normalized = String(value ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(normalized)) {
+    throw new ValidationError(`${fieldName} must use YYYY-MM-DD.`);
+  }
+  const date = new Date(`${normalized}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== normalized) {
+    throw new ValidationError(`${fieldName} must be a valid date.`);
+  }
+  return normalized;
+}
+
+function parseScaledDecimal(
+  value: unknown,
+  fieldName: string,
+  options: { allowZero?: boolean; optional?: boolean } = {}
+): number | null {
+  if (value === null || value === undefined || String(value).trim() === "") {
+    if (options.optional) return null;
+    throw new ValidationError(`${fieldName} is required.`);
+  }
+  const raw = String(value).trim();
+  if (!/^\d+(?:[.,]\d{1,3})?$/.test(raw)) {
+    throw new ValidationError(`${fieldName} must have at most three decimal places.`);
+  }
+  const parsed = Number(raw.replace(",", "."));
+  const scaled = Math.round(parsed * 1000);
+  if (!Number.isSafeInteger(scaled) || scaled < 0 || (!options.allowZero && scaled === 0)) {
+    throw new ValidationError(`${fieldName} must be ${options.allowZero ? "non-negative" : "greater than zero"}.`);
+  }
+  if (scaled > 2_000_000_000) {
+    throw new ValidationError(`${fieldName} is too large.`);
+  }
+  return scaled;
+}
+
+function parseMoney(value: unknown, fieldName: string): number {
+  if (value === null || value === undefined || String(value).trim() === "") return 0;
+  const raw = String(value).trim();
+  if (!/^\d+(?:[.,]\d{1,2})?$/.test(raw)) {
+    throw new ValidationError(`${fieldName} must be a non-negative CHF amount with at most two decimals.`);
+  }
+  const rappen = Math.round(Number(raw.replace(",", ".")) * 100);
+  if (!Number.isSafeInteger(rappen) || rappen < 0 || rappen > 2_000_000_000) {
+    throw new ValidationError(`${fieldName} is outside the supported range.`);
+  }
+  return rappen;
+}
+
+function parseBoolean(value: unknown, fieldName: string): boolean {
+  if (typeof value === "boolean") return value;
+  if (value === 0 || value === "0" || value === "false") return false;
+  if (value === 1 || value === "1" || value === "true") return true;
+  throw new ValidationError(`${fieldName} must be a boolean.`);
+}
+
+async function queryVehicles<T extends DatabaseRow = DatabaseRow>(
+  text: string,
+  params: readonly unknown[] = []
+): Promise<DatabaseQueryResult<T>> {
+  return queryModuleDatabase<T>("vehicles", text, params);
+}
+
+async function withVehiclesTransaction<T>(
+  callback: (connection: DatabaseConnection) => Promise<T>
+): Promise<T> {
+  return withModuleTransaction("vehicles", callback);
+}
+
+async function vehicleBaseline(
+  database: DatabaseExecutor,
+  vehicleId: number
+): Promise<{ acquisitionOdometerMeters: number | null } | null> {
+  const result = await database.query<{ acquisition_odometer_km: number | null }>(
+    "SELECT acquisition_odometer_km FROM vehicles WHERE id = $1",
+    [vehicleId]
+  );
+  const row = result.rows[0];
+  if (!row) return null;
+  return {
+    acquisitionOdometerMeters:
+      row.acquisition_odometer_km == null ? null : asNumber(row.acquisition_odometer_km) * 1000
+  };
+}
+
+async function touchVehicle(database: DatabaseExecutor, vehicleId: number, updatedAt: string): Promise<void> {
+  await database.query("UPDATE vehicles SET updated_at = $1 WHERE id = $2", [updatedAt, vehicleId]);
+}
+
+type MileageStoragePayload = {
+  occurred_on?: string;
+  entry_type?: VehicleMileageMode;
+  odometer_meters?: number | null;
+  distance_meters?: number | null;
+  notes?: string;
+};
+
+function normalizeMileagePayload(
+  payload: Record<string, unknown>,
+  options: { partial: boolean; currentMode?: VehicleMileageMode }
+): MileageStoragePayload {
+  rejectUnexpected(payload, ["occurred_on", "entry_type", "odometer_km", "distance_km", "notes"]);
+  const result: MileageStoragePayload = {};
+  const requestedMode =
+    !options.partial || "entry_type" in payload
+      ? parseEnum(payload.entry_type, "entry_type", MILEAGE_MODES)
+      : options.currentMode;
+  if (!requestedMode) throw new ValidationError("entry_type is required.");
+  if (options.currentMode && requestedMode !== options.currentMode) {
+    throw new ValidationError("entry_type cannot be changed after an entry is created.");
+  }
+  if (!options.partial || "entry_type" in payload) result.entry_type = requestedMode;
+  if (!options.partial || "occurred_on" in payload) {
+    result.occurred_on = parseDate(payload.occurred_on, "occurred_on");
+  }
+  if (!options.partial || "notes" in payload) result.notes = cleanText(payload.notes, "notes");
+
+  if (requestedMode === "odometer") {
+    if ("distance_km" in payload && String(payload.distance_km ?? "").trim()) {
+      throw new ValidationError("distance_km is only valid for distance entries.");
+    }
+    if (!options.partial || "odometer_km" in payload) {
+      result.odometer_meters = parseScaledDecimal(payload.odometer_km, "odometer_km", {
+        allowZero: true
+      });
+    }
+    if (!options.partial) result.distance_meters = null;
+  } else {
+    if ("odometer_km" in payload && String(payload.odometer_km ?? "").trim()) {
+      throw new ValidationError("odometer_km is only valid for odometer entries.");
+    }
+    if (!options.partial || "distance_km" in payload) {
+      result.distance_meters = parseScaledDecimal(payload.distance_km, "distance_km");
+    }
+    if (!options.partial) result.odometer_meters = null;
+  }
+  return result;
+}
+
+function mileageRowsToSummary(
+  vehicleId: number,
+  rows: DatabaseRow[],
+  acquisitionOdometerMeters: number | null
+): VehicleMileageSummary {
+  let mode: VehicleMileageMode | null = null;
+  let previousOdometer = acquisitionOdometerMeters;
+  let cumulativeMeters = 0;
+  const entries: VehicleMileageEntry[] = [];
+
+  for (const row of rows) {
+    const entryType = String(row.entry_type) as VehicleMileageMode;
+    if (!MILEAGE_MODES.includes(entryType)) throw new Error("Stored mileage entry type is invalid.");
+    if (mode && mode !== entryType) {
+      throw new ValidationError("A vehicle cannot mix odometer and distance mileage histories.");
+    }
+    mode = entryType;
+    const odometerMeters = row.odometer_meters == null ? null : asNumber(row.odometer_meters);
+    const distanceMeters = row.distance_meters == null ? null : asNumber(row.distance_meters);
+    let deltaMeters = 0;
+
+    if (entryType === "odometer") {
+      if (odometerMeters == null || distanceMeters != null) throw new Error("Stored odometer entry is invalid.");
+      if (previousOdometer != null && odometerMeters < previousOdometer) {
+        throw new ValidationError("Odometer readings must not decrease over time.");
+      }
+      deltaMeters = previousOdometer == null ? 0 : odometerMeters - previousOdometer;
+      previousOdometer = odometerMeters;
+    } else {
+      if (distanceMeters == null || distanceMeters <= 0 || odometerMeters != null) {
+        throw new Error("Stored distance entry is invalid.");
+      }
+      deltaMeters = distanceMeters;
+    }
+    cumulativeMeters += deltaMeters;
+    entries.push({
+      id: asNumber(row.id),
+      vehicleId,
+      occurredOn: String(row.occurred_on),
+      entryType,
+      odometerKm: odometerMeters == null ? null : odometerMeters / 1000,
+      distanceKm: distanceMeters == null ? null : distanceMeters / 1000,
+      deltaKm: deltaMeters / 1000,
+      cumulativeDistanceKm: cumulativeMeters / 1000,
+      notes: String(row.notes),
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at)
+    });
+  }
+
+  return {
+    vehicleId,
+    mode,
+    currentOdometerKm: mode === "odometer" && previousOdometer != null ? previousOdometer / 1000 : null,
+    trackedDistanceKm: cumulativeMeters / 1000,
+    latestEntryOn: entries.length ? entries[entries.length - 1]!.occurredOn : null,
+    entries: entries.reverse()
+  };
+}
+
+async function buildMileageSummary(
+  database: DatabaseExecutor,
+  vehicleId: number
+): Promise<VehicleMileageSummary | null> {
+  const baseline = await vehicleBaseline(database, vehicleId);
+  if (!baseline) return null;
+  const rows = await database.query(
+    `SELECT * FROM vehicle_mileage_entries
+     WHERE vehicle_id = $1
+     ORDER BY occurred_on ASC, id ASC`,
+    [vehicleId]
+  );
+  return mileageRowsToSummary(vehicleId, rows.rows, baseline.acquisitionOdometerMeters);
+}
+
+export async function getVehicleMileage(vehicleId: number): Promise<VehicleMileageSummary | null> {
+  return buildMileageSummary({ query: queryVehicles }, vehicleId);
+}
+
+export async function createVehicleMileageEntry(
+  vehicleId: number,
+  payload: unknown
+): Promise<VehicleMileageSummary | null> {
+  const entry = normalizeMileagePayload(requireObject(payload), { partial: false });
+  return withVehiclesTransaction(async (connection) => {
+    const baseline = await vehicleBaseline(connection, vehicleId);
+    if (!baseline) return null;
+    const existingMode = await connection.query<{ entry_type: string }>(
+      "SELECT entry_type FROM vehicle_mileage_entries WHERE vehicle_id = $1 LIMIT 1",
+      [vehicleId]
+    );
+    if (existingMode.rows[0] && existingMode.rows[0].entry_type !== entry.entry_type) {
+      throw new ValidationError("A vehicle cannot mix odometer and distance mileage histories.");
+    }
+    const now = timestamp();
+    await connection.query(
+      `INSERT INTO vehicle_mileage_entries
+         (vehicle_id, occurred_on, entry_type, odometer_meters, distance_meters, notes, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $7)`,
+      [vehicleId, entry.occurred_on, entry.entry_type, entry.odometer_meters, entry.distance_meters, entry.notes, now]
+    );
+    const summary = await buildMileageSummary(connection, vehicleId);
+    await touchVehicle(connection, vehicleId, now);
+    return summary;
+  });
+}
+
+export async function updateVehicleMileageEntry(
+  vehicleId: number,
+  entryId: number,
+  payload: unknown
+): Promise<VehicleMileageSummary | null> {
+  return withVehiclesTransaction(async (connection) => {
+    const current = await connection.query<{ entry_type: VehicleMileageMode }>(
+      "SELECT entry_type FROM vehicle_mileage_entries WHERE id = $1 AND vehicle_id = $2",
+      [entryId, vehicleId]
+    );
+    const row = current.rows[0];
+    if (!row) return null;
+    const updates = normalizeMileagePayload(requireObject(payload), {
+      partial: true,
+      currentMode: row.entry_type
+    });
+    const columns = Object.keys(updates);
+    if (!columns.length) throw new ValidationError("Provide at least one field to update.");
+    const now = timestamp();
+    const next = { ...updates, updated_at: now };
+    const nextColumns = Object.keys(next);
+    await connection.query(
+      `UPDATE vehicle_mileage_entries SET ${nextColumns.map((column, index) => `${column} = $${index + 1}`).join(", ")}
+       WHERE id = $${nextColumns.length + 1} AND vehicle_id = $${nextColumns.length + 2}`,
+      [...nextColumns.map((column) => next[column as keyof typeof next]), entryId, vehicleId]
+    );
+    const summary = await buildMileageSummary(connection, vehicleId);
+    await touchVehicle(connection, vehicleId, now);
+    return summary;
+  });
+}
+
+export async function deleteVehicleMileageEntry(vehicleId: number, entryId: number): Promise<boolean> {
+  return withVehiclesTransaction(async (connection) => {
+    const deleted = await connection.query(
+      "DELETE FROM vehicle_mileage_entries WHERE id = $1 AND vehicle_id = $2",
+      [entryId, vehicleId]
+    );
+    if ((deleted.rowCount || 0) > 0) await touchVehicle(connection, vehicleId, timestamp());
+    return (deleted.rowCount || 0) > 0;
+  });
+}
+
+type EnergyStoragePayload = {
+  occurred_on?: string;
+  odometer_meters?: number | null;
+  energy_type?: VehicleEnergyEntryType;
+  quantity_milliunits?: number;
+  unit?: VehicleEnergyUnit;
+  total_cost_rappen?: number;
+  is_full?: boolean;
+  notes?: string;
+};
+
+function assertEnergyUnit(type: VehicleEnergyEntryType, unit: VehicleEnergyUnit): void {
+  const expected =
+    type === "electric" ? "kwh" : type === "cng" || type === "hydrogen" ? "kg" : type === "other" ? null : "l";
+  if (expected && unit !== expected) {
+    throw new ValidationError(`${type} entries must use ${expected}.`);
+  }
+}
+
+function normalizeEnergyPayload(payload: Record<string, unknown>, partial = false): EnergyStoragePayload {
+  rejectUnexpected(payload, ["occurred_on", "odometer_km", "energy_type", "quantity", "unit", "total_cost", "is_full", "notes"]);
+  const result: EnergyStoragePayload = {};
+  if (!partial || "occurred_on" in payload) result.occurred_on = parseDate(payload.occurred_on, "occurred_on");
+  if (!partial || "odometer_km" in payload) {
+    result.odometer_meters = parseScaledDecimal(payload.odometer_km, "odometer_km", {
+      allowZero: true,
+      optional: true
+    });
+  }
+  if (!partial || "energy_type" in payload) {
+    result.energy_type = parseEnum(payload.energy_type, "energy_type", ENERGY_ENTRY_TYPES);
+  }
+  if (!partial || "quantity" in payload) {
+    result.quantity_milliunits = parseScaledDecimal(payload.quantity, "quantity")!;
+  }
+  if (!partial || "unit" in payload) result.unit = parseEnum(payload.unit, "unit", ENERGY_UNITS);
+  if (!partial || "total_cost" in payload) result.total_cost_rappen = parseMoney(payload.total_cost, "total_cost");
+  if (!partial || "is_full" in payload) result.is_full = parseBoolean(payload.is_full ?? false, "is_full");
+  if (!partial || "notes" in payload) result.notes = cleanText(payload.notes, "notes");
+  if (!partial && result.energy_type && result.unit) assertEnergyUnit(result.energy_type, result.unit);
+  return result;
+}
+
+function energyRowsToSummary(
+  vehicleId: number,
+  rows: DatabaseRow[],
+  acquisitionOdometerMeters: number | null
+): VehicleEnergySummary {
+  const previousFull = new Map<string, number>();
+  let previousObservedOdometer = acquisitionOdometerMeters;
+  const entries: VehicleEnergyEntry[] = [];
+  for (const row of rows) {
+    const type = String(row.energy_type) as VehicleEnergyEntryType;
+    const unit = String(row.unit) as VehicleEnergyUnit;
+    if (!ENERGY_ENTRY_TYPES.includes(type) || !ENERGY_UNITS.includes(unit)) {
+      throw new Error("Stored vehicle energy entry is invalid.");
+    }
+    assertEnergyUnit(type, unit);
+    const odometerMeters = row.odometer_meters == null ? null : asNumber(row.odometer_meters);
+    if (odometerMeters != null) {
+      if (previousObservedOdometer != null && odometerMeters < previousObservedOdometer) {
+        throw new ValidationError("Energy-entry odometer readings must not decrease over time.");
+      }
+      previousObservedOdometer = odometerMeters;
+    }
+    const quantityMilliunits = asNumber(row.quantity_milliunits);
+    const totalCostRappen = asNumber(row.total_cost_rappen);
+    const full = Boolean(row.is_full);
+    let consumption: number | null = null;
+    const intervalKey = `${type}:${unit}`;
+    if (full && odometerMeters != null) {
+      const previous = previousFull.get(intervalKey);
+      if (previous != null && odometerMeters > previous) {
+        consumption = Math.round(((quantityMilliunits / 1000) / ((odometerMeters - previous) / 1000)) * 100_000) / 1000;
+      }
+      previousFull.set(intervalKey, odometerMeters);
+    }
+    entries.push({
+      id: asNumber(row.id),
+      vehicleId,
+      occurredOn: String(row.occurred_on),
+      odometerKm: odometerMeters == null ? null : odometerMeters / 1000,
+      energyType: type,
+      quantity: quantityMilliunits / 1000,
+      unit,
+      totalCostRappen,
+      unitPriceRappen: Math.round((totalCostRappen * 1000) / quantityMilliunits),
+      isFull: full,
+      consumptionPer100Km: consumption,
+      notes: String(row.notes),
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at)
+    });
+  }
+  const latestConsumption = [...entries].reverse().find((entry) => entry.consumptionPer100Km != null)?.consumptionPer100Km ?? null;
+  return {
+    vehicleId,
+    totalCostRappen: entries.reduce((sum, entry) => sum + entry.totalCostRappen, 0),
+    latestConsumptionPer100Km: latestConsumption,
+    entries: entries.reverse()
+  };
+}
+
+async function buildEnergySummary(database: DatabaseExecutor, vehicleId: number): Promise<VehicleEnergySummary | null> {
+  const baseline = await vehicleBaseline(database, vehicleId);
+  if (!baseline) return null;
+  const rows = await database.query(
+    `SELECT * FROM vehicle_energy_entries WHERE vehicle_id = $1 ORDER BY occurred_on ASC, id ASC`,
+    [vehicleId]
+  );
+  return energyRowsToSummary(vehicleId, rows.rows, baseline.acquisitionOdometerMeters);
+}
+
+export async function getVehicleEnergy(vehicleId: number): Promise<VehicleEnergySummary | null> {
+  return buildEnergySummary({ query: queryVehicles }, vehicleId);
+}
+
+export async function createVehicleEnergyEntry(vehicleId: number, payload: unknown): Promise<VehicleEnergySummary | null> {
+  const entry = normalizeEnergyPayload(requireObject(payload));
+  return withVehiclesTransaction(async (connection) => {
+    if (!(await vehicleBaseline(connection, vehicleId))) return null;
+    const now = timestamp();
+    await connection.query(
+      `INSERT INTO vehicle_energy_entries
+         (vehicle_id, occurred_on, odometer_meters, energy_type, quantity_milliunits, unit,
+          total_cost_rappen, is_full, notes, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)`,
+      [vehicleId, entry.occurred_on, entry.odometer_meters, entry.energy_type, entry.quantity_milliunits, entry.unit, entry.total_cost_rappen, entry.is_full, entry.notes, now]
+    );
+    const summary = await buildEnergySummary(connection, vehicleId);
+    await touchVehicle(connection, vehicleId, now);
+    return summary;
+  });
+}
+
+export async function updateVehicleEnergyEntry(
+  vehicleId: number,
+  entryId: number,
+  payload: unknown
+): Promise<VehicleEnergySummary | null> {
+  return withVehiclesTransaction(async (connection) => {
+    const current = await connection.query(
+      "SELECT * FROM vehicle_energy_entries WHERE id = $1 AND vehicle_id = $2",
+      [entryId, vehicleId]
+    );
+    const row = current.rows[0];
+    if (!row) return null;
+    const updates = normalizeEnergyPayload(requireObject(payload), true);
+    const columns = Object.keys(updates);
+    if (!columns.length) throw new ValidationError("Provide at least one field to update.");
+    const nextType = (updates.energy_type ?? String(row.energy_type)) as VehicleEnergyEntryType;
+    const nextUnit = (updates.unit ?? String(row.unit)) as VehicleEnergyUnit;
+    assertEnergyUnit(nextType, nextUnit);
+    const now = timestamp();
+    const next = { ...updates, updated_at: now };
+    const nextColumns = Object.keys(next);
+    await connection.query(
+      `UPDATE vehicle_energy_entries SET ${nextColumns.map((column, index) => `${column} = $${index + 1}`).join(", ")}
+       WHERE id = $${nextColumns.length + 1} AND vehicle_id = $${nextColumns.length + 2}`,
+      [...nextColumns.map((column) => next[column as keyof typeof next]), entryId, vehicleId]
+    );
+    const summary = await buildEnergySummary(connection, vehicleId);
+    await touchVehicle(connection, vehicleId, now);
+    return summary;
+  });
+}
+
+export async function deleteVehicleEnergyEntry(vehicleId: number, entryId: number): Promise<boolean> {
+  return withVehiclesTransaction(async (connection) => {
+    const deleted = await connection.query(
+      "DELETE FROM vehicle_energy_entries WHERE id = $1 AND vehicle_id = $2",
+      [entryId, vehicleId]
+    );
+    if ((deleted.rowCount || 0) > 0) await touchVehicle(connection, vehicleId, timestamp());
+    return (deleted.rowCount || 0) > 0;
+  });
+}

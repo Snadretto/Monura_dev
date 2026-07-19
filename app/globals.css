@@ -982,6 +982,115 @@ textarea:focus,
   }
 }
 
+.vehicle-activity-panel {
+  background: var(--card-surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--card-frame), var(--card-shadow), var(--card-highlight);
+  display: grid;
+  gap: 18px;
+  padding: 22px;
+}
+
+.vehicle-activity-copy,
+.vehicle-empty-copy,
+.vehicle-history-entry span,
+.vehicle-history-entry p {
+  color: var(--text-soft);
+}
+
+.vehicle-activity-columns {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.vehicle-activity-section,
+.vehicle-activity-form,
+.vehicle-history-list {
+  display: grid;
+  gap: 14px;
+}
+
+.vehicle-activity-section {
+  align-content: start;
+  background: rgba(var(--paper-rgb), 0.36);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+}
+
+.vehicle-activity-summary {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.vehicle-activity-summary div {
+  background: var(--surface-muted);
+  border-radius: var(--radius-sm);
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+}
+
+.vehicle-activity-summary span,
+.vehicle-activity-form label span {
+  color: var(--text-soft);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.vehicle-activity-form {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+
+.vehicle-activity-form h3 {
+  margin: 0;
+}
+
+.vehicle-activity-form label {
+  display: grid;
+  gap: 8px;
+}
+
+.vehicle-checkbox {
+  align-items: center;
+  display: flex !important;
+  grid-template-columns: auto 1fr;
+}
+
+.vehicle-checkbox input {
+  width: auto;
+}
+
+.vehicle-history-entry {
+  align-items: flex-start;
+  background: var(--surface-strong);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 12px;
+}
+
+.vehicle-history-entry div {
+  display: grid;
+  gap: 4px;
+}
+
+.vehicle-history-entry p {
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .vehicle-activity-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
 .drawer-backdrop {
   background: rgba(var(--ink-rgb), 0.32);
   inset: 0;

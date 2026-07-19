@@ -8,10 +8,18 @@ import {
 } from "@/lib/server/db";
 import { ValidationError } from "@/lib/server/errors";
 import {
+  createVehicleEnergyEntry,
+  createVehicleMileageEntry,
   createVehicle,
+  deleteVehicleEnergyEntry,
+  deleteVehicleMileageEntry,
   deleteVehicle,
   fetchVehicles,
+  getVehicleEnergy,
+  getVehicleMileage,
   getVehicle,
+  updateVehicleEnergyEntry,
+  updateVehicleMileageEntry,
   updateVehicle
 } from "@/lib/server/modules/vehicles/service";
 
@@ -111,5 +119,146 @@ describe("vehicles service", () => {
     await expect(updateVehicle(valid.id, {})).rejects.toThrow(
       "Provide at least one field to update"
     );
+  });
+
+  it("tracks chronological odometer readings from the acquisition baseline", async () => {
+    const vehicle = await createVehicle({
+      name: "Mileage car",
+      vehicle_type: "car",
+      acquisition_odometer_km: 1000
+    });
+
+    await createVehicleMileageEntry(vehicle.id, {
+      occurred_on: "2026-07-01",
+      entry_type: "odometer",
+      odometer_km: 1100,
+      notes: "First reading"
+    });
+    const mileage = await createVehicleMileageEntry(vehicle.id, {
+      occurred_on: "2026-07-15",
+      entry_type: "odometer",
+      odometer_km: 1250.125,
+      notes: "Road trip"
+    });
+
+    expect(mileage).toMatchObject({
+      mode: "odometer",
+      currentOdometerKm: 1250.125,
+      trackedDistanceKm: 250.125,
+      latestEntryOn: "2026-07-15"
+    });
+    expect(mileage?.entries.map((entry) => entry.deltaKm)).toEqual([150.125, 100]);
+
+    await expect(
+      createVehicleMileageEntry(vehicle.id, {
+        occurred_on: "2026-07-20",
+        entry_type: "odometer",
+        odometer_km: 1200
+      })
+    ).rejects.toThrow("must not decrease");
+    await expect(
+      createVehicleMileageEntry(vehicle.id, {
+        occurred_on: "2026-07-20",
+        entry_type: "distance",
+        distance_km: 10
+      })
+    ).rejects.toThrow("cannot mix");
+  });
+
+  it("supports distance-only histories and recalculates after updates and deletes", async () => {
+    const vehicle = await createVehicle({ name: "Touring bike", vehicle_type: "bicycle" });
+    let mileage = await createVehicleMileageEntry(vehicle.id, {
+      occurred_on: "2026-07-10",
+      entry_type: "distance",
+      distance_km: 12.345
+    });
+    mileage = await createVehicleMileageEntry(vehicle.id, {
+      occurred_on: "2026-07-11",
+      entry_type: "distance",
+      distance_km: 5.5
+    });
+    const latestId = mileage!.entries[0]!.id;
+
+    mileage = await updateVehicleMileageEntry(vehicle.id, latestId, { distance_km: 7.655 });
+    expect(mileage?.trackedDistanceKm).toBe(20);
+    expect(await deleteVehicleMileageEntry(vehicle.id, latestId)).toBe(true);
+    expect((await getVehicleMileage(vehicle.id))?.trackedDistanceKm).toBe(12.345);
+  });
+
+  it("calculates full-fill consumption and dynamic energy costs", async () => {
+    const vehicle = await createVehicle({
+      name: "Fuel car",
+      vehicle_type: "car",
+      acquisition_odometer_km: 1000,
+      energy_type: "petrol"
+    });
+    await createVehicleEnergyEntry(vehicle.id, {
+      occurred_on: "2026-07-01",
+      odometer_km: 1100,
+      energy_type: "petrol",
+      quantity: 40,
+      unit: "l",
+      total_cost: 72,
+      is_full: true
+    });
+    let energy = await createVehicleEnergyEntry(vehicle.id, {
+      occurred_on: "2026-07-15",
+      odometer_km: 1600,
+      energy_type: "petrol",
+      quantity: 50,
+      unit: "l",
+      total_cost: 95.5,
+      is_full: true
+    });
+
+    expect(energy).toMatchObject({
+      totalCostRappen: 16_750,
+      latestConsumptionPer100Km: 10
+    });
+    expect(energy?.entries[0]).toMatchObject({
+      quantity: 50,
+      unitPriceRappen: 191,
+      consumptionPer100Km: 10
+    });
+
+    const latestId = energy!.entries[0]!.id;
+    energy = await updateVehicleEnergyEntry(vehicle.id, latestId, { total_cost: 100 });
+    expect(energy?.totalCostRappen).toBe(17_200);
+    expect(await deleteVehicleEnergyEntry(vehicle.id, latestId)).toBe(true);
+    expect((await getVehicleEnergy(vehicle.id))?.totalCostRappen).toBe(7200);
+  });
+
+  it("rejects incompatible energy units and decreasing energy odometers", async () => {
+    const vehicle = await createVehicle({ name: "EV", vehicle_type: "car", acquisition_odometer_km: 100 });
+    await expect(
+      createVehicleEnergyEntry(vehicle.id, {
+        occurred_on: "2026-07-01",
+        energy_type: "electric",
+        quantity: 20,
+        unit: "l",
+        total_cost: 8
+      })
+    ).rejects.toThrow("electric entries must use kwh");
+
+    await createVehicleEnergyEntry(vehicle.id, {
+      occurred_on: "2026-07-01",
+      odometer_km: 200,
+      energy_type: "electric",
+      quantity: 20,
+      unit: "kwh",
+      total_cost: 8,
+      is_full: false
+    });
+    await expect(
+      createVehicleEnergyEntry(vehicle.id, {
+        occurred_on: "2026-07-02",
+        odometer_km: 150,
+        energy_type: "electric",
+        quantity: 10,
+        unit: "kwh",
+        total_cost: 4,
+        is_full: false
+      })
+    ).rejects.toThrow("must not decrease");
   });
 });

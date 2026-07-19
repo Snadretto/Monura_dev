@@ -1,0 +1,138 @@
+// @vitest-environment jsdom
+
+import "@testing-library/jest-dom/vitest";
+
+import React from "react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { VehicleActivityPanel } from "@/components/modules/vehicles/vehicle-activity-panel";
+import type { Vehicle, VehicleEnergySummary, VehicleMileageSummary } from "@/lib/types";
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+const VEHICLE: Vehicle = {
+  id: 7,
+  name: "Test car",
+  vehicleType: "car",
+  manufacturer: "Volvo",
+  model: "V60",
+  variant: "",
+  modelYear: 2024,
+  vin: "",
+  registrationNumber: "ZH 7",
+  ownershipType: "owned",
+  acquisitionDate: "2026-01-01",
+  acquisitionOdometerKm: 1000,
+  acquisitionCostRappen: 0,
+  energyType: "petrol",
+  notes: "",
+  createdAt: "2026-01-01T00:00:00Z",
+  updatedAt: "2026-01-01T00:00:00Z"
+};
+
+describe("Vehicles activity UI", () => {
+  it("records mileage and a fuel stop through separate protected histories", async () => {
+    const user = userEvent.setup();
+    const requests: Array<{ method: string; path: string; body: Record<string, unknown> | null }> = [];
+    let mileage: VehicleMileageSummary = {
+      vehicleId: 7,
+      mode: null,
+      currentOdometerKm: null,
+      trackedDistanceKm: 0,
+      latestEntryOn: null,
+      entries: []
+    };
+    let energy: VehicleEnergySummary = {
+      vehicleId: 7,
+      totalCostRappen: 0,
+      latestConsumptionPer100Km: null,
+      entries: []
+    };
+
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input : input.url, "http://localhost");
+      const method = (init?.method || "GET").toUpperCase();
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) as Record<string, unknown> : null;
+      requests.push({ method, path: url.pathname, body });
+
+      if (method === "GET" && url.pathname.endsWith("/mileage")) return Response.json({ mileage });
+      if (method === "GET" && url.pathname.endsWith("/energy")) return Response.json({ energy });
+      if (method === "POST" && url.pathname.endsWith("/mileage") && body) {
+        mileage = {
+          vehicleId: 7,
+          mode: "odometer",
+          currentOdometerKm: 1125,
+          trackedDistanceKm: 125,
+          latestEntryOn: String(body.occurred_on),
+          entries: [{
+            id: 1,
+            vehicleId: 7,
+            occurredOn: String(body.occurred_on),
+            entryType: "odometer",
+            odometerKm: 1125,
+            distanceKm: null,
+            deltaKm: 125,
+            cumulativeDistanceKm: 125,
+            notes: "",
+            createdAt: "2026-07-19T12:00:00Z",
+            updatedAt: "2026-07-19T12:00:00Z"
+          }]
+        };
+        return Response.json({ mileage }, { status: 201 });
+      }
+      if (method === "POST" && url.pathname.endsWith("/energy") && body) {
+        energy = {
+          vehicleId: 7,
+          totalCostRappen: 7650,
+          latestConsumptionPer100Km: null,
+          entries: [{
+            id: 2,
+            vehicleId: 7,
+            occurredOn: String(body.occurred_on),
+            odometerKm: 1125,
+            energyType: "petrol",
+            quantity: 45,
+            unit: "l",
+            totalCostRappen: 7650,
+            unitPriceRappen: 170,
+            isFull: true,
+            consumptionPer100Km: null,
+            notes: "",
+            createdAt: "2026-07-19T12:00:00Z",
+            updatedAt: "2026-07-19T12:00:00Z"
+          }]
+        };
+        return Response.json({ energy }, { status: 201 });
+      }
+      throw new Error(`Unexpected request: ${method} ${url.pathname}`);
+    }));
+
+    render(<VehicleActivityPanel vehicle={VEHICLE} onClose={vi.fn()} />);
+    expect(await screen.findByText("No mileage entries yet.")).toBeInTheDocument();
+
+    const mileageRegion = screen.getByRole("region", { name: "Mileage history" });
+    await user.type(within(mileageRegion).getByLabelText("Odometer (km)"), "1125");
+    await user.click(within(mileageRegion).getByRole("button", { name: "Add mileage" }));
+    await waitFor(() => {
+      expect(within(mileageRegion).getAllByText(/1['’]125 km/)).toHaveLength(2);
+    });
+
+    const energyRegion = screen.getByRole("region", { name: "Energy history" });
+    await user.type(within(energyRegion).getByLabelText("Odometer (km)"), "1125");
+    await user.type(within(energyRegion).getByLabelText("Quantity (l)"), "45");
+    await user.type(within(energyRegion).getByLabelText("Total cost (CHF)"), "76.50");
+    await user.click(within(energyRegion).getByLabelText("Full tank / full charge"));
+    await user.click(within(energyRegion).getByRole("button", { name: "Add energy entry" }));
+    expect(await within(energyRegion).findByText(/45 l/)).toBeInTheDocument();
+
+    await waitFor(() => expect(requests.map(({ method }) => method)).toEqual(["GET", "GET", "POST", "POST"]));
+    expect(requests[2]?.body).toMatchObject({ entry_type: "odometer", odometer_km: "1125" });
+    expect(requests[3]?.body).toMatchObject({ energy_type: "petrol", quantity: "45", unit: "l", total_cost: "76.5", is_full: true });
+  });
+});
