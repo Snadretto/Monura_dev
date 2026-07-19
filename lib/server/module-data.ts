@@ -12,11 +12,13 @@ import { isModuleEnabled } from "@/lib/server/module-config";
 import { BUDGET_OWNED_TABLES } from "@/lib/server/modules/budget/migrations";
 import { PANTRY_OWNED_TABLES } from "@/lib/server/modules/pantry/migrations";
 import { PLANNING_OWNED_TABLES } from "@/lib/server/modules/planning/migrations";
+import { VEHICLES_OWNED_TABLES } from "@/lib/server/modules/vehicles/migrations";
 
 const MODULE_OWNED_TABLES: Record<ModuleId, readonly string[]> = {
   pantry: PANTRY_OWNED_TABLES,
   planning: PLANNING_OWNED_TABLES,
-  budget: BUDGET_OWNED_TABLES
+  budget: BUDGET_OWNED_TABLES,
+  vehicles: VEHICLES_OWNED_TABLES
 };
 
 export type ModuleDataTable = {

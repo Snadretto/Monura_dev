@@ -27,7 +27,7 @@ Usage:
   ${INSTALLATION_DIR}/modules.sh disable <module>...
   ${INSTALLATION_DIR}/modules.sh purge <module> [--confirm-purge-module-data=<module>]
 
-Modules: pantry, planning, budget
+Modules: pantry, planning, budget, vehicles
 EOF
 }
 
@@ -86,7 +86,7 @@ list_modules() {
     printf 'none\n'
   fi
   if (( MONURA_MODULE_CONFIG_WAS_MISSING )); then
-    printf '\nLegacy configuration: MONURA_ENABLED_MODULES is absent; all modules are effective.\n'
+    printf '\nLegacy configuration: MONURA_ENABLED_MODULES is absent; the pre-Vehicles module set is effective.\n'
     printf 'The next module mutation or update will persist the canonical setting.\n'
   fi
   printf '\n'
@@ -344,7 +344,7 @@ purge_module() {
   done
 
   module_id="$(normalize_enabled_modules "${module_id}")" || \
-    fail_with_code "${EXIT_USAGE}" "purge requires pantry, planning, or budget."
+    fail_with_code "${EXIT_USAGE}" "purge requires pantry, planning, budget, or vehicles."
   [[ "${module_id}" != *,* ]] || \
     fail_with_code "${EXIT_USAGE}" "purge accepts exactly one module."
   if module_selection_contains "${MONURA_ENABLED_MODULES}" "${module_id}"; then

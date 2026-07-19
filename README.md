@@ -59,10 +59,10 @@ Keycloak settings can be overridden with:
 - `MONURA_KEYCLOAK_REDIRECT_URI`
 
 Optional application modules are selected at runtime with `MONURA_ENABLED_MODULES`. Use a
-comma-separated, non-empty subset of `pantry`, `planning`, and `budget`, for example
+comma-separated, non-empty subset of `pantry`, `planning`, `budget`, and `vehicles`, for example
 `MONURA_ENABLED_MODULES=planning,budget`. Values are normalized and deduplicated; empty or unknown
-module IDs stop the server with a configuration error. When the setting is absent, all three modules
-remain enabled for compatibility with existing deployments.
+module IDs stop the server with a configuration error. When the setting is absent, the legacy
+Pantry/Planning/Budget set remains enabled so an update never activates Vehicles implicitly.
 
 The authenticated Core shell, health/session/module APIs, migration ledger, and Keycloak identity
 services are permanent parts of every deployment; they are not selectable modules or purge targets.
@@ -136,7 +136,7 @@ instructions.
 
 `installation/` contains the guided Linux/Docker production installer, proxy instructions, generated
 deployment-information format, module lifecycle commands, status checks, updates, and verified
-database backup/restore scripts. A first install accepts any non-empty Pantry/Planning/Budget
+database backup/restore scripts. A first install accepts any non-empty Pantry/Planning/Budget/Vehicles
 selection interactively or through `--modules`, for example:
 
 ```bash
@@ -150,7 +150,7 @@ except through a full restore. Updates preserve the configured module set, and r
 the set recorded in the backup manifest.
 
 There is no separate `remove` operation: operational removal means the reversible `disable` command.
-See the installation guide for the seven supported combinations, both Pantry/Planning transition
+See the installation guide for the 15 supported combinations, both Pantry/Planning transition
 orders, recovery procedures, and troubleshooting for invalid configuration, migrations, disabled
 URLs, updates, and restores.
 

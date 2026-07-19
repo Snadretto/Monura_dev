@@ -4,10 +4,12 @@ Use this file as the first read for future Codex sessions. It is a compact map o
 
 ## Product Summary
 
-Monura is a private household cockpit with two connected domains:
+Monura is a private household cockpit with three domains:
 
 - Food storage: pantry inventory, storage zones, expiry pressure, reserve levels, and shopping lists.
 - Personal budget: monthly plans, fixed and variable transactions, income, reserves, annual goals, creditors, exports, and confirmation-only receipt drafts.
+- Private vehicles: vehicle identity, ownership, acquisition, and technical records. Mileage, energy,
+  service, tires, documents/OCR, vignettes, leasing, and cost-per-kilometre are planned follow-up slices.
 
 Users sign in through permanent Keycloak/Core services and open each selectable workspace as a
 module in the same application shell. Core is not a module or lifecycle target.
@@ -21,7 +23,7 @@ The active application is the root `Next.js` + `TypeScript` app.
 | --- | --- | --- |
 | App shell | `app/layout.tsx`, `app/page.tsx`, `app/login/page.tsx` | Home is protected and redirects unauthenticated users to `/login?next=/`. Login page renders the Keycloak preview/redirect UI. |
 | Main UI shell | `components/monura-app.tsx`, `components/modules/module-host.tsx`, `components/shell/module-error-boundary.tsx` | Authenticated shell, manifest-driven navigation, active-module loading, and per-module render error boundaries. The shell only revalidates `/api/session` and `/api/modules`. |
-| Module UIs | `components/modules/pantry/pantry-app.tsx`, `components/modules/planning/planning-app.tsx`, `components/modules/budget/budget-app.tsx` | Independently mounted Pantry, Planning, and Budget clients. Each owns its state, requests, loading/error handling, and mutations. |
+| Module UIs | `components/modules/pantry/pantry-app.tsx`, `components/modules/planning/planning-app.tsx`, `components/modules/budget/budget-app.tsx`, `components/modules/vehicles/vehicles-app.tsx` | Independently mounted module clients. Vehicles currently provides fleet summary and vehicle-record CRUD. Each client owns its state, requests, loading/error handling, and mutations. |
 | Pantry/Planning integration | `components/modules/pantry/pantry-planning-extension.tsx` | Optional Pantry-owned restock/expiry projection mounted inside Planning only when both modules and their integration are enabled. |
 | Budget compatibility route | `app/budget/page.tsx` | Authenticates and redirects the old `/budget` URL to `/#budget`. Budget is not a separate application shell. |
 | Login UI | `components/login-preview.tsx` | Client-side login preview that loads `/api/auth-config`, auto-redirects to `/auth/login`, and handles error/logout states. |
@@ -32,6 +34,7 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Pantry service | `lib/server/modules/pantry/service.ts` | Pantry validation, standardized-item catalog and zone-policy enforcement, normalization, module-bound DB reads/writes, row mapping, expiry/low-stock derivation, and overview stats. |
 | Planning service | `lib/server/modules/planning/service.ts` | Shopping-list validation, CRUD, row mapping, and module-bound DB access without Pantry dependencies. |
 | Budget service | `lib/server/modules/budget/service.ts` | Budget validation, CHF/Rappen conversion, recurrence generation, monthly and yearly dashboard calculations, category hierarchy enforcement, CRUD, goals, creditors, exports, and receipt parsing/confirmation. |
+| Vehicles service | `lib/server/modules/vehicles/service.ts` | Vehicle-record validation, CHF/Rappen acquisition-cost conversion, enum/date normalization, CRUD, row mapping, and Vehicles-bound DB access. |
 | Auth service | `lib/server/auth.ts` | Keycloak OIDC/PKCE, in-memory auth state and sessions, session cookie handling, login/callback/logout handlers. |
 | Database | `lib/server/db.ts`, `lib/server/modules/*/migrations.ts` | PostgreSQL pool with verified TLS by default, module-owned locked migration chains, immutable payload checksums, schema postconditions, module-bound transaction helpers, and testing pool override. |
 | Route helpers | `lib/server/http.ts`, `lib/server/errors.ts` | JSON body parsing, id/number parsing, validated 4xx responses, and generic logged 500 responses. |
@@ -39,7 +42,7 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Styling/assets | `app/globals.css`, `public/assets/*` | Shared app/login styling and icons. Browser hardening headers are configured in `next.config.mjs`. |
 | Android client | `android-app/` | Stateless Android WebView shell. Uses the public Monura/Keycloak routes, keeps the selected instance URL in memory only, and clears WebView state between sessions. |
 | Production installer | `installation/` | Interactive Linux/Docker deployment kit with production Compose files, selectable modules, proxy modes, Keycloak realm bootstrap, non-sensitive deployment info, serialized lifecycle maintenance, verified backup, and restore scripts. |
-| Module configuration/guards | `lib/modules/index.ts`, `lib/modules/catalog.ts`, `lib/server/module-config.ts`, `lib/server/module-guard.ts`, `lib/server/module-backend-loader.ts`, `scripts/module-config.mjs` | Canonical enabled set and manifest, standalone prestart parser, auth-before-availability checks, generic disabled-route 404s, and lazy backend loading. Missing `MONURA_ENABLED_MODULES` means all modules for legacy compatibility. |
+| Module configuration/guards | `lib/modules/index.ts`, `lib/modules/catalog.ts`, `lib/server/module-config.ts`, `lib/server/module-guard.ts`, `lib/server/module-backend-loader.ts`, `scripts/module-config.mjs` | Canonical enabled set and manifest, standalone prestart parser, auth-before-availability checks, generic disabled-route 404s, and lazy backend loading. Missing `MONURA_ENABLED_MODULES` retains the pre-Vehicles Pantry/Planning/Budget legacy set. |
 
 Do not start with `backend/` or `frontend/` unless the task explicitly mentions the legacy implementation.
 
@@ -55,7 +58,7 @@ Do not start with `backend/` or `frontend/` unless the task explicitly mentions 
 | Docker stack | `docker compose up --build` |
 | Legacy Python tests | `python -m unittest backend.tests.test_app` |
 | Android debug APK | `cd android-app; .\gradlew.bat assembleDebug` (requires JDK 17 and Android SDK 35) |
-| Production install | `bash installation/install.sh [--modules pantry,planning,budget]` on the target Linux Docker server |
+| Production install | `bash installation/install.sh [--modules pantry,planning,budget,vehicles]` on the target Linux Docker server |
 | Production status | `bash installation/status.sh` |
 | Production modules | `bash installation/modules.sh list|enable|disable|purge ...` |
 | Production update | `bash installation/update.sh` (backs up before rebuilding) |
@@ -124,6 +127,8 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/budget/receipts/draft` | `POST` | `createBudgetReceiptDraft(body)` from supplied OCR text; does not create a transaction. |
 | `/api/budget/receipts/[id]/confirm` | `POST` | `confirmBudgetReceipt(id, body)`; explicit confirmation creates one paid transaction. |
 | `/api/budget/export` | `GET` | `buildBudgetExport()` as JSON; `?format=csv` exports transactions as CSV. |
+| `/api/vehicles` | `GET`, `POST` | `fetchVehicles()`, `createVehicle(body)` for Vehicles-owned fleet records. |
+| `/api/vehicles/[id]` | `GET`, `PATCH`, `PUT`, `DELETE` | `getVehicle(id)`, `updateVehicle(id, body)`, `deleteVehicle(id)`. |
 | `/auth/login` | `GET` | `handleLogin`. |
 | `/auth/callback` | `GET` | `handleCallback`. |
 | `/auth/logout` | `GET` | `handleLogout`. |
@@ -152,6 +157,7 @@ Core and enabled-module schemas are migrated at runtime by `ensureDatabase()` in
 | `budget_goals` / `budget_goal_contributions` | targets, initial amount, funding source, status; dated contributions | Current goal value is derived from initial amount plus contributions. |
 | `budget_creditors` / `budget_creditor_payments` | original/open amounts, optional payment, budget flag, status; dated payments | Payments reduce the open balance and create paid budget transactions in an explicitly selected category. |
 | `budget_receipts` / `budget_receipt_line_items` | parsed receipt header/raw text/status; extracted line details and category suggestions | A parsed receipt is a draft until the user explicitly confirms it. |
+| `vehicles` | identity, type, manufacturer/model/variant/year, VIN/frame number, registration, ownership, acquisition date/odometer/cost, energy type, notes, timestamps | Vehicles-owned foundation table. Acquisition costs use integer Rappen; operational histories will be added through forward-only Vehicles migrations. |
 
 Derived DTO fields:
 
@@ -185,6 +191,7 @@ Payload validators reject unexpected fields. Empty bodies are allowed by `readJs
 | Budget creditor | name/creditor, original/open/monthly amounts, budget flag, start date, status, notes |
 | Receipt draft | `raw_text`, `file_name` |
 | Receipt confirmation | date, amount, category, merchant, payment method, notes |
+| Vehicle | `name`, `vehicle_type`, manufacturer/model/variant/year, VIN/frame number, registration number, ownership type, acquisition date/odometer/cost, energy type, notes |
 
 Notable rules:
 
@@ -250,7 +257,7 @@ same module. The Pantry/Planning extension similarly refreshes only its Pantry p
 
 ### Budget Module Details
 
-- `lib/client/shell-navigation.ts` registers the top-level Pantry, Planning, and Budget workspaces. Alerts and Zones are Pantry-owned views, so they do not appear in the launcher or top module pills.
+- `lib/client/shell-navigation.ts` registers the top-level Pantry, Planning, Budget, and Vehicles workspaces. Alerts and Zones are Pantry-owned views, so they do not appear in the launcher or top module pills.
 - `components/modules/module-host.tsx` only mounts `BudgetApp` while Budget is active, avoiding budget fetches in every other workspace.
 - `/budget` is compatibility-only and redirects to `/#budget`.
 - Budget initialization is serialized per database pool with a `WeakMap` promise so parallel first-load API requests only run the one-time legacy cleanup and rule migration once.
@@ -376,8 +383,8 @@ installer asks for `/srv/docker` as the Docker base directory and writes the dep
   status, module lifecycle, update, backup, and restore scripts can find the deployment.
 
 First installation accepts an interactive module selection or `--modules <csv>`. The authoritative
-`MONURA_ENABLED_MODULES` value is a canonical non-empty subset of `pantry,planning,budget` stored in
-the private deployment `.env`; missing legacy configuration means all three. `installation/modules.sh`
+`MONURA_ENABLED_MODULES` value is a canonical non-empty subset of `pantry,planning,budget,vehicles` stored in
+the private deployment `.env`; missing legacy configuration means the pre-Vehicles three-module set. `installation/modules.sh`
 lists, enables, disables, re-enables, and explicitly purges one disabled module. Enable/disable
 atomically persist the selection and recreate only the `monura` service; disable preserves schema,
 ledger entries, and rows. The Pantry/Planning extension is recomputed from the effective set and is
@@ -414,18 +421,19 @@ Use this routing map before changing module lifecycle behavior:
 
 | Concern | Primary tests |
 | --- | --- |
-| Configuration, manifests, all seven selections | `tests/module-config.test.ts`, `tests/modules-route.test.ts`, `tests/module-shell.test.tsx` |
+| Configuration, manifests, all 15 selections | `tests/module-config.test.ts`, `tests/modules-route.test.ts`, `tests/module-shell.test.tsx` |
 | Browser navigation, hashes, request isolation, integrations, both Pantry/Planning orders | `tests/module-ui-network.test.tsx`, `tests/planning-ui-crud.test.tsx`, `tests/pantry-planning-extension.test.tsx` |
 | API ownership, auth-first guards, disabled 404s, lazy backends | `tests/module-route-enforcement.test.ts`, `tests/module-route-guards.test.ts`, `tests/module-backend-boundaries.test.ts` |
 | Owned schemas, idempotence, disabled data, pending re-enable migrations, purge | `tests/module-migrations.test.ts`, `tests/postgres-module-migrations.test.ts`, `tests/module-migration-checksums.test.ts` |
 | Real installer orchestration through a deterministic Docker/Git boundary | `tests/installer-module-lifecycle.test.ts`, `tests/installer-operations.test.ts`, `tests/module-maintenance-cli.test.ts` |
 | HTTPS, Keycloak, cookies, headers, authenticated errors, credentials | `tests/security-regressions.test.ts`, run explicitly in Planning-only and all-module modes |
 | Module business rules and CRUD | `tests/monura-service.test.ts`, `tests/planning-ui-crud.test.tsx`, `tests/budget-service.test.ts` |
+| Vehicles foundation and CRUD | `tests/vehicles-service.test.ts`, plus the shared module migration, route-guard, boundary, and UI-network suites |
 
 Coverage includes:
 
 - Runtime schema creation via `pg-mem`.
-- Exact owned-schema and authenticated manifest coverage for all seven non-empty module combinations,
+- Exact owned-schema and authenticated manifest coverage for all 15 non-empty module combinations,
   including idempotent PostgreSQL restarts and pending migration application only on re-enable.
 - Executed installer lifecycle, invalid-config recovery, target rollback, update selection retention,
   verified backup/restore of disabled data, and backup-confirmed single-module purge.
@@ -500,6 +508,7 @@ Treat this as legacy unless requested. If a task explicitly requires parity acro
 - Do not hard-delete recurring occurrences from the UI: they would be regenerated from their rule. Set their status to `cancelled` for that period instead.
 - Annual, semiannual, and quarterly items generate their full cash amount in the due month, while category plans use normalized monthly budget amounts.
 - Budget money DTOs use integer `*Rappen` fields. Do not perform financial persistence with floating-point CHF values.
+- Vehicle types are `car`, `motorcycle`, `bicycle`, `motorhome`, `expedition_vehicle`, `caravan`, and `trailer`; ownership is `owned` or `leased`. Acquisition cost input is CHF to two decimals and persistence/DTO output uses Rappen.
 - `/budget` redirects to `/#budget`; the actual Budget UI is mounted by the active-module host within `MonuraApp`.
 - The receipt parser is not an image/PDF OCR engine. It requires OCR text and must not create expenses before explicit confirmation.
 - PowerShell treats `[id]` as a wildcard pattern. Use `-LiteralPath` when reading files in bracketed route directories.

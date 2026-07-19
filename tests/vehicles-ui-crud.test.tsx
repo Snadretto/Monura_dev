@@ -1,0 +1,81 @@
+// @vitest-environment jsdom
+
+import "@testing-library/jest-dom/vitest";
+
+import React from "react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { VehiclesApp } from "@/components/modules/vehicles/vehicles-app";
+import type { Vehicle } from "@/lib/types";
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe("Vehicles UI CRUD", () => {
+  it("creates a vehicle through the protected module client contract", async () => {
+    const user = userEvent.setup();
+    const requests: Array<{ method: string; path: string; body: Record<string, unknown> | null }> = [];
+    const vehicles: Vehicle[] = [];
+
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input : input.url, "http://localhost");
+      const method = (init?.method || "GET").toUpperCase();
+      const body = typeof init?.body === "string" ? JSON.parse(init.body) as Record<string, unknown> : null;
+      requests.push({ method, path: url.pathname, body });
+
+      if (method === "GET" && url.pathname === "/api/vehicles") {
+        return Response.json({ vehicles });
+      }
+      if (method === "POST" && url.pathname === "/api/vehicles" && body) {
+        const vehicle: Vehicle = {
+          id: 1,
+          name: String(body.name),
+          vehicleType: body.vehicle_type as Vehicle["vehicleType"],
+          manufacturer: String(body.manufacturer || ""),
+          model: String(body.model || ""),
+          variant: String(body.variant || ""),
+          modelYear: null,
+          vin: "",
+          registrationNumber: "",
+          ownershipType: body.ownership_type as Vehicle["ownershipType"],
+          acquisitionDate: null,
+          acquisitionOdometerKm: null,
+          acquisitionCostRappen: Math.round(Number(body.acquisition_cost) * 100),
+          energyType: body.energy_type as Vehicle["energyType"],
+          notes: "",
+          createdAt: "2026-07-19T12:00:00Z",
+          updatedAt: "2026-07-19T12:00:00Z"
+        };
+        vehicles.push(vehicle);
+        return Response.json({ vehicle }, { status: 201 });
+      }
+      throw new Error(`Unexpected request: ${method} ${url.pathname}`);
+    }));
+
+    render(<VehiclesApp />);
+    expect(await screen.findByText("No vehicles yet.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Add vehicle" }));
+    const editor = screen.getByRole("complementary", { name: "Add vehicle" });
+    await user.type(within(editor).getByLabelText("Name"), "Touring bike");
+    await user.selectOptions(within(editor).getByLabelText("Vehicle type"), "bicycle");
+    await user.selectOptions(within(editor).getByLabelText("Energy type"), "human");
+    await user.type(within(editor).getByLabelText("Acquisition cost (CHF)"), "2499.95");
+    await user.click(within(editor).getByRole("button", { name: "Add vehicle" }));
+
+    expect(await screen.findByRole("heading", { name: "Touring bike" })).toBeInTheDocument();
+    expect(screen.getAllByText(/CHF\s*2['’]499\.95/)).toHaveLength(2);
+    await waitFor(() => expect(requests.map(({ method }) => method)).toEqual(["GET", "POST", "GET"]));
+    expect(requests[1]?.body).toMatchObject({
+      name: "Touring bike",
+      vehicle_type: "bicycle",
+      energy_type: "human",
+      acquisition_cost: "2499.95"
+    });
+  });
+});

@@ -167,7 +167,7 @@ fi
 [[ -s "${BACKUP_DIR}/SHA256SUMS" ]] || die "Missing or empty ${BACKUP_DIR}/SHA256SUMS"
 
 LEGACY_BACKUP=0
-BACKUP_MODULES="${MONURA_ALL_MODULES}"
+BACKUP_MODULES="${MONURA_LEGACY_DEFAULT_MODULES}"
 if [[ -f "${BACKUP_DIR}/backup-manifest.env" ]]; then
   [[ -f "${BACKUP_DIR}/COMPLETE" ]] || die "Backup is incomplete: missing COMPLETE marker."
   [[ -s "${BACKUP_DIR}/deployment-info.txt" ]] || \
@@ -204,7 +204,7 @@ if [[ -f "${BACKUP_DIR}/backup-manifest.env" ]]; then
     die "Backup manifest contains an invalid module selection."
 else
   LEGACY_BACKUP=1
-  printf 'Legacy backup detected; module selection defaults to %s.\n' "${MONURA_ALL_MODULES}"
+  printf 'Legacy backup detected; module selection defaults to %s.\n' "${MONURA_LEGACY_DEFAULT_MODULES}"
 fi
 
 validate_checksum_manifest

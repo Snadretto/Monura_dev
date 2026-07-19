@@ -27,7 +27,7 @@ afterAll(() => {
 
 describe.each([
   ["single-module", "planning"],
-  ["all-modules", "pantry,planning,budget"]
+  ["all-modules", "pantry,planning,budget,vehicles"]
 ])("security regressions in %s mode", (_label, enabledModules) => {
   beforeEach(() => {
     process.env.MONURA_ENABLED_MODULES = enabledModules;

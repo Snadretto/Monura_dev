@@ -12,6 +12,7 @@ database; it does not delete its schema or data.
 | Pantry | `/api/items/**`, `/api/zones/**`, `/api/pantry-standard-items/**`, `/api/overview` | `items`, `zones`, `pantry_standard_items` |
 | Planning | `/api/shopping-lists/**`, `/api/shopping-items/**` | `shopping_lists`, `shopping_list_items` |
 | Budget | `/api/budget/**` and the `/budget` page compatibility entry | all 13 `budget_*` tables |
+| Vehicles | `/api/vehicles/**` | `vehicles` |
 
 The unprefixed Pantry and Planning URLs and `/api/budget/categories/demo` remain compatibility
 contracts. Route handlers authenticate and check the effective module manifest before dynamically
@@ -27,7 +28,7 @@ enabled and composes their public APIs without giving Planning access to Pantry 
 
 Core creates only `monura_module_migrations`. Enabled modules then run their own contiguous,
 forward-only chain in deterministic manifest order. The current heads are Pantry 2, Planning 1,
-and Budget 4. Budget version 4 adopts the historic marker-based data transformations into the same
+Budget 4, and Vehicles 1. Budget version 4 adopts the historic marker-based data transformations into the same
 locked migration lifecycle.
 
 Core creates its ledger through a dedicated transaction while holding a global PostgreSQL advisory
@@ -48,8 +49,8 @@ shapes stop initialization instead of attempting a downgrade or recording a fals
 compatible schema-without-ledger installations are adopted through idempotent migrations; table
 names and data are preserved.
 
-An absent `MONURA_ENABLED_MODULES` value still enables all modules. A clean Planning-only database
-creates Core and Planning objects only. Adding Pantry or Budget later runs only the newly enabled
+An absent `MONURA_ENABLED_MODULES` value enables the pre-Vehicles Pantry/Planning/Budget set for
+legacy compatibility. A clean Planning-only database creates Core and Planning objects only. Adding Pantry, Budget, or Vehicles later runs only the newly enabled
 chain. Removing a module from the setting leaves all of its tables, ledger history, IDs, and rows in
 place; re-enabling it applies any newer versions before serving requests.
 
@@ -97,7 +98,7 @@ creates a new plan and fresh backup. Current-format backups are published only a
 checksum verification and contain a manifest, canonical module selection, and `COMPLETE` marker.
 Restore validates checksums and archives plus current-format metadata before stopping traffic and
 persists that backed-up selection; legacy backups or deployments without a module setting default to
-all modules.
+the pre-Vehicles Pantry/Planning/Budget set.
 
 There are no automatic down migrations. If a migration fails, repair the cause and restart; the
 failed version is rolled back and retried. An older post-boundary image refuses a database containing

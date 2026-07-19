@@ -3,7 +3,7 @@
 This folder is a self-contained, guided deployment kit for one Monura production server. It starts
 the complete application:
 
-- Monura with any non-empty selection of the Pantry, Planning, and Budget top-level modules
+- Monura with any non-empty selection of the Pantry, Planning, Budget, and Vehicles top-level modules
 - PostgreSQL for Monura
 - Keycloak for login
 - PostgreSQL for Keycloak
@@ -63,7 +63,7 @@ The wizard asks for:
 
 - The Monura domain
 - The Keycloak/login domain
-- One or more enabled modules: Pantry, Planning, and/or Budget
+- One or more enabled modules: Pantry, Planning, Budget, and/or Vehicles
 - The Docker base directory, defaulting to `/srv/docker`
 - Whether Nginx runs on this host, another host, or in Docker
 - The published bind address and ports when Nginx runs outside Docker
@@ -117,7 +117,7 @@ Save the credentials in a password manager. Do not email or commit `.env`,
 
 The deployment stores its authoritative module selection as `MONURA_ENABLED_MODULES` in the private
 Compose `.env` file and repeats the non-sensitive result in `deployment-info.txt`. The value is
-always a canonical, non-empty comma-separated set in `pantry`, `planning`, `budget` order. These are
+always a canonical, non-empty comma-separated set in `pantry`, `planning`, `budget`, `vehicles` order. These are
 all supported selections:
 
 | Canonical value | Pantry/Planning integration |
@@ -125,10 +125,18 @@ all supported selections:
 | `pantry` | disabled |
 | `planning` | disabled |
 | `budget` | disabled |
+| `vehicles` | disabled |
 | `pantry,planning` | enabled |
 | `pantry,budget` | disabled |
+| `pantry,vehicles` | disabled |
 | `planning,budget` | disabled |
+| `planning,vehicles` | disabled |
+| `budget,vehicles` | disabled |
 | `pantry,planning,budget` | enabled |
+| `pantry,planning,vehicles` | enabled |
+| `pantry,budget,vehicles` | disabled |
+| `planning,budget,vehicles` | disabled |
+| `pantry,planning,budget,vehicles` | enabled |
 
 Input is trimmed, lowercased, deduplicated, and reordered canonically. An empty selection, an empty
 comma element, or an unknown module name is rejected. For compatibility, an older deployment whose
@@ -394,7 +402,7 @@ Before asking for confirmation or stopping services, restore verifies the allowe
 all SHA-256 values, both PostgreSQL archive structures, and, for current-format backups, the manifest
 and `COMPLETE` marker. It then replaces both databases, restores the module selection recorded in the
 backup, starts the deployment, and verifies the module databases. A legacy backup without module
-metadata defaults to all three modules.
+metadata defaults to the pre-Vehicles Pantry/Planning/Budget set.
 
 If restore fails before either database is replaced, the previously running application services are
 started again. If replacement has begun, Monura and Keycloak are deliberately left stopped so they

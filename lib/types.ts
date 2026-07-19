@@ -333,3 +333,47 @@ export type BudgetYearOverview = {
   months: BudgetYearMonthSummary[];
   categories: BudgetCategorySummary[];
 };
+
+export type VehicleType =
+  | "car"
+  | "motorcycle"
+  | "bicycle"
+  | "motorhome"
+  | "expedition_vehicle"
+  | "caravan"
+  | "trailer";
+
+export type VehicleOwnershipType = "owned" | "leased";
+
+export type VehicleEnergyType =
+  | "petrol"
+  | "diesel"
+  | "electric"
+  | "hybrid"
+  | "plug_in_hybrid"
+  | "lpg"
+  | "cng"
+  | "hydrogen"
+  | "human"
+  | "none"
+  | "other";
+
+export type Vehicle = {
+  id: number;
+  name: string;
+  vehicleType: VehicleType;
+  manufacturer: string;
+  model: string;
+  variant: string;
+  modelYear: number | null;
+  vin: string;
+  registrationNumber: string;
+  ownershipType: VehicleOwnershipType;
+  acquisitionDate: string | null;
+  acquisitionOdometerKm: number | null;
+  acquisitionCostRappen: number;
+  energyType: VehicleEnergyType;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+};

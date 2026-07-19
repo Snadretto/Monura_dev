@@ -17,15 +17,15 @@ export type ModuleMaintenanceCommand =
 
 function usage(): never {
   throw new Error(
-    "Usage: module-maintenance.mjs plan <pantry|planning|budget> | " +
-      "apply <pantry|planning|budget> <64-character-plan-hash> | verify"
+    "Usage: module-maintenance.mjs plan <pantry|planning|budget|vehicles> | " +
+      "apply <pantry|planning|budget|vehicles> <64-character-plan-hash> | verify"
   );
 }
 
 function requireModuleId(value: string | undefined): ModuleId {
   if (!isKnownModuleId(value)) {
     throw new Error(
-      `Unknown module ${JSON.stringify(value || "")}. Expected pantry, planning, or budget.`
+      `Unknown module ${JSON.stringify(value || "")}. Expected pantry, planning, budget, or vehicles.`
     );
   }
   return value;

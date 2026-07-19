@@ -1,7 +1,7 @@
 import { newDb } from "pg-mem";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { ModuleId } from "@/lib/modules";
+import { MODULE_IDS, type ModuleId } from "@/lib/modules";
 import {
   ensureCoreDatabase,
   ensureDatabase,
@@ -40,13 +40,15 @@ const OWNED_TABLES: Record<ModuleId, readonly string[]> = {
     "budget_receipts",
     "budget_settings",
     "budget_transactions"
-  ]
+  ],
+  vehicles: ["vehicles"]
 };
 
 const MIGRATION_HEADS: Record<ModuleId, number> = {
   pantry: 2,
   planning: 1,
-  budget: 4
+  budget: 4,
+  vehicles: 1
 };
 
 let pool: (DatabasePool & { end?: () => Promise<void> }) | null = null;
@@ -88,15 +90,14 @@ afterEach(async () => {
 });
 
 describe("module-owned migrations", () => {
-  it.each([
-    ["pantry", ["pantry"]],
-    ["planning", ["planning"]],
-    ["budget", ["budget"]],
-    ["pantry,planning", ["pantry", "planning"]],
-    ["pantry,budget", ["pantry", "budget"]],
-    ["planning,budget", ["planning", "budget"]],
-    ["pantry,planning,budget", ["pantry", "planning", "budget"]]
-  ] as const)("creates only core plus the %s schema", async (_label, enabledModuleIds) => {
+  const moduleCombinations = Array.from(
+    { length: 2 ** MODULE_IDS.length - 1 },
+    (_, maskIndex) => MODULE_IDS.filter((_, index) => ((maskIndex + 1) & (1 << index)) !== 0)
+  );
+
+  it.each(moduleCombinations.map((enabled) => [enabled.join(","), enabled] as const))(
+    "creates only core plus the %s schema",
+    async (_label, enabledModuleIds) => {
     const database = await useFreshDatabase(enabledModuleIds);
     const expectedTables = [
       "monura_module_migrations",
@@ -116,7 +117,8 @@ describe("module-owned migrations", () => {
         .sort()
         .map((moduleId) => ({ module_id: moduleId, total: MIGRATION_HEADS[moduleId] }))
     );
-  });
+    }
+  );
 
   it("is idempotent and preserves disabled module data through reactivation", async () => {
     const database = await useFreshDatabase(["planning"]);

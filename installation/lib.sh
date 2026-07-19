@@ -13,10 +13,11 @@ INFO_FILE="${RUNTIME_DIR}/deployment-info.txt"
 CREDENTIALS_FILE="${RUNTIME_DIR}/initial-credentials.txt"
 COMPOSE_FILE=""
 PROJECT_NAME="monura-production"
-MONURA_ALL_MODULES="pantry,planning,budget"
+MONURA_ALL_MODULES="pantry,planning,budget,vehicles"
+MONURA_LEGACY_DEFAULT_MODULES="pantry,planning,budget"
 MONURA_MODULE_CONFIG_WAS_MISSING=0
 
-declare -a MONURA_MODULE_IDS=(pantry planning budget)
+declare -a MONURA_MODULE_IDS=(pantry planning budget vehicles)
 
 COMPOSE_ARGS=()
 MAINTENANCE_LOCK_FILE="${RUNTIME_DIR}/maintenance.lock"
@@ -60,7 +61,7 @@ normalize_enabled_modules() {
     fi
 
     case "${token}" in
-      pantry | planning | budget)
+      pantry | planning | budget | vehicles)
         selected["${token}"]=1
         ;;
       *)
@@ -138,7 +139,7 @@ load_runtime() {
   [[ -f "${ENV_FILE}" ]] || die "No installation configuration found. Run ${INSTALLATION_DIR}/install.sh first."
 
   # The deployment file is authoritative. Do not let a caller-provided value fill a missing
-  # legacy setting; absence in that file must retain the historical all-modules behavior.
+  # legacy setting; absence in that file must retain the pre-Vehicles module set.
   unset MONURA_ENABLED_MODULES
   set -a
   # The installer creates this file from validated values and generated hexadecimal passwords.
@@ -151,7 +152,7 @@ load_runtime() {
     raw_enabled_modules="${MONURA_ENABLED_MODULES}"
   else
     MONURA_MODULE_CONFIG_WAS_MISSING=1
-    raw_enabled_modules="${MONURA_ALL_MODULES}"
+    raw_enabled_modules="${MONURA_LEGACY_DEFAULT_MODULES}"
   fi
 
   normalized_enabled_modules="$(normalize_enabled_modules "${raw_enabled_modules}")" || \

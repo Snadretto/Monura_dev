@@ -73,6 +73,12 @@ export function getModuleSummaries(
           badge: "CHF",
           meta: ["monthly plan", "goals and reserves"]
         };
+      case "vehicles":
+        return {
+          ...module,
+          badge: "Fleet",
+          meta: ["vehicle records", "ownership details"]
+        };
     }
   });
 }

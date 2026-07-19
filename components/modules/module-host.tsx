@@ -35,6 +35,14 @@ const BudgetApp = dynamic(
   { loading: () => <ModuleLoading label="Budget" /> }
 );
 
+const VehiclesApp = dynamic(
+  () =>
+    import("@/components/modules/vehicles/vehicles-app").then(
+      (module) => module.VehiclesApp
+    ),
+  { loading: () => <ModuleLoading label="Vehicles" /> }
+);
+
 function ModuleLoading({ label }: { label: string }) {
   return (
     <section className="module-view" data-module-loading={label.toLowerCase()}>
@@ -114,6 +122,9 @@ export function ModuleHost({
     }
     case "budget":
       entry = <BudgetApp initialUser={initialUser} embedded />;
+      break;
+    case "vehicles":
+      entry = <VehiclesApp />;
       break;
   }
 

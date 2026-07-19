@@ -16,6 +16,11 @@ import {
 } from "@/lib/server/module-config";
 
 const originalEnabledModules = process.env.MONURA_ENABLED_MODULES;
+const MODULE_SELECTIONS = Array.from(
+  { length: 2 ** MODULE_IDS.length - 1 },
+  (_, maskIndex) =>
+    MODULE_IDS.filter((_, index) => ((maskIndex + 1) & (1 << index)) !== 0).join(",")
+);
 
 afterEach(() => {
   if (originalEnabledModules === undefined) {
@@ -26,16 +31,17 @@ afterEach(() => {
 });
 
 describe("module configuration parser", () => {
-  it("defaults an absent setting to every module in catalog order", () => {
+  it("keeps the pre-Vehicles legacy default when the setting is absent", () => {
     expect(parseEnabledModuleIds(undefined)).toEqual(["pantry", "planning", "budget"]);
-    expect(parseEnabledModuleIds(undefined)).toEqual(MODULE_IDS);
+    expect(MODULE_IDS).toEqual(["pantry", "planning", "budget", "vehicles"]);
   });
 
   it("trims, lowercases, deduplicates, and restores catalog order", () => {
-    expect(parseEnabledModuleIds(" Budget, planning, PANTRY, budget ")).toEqual([
+    expect(parseEnabledModuleIds(" Vehicles, Budget, planning, PANTRY, budget ")).toEqual([
       "pantry",
       "planning",
-      "budget"
+      "budget",
+      "vehicles"
     ]);
     expect(parseEnabledModuleIds(" BUDGET ")).toEqual(["budget"]);
   });
@@ -118,15 +124,7 @@ describe("effective module manifest", () => {
 });
 
 describe("runtime module configuration", () => {
-  it.each([
-    "pantry",
-    "planning",
-    "budget",
-    "pantry,planning",
-    "pantry,budget",
-    "planning,budget",
-    "pantry,planning,budget"
-  ])("accepts %s in the standalone production pre-start validator", (enabledModules) => {
+  it.each(MODULE_SELECTIONS)("accepts %s in the standalone production pre-start validator", (enabledModules) => {
     const result = spawnSync(process.execPath, ["scripts/validate-runtime-config.mjs"], {
       cwd: path.resolve(process.cwd()),
       env: {

@@ -45,7 +45,7 @@ prompt_yes_no() {
 
 print_usage() {
   printf 'Usage: %s [--modules <comma-separated modules>]\n' "${INSTALLATION_DIR}/install.sh"
-  printf 'Modules: pantry, planning, budget. At least one module must be selected.\n'
+  printf 'Modules: pantry, planning, budget, vehicles. At least one module must be selected.\n'
 }
 
 parse_install_arguments() {
@@ -88,7 +88,7 @@ ask_enabled_modules() {
 
   printf '\nApplication modules\n'
   printf '%s\n' '-------------------'
-  printf 'Available modules: pantry, planning, budget.\n'
+  printf 'Available modules: pantry, planning, budget, vehicles.\n'
   while true; do
     prompt_value raw_modules "Enabled modules (comma-separated)" "${MONURA_ALL_MODULES}"
     if normalized_modules="$(normalize_enabled_modules "${raw_modules}")"; then

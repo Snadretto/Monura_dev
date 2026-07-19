@@ -68,6 +68,10 @@ const MODULE_ROUTE_INVENTORY = {
     "app/api/budget/transactions/[id]/route.ts",
     "app/api/budget/transactions/route.ts",
     "app/api/budget/yearly/route.ts"
+  ],
+  vehicles: [
+    "app/api/vehicles/[id]/route.ts",
+    "app/api/vehicles/route.ts"
   ]
 } as const;
 

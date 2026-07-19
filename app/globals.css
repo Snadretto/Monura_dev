@@ -878,6 +878,110 @@ textarea:focus,
   text-align: center;
 }
 
+.vehicles-workspace,
+.vehicle-form {
+  display: grid;
+  gap: 18px;
+}
+
+.vehicles-hero {
+  align-items: flex-start;
+  background: linear-gradient(135deg, rgba(var(--brand-rgb), 0.16), rgba(var(--paper-rgb), 0.78));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  display: flex;
+  gap: 20px;
+  justify-content: space-between;
+  padding: 24px;
+}
+
+.vehicles-hero h1,
+.vehicle-card h2 {
+  margin: 0;
+}
+
+.vehicles-hero p:last-child,
+.vehicle-card-heading p,
+.vehicle-notes {
+  color: var(--text-soft);
+  margin-bottom: 0;
+}
+
+.vehicles-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+
+.vehicle-card {
+  animation: rise-in 260ms ease both;
+  background: var(--card-surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--card-frame), var(--card-shadow), var(--card-highlight);
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+}
+
+.vehicle-card-heading,
+.vehicle-cost-row,
+.vehicle-actions {
+  align-items: flex-start;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.vehicle-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vehicle-meta span {
+  background: var(--surface-muted);
+  border-radius: 999px;
+  color: var(--text-soft);
+  font-size: 0.84rem;
+  padding: 7px 10px;
+}
+
+.vehicle-cost-row {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+
+.vehicles-money-stat {
+  font-size: clamp(1.35rem, 4vw, 2.15rem) !important;
+}
+
+.vehicles-notice {
+  background: rgba(var(--brand-rgb), 0.12);
+  border: 1px solid rgba(var(--brand-rgb), 0.28);
+  border-radius: var(--radius-sm);
+  margin: 0;
+  padding: 12px 14px;
+}
+
+.vehicle-form label {
+  display: grid;
+  gap: 8px;
+}
+
+.vehicle-form label span {
+  color: var(--text-soft);
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+@media (max-width: 700px) {
+  .vehicles-hero {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
 .drawer-backdrop {
   background: rgba(var(--ink-rgb), 0.32);
   inset: 0;
