@@ -76,6 +76,11 @@ describe("Vehicle documents and vignettes UI", () => {
         };
         return Response.json({ documents: summary }, { status: 201 });
       }
+      if (method === "PUT" && url.pathname.endsWith("/documents/31")) {
+        const metadata = body as Record<string, unknown>;
+        summary = { ...summary, documents: summary.documents.map((document) => ({ ...document, title: String(metadata.title), notes: String(metadata.notes || "") })) };
+        return Response.json({ documents: summary });
+      }
       if (method === "POST" && url.pathname.endsWith("/vignettes")) {
         summary = {
           ...summary,
@@ -102,6 +107,11 @@ describe("Vehicle documents and vignettes UI", () => {
         };
         return Response.json({ documents: summary }, { status: 201 });
       }
+      if (method === "PUT" && url.pathname.endsWith("/vignettes/41")) {
+        const update = body as Record<string, unknown>;
+        summary = { ...summary, vignettes: summary.vignettes.map((vignette) => ({ ...vignette, region: String(update.region || "") })) };
+        return Response.json({ documents: summary });
+      }
       throw new Error(`Unexpected request: ${method} ${url.pathname}`);
     }));
 
@@ -117,6 +127,14 @@ describe("Vehicle documents and vignettes UI", () => {
     expect(await within(region).findAllByText("Swiss vignette receipt")).toHaveLength(2);
     expect(within(region).getByRole("link", { name: "Download" })).toHaveAttribute("href", "/api/vehicles/7/documents/31/file");
 
+    await user.click(within(region).getByRole("button", { name: "Edit" }));
+    const metadataForm = within(region).getByRole("heading", { name: "Edit document metadata" }).closest("form")!;
+    const metadataTitle = within(metadataForm).getByLabelText("Title");
+    await user.clear(metadataTitle);
+    await user.type(metadataTitle, "Swiss vignette receipt 2026");
+    await user.click(within(metadataForm).getByRole("button", { name: "Save document" }));
+    expect(await within(region).findByText("Document metadata updated.")).toBeInTheDocument();
+
     await user.type(within(region).getByLabelText("Country"), "Switzerland");
     await user.type(within(region).getByLabelText("Type"), "Motorway vignette");
     await user.type(within(region).getByLabelText("Registration / reference"), "ZH 7");
@@ -124,11 +142,17 @@ describe("Vehicle documents and vignettes UI", () => {
     await user.selectOptions(within(region).getByLabelText("Linked document"), "31");
     await user.click(within(region).getByRole("button", { name: "Add vignette" }));
 
-    expect(await within(region).findByText(/Switzerland · Motorway vignette/)).toBeInTheDocument();
-    expect(onCostsChanged).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(requests).toHaveLength(3));
+    const vignetteHeading = await within(region).findByText(/Switzerland · Motorway vignette/);
+    await user.click(within(vignetteHeading.closest("article")!).getByRole("button", { name: "Edit" }));
+    await user.type(within(region).getByLabelText("Region"), "Zurich");
+    await user.click(within(region).getByRole("button", { name: "Save vignette" }));
+    expect(await within(region).findByText(/Switzerland · Zurich · Motorway vignette/)).toBeInTheDocument();
+    expect(onCostsChanged).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(requests).toHaveLength(5));
     expect(requests[1]?.body).toBeInstanceOf(FormData);
     expect((requests[1]?.body as FormData).get("title")).toBe("Swiss vignette receipt");
-    expect(requests[2]?.body).toMatchObject({ country: "Switzerland", cost: "40", document_id: "31" });
+    expect(requests[2]?.body).toMatchObject({ title: "Swiss vignette receipt 2026" });
+    expect(requests[3]?.body).toMatchObject({ country: "Switzerland", cost: "40", document_id: "31" });
+    expect(requests[4]?.body).toMatchObject({ region: "Zurich" });
   });
 });

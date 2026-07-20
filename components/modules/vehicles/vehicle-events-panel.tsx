@@ -3,7 +3,7 @@
 import React, { useEffect, useState, type FormEvent } from "react";
 import { requestJson } from "@/lib/client/api-client";
 import type {
-  Vehicle, VehicleCleaningScope, VehicleDocumentsSummary, VehicleEventSummary,
+  Vehicle, VehicleCleaningScope, VehicleDocumentsSummary, VehicleEvent, VehicleEventSummary,
   VehicleEventType, VehicleModificationStatus
 } from "@/lib/types";
 
@@ -24,6 +24,7 @@ export function VehicleEventsPanel({ vehicle, onCostsChanged }: { vehicle: Vehic
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
+  const [editingId, setEditingId] = useState<number | null>(null);
 
   async function load(): Promise<void> {
     setSummary((await requestJson<{ events: VehicleEventSummary }>(`/api/vehicles/${vehicle.id}/events`)).events);
@@ -54,12 +55,30 @@ export function VehicleEventsPanel({ vehicle, onCostsChanged }: { vehicle: Vehic
         ...(form.event_type === "service" ? { next_due_on: form.next_due_on, next_due_odometer_km: form.next_due_odometer_km } : {}),
         items: form.items.filter((item) => item.description.trim()).map((item) => ({ description: item.description, cost: item.cost || "0" }))
       };
-      setSummary((await requestJson<{ events: VehicleEventSummary }>(`/api/vehicles/${vehicle.id}/events`, {
-        method: "POST", body: JSON.stringify(body)
+      const path = editingId == null ? `/api/vehicles/${vehicle.id}/events` : `/api/vehicles/${vehicle.id}/events/${editingId}`;
+      setSummary((await requestJson<{ events: VehicleEventSummary }>(path, {
+        method: editingId == null ? "POST" : "PUT", body: JSON.stringify(body)
       })).events);
-      onCostsChanged(); setForm(emptyForm()); setNotice("Vehicle event added.");
-    } catch (error) { setNotice(error instanceof Error ? error.message : "Event could not be added."); }
+      onCostsChanged(); setForm(emptyForm()); setEditingId(null); setNotice(editingId == null ? "Vehicle event added." : "Vehicle event updated.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Event could not be saved."); }
     finally { setPending(false); }
+  }
+
+  function edit(entry: VehicleEvent): void {
+    setEditingId(entry.id);
+    setForm({
+      event_type: entry.eventType,
+      occurred_on: entry.occurredOn,
+      odometer_km: entry.odometerKm?.toString() || "",
+      provider: entry.provider,
+      description: entry.description,
+      modification_status: entry.modificationStatus || "active",
+      cleaning_scope: entry.cleaningScope || "both",
+      document_id: entry.documentId?.toString() || "",
+      next_due_on: entry.nextDueOn || "",
+      next_due_odometer_km: entry.nextDueOdometerKm?.toString() || "",
+      items: entry.items.length ? entry.items.map((item) => ({ description: item.description, cost: (item.costRappen / 100).toFixed(2) })) : [emptyCostItem()]
+    });
   }
 
   async function remove(id: number): Promise<void> {
@@ -80,7 +99,7 @@ export function VehicleEventsPanel({ vehicle, onCostsChanged }: { vehicle: Vehic
     {summary?.serviceReminderDue ? <article className="empty-state"><strong>Service is due.</strong><p>The latest service interval has reached its date or odometer threshold.</p></article> : null}
     {notice ? <p className="vehicles-notice" role="status">{notice}</p> : null}
     <form className="vehicle-activity-form" onSubmit={(event) => void submit(event)}>
-      <h3>Add service or vehicle event</h3>
+      <h3>{editingId == null ? "Add service or vehicle event" : "Edit service or vehicle event"}</h3>
       <div className="form-grid">
         <label><span>Type</span><select value={form.event_type} onChange={(event) => setForm((current) => ({ ...current, event_type: event.target.value as VehicleEventType, next_due_on: "", next_due_odometer_km: "" }))}><option value="service">Service</option><option value="repair">Repair</option><option value="cleaning">Cleaning</option><option value="modification">Modification</option><option value="insurance">Insurance</option></select></label>
         <label><span>Date</span><input required type="date" value={form.occurred_on} onChange={(event) => setForm((current) => ({ ...current, occurred_on: event.target.value }))} /></label>
@@ -100,7 +119,10 @@ export function VehicleEventsPanel({ vehicle, onCostsChanged }: { vehicle: Vehic
         </div>)}
       </div>
       <button className="button button-secondary" type="button" onClick={() => setForm((current) => ({ ...current, items: [...current.items, emptyCostItem()] }))}>Add cost item</button>
-      <button className="button button-primary" disabled={pending}>Add event</button>
+      <div className="vehicle-actions">
+        <button className="button button-primary" disabled={pending}>{editingId == null ? "Add event" : "Save event"}</button>
+        {editingId != null ? <button className="action-chip" type="button" onClick={() => { setEditingId(null); setForm(emptyForm()); }}>Cancel edit</button> : null}
+      </div>
     </form>
     <div className="vehicle-history-list">{summary?.entries.length ? summary.entries.map((entry) => <article className="vehicle-history-entry" key={entry.id}><div>
       <strong>{entry.eventType[0]!.toUpperCase() + entry.eventType.slice(1)} · {CHF.format(entry.totalCostRappen / 100)}</strong>
@@ -109,6 +131,6 @@ export function VehicleEventsPanel({ vehicle, onCostsChanged }: { vehicle: Vehic
       {entry.nextDueOn || entry.nextDueOdometerKm != null ? <small>Next service: {[entry.nextDueOn, entry.nextDueOdometerKm == null ? "" : `${entry.nextDueOdometerKm.toLocaleString("en-CH")} km`].filter(Boolean).join(" · ")}{entry.serviceDue ? " · Due" : ""}</small> : null}
       {entry.documentId ? <small>Document: <a href={`/api/vehicles/${vehicle.id}/documents/${entry.documentId}/file`}>{entry.documentTitle || "Download"}</a></small> : null}
       {entry.items.map((item) => <small key={item.id}>{item.description}: {CHF.format(item.costRappen / 100)}</small>)}
-    </div><button className="action-chip" type="button" disabled={pending} onClick={() => void remove(entry.id)}>Delete</button></article>) : <p className="vehicle-empty-copy">No service or vehicle events yet.</p>}</div>
+    </div><div className="vehicle-actions"><button className="action-chip" type="button" disabled={pending} onClick={() => edit(entry)}>Edit</button><button className="action-chip" type="button" disabled={pending} onClick={() => void remove(entry.id)}>Delete</button></div></article>) : <p className="vehicle-empty-copy">No service or vehicle events yet.</p>}</div>
   </section>;
 }

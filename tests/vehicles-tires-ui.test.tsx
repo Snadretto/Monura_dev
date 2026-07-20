@@ -86,6 +86,10 @@ describe("Vehicle tire management UI", () => {
         tires = { vehicleId: VEHICLE.id, totalCostRappen: 100_000, sets: [tireSet(false)] };
         return Response.json({ tires }, { status: 201 });
       }
+      if (method === "PUT" && url.pathname.endsWith("/tires/11")) {
+        tires = { ...tires, sets: [{ ...tireSet(false), storageLocation: String(body?.storage_location || "") }] };
+        return Response.json({ tires });
+      }
       if (method === "POST" && url.pathname.endsWith("/tires/11/mount")) {
         tires = { ...tires, sets: [tireSet(true)] };
         return Response.json({ tires });
@@ -120,6 +124,13 @@ describe("Vehicle tire management UI", () => {
     expect(await within(region).findByText(/Winter 2020 · winter/)).toBeInTheDocument();
     expect(onCostsChanged).toHaveBeenCalledTimes(1);
 
+    await user.click(within(region).getByRole("button", { name: "Edit" }));
+    const storage = within(region).getByLabelText("Storage location");
+    await user.clear(storage);
+    await user.type(storage, "Cellar");
+    await user.click(within(region).getByRole("button", { name: "Save tire set" }));
+    expect(await within(region).findByText(/Cellar/)).toBeInTheDocument();
+
     const odometer = within(region).getByLabelText("Odometer reading (km)");
     await user.type(odometer, "70000");
     await user.click(within(region).getByRole("button", { name: "Mount" }));
@@ -133,11 +144,14 @@ describe("Vehicle tire management UI", () => {
     expect(requests.map(({ path }) => path)).toEqual([
       "GET /api/vehicles/7/tires",
       "POST /api/vehicles/7/tires",
+      "PUT /api/vehicles/7/tires/11",
       "POST /api/vehicles/7/tires/11/mount",
       "POST /api/vehicles/7/tires/11/remove"
     ]);
     expect(requests[1]?.body).toMatchObject({ name: "Winter 2020", manufacturer: "Continental", purchase_cost: "1000" });
-    expect(requests[2]?.body).toMatchObject({ odometer_km: "70000" });
-    expect(requests[3]?.body).toMatchObject({ odometer_km: "70120" });
+    expect(requests[2]?.body).toMatchObject({ storage_location: "Cellar" });
+    expect(requests[3]?.body).toMatchObject({ odometer_km: "70000" });
+    expect(requests[4]?.body).toMatchObject({ odometer_km: "70120" });
+    expect(onCostsChanged).toHaveBeenCalledTimes(2);
   });
 });

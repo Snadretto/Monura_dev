@@ -14,6 +14,7 @@ import type {
   VehicleEnergyType,
   VehicleEnergyUnit,
   VehicleMileageEntry,
+  VehicleMileageAnalysis,
   VehicleMileageMode,
   VehicleMileageSummary
 } from "@/lib/types";
@@ -310,6 +311,49 @@ async function buildMileageSummary(
 
 export async function getVehicleMileage(vehicleId: number): Promise<VehicleMileageSummary | null> {
   return buildMileageSummary({ query: queryVehicles }, vehicleId);
+}
+
+function optionalAnalysisDate(value: unknown, fieldName: string): string | null {
+  if (value == null || String(value).trim() === "") return null;
+  return parseDate(value, fieldName);
+}
+
+export async function getVehicleMileageAnalysis(
+  vehicleId: number,
+  fromValue?: unknown,
+  toValue?: unknown
+): Promise<VehicleMileageAnalysis | null> {
+  const mileage = await getVehicleMileage(vehicleId);
+  if (!mileage) return null;
+  const chronological = [...mileage.entries].reverse();
+  const from = optionalAnalysisDate(fromValue, "from") || chronological[0]?.occurredOn || null;
+  const to = optionalAnalysisDate(toValue, "to") || chronological.at(-1)?.occurredOn || null;
+  if (from && to && from > to) throw new ValidationError("from must not be after to.");
+  const selected = chronological.filter((entry) =>
+    (!from || entry.occurredOn >= from) && (!to || entry.occurredOn <= to)
+  );
+  const dailyMap = new Map<string, number>();
+  for (const entry of selected) {
+    dailyMap.set(entry.occurredOn, (dailyMap.get(entry.occurredOn) || 0) + entry.deltaKm);
+  }
+  const daily = [...dailyMap.entries()].map(([date, distanceKm]) => ({ date, distanceKm }));
+  const distanceKm = selected.reduce((sum, entry) => sum + entry.deltaKm, 0);
+  const calendarDays = from && to
+    ? Math.floor((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1
+    : 0;
+  const averageKmPerDay = calendarDays > 0 ? distanceKm / calendarDays : null;
+  return {
+    vehicleId,
+    from,
+    to,
+    distanceKm,
+    entryCount: selected.length,
+    recordedDays: daily.length,
+    calendarDays,
+    averageKmPerDay,
+    averageKmPerMonth: averageKmPerDay == null ? null : averageKmPerDay * 30.4375,
+    daily
+  };
 }
 
 export async function createVehicleMileageEntry(

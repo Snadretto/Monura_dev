@@ -21,7 +21,8 @@ The application now runs as a single `Next.js` + `TypeScript` codebase:
 - Track leased-vehicle contract rates and distance allowances with monthly availability, end-of-term projection, document links, and accrued costs per kilometre
 - Store typed and custom type-approval data, itemized service work, next-service thresholds, and protected invoice links
 - Review protected invoice OCR as editable drafts and create itemized vehicle costs only after explicit confirmation
-- Derive current mileage, travelled distance, energy costs, unit prices, and full-fill consumption
+- Derive current mileage, travelled distance, selectable-period daily/monthly distance averages, energy costs, unit prices, and full-fill consumption
+- Correct recorded mileage, fuel/charge, event, tire, vignette, and protected-document metadata without replacing their histories
 - Summarize total fleet costs, tracked distance, weighted cost per kilometre, and due vehicle notices
 - Keycloak-backed login flow with app sessions
 

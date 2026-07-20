@@ -352,6 +352,7 @@ export {
   deleteVehicleMileageEntry,
   getVehicleEnergy,
   getVehicleMileage,
+  getVehicleMileageAnalysis,
   updateVehicleEnergyEntry,
   updateVehicleMileageEntry
 } from "@/lib/server/modules/vehicles/activity-service";

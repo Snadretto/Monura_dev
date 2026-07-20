@@ -8,7 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { VehicleActivityPanel } from "@/components/modules/vehicles/vehicle-activity-panel";
-import type { Vehicle, VehicleEnergySummary, VehicleMileageSummary } from "@/lib/types";
+import type { Vehicle, VehicleEnergySummary, VehicleMileageAnalysis, VehicleMileageSummary } from "@/lib/types";
 
 afterEach(() => {
   cleanup();
@@ -36,6 +36,21 @@ const VEHICLE: Vehicle = {
   updatedAt: "2026-01-01T00:00:00Z"
 };
 
+function mileageAnalysis(mileage: VehicleMileageSummary): VehicleMileageAnalysis {
+  return {
+    vehicleId: mileage.vehicleId,
+    from: mileage.entries.at(-1)?.occurredOn || null,
+    to: mileage.entries[0]?.occurredOn || null,
+    distanceKm: mileage.trackedDistanceKm,
+    entryCount: mileage.entries.length,
+    recordedDays: mileage.entries.length,
+    calendarDays: mileage.entries.length ? 1 : 0,
+    averageKmPerDay: mileage.entries.length ? mileage.trackedDistanceKm : null,
+    averageKmPerMonth: mileage.entries.length ? mileage.trackedDistanceKm * 30.4375 : null,
+    daily: mileage.entries.map((entry) => ({ date: entry.occurredOn, distanceKm: entry.deltaKm }))
+  };
+}
+
 describe("Vehicles activity UI", () => {
   it("records mileage and a fuel stop through separate protected histories", async () => {
     const user = userEvent.setup();
@@ -62,6 +77,7 @@ describe("Vehicles activity UI", () => {
       requests.push({ method, path: url.pathname, body });
 
       if (method === "GET" && url.pathname.endsWith("/mileage")) return Response.json({ mileage });
+      if (method === "GET" && url.pathname.endsWith("/mileage/analysis")) return Response.json({ analysis: mileageAnalysis(mileage) });
       if (method === "GET" && url.pathname.endsWith("/energy")) return Response.json({ energy });
       if (method === "GET" && url.pathname.endsWith("/costs")) return Response.json({ costs: { vehicleId: 7, acquisitionCostRappen: 0, energyCostRappen: energy.totalCostRappen, eventCostRappen: 0, tireCostRappen: 0, vignetteCostRappen: 0, totalCostRappen: energy.totalCostRappen, trackedDistanceKm: mileage.trackedDistanceKm, costPerKmRappen: mileage.trackedDistanceKm ? Math.round(energy.totalCostRappen / mileage.trackedDistanceKm) : null } });
       if (method === "GET" && url.pathname.endsWith("/events")) return Response.json({ events: { vehicleId: 7, totalCostRappen: 0, entries: [] } });
@@ -137,6 +153,14 @@ describe("Vehicles activity UI", () => {
         };
         return Response.json({ energy }, { status: 201 });
       }
+      if (method === "PUT" && url.pathname.endsWith("/energy/2") && body) {
+        energy = {
+          ...energy,
+          totalCostRappen: 8000,
+          entries: energy.entries.map((entry) => ({ ...entry, totalCostRappen: 8000 }))
+        };
+        return Response.json({ energy });
+      }
       throw new Error(`Unexpected request: ${method} ${url.pathname}`);
     }));
 
@@ -159,7 +183,14 @@ describe("Vehicles activity UI", () => {
     expect(await within(energyRegion).findByText(/45 l/)).toBeInTheDocument();
     await waitFor(() => expect(within(mileageRegion).getAllByText(/1['’]200 km/)).toHaveLength(2));
 
-    await waitFor(() => expect(requests).toHaveLength(15));
+    await user.click(within(energyRegion).getByRole("button", { name: "Edit" }));
+    const editEnergyForm = within(energyRegion).getByRole("heading", { name: "Edit fuel or charge" }).closest("form")!;
+    const editCost = within(editEnergyForm).getByLabelText("Total cost (CHF)");
+    await user.clear(editCost);
+    await user.type(editCost, "80");
+    await user.click(within(energyRegion).getByRole("button", { name: "Save energy entry" }));
+    expect(await screen.findByText("Energy entry updated.")).toBeInTheDocument();
+
     const postRequests = requests.filter(({ method }) => method === "POST");
     expect(postRequests[0]?.body).toEqual({
       occurred_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
@@ -168,6 +199,9 @@ describe("Vehicles activity UI", () => {
       notes: ""
     });
     expect(postRequests[1]?.body).toMatchObject({ energy_type: "petrol", quantity: "45", unit: "l", total_cost: "76.5", is_full: true });
+    expect(requests.find(({ method, path }) => method === "PUT" && path === "/api/vehicles/7/energy/2")?.body)
+      .toMatchObject({ total_cost: "80" });
+    expect(requests.some(({ method, path }) => method === "GET" && path === "/api/vehicles/7/mileage/analysis")).toBe(true);
   });
 
   it("sends only the value that belongs to the selected mileage mode", async () => {
@@ -192,6 +226,7 @@ describe("Vehicles activity UI", () => {
       const url = new URL(typeof input === "string" ? input : input instanceof URL ? input : input.url, "http://localhost");
       const method = (init?.method || "GET").toUpperCase();
       if (method === "GET" && url.pathname.endsWith("/mileage")) return Response.json({ mileage: emptyMileage });
+      if (method === "GET" && url.pathname.endsWith("/mileage/analysis")) return Response.json({ analysis: mileageAnalysis(emptyMileage) });
       if (method === "GET" && url.pathname.endsWith("/energy")) return Response.json({ energy: emptyEnergy });
       if (method === "GET" && url.pathname.endsWith("/costs")) return Response.json({ costs: { vehicleId: 7, acquisitionCostRappen: 0, energyCostRappen: 0, eventCostRappen: 0, tireCostRappen: 0, vignetteCostRappen: 0, totalCostRappen: 0, trackedDistanceKm: 0, costPerKmRappen: null } });
       if (method === "GET" && url.pathname.endsWith("/events")) return Response.json({ events: { vehicleId: 7, totalCostRappen: 0, entries: [] } });

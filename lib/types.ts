@@ -404,6 +404,19 @@ export type VehicleMileageSummary = {
   entries: VehicleMileageEntry[];
 };
 
+export type VehicleMileageAnalysis = {
+  vehicleId: number;
+  from: string | null;
+  to: string | null;
+  distanceKm: number;
+  entryCount: number;
+  recordedDays: number;
+  calendarDays: number;
+  averageKmPerDay: number | null;
+  averageKmPerMonth: number | null;
+  daily: Array<{ date: string; distanceKm: number }>;
+};
+
 export type VehicleEnergyEntryType =
   | "petrol"
   | "diesel"

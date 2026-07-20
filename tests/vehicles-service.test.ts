@@ -23,6 +23,7 @@ import {
   getVehicleEvents,
   getVehicleFleetSummary,
   getVehicleMileage,
+  getVehicleMileageAnalysis,
   getVehicleTires,
   getVehicleTechnicalProfile,
   mountVehicleTireSet,
@@ -246,6 +247,29 @@ describe("vehicles service", () => {
         expect.objectContaining({ source: "manual", odometerKm: 1000, deltaKm: 0 })
       ]
     });
+    expect(await getVehicleMileageAnalysis(vehicle.id)).toMatchObject({
+      from: "2026-06-30",
+      to: "2026-07-15",
+      distanceKm: 600,
+      entryCount: 3,
+      recordedDays: 3,
+      calendarDays: 16,
+      averageKmPerDay: 37.5,
+      averageKmPerMonth: 1141.40625,
+      daily: [
+        { date: "2026-06-30", distanceKm: 0 },
+        { date: "2026-07-01", distanceKm: 100 },
+        { date: "2026-07-15", distanceKm: 500 }
+      ]
+    });
+    expect(await getVehicleMileageAnalysis(vehicle.id, "2026-07-01", "2026-07-15")).toMatchObject({
+      distanceKm: 600,
+      entryCount: 2,
+      calendarDays: 15,
+      averageKmPerDay: 40
+    });
+    await expect(getVehicleMileageAnalysis(vehicle.id, "2026-07-15", "2026-07-01"))
+      .rejects.toThrow("from must not be after to");
     expect(await getVehicleCostSummary(vehicle.id)).toMatchObject({
       energyCostRappen: 16_750,
       totalCostRappen: 16_750,

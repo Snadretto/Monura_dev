@@ -132,6 +132,7 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/vehicles/summary` | `GET` | `getVehicleFleetSummary()` derives fleet-wide total costs, tracked distance, cost/km, per-vehicle figures, and service/tire/vignette/lease attention counts without duplicating source costs. |
 | `/api/vehicles/[id]` | `GET`, `PATCH`, `PUT`, `DELETE` | `getVehicle(id)`, `updateVehicle(id, body)`, `deleteVehicle(id)`. |
 | `/api/vehicles/[id]/mileage` | `GET`, `POST` | `getVehicleMileage(id)`, `createVehicleMileageEntry(id, body)`. Motorized vehicles accept one manual initial odometer; later odometer progress is derived from energy entries. Vehicles without energy tracking retain distance-mode entries. |
+| `/api/vehicles/[id]/mileage/analysis` | `GET` | `getVehicleMileageAnalysis(id, from?, to?)` derives the distance and daily/monthly averages for an inclusive optional `YYYY-MM-DD` period. With no bounds it uses the complete recorded history. |
 | `/api/vehicles/[id]/mileage/[entryId]` | `PATCH`, `PUT`, `DELETE` | `updateVehicleMileageEntry(id, entryId, body)`, `deleteVehicleMileageEntry(id, entryId)`. |
 | `/api/vehicles/[id]/energy` | `GET`, `POST` | `getVehicleEnergy(id)`, `createVehicleEnergyEntry(id, body)` for fuel and charging history. |
 | `/api/vehicles/[id]/energy/[entryId]` | `PATCH`, `PUT`, `DELETE` | `updateVehicleEnergyEntry(id, entryId, body)`, `deleteVehicleEnergyEntry(id, entryId)`. |
@@ -207,6 +208,7 @@ Derived DTO fields:
 | `BudgetGoal` | `currentRappen` from initial value plus contribution rows. |
 | `BudgetDashboard` | salary-cycle `periodStart`/`periodEnd`, current/target cost plan, planned/actual revenue, actual spending, expense-budget remainder, cash balance, category summaries, goals, creditors, and recent transactions. |
 | `VehicleMileageSummary` | tracking mode, total travelled kilometres, current odometer, and chronological manual/energy-sourced entry deltas and cumulative distance. |
+| `VehicleMileageAnalysis` | inclusive period bounds, summed distance, entry/recorded/calendar-day counts, average kilometres per day and average 30.4375-day month, plus date buckets. |
 | `VehicleEnergySummary` | total cost, total quantity, per-entry unit price, and consumption between compatible full fills. |
 | `VehicleCostSummary` | acquisition/energy/event/tire/vignette/accrued-leasing cost breakdown, total cost, distance since the one-time manually entered initial odometer, and Rappen per kilometre; price is null at zero distance. Non-energy distance mode uses its summed tracked distance. |
 | `VehicleFleetSummary` | total cost and tracked distance across all vehicles, weighted fleet cost/km, per-vehicle cost/distance, and aggregated service/tire/vignette/lease attention counts. |
@@ -278,6 +280,7 @@ Notable rules:
 - Receipt parsing alone never creates a transaction; only the confirmation endpoint does.
 - Deleting a confirmed receipt transaction returns the receipt to `parsed`. Deleting a creditor-payment transaction restores the creditor’s open balance.
 - A motorized vehicle accepts exactly one manual initial odometer reading. Every later fuel/charging entry requires a chronological, non-decreasing odometer and automatically contributes its delta to the mileage summary. The initial reading cannot be deleted while such progress entries exist.
+- Mileage period analysis attributes each entry's derived distance delta to its recorded date. Optional `from`/`to` bounds are inclusive; reversed bounds are rejected. Daily and monthly averages divide the selected distance by the inclusive calendar span, including days without an entry.
 - Vehicles with `none` or `human` energy retain repeatable odometer-or-distance tracking because they have no fuel/charging workflow. A history cannot mix those two manual modes.
 - Energy units must match the carrier (`kwh` for electric, `kg` for CNG/hydrogen, and `l` for petrol/diesel/LPG); `other` accepts any supported unit.
 - Vehicle event types are `service`, `repair`, `cleaning`, `modification`, and `insurance`. Cleaning scope is interior/exterior/both; modification status is active/replaced/reverted. Insurance premiums are itemized costs and therefore participate in the shared vehicle-cost basis. Event totals are always derived from their itemized Rappen costs.
@@ -496,7 +499,7 @@ Use this routing map before changing module lifecycle behavior:
 | Real installer orchestration through a deterministic Docker/Git boundary | `tests/installer-module-lifecycle.test.ts`, `tests/installer-operations.test.ts`, `tests/module-maintenance-cli.test.ts` |
 | HTTPS, Keycloak, cookies, headers, authenticated errors, credentials | `tests/security-regressions.test.ts`, run explicitly in Planning-only and all-module modes |
 | Module business rules and CRUD | `tests/monura-service.test.ts`, `tests/planning-ui-crud.test.tsx`, `tests/budget-service.test.ts` |
-| Vehicles CRUD, mileage, fuel/charging, technical data, scheduled/itemized service/event history with document links, tires, protected documents/vignettes, review-only invoice OCR, leasing, and cost/km | `tests/vehicles-service.test.ts`, `tests/vehicles-activity-ui.test.tsx`, `tests/vehicles-events-ui.test.tsx`, `tests/vehicles-technical-ui.test.tsx`, `tests/vehicles-tires-ui.test.tsx`, `tests/vehicles-documents-service.test.ts`, `tests/vehicles-documents-ui.test.tsx`, `tests/vehicles-ocr-ui.test.tsx`, `tests/vehicles-leasing-service.test.ts`, `tests/vehicles-leasing-ui.test.tsx`, plus the shared module migration, route-guard, boundary, installer, and UI-network suites |
+| Vehicles CRUD, mileage period analysis, correction flows, fuel/charging, technical data, scheduled/itemized service/event history with document links, tires, protected documents/vignettes, review-only invoice OCR, leasing, and cost/km | `tests/vehicles-service.test.ts`, `tests/vehicles-activity-ui.test.tsx`, `tests/vehicles-events-ui.test.tsx`, `tests/vehicles-technical-ui.test.tsx`, `tests/vehicles-tires-ui.test.tsx`, `tests/vehicles-documents-service.test.ts`, `tests/vehicles-documents-ui.test.tsx`, `tests/vehicles-ocr-ui.test.tsx`, `tests/vehicles-leasing-service.test.ts`, `tests/vehicles-leasing-ui.test.tsx`, plus the shared module migration, route-guard, boundary, installer, and UI-network suites |
 
 Coverage includes:
 
@@ -524,7 +527,7 @@ Coverage includes:
 - Annual reserve settlements: a CHF 2,000 paid yearly invoice against a CHF 1,860 plan leaves July's monthly spending unchanged and reports a CHF 140 annual overrun.
 - Reserve-account credits remain visible in monthly Budget vs. Actual and the annual overview's per-month rows, whose budget balance uses planned expenses rather than actual income. Annual totals and category rollups exclude those deposits and include the final linked bill debit.
 - Receipt draft isolation, explicit confirmation before transaction creation, and restoration to draft when its booking is deleted.
-- One-time motor-vehicle odometer baselines, Energy-derived chronological mileage progress, non-energy distance-mode isolation, recalculated mileage summaries, exact energy costs, unit validation, and full-fill consumption.
+- One-time motor-vehicle odometer baselines, Energy-derived chronological mileage progress, non-energy distance-mode isolation, recalculated mileage summaries and selectable-period averages, correction flows, exact energy costs, unit validation, and full-fill consumption.
 - English-only Budget UI/locale regression coverage, including the empty-budget prompt, collapsed
   Income/Expense and primary/subcategory setup hierarchy, paginated recurring-rule cards, transaction filtering, non-blocking mutation refreshes, and password-manager form-semantics checks.
 

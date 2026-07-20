@@ -5,30 +5,17 @@ import React, { useEffect, useState, type FormEvent } from "react";
 import { requestJson } from "@/lib/client/api-client";
 import type {
   Vehicle,
+  VehicleDocument,
   VehicleDocumentsSummary,
-  VehicleDocumentType
+  VehicleDocumentType,
+  VehicleVignette
 } from "@/lib/types";
 
 const CHF = new Intl.NumberFormat("en-CH", { style: "currency", currency: "CHF" });
 const today = () => new Date().toISOString().slice(0, 10);
 
-type VehicleDocumentsPanelProps = {
-  vehicle: Vehicle;
-  onCostsChanged: () => void;
-};
-
-export function VehicleDocumentsPanel({ vehicle, onCostsChanged }: VehicleDocumentsPanelProps) {
-  const [summary, setSummary] = useState<VehicleDocumentsSummary | null>(null);
-  const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [documentForm, setDocumentForm] = useState({
-    document_type: "other" as VehicleDocumentType,
-    title: "",
-    notes: ""
-  });
-  const [documentFile, setDocumentFile] = useState<File | null>(null);
-  const [fileInputKey, setFileInputKey] = useState(0);
-  const [vignetteForm, setVignetteForm] = useState({
+function emptyVignetteForm() {
+  return {
     country: "",
     region: "",
     vignette_type: "",
@@ -39,7 +26,29 @@ export function VehicleDocumentsPanel({ vehicle, onCostsChanged }: VehicleDocume
     remind_on: "",
     document_id: "",
     notes: ""
+  };
+}
+
+type VehicleDocumentsPanelProps = {
+  vehicle: Vehicle;
+  onCostsChanged: () => void;
+};
+
+export function VehicleDocumentsPanel({ vehicle, onCostsChanged }: VehicleDocumentsPanelProps) {
+  const [summary, setSummary] = useState<VehicleDocumentsSummary | null>(null);
+  const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [editingDocumentId, setEditingDocumentId] = useState<number | null>(null);
+  const [documentEditForm, setDocumentEditForm] = useState({ document_type: "other" as VehicleDocumentType, title: "", notes: "" });
+  const [editingVignetteId, setEditingVignetteId] = useState<number | null>(null);
+  const [documentForm, setDocumentForm] = useState({
+    document_type: "other" as VehicleDocumentType,
+    title: "",
+    notes: ""
   });
+  const [documentFile, setDocumentFile] = useState<File | null>(null);
+  const [fileInputKey, setFileInputKey] = useState(0);
+  const [vignetteForm, setVignetteForm] = useState(emptyVignetteForm);
 
   async function load(): Promise<void> {
     const response = await requestJson<{ documents: VehicleDocumentsSummary }>(
@@ -95,36 +104,63 @@ export function VehicleDocumentsPanel({ vehicle, onCostsChanged }: VehicleDocume
     }
   }
 
+  function editDocument(document: VehicleDocument): void {
+    setEditingDocumentId(document.id);
+    setDocumentEditForm({ document_type: document.documentType, title: document.title, notes: document.notes });
+  }
+
+  async function saveDocument(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (pending || editingDocumentId == null) return;
+    setPending(true);
+    try {
+      const response = await requestJson<{ documents: VehicleDocumentsSummary }>(`/api/vehicles/${vehicle.id}/documents/${editingDocumentId}`, {
+        method: "PUT", body: JSON.stringify(documentEditForm)
+      });
+      setSummary(response.documents);
+      setEditingDocumentId(null);
+      setNotice("Document metadata updated.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Document metadata could not be updated."); }
+    finally { setPending(false); }
+  }
+
   async function addVignette(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (pending) return;
     setPending(true);
     setNotice(null);
     try {
+      const path = editingVignetteId == null ? `/api/vehicles/${vehicle.id}/vignettes` : `/api/vehicles/${vehicle.id}/vignettes/${editingVignetteId}`;
       const response = await requestJson<{ documents: VehicleDocumentsSummary }>(
-        `/api/vehicles/${vehicle.id}/vignettes`,
-        { method: "POST", body: JSON.stringify(vignetteForm) }
+        path,
+        { method: editingVignetteId == null ? "POST" : "PUT", body: JSON.stringify(vignetteForm) }
       );
       setSummary(response.documents);
-      setVignetteForm((current) => ({
-        ...current,
-        country: "",
-        region: "",
-        vignette_type: "",
-        registration_reference: "",
-        valid_until: "",
-        cost: "",
-        remind_on: "",
-        document_id: "",
-        notes: ""
-      }));
+      setVignetteForm(emptyVignetteForm());
+      setEditingVignetteId(null);
       onCostsChanged();
-      setNotice("Vignette added.");
+      setNotice(editingVignetteId == null ? "Vignette added." : "Vignette updated.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Vignette could not be added.");
     } finally {
       setPending(false);
     }
+  }
+
+  function editVignette(vignette: VehicleVignette): void {
+    setEditingVignetteId(vignette.id);
+    setVignetteForm({
+      country: vignette.country,
+      region: vignette.region,
+      vignette_type: vignette.vignetteType,
+      registration_reference: vignette.registrationReference,
+      valid_from: vignette.validFrom,
+      valid_until: vignette.validUntil || "",
+      cost: (vignette.costRappen / 100).toFixed(2),
+      remind_on: vignette.remindOn || "",
+      document_id: vignette.documentId?.toString() || "",
+      notes: vignette.notes
+    });
   }
 
   async function removeVignette(vignetteId: number): Promise<void> {
@@ -176,7 +212,15 @@ export function VehicleDocumentsPanel({ vehicle, onCostsChanged }: VehicleDocume
       </form>
 
       <div className="vehicle-history-list">
-        {summary?.documents.length ? summary.documents.map((document) => (
+        {summary?.documents.length ? summary.documents.map((document) => editingDocumentId === document.id ? <form className="vehicle-activity-form" key={`edit-${document.id}`} onSubmit={(event) => void saveDocument(event)}>
+          <h3>Edit document metadata</h3>
+          <div className="form-grid">
+            <label><span>Document type</span><select value={documentEditForm.document_type} onChange={(event) => setDocumentEditForm((current) => ({ ...current, document_type: event.target.value as VehicleDocumentType }))}><option value="registration">Registration</option><option value="insurance">Insurance</option><option value="invoice">Invoice</option><option value="receipt">Receipt</option><option value="contract">Contract</option><option value="vignette">Vignette</option><option value="service">Service</option><option value="other">Other</option></select></label>
+            <label><span>Title</span><input required value={documentEditForm.title} onChange={(event) => setDocumentEditForm((current) => ({ ...current, title: event.target.value }))} /></label>
+          </div>
+          <label><span>Document notes</span><input value={documentEditForm.notes} onChange={(event) => setDocumentEditForm((current) => ({ ...current, notes: event.target.value }))} /></label>
+          <div className="vehicle-actions"><button className="button button-primary" disabled={pending}>Save document</button><button className="action-chip" type="button" onClick={() => setEditingDocumentId(null)}>Cancel</button></div>
+        </form> : (
           <article className="vehicle-history-entry" key={document.id}>
             <div>
               <strong>{document.title}</strong>
@@ -185,6 +229,7 @@ export function VehicleDocumentsPanel({ vehicle, onCostsChanged }: VehicleDocume
             </div>
             <div className="vehicle-actions">
               <a className="button button-secondary" href={`/api/vehicles/${vehicle.id}/documents/${document.id}/file`}>Download</a>
+              <button className="action-chip" type="button" disabled={pending} onClick={() => editDocument(document)}>Edit</button>
               <button className="action-chip" type="button" disabled={pending} onClick={() => void removeDocument(document.id)}>Delete</button>
             </div>
           </article>
@@ -192,7 +237,7 @@ export function VehicleDocumentsPanel({ vehicle, onCostsChanged }: VehicleDocume
       </div>
 
       <form className="vehicle-activity-form" onSubmit={(event) => void addVignette(event)}>
-        <h3>Add vignette or permit</h3>
+        <h3>{editingVignetteId == null ? "Add vignette or permit" : "Edit vignette or permit"}</h3>
         <div className="form-grid">
           <label><span>Country</span><input required value={vignetteForm.country} onChange={(event) => setVignetteForm((current) => ({ ...current, country: event.target.value }))} /></label>
           <label><span>Region</span><input value={vignetteForm.region} onChange={(event) => setVignetteForm((current) => ({ ...current, region: event.target.value }))} /></label>
@@ -211,7 +256,10 @@ export function VehicleDocumentsPanel({ vehicle, onCostsChanged }: VehicleDocume
           </label>
         </div>
         <label><span>Vignette notes</span><input value={vignetteForm.notes} onChange={(event) => setVignetteForm((current) => ({ ...current, notes: event.target.value }))} /></label>
-        <button className="button button-primary" disabled={pending}>Add vignette</button>
+        <div className="vehicle-actions">
+          <button className="button button-primary" disabled={pending}>{editingVignetteId == null ? "Add vignette" : "Save vignette"}</button>
+          {editingVignetteId != null ? <button className="action-chip" type="button" onClick={() => { setEditingVignetteId(null); setVignetteForm(emptyVignetteForm()); }}>Cancel edit</button> : null}
+        </div>
       </form>
 
       <div className="vehicle-history-list">
@@ -224,7 +272,7 @@ export function VehicleDocumentsPanel({ vehicle, onCostsChanged }: VehicleDocume
               {vignette.documentTitle ? <p>Document: {vignette.documentTitle}</p> : null}
               {vignette.reminderDue ? <p>Reminder due since {vignette.remindOn}</p> : null}
             </div>
-            <button className="action-chip" type="button" disabled={pending} onClick={() => void removeVignette(vignette.id)}>Delete</button>
+            <div className="vehicle-actions"><button className="action-chip" type="button" disabled={pending} onClick={() => editVignette(vignette)}>Edit</button><button className="action-chip" type="button" disabled={pending} onClick={() => void removeVignette(vignette.id)}>Delete</button></div>
           </article>
         )) : <p className="vehicle-empty-copy">No vignettes or permits yet.</p>}
       </div>
