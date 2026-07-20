@@ -318,15 +318,21 @@ export async function updateVehicle(vehicleId: number, payload: unknown): Promis
 
   const nextUpdates = { ...updates, updated_at: currentTimestamp() };
   const nextColumns = Object.keys(nextUpdates);
-  const updated = await withVehiclesTransaction((connection) =>
-    connection.query(
+  const updated = await withVehiclesTransaction(async (connection) => {
+    if (updates.ownership_type === "owned") {
+      const lease = await connection.query("SELECT id FROM vehicle_leases WHERE vehicle_id = $1", [vehicleId]);
+      if (lease.rows[0]) {
+        throw new ValidationError("Delete the lease contract before changing ownership_type to owned.");
+      }
+    }
+    return connection.query(
       `UPDATE vehicles SET ${buildAssignments(nextColumns)} WHERE id = $${nextColumns.length + 1} RETURNING *`,
       [
         ...nextColumns.map((column) => nextUpdates[column as keyof typeof nextUpdates]),
         vehicleId
       ]
-    )
-  );
+    );
+  });
   return updated.rows[0] ? rowToVehicle(updated.rows[0]) : null;
 }
 
@@ -358,6 +364,7 @@ export {
 } from "@/lib/server/modules/vehicles/event-service";
 
 export { getVehicleCostSummary } from "@/lib/server/modules/vehicles/cost-service";
+export { deleteVehicleLease, getVehicleLease, upsertVehicleLease } from "@/lib/server/modules/vehicles/lease-service";
 
 export { createVehicleTireSet, deleteVehicleTireSet, getVehicleTires, mountVehicleTireSet, removeVehicleTireSet, updateVehicleTireSet } from "@/lib/server/modules/vehicles/tire-service";
 export {

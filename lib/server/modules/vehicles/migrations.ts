@@ -5,10 +5,12 @@ import {
   VEHICLES_SCHEMA_V2,
   VEHICLES_SCHEMA_V3,
   VEHICLES_SCHEMA_V4,
-  VEHICLES_SCHEMA_V5
+  VEHICLES_SCHEMA_V5,
+  VEHICLES_SCHEMA_V6
 } from "@/lib/server/modules/vehicles/schema-contracts";
 
 export const VEHICLES_OWNED_TABLES = [
+  "vehicle_leases",
   "vehicle_vignettes",
   "vehicle_documents",
   "vehicle_event_items",
@@ -169,5 +171,26 @@ export const VEHICLES_MIGRATIONS = [
     }),
     "vehicles@5",
     VEHICLES_SCHEMA_V5
+  ),
+  withSchemaVerification(
+    defineSqlMigration({
+      version: 6,
+      name: "add-leasing",
+      checksum: "1d36ac56139a7272fb63c6189102f788726b6983f40906fa4337ef0c118daeed",
+      statements: [
+        `CREATE TABLE IF NOT EXISTS vehicle_leases (
+          id SERIAL PRIMARY KEY, vehicle_id INTEGER NOT NULL UNIQUE REFERENCES vehicles(id) ON DELETE CASCADE,
+          contract_start TEXT NOT NULL, contract_end TEXT NOT NULL,
+          rate_rappen INTEGER NOT NULL, payment_interval TEXT NOT NULL,
+          distance_limit_type TEXT NOT NULL, distance_limit_meters INTEGER NOT NULL,
+          start_odometer_meters INTEGER NOT NULL,
+          document_id INTEGER REFERENCES vehicle_documents(id) ON DELETE SET NULL,
+          notes TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        )`,
+        `CREATE INDEX IF NOT EXISTS idx_vehicle_leases_document ON vehicle_leases(document_id)`
+      ]
+    }),
+    "vehicles@6",
+    VEHICLES_SCHEMA_V6
   )
 ] as const;

@@ -233,3 +233,38 @@ export const VEHICLES_SCHEMA_V5: MigrationSchemaContract = {
     { name: "idx_vehicle_vignettes_document", table: "vehicle_vignettes", unique: false, definitionIncludes: ["document_id"] }
   ]
 };
+
+export const VEHICLES_SCHEMA_V6: MigrationSchemaContract = {
+  tables: [
+    ...VEHICLES_SCHEMA_V5.tables,
+    defineSchemaTable("vehicle_leases", {
+      id: "integer",
+      vehicle_id: "integer",
+      contract_start: "text",
+      contract_end: "text",
+      rate_rappen: "integer",
+      payment_interval: "text",
+      distance_limit_type: "text",
+      distance_limit_meters: "integer",
+      start_odometer_meters: "integer",
+      document_id: "integer",
+      notes: "text",
+      created_at: "text",
+      updated_at: "text"
+    }, {
+      defaults: { id: "@sequence", notes: "''::text" },
+      nullable: ["document_id"],
+      primaryKey: ["id"]
+    })
+  ],
+  foreignKeys: [
+    ...(VEHICLES_SCHEMA_V5.foreignKeys || []),
+    { table: "vehicle_leases", column: "vehicle_id", referencedTable: "vehicles", referencedColumn: "id", deleteRule: "CASCADE" },
+    { table: "vehicle_leases", column: "document_id", referencedTable: "vehicle_documents", referencedColumn: "id", deleteRule: "SET NULL" }
+  ],
+  indexes: [
+    ...(VEHICLES_SCHEMA_V5.indexes || []),
+    { name: "vehicle_leases_vehicle_id_key", table: "vehicle_leases", unique: true, definitionIncludes: ["vehicle_id"] },
+    { name: "idx_vehicle_leases_document", table: "vehicle_leases", unique: false, definitionIncludes: ["document_id"] }
+  ]
+};

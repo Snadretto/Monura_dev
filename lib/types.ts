@@ -478,9 +478,43 @@ export type VehicleCostSummary = {
   eventCostRappen: number;
   tireCostRappen: number;
   vignetteCostRappen: number;
+  leaseCostRappen: number;
   totalCostRappen: number;
   trackedDistanceKm: number;
   costPerKmRappen: number | null;
+};
+
+export type VehicleLeasePaymentInterval = "monthly" | "quarterly" | "yearly";
+export type VehicleLeaseDistanceLimitType = "total" | "annual";
+
+export type VehicleLeaseSummary = {
+  id: number;
+  vehicleId: number;
+  contractStart: string;
+  contractEnd: string;
+  rateRappen: number;
+  paymentInterval: VehicleLeasePaymentInterval;
+  distanceLimitType: VehicleLeaseDistanceLimitType;
+  distanceLimitKm: number;
+  startOdometerKm: number;
+  documentId: number | null;
+  documentTitle: string | null;
+  notes: string;
+  currentOdometerKm: number | null;
+  distanceDrivenKm: number;
+  includedDistanceKm: number;
+  remainingDistanceKm: number;
+  remainingContractMonths: number;
+  availableDistancePerMonthKm: number;
+  projectedTotalDistanceKm: number;
+  projectedExcessDistanceKm: number;
+  accruedCostRappen: number;
+  totalContractCostRappen: number;
+  paymentCount: number;
+  totalPaymentCount: number;
+  warning: boolean;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type VehicleTireType = "summer" | "winter" | "all_season" | "offroad";
