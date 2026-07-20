@@ -19,6 +19,7 @@ The application now runs as a single `Next.js` + `TypeScript` codebase:
 - Build shopping lists with optional flexible item metadata
 - Manage vehicle master data, a one-time starting odometer with fuel/charge-derived progress, or trip-distance history for vehicles without energy tracking
 - Track leased-vehicle contract rates and distance allowances with monthly availability, end-of-term projection, document links, and accrued costs per kilometre
+- Store typed and custom type-approval data, itemized service work, next-service thresholds, and protected invoice links
 - Derive current mileage, travelled distance, energy costs, unit prices, and full-fill consumption
 - Keycloak-backed login flow with app sessions
 

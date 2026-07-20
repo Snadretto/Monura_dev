@@ -12,7 +12,7 @@ database; it does not delete its schema or data.
 | Pantry | `/api/items/**`, `/api/zones/**`, `/api/pantry-standard-items/**`, `/api/overview` | `items`, `zones`, `pantry_standard_items` |
 | Planning | `/api/shopping-lists/**`, `/api/shopping-items/**` | `shopping_lists`, `shopping_list_items` |
 | Budget | `/api/budget/**` and the `/budget` page compatibility entry | all 13 `budget_*` tables |
-| Vehicles | `/api/vehicles/**` | `vehicles`, `vehicle_mileage_entries`, `vehicle_energy_entries`, `vehicle_events`, `vehicle_event_items`, `vehicle_tire_sets`, `vehicle_tire_mounts`, `vehicle_documents`, `vehicle_vignettes`, `vehicle_leases` |
+| Vehicles | `/api/vehicles/**` | `vehicles`, `vehicle_mileage_entries`, `vehicle_energy_entries`, `vehicle_events`, `vehicle_event_items`, `vehicle_service_schedules`, `vehicle_event_documents`, `vehicle_technical_profiles`, `vehicle_technical_attributes`, `vehicle_tire_sets`, `vehicle_tire_mounts`, `vehicle_documents`, `vehicle_vignettes`, `vehicle_leases` |
 
 The unprefixed Pantry and Planning URLs and `/api/budget/categories/demo` remain compatibility
 contracts. Route handlers authenticate and check the effective module manifest before dynamically
@@ -28,12 +28,13 @@ enabled and composes their public APIs without giving Planning access to Pantry 
 
 Core creates only `monura_module_migrations`. Enabled modules then run their own contiguous,
 forward-only chain in deterministic manifest order. The current heads are Pantry 2, Planning 1,
-Budget 4, and Vehicles 6. Vehicles version 2 adds mileage and fuel/charging history; version 3 adds
+Budget 4, and Vehicles 7. Vehicles version 2 adds mileage and fuel/charging history; version 3 adds
 service, repair, cleaning, modification events, and their cost items without changing existing records.
 Vehicles version 4 adds tire sets and mounting intervals.
 Vehicles version 5 adds private document metadata and generic vignettes/permits. Document binaries
 remain outside PostgreSQL in the Vehicles-owned directory of the protected upload volume.
 Vehicles version 6 adds the one-contract-per-vehicle leasing table, including its optional protected-document link.
+Vehicles version 7 adds typed/flexible technical data, next-service schedules, and protected event-document links.
 Budget version 4 adopts the historic marker-based data transformations into the same
 locked migration lifecycle.
 

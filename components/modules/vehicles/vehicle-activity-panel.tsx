@@ -7,6 +7,7 @@ import { VehicleEventsPanel } from "@/components/modules/vehicles/vehicle-events
 import { VehicleTiresPanel } from "@/components/modules/vehicles/vehicle-tires-panel";
 import { VehicleDocumentsPanel } from "@/components/modules/vehicles/vehicle-documents-panel";
 import { VehicleLeasePanel } from "@/components/modules/vehicles/vehicle-lease-panel";
+import { VehicleTechnicalPanel } from "@/components/modules/vehicles/vehicle-technical-panel";
 import type {
   Vehicle,
   VehicleCostSummary,
@@ -298,6 +299,7 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
         </div>
       )}
       {!loading ? <VehicleEventsPanel vehicle={vehicle} onCostsChanged={() => void loadCosts()} /> : null}
+      {!loading ? <VehicleTechnicalPanel vehicle={vehicle} /> : null}
       {!loading ? <VehicleTiresPanel vehicle={vehicle} onCostsChanged={() => void loadCosts()} /> : null}
       {!loading ? <VehicleDocumentsPanel vehicle={vehicle} onCostsChanged={() => void loadCosts()} /> : null}
       {!loading && vehicle.ownershipType === "leased" ? <VehicleLeasePanel vehicle={vehicle} onCostsChanged={() => void loadCosts()} /> : null}

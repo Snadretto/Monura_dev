@@ -268,3 +268,42 @@ export const VEHICLES_SCHEMA_V6: MigrationSchemaContract = {
     { name: "idx_vehicle_leases_document", table: "vehicle_leases", unique: false, definitionIncludes: ["document_id"] }
   ]
 };
+
+export const VEHICLES_SCHEMA_V7: MigrationSchemaContract = {
+  tables: [
+    ...VEHICLES_SCHEMA_V6.tables,
+    defineSchemaTable("vehicle_technical_profiles", {
+      vehicle_id: "integer", type_approval_number: "text", power_watts: "integer",
+      displacement_cc: "integer", curb_weight_grams: "integer", gross_weight_grams: "integer",
+      payload_grams: "integer", towing_capacity_grams: "integer", seats: "integer",
+      notes: "text", created_at: "text", updated_at: "text"
+    }, {
+      defaults: { type_approval_number: "''::text", notes: "''::text" },
+      nullable: ["power_watts", "displacement_cc", "curb_weight_grams", "gross_weight_grams", "payload_grams", "towing_capacity_grams", "seats"],
+      primaryKey: ["vehicle_id"]
+    }),
+    defineSchemaTable("vehicle_technical_attributes", {
+      id: "integer", vehicle_id: "integer", name: "text", value: "text", unit: "text",
+      created_at: "text", updated_at: "text"
+    }, { defaults: { id: "@sequence", unit: "''::text" }, primaryKey: ["id"] }),
+    defineSchemaTable("vehicle_service_schedules", {
+      event_id: "integer", due_on: "text", due_odometer_meters: "integer"
+    }, { nullable: ["due_on", "due_odometer_meters"], primaryKey: ["event_id"] }),
+    defineSchemaTable("vehicle_event_documents", {
+      event_id: "integer", document_id: "integer"
+    }, { primaryKey: ["event_id"] })
+  ],
+  foreignKeys: [
+    ...(VEHICLES_SCHEMA_V6.foreignKeys || []),
+    { table: "vehicle_technical_profiles", column: "vehicle_id", referencedTable: "vehicles", referencedColumn: "id", deleteRule: "CASCADE" },
+    { table: "vehicle_technical_attributes", column: "vehicle_id", referencedTable: "vehicles", referencedColumn: "id", deleteRule: "CASCADE" },
+    { table: "vehicle_service_schedules", column: "event_id", referencedTable: "vehicle_events", referencedColumn: "id", deleteRule: "CASCADE" },
+    { table: "vehicle_event_documents", column: "event_id", referencedTable: "vehicle_events", referencedColumn: "id", deleteRule: "CASCADE" },
+    { table: "vehicle_event_documents", column: "document_id", referencedTable: "vehicle_documents", referencedColumn: "id", deleteRule: "CASCADE" }
+  ],
+  indexes: [
+    ...(VEHICLES_SCHEMA_V6.indexes || []),
+    { name: "idx_vehicle_technical_attributes_vehicle", table: "vehicle_technical_attributes", unique: false, definitionIncludes: ["vehicle_id"] },
+    { name: "idx_vehicle_event_documents_document", table: "vehicle_event_documents", unique: false, definitionIncludes: ["document_id"] }
+  ]
+};

@@ -460,6 +460,11 @@ export type VehicleEvent = {
   modificationStatus: VehicleModificationStatus | null;
   cleaningScope: VehicleCleaningScope | null;
   totalCostRappen: number;
+  documentId: number | null;
+  documentTitle: string | null;
+  nextDueOn: string | null;
+  nextDueOdometerKm: number | null;
+  serviceDue: boolean;
   items: VehicleEventItem[];
   createdAt: string;
   updatedAt: string;
@@ -468,7 +473,32 @@ export type VehicleEvent = {
 export type VehicleEventSummary = {
   vehicleId: number;
   totalCostRappen: number;
+  latestService: VehicleEvent | null;
+  serviceReminderDue: boolean;
   entries: VehicleEvent[];
+};
+
+export type VehicleTechnicalAttribute = {
+  id: number;
+  name: string;
+  value: string;
+  unit: string;
+};
+
+export type VehicleTechnicalProfile = {
+  vehicleId: number;
+  typeApprovalNumber: string;
+  powerKw: number | null;
+  displacementCc: number | null;
+  curbWeightKg: number | null;
+  grossWeightKg: number | null;
+  payloadKg: number | null;
+  towingCapacityKg: number | null;
+  seats: number | null;
+  notes: string;
+  attributes: VehicleTechnicalAttribute[];
+  createdAt: string | null;
+  updatedAt: string | null;
 };
 
 export type VehicleCostSummary = {

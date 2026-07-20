@@ -35,7 +35,7 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Pantry service | `lib/server/modules/pantry/service.ts` | Pantry validation, standardized-item catalog and zone-policy enforcement, normalization, module-bound DB reads/writes, row mapping, expiry/low-stock derivation, and overview stats. |
 | Planning service | `lib/server/modules/planning/service.ts` | Shopping-list validation, CRUD, row mapping, and module-bound DB access without Pantry dependencies. |
 | Budget service | `lib/server/modules/budget/service.ts` | Budget validation, CHF/Rappen conversion, recurrence generation, monthly and yearly dashboard calculations, category hierarchy enforcement, CRUD, goals, creditors, exports, and receipt parsing/confirmation. |
-| Vehicles service | `lib/server/modules/vehicles/service.ts`, `lib/server/modules/vehicles/activity-service.ts`, `lib/server/modules/vehicles/event-service.ts`, `lib/server/modules/vehicles/tire-service.ts`, `lib/server/modules/vehicles/document-service.ts`, `lib/server/modules/vehicles/lease-service.ts`, `lib/server/modules/vehicles/cost-service.ts` | Vehicle CRUD; mileage/fuel/charging; service and insurance events; tire sets/mounting intervals; protected documents and vignettes; leasing contracts, allowance forecasts, and cost summaries; Vehicles-bound DB access. |
+| Vehicles service | `lib/server/modules/vehicles/service.ts`, `lib/server/modules/vehicles/activity-service.ts`, `lib/server/modules/vehicles/event-service.ts`, `lib/server/modules/vehicles/technical-service.ts`, `lib/server/modules/vehicles/tire-service.ts`, `lib/server/modules/vehicles/document-service.ts`, `lib/server/modules/vehicles/lease-service.ts`, `lib/server/modules/vehicles/cost-service.ts` | Vehicle CRUD; mileage/fuel/charging; service and insurance events with schedules and invoice links; typed/flexible technical data; tire sets/mounting intervals; protected documents and vignettes; leasing contracts, allowance forecasts, and cost summaries; Vehicles-bound DB access. |
 | Auth service | `lib/server/auth.ts` | Keycloak OIDC/PKCE, in-memory auth state and sessions, session cookie handling, login/callback/logout handlers. |
 | Database | `lib/server/db.ts`, `lib/server/modules/*/migrations.ts` | PostgreSQL pool with verified TLS by default, module-owned locked migration chains, immutable payload checksums, schema postconditions, module-bound transaction helpers, and testing pool override. |
 | Route helpers | `lib/server/http.ts`, `lib/server/errors.ts` | JSON body parsing, id/number parsing, validated 4xx responses, and generic logged 500 responses. |
@@ -147,6 +147,7 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/vehicles/[id]/vignettes` | `GET`, `POST` | List the document/vignette summary or create a generic country/region permit with validity, reminder, cost, and optional same-vehicle document. |
 | `/api/vehicles/[id]/vignettes/[vignetteId]` | `PATCH`, `PUT`, `DELETE` | Fully update or delete a vignette/permit. |
 | `/api/vehicles/[id]/lease` | `GET`, `PUT`, `DELETE` | Read, upsert, or delete the single contract of a leased vehicle. Optional `as_of=YYYY-MM-DD` makes GET calculations reproducible. |
+| `/api/vehicles/[id]/technical` | `GET`, `PUT` | Read or replace the vehicle's typed type-approval profile and additional validated specifications. |
 | `/auth/login` | `GET` | `handleLogin`. |
 | `/auth/callback` | `GET` | `handleCallback`. |
 | `/auth/logout` | `GET` | `handleLogout`. |
@@ -185,6 +186,10 @@ Core and enabled-module schemas are migrated at runtime by `ensureDatabase()` in
 | `vehicle_documents` | type/title, original and random storage names, MIME type, byte size, SHA-256, notes | Metadata for files stored outside the public tree under the private Vehicles upload directory. Vehicle deletion cascades and removes the corresponding files. |
 | `vehicle_vignettes` | country/region/type/reference, validity, cost, reminder, optional document, notes | Generic motorway vignettes, low-emission permits, and similar authorizations; document deletion clears only the optional link. |
 | `vehicle_leases` | vehicle, contract dates, rate/interval, total-or-annual distance limit, start odometer, optional document, notes | One contract per leased vehicle. Deleting its protected document clears only the link; deleting the vehicle cascades. |
+| `vehicle_technical_profiles` | vehicle, type approval, power, displacement, weights, towing capacity, seats, notes | One optional typed technical profile per vehicle; decimal kW/kg values use scaled integers. |
+| `vehicle_technical_attributes` | vehicle, name, value, unit | Up to 30 additional, case-insensitively unique type-specific specifications per vehicle. |
+| `vehicle_service_schedules` | service event, optional due date and odometer | The latest service event drives the next-service reminder; deletion follows its event. |
+| `vehicle_event_documents` | event, protected document | Optional same-vehicle invoice/receipt link; deleting either side removes only the link or event-owned relation. |
 
 Derived DTO fields:
 
@@ -201,6 +206,7 @@ Derived DTO fields:
 | `VehicleTireSummary` | tire purchase total plus sets with mounting intervals, mounted distance, active state, age, and distance/age warnings. |
 | `VehicleDocumentsSummary` | protected document metadata, total vignette cost, validity status, due reminders, and optional document links. |
 | `VehicleLeaseSummary` | Contract terms plus current distance, remaining and monthly allowance, pace projection, due/total payment counts and costs, linked document, and overrun warning. |
+| `VehicleTechnicalProfile` | Type approval number, typed power/displacement/weight/seat values, flexible specifications, and notes. |
 
 Date handling uses `YYYY-MM-DD` local dates for `best_before`. Items expiring within `EXPIRY_WARNING_DAYS = 7` are `"expiring"`; dates before today are `"expired"`; no date is `"none"`.
 
@@ -228,6 +234,8 @@ Payload validators reject unexpected fields. Empty bodies are allowed by `readJs
 | Vehicle mileage entry | `occurred_on`, `entry_type=odometer|distance`, the matching `odometer_km` or `distance_km`, notes |
 | Vehicle energy entry | `occurred_on`, motorized vehicles' required `odometer_km`, `energy_type`, `quantity`, `unit`, optional `total_cost`, `is_full`, notes |
 | Vehicle lease | `contract_start`, `contract_end`, CHF `rate`, `payment_interval`, `distance_limit_type`, `distance_limit_km`, `start_odometer_km`, optional same-vehicle `document_id`, notes |
+| Vehicle technical profile | Optional `type_approval_number`, power/displacement/weight/towing/seat fields, notes, and up to 30 unique `{name,value,unit}` attributes |
+| Vehicle service event | Normal event fields plus optional same-vehicle `document_id`, `next_due_on`, `next_due_odometer_km`, and up to 100 cost positions |
 | Vehicle event | `event_type`, `occurred_on`, optional `odometer_km`, provider, required description, type-specific `modification_status`/`cleaning_scope`, and `items[{description,cost}]` |
 
 Notable rules:
@@ -263,6 +271,7 @@ Notable rules:
 - Vehicles with `none` or `human` energy retain repeatable odometer-or-distance tracking because they have no fuel/charging workflow. A history cannot mix those two manual modes.
 - Energy units must match the carrier (`kwh` for electric, `kg` for CNG/hydrogen, and `l` for petrol/diesel/LPG); `other` accepts any supported unit.
 - Vehicle event types are `service`, `repair`, `cleaning`, `modification`, and `insurance`. Cleaning scope is interior/exterior/both; modification status is active/replaced/reverted. Insurance premiums are itemized costs and therefore participate in the shared vehicle-cost basis. Event totals are always derived from their itemized Rappen costs.
+- Any event may link one protected same-vehicle invoice or receipt. Only service events accept a next due date/odometer; the latest service is due when either threshold is reached. Event deletion cascades schedules and links, while document deletion leaves the event intact.
 - Tire types are summer, winter, all-season, and offroad. Only one set may be mounted per vehicle; removal cannot precede its mounting date or odometer. Warnings trigger at the configured expected distance and at six years of age.
 - Only `leased` vehicles accept a lease contract, and each vehicle has at most one. Due payments occur on the contract start and each selected calendar interval through the end date. Annual distance limits are prorated by contract days using 365.2425 days/year; projections compare average distance since contract start with the full term. Accrued payments participate in cost/km.
 - Mileage and energy quantities accept at most three decimals and are stored as integer metres/milliunits. Vehicle money accepts two decimals and is stored as integer Rappen.
@@ -472,7 +481,7 @@ Use this routing map before changing module lifecycle behavior:
 | Real installer orchestration through a deterministic Docker/Git boundary | `tests/installer-module-lifecycle.test.ts`, `tests/installer-operations.test.ts`, `tests/module-maintenance-cli.test.ts` |
 | HTTPS, Keycloak, cookies, headers, authenticated errors, credentials | `tests/security-regressions.test.ts`, run explicitly in Planning-only and all-module modes |
 | Module business rules and CRUD | `tests/monura-service.test.ts`, `tests/planning-ui-crud.test.tsx`, `tests/budget-service.test.ts` |
-| Vehicles CRUD, mileage, fuel/charging, service/event history, tires, protected documents/vignettes, leasing, and cost/km | `tests/vehicles-service.test.ts`, `tests/vehicles-activity-ui.test.tsx`, `tests/vehicles-tires-ui.test.tsx`, `tests/vehicles-documents-service.test.ts`, `tests/vehicles-documents-ui.test.tsx`, `tests/vehicles-leasing-service.test.ts`, `tests/vehicles-leasing-ui.test.tsx`, plus the shared module migration, route-guard, boundary, installer, and UI-network suites |
+| Vehicles CRUD, mileage, fuel/charging, technical data, scheduled/itemized service/event history with document links, tires, protected documents/vignettes, leasing, and cost/km | `tests/vehicles-service.test.ts`, `tests/vehicles-activity-ui.test.tsx`, `tests/vehicles-events-ui.test.tsx`, `tests/vehicles-technical-ui.test.tsx`, `tests/vehicles-tires-ui.test.tsx`, `tests/vehicles-documents-service.test.ts`, `tests/vehicles-documents-ui.test.tsx`, `tests/vehicles-leasing-service.test.ts`, `tests/vehicles-leasing-ui.test.tsx`, plus the shared module migration, route-guard, boundary, installer, and UI-network suites |
 
 Coverage includes:
 

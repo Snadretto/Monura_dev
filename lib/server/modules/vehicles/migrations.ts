@@ -6,10 +6,15 @@ import {
   VEHICLES_SCHEMA_V3,
   VEHICLES_SCHEMA_V4,
   VEHICLES_SCHEMA_V5,
-  VEHICLES_SCHEMA_V6
+  VEHICLES_SCHEMA_V6,
+  VEHICLES_SCHEMA_V7
 } from "@/lib/server/modules/vehicles/schema-contracts";
 
 export const VEHICLES_OWNED_TABLES = [
+  "vehicle_event_documents",
+  "vehicle_service_schedules",
+  "vehicle_technical_attributes",
+  "vehicle_technical_profiles",
   "vehicle_leases",
   "vehicle_vignettes",
   "vehicle_documents",
@@ -192,5 +197,38 @@ export const VEHICLES_MIGRATIONS = [
     }),
     "vehicles@6",
     VEHICLES_SCHEMA_V6
+  ),
+  withSchemaVerification(
+    defineSqlMigration({
+      version: 7,
+      name: "add-technical-data-and-service-planning",
+      checksum: "23e733ec3e08a6a09284e53fb18e9504905b32d99d355e39578a17866633907d",
+      statements: [
+        `CREATE TABLE IF NOT EXISTS vehicle_technical_profiles (
+          vehicle_id INTEGER PRIMARY KEY REFERENCES vehicles(id) ON DELETE CASCADE,
+          type_approval_number TEXT NOT NULL DEFAULT '', power_watts INTEGER, displacement_cc INTEGER,
+          curb_weight_grams INTEGER, gross_weight_grams INTEGER, payload_grams INTEGER,
+          towing_capacity_grams INTEGER, seats INTEGER, notes TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        )`,
+        `CREATE TABLE IF NOT EXISTS vehicle_technical_attributes (
+          id SERIAL PRIMARY KEY, vehicle_id INTEGER NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+          name TEXT NOT NULL, value TEXT NOT NULL, unit TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        )`,
+        `CREATE INDEX IF NOT EXISTS idx_vehicle_technical_attributes_vehicle ON vehicle_technical_attributes(vehicle_id)`,
+        `CREATE TABLE IF NOT EXISTS vehicle_service_schedules (
+          event_id INTEGER PRIMARY KEY REFERENCES vehicle_events(id) ON DELETE CASCADE,
+          due_on TEXT, due_odometer_meters INTEGER
+        )`,
+        `CREATE TABLE IF NOT EXISTS vehicle_event_documents (
+          event_id INTEGER PRIMARY KEY REFERENCES vehicle_events(id) ON DELETE CASCADE,
+          document_id INTEGER NOT NULL REFERENCES vehicle_documents(id) ON DELETE CASCADE
+        )`,
+        `CREATE INDEX IF NOT EXISTS idx_vehicle_event_documents_document ON vehicle_event_documents(document_id)`
+      ]
+    }),
+    "vehicles@7",
+    VEHICLES_SCHEMA_V7
   )
 ] as const;

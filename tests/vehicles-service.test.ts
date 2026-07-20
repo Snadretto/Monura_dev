@@ -23,13 +23,15 @@ import {
   getVehicleEvents,
   getVehicleMileage,
   getVehicleTires,
+  getVehicleTechnicalProfile,
   mountVehicleTireSet,
   removeVehicleTireSet,
   getVehicle,
   updateVehicleEnergyEntry,
   updateVehicleEvent,
   updateVehicleMileageEntry,
-  updateVehicle
+  updateVehicle,
+  updateVehicleTechnicalProfile
 } from "@/lib/server/modules/vehicles/service";
 
 const originalEnabledModules = process.env.MONURA_ENABLED_MODULES;
@@ -402,5 +404,25 @@ describe("vehicles service", () => {
     expect(tires?.sets[0]).toMatchObject({ isMounted: false, mountedDistanceKm: 120, distanceWarning: true });
     expect((await getVehicleTires(vehicle.id))?.totalCostRappen).toBe(100_000);
     expect(await getVehicleCostSummary(vehicle.id)).toMatchObject({ tireCostRappen: 100_000, totalCostRappen: 100_000 });
+  });
+
+  it("stores typed and custom technical vehicle data without rounding", async () => {
+    const vehicle = await createVehicle({ name: "Technical car", vehicle_type: "car" });
+    expect(await getVehicleTechnicalProfile(vehicle.id)).toMatchObject({ vehicleId: vehicle.id, powerKw: null, attributes: [] });
+
+    const technical = await updateVehicleTechnicalProfile(vehicle.id, {
+      type_approval_number: "1AB234", power_kw: "152.375", displacement_cc: 1969,
+      curb_weight_kg: "1844.5", gross_weight_kg: 2400, payload_kg: "555.5",
+      towing_capacity_kg: 2000, seats: 5, notes: "Swiss type certificate",
+      attributes: [{ name: "CO2 emissions", value: "42", unit: "g/km" }, { name: "Wheelbase", value: "2872", unit: "mm" }]
+    });
+    expect(technical).toMatchObject({
+      typeApprovalNumber: "1AB234", powerKw: 152.375, displacementCc: 1969,
+      curbWeightKg: 1844.5, payloadKg: 555.5, seats: 5,
+      attributes: [expect.objectContaining({ name: "CO2 emissions", value: "42", unit: "g/km" }), expect.objectContaining({ name: "Wheelbase" })]
+    });
+    await expect(updateVehicleTechnicalProfile(vehicle.id, {
+      attributes: [{ name: "Color", value: "Black" }, { name: "color", value: "Blue" }]
+    })).rejects.toThrow("attribute names must be unique");
   });
 });

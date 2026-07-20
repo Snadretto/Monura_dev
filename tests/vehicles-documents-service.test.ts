@@ -19,12 +19,16 @@ import { ValidationError } from "@/lib/server/errors";
 import {
   createVehicle,
   createVehicleDocument,
+  createVehicleEnergyEntry,
+  createVehicleEvent,
+  createVehicleMileageEntry,
   createVehicleVignette,
   deleteVehicle,
   deleteVehicleDocument,
   getVehicleCostSummary,
   getVehicleDocumentFile,
-  getVehicleDocuments
+  getVehicleDocuments,
+  getVehicleEvents
 } from "@/lib/server/modules/vehicles/service";
 
 const originalEnabledModules = process.env.MONURA_ENABLED_MODULES;
@@ -121,5 +125,32 @@ describe("vehicle documents and vignettes", () => {
     expect(await readdir(vehicleDirectory)).toHaveLength(1);
     expect(await deleteVehicle(vehicle.id)).toBe(true);
     expect(await readdir(vehicleDirectory)).toHaveLength(0);
+  });
+
+  it("links an invoice to a scheduled service and derives its due reminder", async () => {
+    const vehicle = await createVehicle({ name: "Service car", vehicle_type: "car", energy_type: "petrol" });
+    await createVehicleMileageEntry(vehicle.id, { occurred_on: "2026-07-01", entry_type: "odometer", odometer_km: 70_000 });
+    await createVehicleEnergyEntry(vehicle.id, {
+      occurred_on: "2026-07-15", odometer_km: 70_500, energy_type: "petrol", quantity: 20, unit: "l", total_cost: 35
+    });
+    const documents = await createVehicleDocument(vehicle.id, {
+      document_type: "invoice", title: "Annual service invoice", notes: ""
+    }, new File(["%PDF-1.7\nservice"], "service.pdf", { type: "application/pdf" }));
+    const documentId = documents!.documents[0]!.id;
+
+    const events = await createVehicleEvent(vehicle.id, {
+      event_type: "service", occurred_on: "2026-07-10", odometer_km: 70_400,
+      provider: "Garage", description: "Annual service", document_id: documentId,
+      next_due_on: "2026-07-19", next_due_odometer_km: 70_450,
+      items: [{ description: "Labour", cost: 200 }, { description: "Oil", cost: 80 }]
+    });
+    expect(events).toMatchObject({
+      totalCostRappen: 28_000, serviceReminderDue: true,
+      latestService: expect.objectContaining({ documentId, documentTitle: "Annual service invoice", nextDueOn: "2026-07-19", nextDueOdometerKm: 70_450, serviceDue: true })
+    });
+    expect((await getVehicleEvents(vehicle.id))?.entries[0]?.items).toHaveLength(2);
+
+    expect(await deleteVehicleDocument(vehicle.id, documentId)).toBe(true);
+    expect((await getVehicleEvents(vehicle.id))?.entries[0]?.documentId).toBeNull();
   });
 });
