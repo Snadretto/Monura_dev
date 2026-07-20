@@ -68,6 +68,33 @@ const MODULE_ROUTE_INVENTORY = {
     "app/api/budget/transactions/[id]/route.ts",
     "app/api/budget/transactions/route.ts",
     "app/api/budget/yearly/route.ts"
+  ],
+  vehicles: [
+    "app/api/vehicles/[id]/costs/route.ts",
+    "app/api/vehicles/[id]/documents/[documentId]/file/route.ts",
+    "app/api/vehicles/[id]/documents/[documentId]/route.ts",
+    "app/api/vehicles/[id]/documents/route.ts",
+    "app/api/vehicles/[id]/energy/[entryId]/route.ts",
+    "app/api/vehicles/[id]/energy/route.ts",
+    "app/api/vehicles/[id]/events/[eventId]/route.ts",
+    "app/api/vehicles/[id]/events/route.ts",
+    "app/api/vehicles/[id]/lease/route.ts",
+    "app/api/vehicles/[id]/mileage/analysis/route.ts",
+    "app/api/vehicles/[id]/mileage/[entryId]/route.ts",
+    "app/api/vehicles/[id]/mileage/route.ts",
+    "app/api/vehicles/[id]/ocr-drafts/[draftId]/confirm/route.ts",
+    "app/api/vehicles/[id]/ocr-drafts/[draftId]/route.ts",
+    "app/api/vehicles/[id]/ocr-drafts/route.ts",
+    "app/api/vehicles/[id]/tires/[tireSetId]/mount/route.ts",
+    "app/api/vehicles/[id]/tires/[tireSetId]/remove/route.ts",
+    "app/api/vehicles/[id]/tires/[tireSetId]/route.ts",
+    "app/api/vehicles/[id]/tires/route.ts",
+    "app/api/vehicles/[id]/technical/route.ts",
+    "app/api/vehicles/[id]/vignettes/[vignetteId]/route.ts",
+    "app/api/vehicles/[id]/vignettes/route.ts",
+    "app/api/vehicles/[id]/route.ts",
+    "app/api/vehicles/summary/route.ts",
+    "app/api/vehicles/route.ts"
   ]
 } as const;
 

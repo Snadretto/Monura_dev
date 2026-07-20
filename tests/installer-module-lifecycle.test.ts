@@ -76,9 +76,10 @@ describe("installer module lifecycle", () => {
     const result = runBash(`
       source installation/modules.sh
       for selection in \
-        pantry planning budget \
-        pantry,planning pantry,budget planning,budget \
-        pantry,planning,budget
+        pantry planning budget vehicles \
+        pantry,planning pantry,budget pantry,vehicles planning,budget planning,vehicles budget,vehicles \
+        pantry,planning,budget pantry,planning,vehicles pantry,budget,vehicles planning,budget,vehicles \
+        pantry,planning,budget,vehicles
       do
         normalize_enabled_modules "\${selection}"
       done
@@ -96,10 +97,18 @@ describe("installer module lifecycle", () => {
       "pantry",
       "planning",
       "budget",
+      "vehicles",
       "pantry,planning",
       "pantry,budget",
+      "pantry,vehicles",
       "planning,budget",
+      "planning,vehicles",
+      "budget,vehicles",
       "pantry,planning,budget",
+      "pantry,planning,vehicles",
+      "pantry,budget,vehicles",
+      "planning,budget,vehicles",
+      "pantry,planning,budget,vehicles",
       "pantry,budget"
     ]);
   });
@@ -157,10 +166,10 @@ describe("installer module lifecycle", () => {
       purge_module core
     `);
     expect(corePurge.status).toBe(2);
-    expect(corePurge.stderr).toContain("purge requires pantry, planning, or budget");
+    expect(corePurge.stderr).toContain("purge requires pantry, planning, budget, or vehicles");
   });
 
-  it("treats a missing legacy setting as all modules and ignores an ambient override", () => {
+  it("treats a missing legacy setting as the pre-Vehicles set and ignores an ambient override", () => {
     const fixture = temporaryInstaller();
     fs.writeFileSync(
       fixture.environmentFile,

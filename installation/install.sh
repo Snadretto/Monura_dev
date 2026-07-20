@@ -45,7 +45,7 @@ prompt_yes_no() {
 
 print_usage() {
   printf 'Usage: %s [--modules <comma-separated modules>]\n' "${INSTALLATION_DIR}/install.sh"
-  printf 'Modules: pantry, planning, budget. At least one module must be selected.\n'
+  printf 'Modules: pantry, planning, budget, vehicles. At least one module must be selected.\n'
 }
 
 parse_install_arguments() {
@@ -88,7 +88,7 @@ ask_enabled_modules() {
 
   printf '\nApplication modules\n'
   printf '%s\n' '-------------------'
-  printf 'Available modules: pantry, planning, budget.\n'
+  printf 'Available modules: pantry, planning, budget, vehicles.\n'
   while true; do
     prompt_value raw_modules "Enabled modules (comma-separated)" "${MONURA_ALL_MODULES}"
     if normalized_modules="$(normalize_enabled_modules "${raw_modules}")"; then
@@ -447,6 +447,10 @@ services:
       MONURA_DB_USER: monura
       MONURA_DB_PASSWORD: \${MONURA_DB_PASSWORD:?Run installation/install.sh first}
       MONURA_DB_SSLMODE: disable
+      MONURA_UPLOAD_ROOT: /var/lib/monura/uploads
+      MONURA_VEHICLE_OCR_URL: \${MONURA_VEHICLE_OCR_URL-}
+      MONURA_VEHICLE_OCR_TOKEN: \${MONURA_VEHICLE_OCR_TOKEN-}
+      MONURA_VEHICLE_OCR_TIMEOUT_MS: \${MONURA_VEHICLE_OCR_TIMEOUT_MS-20000}
       MONURA_ENABLED_MODULES: \${MONURA_ENABLED_MODULES-pantry,planning,budget}
       MONURA_KEYCLOAK_URL: https://\${MONURA_AUTH_DOMAIN:?Run installation/install.sh first}
       MONURA_KEYCLOAK_INTERNAL_URL: http://keycloak:8080

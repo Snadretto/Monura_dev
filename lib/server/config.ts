@@ -20,6 +20,15 @@ export const DB_SSLMODE = process.env.MONURA_DB_SSLMODE?.trim().toLowerCase() ||
 export const DB_CONNECT_TIMEOUT = readIntegerEnv("MONURA_DB_CONNECT_TIMEOUT", 10);
 export const DB_DSN = process.env.MONURA_DB_DSN?.trim() || "";
 
+export const UPLOAD_ROOT = process.env.MONURA_UPLOAD_ROOT?.trim() || "data/uploads";
+export const MAX_VEHICLE_DOCUMENT_BYTES = readIntegerEnv(
+  "MONURA_MAX_VEHICLE_DOCUMENT_BYTES",
+  10 * 1024 * 1024
+);
+export const VEHICLE_OCR_URL = process.env.MONURA_VEHICLE_OCR_URL?.trim() || "";
+export const VEHICLE_OCR_TOKEN = process.env.MONURA_VEHICLE_OCR_TOKEN?.trim() || "";
+export const VEHICLE_OCR_TIMEOUT_MS = readIntegerEnv("MONURA_VEHICLE_OCR_TIMEOUT_MS", 20_000);
+
 export const KEYCLOAK_URL =
   process.env.MONURA_KEYCLOAK_URL?.trim().replace(/\/+$/, "") || "https://keycloak.snadro.ddns.net";
 export const KEYCLOAK_INTERNAL_URL =

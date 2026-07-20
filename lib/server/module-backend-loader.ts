@@ -1,7 +1,7 @@
 import { ModuleUnavailableError } from "@/lib/server/errors";
 import { isModuleEnabled } from "@/lib/server/module-config";
 
-function requireBackendEnabled(moduleId: "pantry" | "planning" | "budget"): void {
+function requireBackendEnabled(moduleId: "pantry" | "planning" | "budget" | "vehicles"): void {
   if (!isModuleEnabled(moduleId)) {
     throw new ModuleUnavailableError();
   }
@@ -20,4 +20,9 @@ export async function loadPlanningBackend() {
 export async function loadBudgetBackend() {
   requireBackendEnabled("budget");
   return import("@/lib/server/modules/budget/service");
+}
+
+export async function loadVehiclesBackend() {
+  requireBackendEnabled("vehicles");
+  return import("@/lib/server/modules/vehicles/service");
 }

@@ -1,6 +1,6 @@
 # Monura
 
-Monura is a food storage tracker for pantry inventory, storage zones, expiry pressure, reserve levels, and shopping lists.
+Monura is a private household cockpit for pantry inventory, shopping lists, personal budgeting, and vehicle records.
 
 The application now runs as a single `Next.js` + `TypeScript` codebase:
 
@@ -17,6 +17,13 @@ The application now runs as a single `Next.js` + `TypeScript` codebase:
 - Track reserve thresholds and best-before dates
 - Manage storage zones with floor, room, and details
 - Build shopping lists with optional flexible item metadata
+- Manage vehicle master data, a one-time starting odometer with fuel/charge-derived progress, or trip-distance history for vehicles without energy tracking
+- Track leased-vehicle contract rates and distance allowances with monthly availability, end-of-term projection, document links, and accrued costs per kilometre
+- Store typed and custom type-approval data, itemized service work, next-service thresholds, and protected invoice links
+- Review protected invoice OCR as editable drafts and create itemized vehicle costs only after explicit confirmation
+- Derive current mileage, travelled distance, selectable-period daily/monthly distance averages, energy costs, unit prices, and full-fill consumption
+- Correct recorded mileage, fuel/charge, event, tire, vignette, and protected-document metadata without replacing their histories
+- Summarize total fleet costs, tracked distance, weighted cost per kilometre, and due vehicle notices
 - Keycloak-backed login flow with app sessions
 
 ## Local Development
@@ -58,11 +65,16 @@ Keycloak settings can be overridden with:
 - `MONURA_KEYCLOAK_CLIENT_ID`
 - `MONURA_KEYCLOAK_REDIRECT_URI`
 
+Vehicle invoices can always be reviewed from pasted OCR text. To extract uploaded PDFs/images
+through a self-hosted adapter, set `MONURA_VEHICLE_OCR_URL`; optionally set
+`MONURA_VEHICLE_OCR_TOKEN` and `MONURA_VEHICLE_OCR_TIMEOUT_MS` (default `20000`). The endpoint
+receives multipart fields `file` and `document_type` and returns JSON `{ "text": "...", "confidence": 0.9 }`.
+
 Optional application modules are selected at runtime with `MONURA_ENABLED_MODULES`. Use a
-comma-separated, non-empty subset of `pantry`, `planning`, and `budget`, for example
+comma-separated, non-empty subset of `pantry`, `planning`, `budget`, and `vehicles`, for example
 `MONURA_ENABLED_MODULES=planning,budget`. Values are normalized and deduplicated; empty or unknown
-module IDs stop the server with a configuration error. When the setting is absent, all three modules
-remain enabled for compatibility with existing deployments.
+module IDs stop the server with a configuration error. When the setting is absent, the legacy
+Pantry/Planning/Budget set remains enabled so an update never activates Vehicles implicitly.
 
 The authenticated Core shell, health/session/module APIs, migration ledger, and Keycloak identity
 services are permanent parts of every deployment; they are not selectable modules or purge targets.
@@ -136,7 +148,7 @@ instructions.
 
 `installation/` contains the guided Linux/Docker production installer, proxy instructions, generated
 deployment-information format, module lifecycle commands, status checks, updates, and verified
-database backup/restore scripts. A first install accepts any non-empty Pantry/Planning/Budget
+database backup/restore scripts. A first install accepts any non-empty Pantry/Planning/Budget/Vehicles
 selection interactively or through `--modules`, for example:
 
 ```bash
@@ -150,7 +162,7 @@ except through a full restore. Updates preserve the configured module set, and r
 the set recorded in the backup manifest.
 
 There is no separate `remove` operation: operational removal means the reversible `disable` command.
-See the installation guide for the seven supported combinations, both Pantry/Planning transition
+See the installation guide for the 15 supported combinations, both Pantry/Planning transition
 orders, recovery procedures, and troubleshooting for invalid configuration, migrations, disabled
 URLs, updates, and restores.
 

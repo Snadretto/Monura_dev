@@ -7,7 +7,11 @@ export class ModuleConfigError extends Error {
   }
 }
 
-export const MODULE_IDS = Object.freeze(["pantry", "planning", "budget"]);
+export const MODULE_IDS = Object.freeze(["pantry", "planning", "budget", "vehicles"]);
+
+// Deployments created before Vehicles existed may not have an explicit module setting.
+// Keep that legacy fallback stable so updates never enable a new data-owning module silently.
+const LEGACY_DEFAULT_MODULE_IDS = Object.freeze(["pantry", "planning", "budget"]);
 
 export const MODULE_CATALOG = Object.freeze([
   Object.freeze({
@@ -53,6 +57,20 @@ export const MODULE_CATALOG = Object.freeze([
       "budget.goals",
       "budget.receipts",
       "budget.reporting"
+    ])
+  }),
+  Object.freeze({
+    id: "vehicles",
+    label: "Vehicles",
+    metadata: Object.freeze({
+      symbol: "VH",
+      caption: "Private fleet management",
+      description: "Manage vehicle records, ownership details, and the history of your fleet.",
+      href: "/#vehicles"
+    }),
+    capabilities: Object.freeze([
+      "vehicles.fleet",
+      "vehicles.records"
     ])
   })
 ]);
@@ -113,7 +131,7 @@ export function isKnownModuleId(value) {
 
 export function parseEnabledModuleIds(rawValue) {
   if (rawValue === undefined) {
-    return [...MODULE_IDS];
+    return [...LEGACY_DEFAULT_MODULE_IDS];
   }
 
   const selectedModuleIds = new Set(normalizeModuleTokens(rawValue));

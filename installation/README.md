@@ -3,7 +3,7 @@
 This folder is a self-contained, guided deployment kit for one Monura production server. It starts
 the complete application:
 
-- Monura with any non-empty selection of the Pantry, Planning, and Budget top-level modules
+- Monura with any non-empty selection of the Pantry, Planning, Budget, and Vehicles top-level modules
 - PostgreSQL for Monura
 - Keycloak for login
 - PostgreSQL for Keycloak
@@ -63,7 +63,7 @@ The wizard asks for:
 
 - The Monura domain
 - The Keycloak/login domain
-- One or more enabled modules: Pantry, Planning, and/or Budget
+- One or more enabled modules: Pantry, Planning, Budget, and/or Vehicles
 - The Docker base directory, defaulting to `/srv/docker`
 - Whether Nginx runs on this host, another host, or in Docker
 - The published bind address and ports when Nginx runs outside Docker
@@ -117,7 +117,7 @@ Save the credentials in a password manager. Do not email or commit `.env`,
 
 The deployment stores its authoritative module selection as `MONURA_ENABLED_MODULES` in the private
 Compose `.env` file and repeats the non-sensitive result in `deployment-info.txt`. The value is
-always a canonical, non-empty comma-separated set in `pantry`, `planning`, `budget` order. These are
+always a canonical, non-empty comma-separated set in `pantry`, `planning`, `budget`, `vehicles` order. These are
 all supported selections:
 
 | Canonical value | Pantry/Planning integration |
@@ -125,15 +125,33 @@ all supported selections:
 | `pantry` | disabled |
 | `planning` | disabled |
 | `budget` | disabled |
+| `vehicles` | disabled |
 | `pantry,planning` | enabled |
 | `pantry,budget` | disabled |
+| `pantry,vehicles` | disabled |
 | `planning,budget` | disabled |
+| `planning,vehicles` | disabled |
+| `budget,vehicles` | disabled |
 | `pantry,planning,budget` | enabled |
+| `pantry,planning,vehicles` | enabled |
+| `pantry,budget,vehicles` | disabled |
+| `planning,budget,vehicles` | disabled |
+| `pantry,planning,budget,vehicles` | enabled |
 
 Input is trimmed, lowercased, deduplicated, and reordered canonically. An empty selection, an empty
 comma element, or an unknown module name is rejected. For compatibility, an older deployment whose
 `.env` has no `MONURA_ENABLED_MODULES` line behaves as `pantry,planning,budget`; the next module
 mutation or update persists that canonical value.
+
+### Optional vehicle invoice OCR
+
+Vehicle invoice reviews work without an OCR engine by pasting recognized text. To extract protected
+PDF/image uploads automatically, add `MONURA_VEHICLE_OCR_URL` to the deployment `.env`. The
+self-hosted HTTP(S) endpoint receives multipart `file` and `document_type` fields and must return
+JSON `{ "text": "...", "confidence": 0.9 }`. `MONURA_VEHICLE_OCR_TOKEN` adds a Bearer token and
+`MONURA_VEHICLE_OCR_TIMEOUT_MS` defaults to `20000`. Recreate only the Monura app container after
+changing these values. Recognition always produces a review draft; no event or cost is created
+until a user explicitly confirms it.
 
 The optional Pantry-owned projection inside Planning is recomputed after every selection change. It
 is enabled only while both Pantry and Planning are enabled, independent of the order in which they
@@ -362,10 +380,11 @@ bash installation/backup.sh
 Backups are stored under `/srv/docker/compose/monura/backups/<UTC timestamp>/`. They contain private
 household and authentication data. Copy them to encrypted storage on another machine.
 
-A completed backup contains `monura.dump`, `keycloak.dump`, `deployment-info.txt`,
+A completed backup contains `monura.dump`, `keycloak.dump`, `monura-uploads.tar.gz`, `deployment-info.txt`,
 `backup-manifest.env`, `SHA256SUMS`, and a `COMPLETE` marker. The manifest records the UTC creation
 time, source revision, enabled module selection, reason, and operation ID. `backup.sh` writes into a
-private partial directory, verifies both custom PostgreSQL archives with `pg_restore --list`, creates
+private partial directory, verifies both custom PostgreSQL archives with `pg_restore --list`, verifies
+the protected upload archive with `tar`, creates
 and strictly checks the SHA-256 manifest, and only then atomically publishes the completed directory.
 A handled interrupt or failure removes its partial directory. Even after an uncatchable process or
 host failure, an incomplete hidden partial directory has no `COMPLETE` marker and is never published
@@ -391,10 +410,10 @@ bash installation/restore.sh /srv/docker/compose/monura/backups/YYYY-MM-DDTHH-MM
 The script requires typing `RESTORE` before it changes either database.
 
 Before asking for confirmation or stopping services, restore verifies the allowed checksum entries,
-all SHA-256 values, both PostgreSQL archive structures, and, for current-format backups, the manifest
+all SHA-256 values, both PostgreSQL archive structures, the protected upload archive, and, for current-format backups, the manifest
 and `COMPLETE` marker. It then replaces both databases, restores the module selection recorded in the
-backup, starts the deployment, and verifies the module databases. A legacy backup without module
-metadata defaults to all three modules.
+backup, restores the protected upload volume, starts the deployment, and verifies the module databases. A legacy backup without module
+metadata defaults to the pre-Vehicles Pantry/Planning/Budget set.
 
 If restore fails before either database is replaced, the previously running application services are
 started again. If replacement has begun, Monura and Keycloak are deliberately left stopped so they

@@ -12,6 +12,7 @@ database; it does not delete its schema or data.
 | Pantry | `/api/items/**`, `/api/zones/**`, `/api/pantry-standard-items/**`, `/api/overview` | `items`, `zones`, `pantry_standard_items` |
 | Planning | `/api/shopping-lists/**`, `/api/shopping-items/**` | `shopping_lists`, `shopping_list_items` |
 | Budget | `/api/budget/**` and the `/budget` page compatibility entry | all 13 `budget_*` tables |
+| Vehicles | `/api/vehicles/**` | `vehicles`, `vehicle_mileage_entries`, `vehicle_energy_entries`, `vehicle_events`, `vehicle_event_items`, `vehicle_service_schedules`, `vehicle_event_documents`, `vehicle_technical_profiles`, `vehicle_technical_attributes`, `vehicle_tire_sets`, `vehicle_tire_mounts`, `vehicle_documents`, `vehicle_vignettes`, `vehicle_leases`, `vehicle_ocr_drafts`, `vehicle_ocr_draft_items` |
 
 The unprefixed Pantry and Planning URLs and `/api/budget/categories/demo` remain compatibility
 contracts. Route handlers authenticate and check the effective module manifest before dynamically
@@ -27,7 +28,16 @@ enabled and composes their public APIs without giving Planning access to Pantry 
 
 Core creates only `monura_module_migrations`. Enabled modules then run their own contiguous,
 forward-only chain in deterministic manifest order. The current heads are Pantry 2, Planning 1,
-and Budget 4. Budget version 4 adopts the historic marker-based data transformations into the same
+Budget 4, and Vehicles 8. Vehicles version 2 adds mileage and fuel/charging history; version 3 adds
+service, repair, cleaning, modification events, and their cost items without changing existing records.
+Vehicles version 4 adds tire sets and mounting intervals.
+Vehicles version 5 adds private document metadata and generic vignettes/permits. Document binaries
+remain outside PostgreSQL in the Vehicles-owned directory of the protected upload volume.
+Vehicles version 6 adds the one-contract-per-vehicle leasing table, including its optional protected-document link.
+Vehicles version 7 adds typed/flexible technical data, next-service schedules, and protected event-document links.
+Vehicles version 8 adds review-only invoice OCR drafts and line items. OCR confirmation atomically
+creates an itemized event; recognition itself never contributes to vehicle costs.
+Budget version 4 adopts the historic marker-based data transformations into the same
 locked migration lifecycle.
 
 Core creates its ledger through a dedicated transaction while holding a global PostgreSQL advisory
@@ -48,8 +58,8 @@ shapes stop initialization instead of attempting a downgrade or recording a fals
 compatible schema-without-ledger installations are adopted through idempotent migrations; table
 names and data are preserved.
 
-An absent `MONURA_ENABLED_MODULES` value still enables all modules. A clean Planning-only database
-creates Core and Planning objects only. Adding Pantry or Budget later runs only the newly enabled
+An absent `MONURA_ENABLED_MODULES` value enables the pre-Vehicles Pantry/Planning/Budget set for
+legacy compatibility. A clean Planning-only database creates Core and Planning objects only. Adding Pantry, Budget, or Vehicles later runs only the newly enabled
 chain. Removing a module from the setting leaves all of its tables, ledger history, IDs, and rows in
 place; re-enabling it applies any newer versions before serving requests.
 
@@ -63,11 +73,11 @@ Ordinary disablement never purges. `installation/modules.sh purge <module>` is t
 destructive entry point and invokes the backend maintenance contract:
 
 - `planModuleDataPurge(moduleId)` requires the module to be disabled and returns the exact allowlisted
-  tables, existence flags, row counts, applied versions, and a SHA-256 plan hash.
+  tables, existence flags, row counts, applied versions, protected-file count/size/fingerprint, and a SHA-256 plan hash.
 - `purgeModuleData(moduleId, expectedPlanHash)` reacquires the migration lock, rebuilds the plan, and
   rejects stale hashes before changing anything.
 - Tables are dropped in explicit foreign-key-safe order without `CASCADE`; only the selected module's
-  ledger rows are removed.
+  ledger rows and protected upload directory are removed.
 - A module must remain disabled throughout the transaction. Core and bulk/all-module purge are not
   valid targets.
 
@@ -77,8 +87,8 @@ creates and verifies a fresh full Monura/Keycloak backup, rebuilds the plan, and
 exact `PURGE <module>` input or the exact target-bound automation flag
 `--confirm-purge-module-data=<module>`. The final hash is passed to `purgeModuleData`, which rejects a
 plan changed since confirmation. The target's tables and ledger rows are the only deleted database
-objects; the Core ledger table, other module state, Keycloak, database containers, and Docker volumes
-remain outside the purge boundary.
+objects; the Core ledger table, other module state, Keycloak, database containers, and other modules'
+upload directories remain outside the purge boundary.
 
 ## Deployment, recovery, and rollback
 
@@ -93,11 +103,12 @@ Install/retry, module changes, purge, update, backup, and restore share an atomi
 maintenance lock. Multi-step operations publish a private stage journal that `status.sh` reports.
 Rerunning an interrupted module mutation resumes the target or restores the prior selection;
 rerunning an interrupted purge first restores the app's previous running/stopped state and then
-creates a new plan and fresh backup. Current-format backups are published only after archive and
-checksum verification and contain a manifest, canonical module selection, and `COMPLETE` marker.
+creates a new plan and fresh backup. Current-format backups are published only after database/upload
+archive and checksum verification and contain a manifest, canonical module selection, protected
+upload archive, and `COMPLETE` marker.
 Restore validates checksums and archives plus current-format metadata before stopping traffic and
 persists that backed-up selection; legacy backups or deployments without a module setting default to
-all modules.
+the pre-Vehicles Pantry/Planning/Budget set.
 
 There are no automatic down migrations. If a migration fails, repair the cause and restart; the
 failed version is rolled back and retried. An older post-boundary image refuses a database containing

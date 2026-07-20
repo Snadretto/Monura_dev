@@ -16,15 +16,16 @@ function readProjectFile(relativePath: string): string {
 
 describe("top-level module structure", () => {
   it("keeps alerts and zones inside the Pantry workspace", () => {
-    const manifest = resolveEffectiveModuleManifest(["pantry", "planning", "budget"]);
+    const manifest = resolveEffectiveModuleManifest(["pantry", "planning", "budget", "vehicles"]);
 
     expect(getEnabledModuleRegistry(manifest.modules).map((module) => module.id)).toEqual([
       "home",
       "pantry",
       "planning",
-      "budget"
+      "budget",
+      "vehicles"
     ]);
-    expect(getModuleSummaries(manifest.modules, true)).toHaveLength(4);
+    expect(getModuleSummaries(manifest.modules, true)).toHaveLength(5);
     expect(normalizeModuleId("alerts", manifest.enabledModuleIds)).toBe("pantry");
     expect(normalizeModuleId("zones", manifest.enabledModuleIds)).toBe("pantry");
   });
@@ -51,6 +52,7 @@ describe("top-level module structure", () => {
     expect(normalizeModuleId("alerts", manifest.enabledModuleIds)).toBe("home");
     expect(normalizeModuleId("zones", manifest.enabledModuleIds)).toBe("home");
     expect(normalizeModuleId("budget", manifest.enabledModuleIds)).toBe("home");
+    expect(normalizeModuleId("vehicles", manifest.enabledModuleIds)).toBe("home");
     expect(normalizeModuleId("planning", manifest.enabledModuleIds)).toBe("planning");
   });
 
@@ -75,6 +77,7 @@ describe("top-level module structure", () => {
     const host = readProjectFile("components/modules/module-host.tsx");
     const pantry = readProjectFile("components/modules/pantry/pantry-app.tsx");
     const planning = readProjectFile("components/modules/planning/planning-app.tsx");
+    const vehicles = readProjectFile("components/modules/vehicles/vehicles-app.tsx");
     const extension = readProjectFile(
       "components/modules/pantry/pantry-planning-extension.tsx"
     );
@@ -91,6 +94,8 @@ describe("top-level module structure", () => {
     expect(pantry).not.toMatch(/\/api\/(?:shopping|budget)/);
     expect(planning).toMatch(/\/api\/shopping-/);
     expect(planning).not.toMatch(/\/api\/(?:items|zones|overview|budget|pantry-standard-items)/);
+    expect(vehicles).toContain('"/api/vehicles"');
+    expect(vehicles).not.toMatch(/\/api\/(?:items|zones|overview|shopping|budget|pantry-standard-items)/);
     expect(extension).toContain('requestJson<{ items: PantryItem[] }>("/api/items"');
     expect(extension).not.toMatch(/\/api\/(?:shopping|budget)/);
   });

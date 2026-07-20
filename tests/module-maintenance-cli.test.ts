@@ -44,6 +44,7 @@ describe("module maintenance CLI", () => {
           { name: "shopping_lists", exists: false, rowCount: 0 }
         ],
         appliedMigrationVersions: [],
+        fileStore: { exists: false, fileCount: 0, totalBytes: 0, fingerprint: "0".repeat(64) },
         planHash: "0".repeat(64)
       })
     ).toBe(true);
@@ -55,6 +56,7 @@ describe("module maintenance CLI", () => {
           { name: "shopping_lists", exists: true, rowCount: 0 }
         ],
         appliedMigrationVersions: [1],
+        fileStore: { exists: false, fileCount: 0, totalBytes: 0, fingerprint: "0".repeat(64) },
         planHash: "1".repeat(64)
       })
     ).toBe(false);

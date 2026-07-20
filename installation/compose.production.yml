@@ -33,6 +33,10 @@ services:
       MONURA_DB_USER: monura
       MONURA_DB_PASSWORD: ${MONURA_DB_PASSWORD:?Run installation/install.sh first}
       MONURA_DB_SSLMODE: disable
+      MONURA_UPLOAD_ROOT: /var/lib/monura/uploads
+      MONURA_VEHICLE_OCR_URL: ${MONURA_VEHICLE_OCR_URL-}
+      MONURA_VEHICLE_OCR_TOKEN: ${MONURA_VEHICLE_OCR_TOKEN-}
+      MONURA_VEHICLE_OCR_TIMEOUT_MS: ${MONURA_VEHICLE_OCR_TIMEOUT_MS-20000}
       MONURA_ENABLED_MODULES: ${MONURA_ENABLED_MODULES-pantry,planning,budget}
       MONURA_KEYCLOAK_URL: https://${MONURA_AUTH_DOMAIN:?Run installation/install.sh first}
       MONURA_KEYCLOAK_INTERNAL_URL: http://keycloak:8080
@@ -44,6 +48,8 @@ services:
         condition: service_healthy
     networks:
       - backend
+    volumes:
+      - monura-upload-data:/var/lib/monura/uploads
     healthcheck:
       test:
         [
@@ -114,3 +120,5 @@ volumes:
     name: monura-production-db
   keycloak-db-data:
     name: monura-production-keycloak-db
+  monura-upload-data:
+    name: monura-production-uploads

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type { ModuleId } from "@/lib/modules";
+import { MODULE_IDS, type ModuleId } from "@/lib/modules";
 import {
   ensureDatabase,
   type DatabasePool,
@@ -80,16 +80,11 @@ describeWithPostgres("PostgreSQL module migration integration", () => {
     return result.rows.map((row) => row.table_name);
   }
 
-  it("creates the exact schema for all seven supported module combinations", async () => {
-    const combinations: ModuleId[][] = [
-      ["pantry"],
-      ["planning"],
-      ["budget"],
-      ["pantry", "planning"],
-      ["pantry", "budget"],
-      ["planning", "budget"],
-      ["pantry", "planning", "budget"]
-    ];
+  it("creates the exact schema for all 15 supported module combinations", async () => {
+    const combinations: ModuleId[][] = Array.from(
+      { length: 2 ** MODULE_IDS.length - 1 },
+      (_, maskIndex) => MODULE_IDS.filter((_, index) => ((maskIndex + 1) & (1 << index)) !== 0)
+    );
 
     for (const enabledModuleIds of combinations) {
       await resetDatabase();

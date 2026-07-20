@@ -4,10 +4,13 @@ Use this file as the first read for future Codex sessions. It is a compact map o
 
 ## Product Summary
 
-Monura is a private household cockpit with two connected domains:
+Monura is a private household cockpit with three domains:
 
 - Food storage: pantry inventory, storage zones, expiry pressure, reserve levels, and shopping lists.
 - Personal budget: monthly plans, fixed and variable transactions, income, reserves, annual goals, creditors, exports, and confirmation-only receipt drafts.
+- Private vehicles: vehicle identity, ownership, acquisition, technical records, mileage,
+  fuel/charging history, service/events, tires, protected documents and reviewed invoice OCR,
+  vignettes, leasing, and comprehensive cost-per-kilometre calculations.
 
 Users sign in through permanent Keycloak/Core services and open each selectable workspace as a
 module in the same application shell. Core is not a module or lifecycle target.
@@ -21,7 +24,7 @@ The active application is the root `Next.js` + `TypeScript` app.
 | --- | --- | --- |
 | App shell | `app/layout.tsx`, `app/page.tsx`, `app/login/page.tsx` | Home is protected and redirects unauthenticated users to `/login?next=/`. Login page renders the Keycloak preview/redirect UI. |
 | Main UI shell | `components/monura-app.tsx`, `components/modules/module-host.tsx`, `components/shell/module-error-boundary.tsx` | Authenticated shell, manifest-driven navigation, active-module loading, and per-module render error boundaries. The shell only revalidates `/api/session` and `/api/modules`. |
-| Module UIs | `components/modules/pantry/pantry-app.tsx`, `components/modules/planning/planning-app.tsx`, `components/modules/budget/budget-app.tsx` | Independently mounted Pantry, Planning, and Budget clients. Each owns its state, requests, loading/error handling, and mutations. |
+| Module UIs | `components/modules/pantry/pantry-app.tsx`, `components/modules/planning/planning-app.tsx`, `components/modules/budget/budget-app.tsx`, `components/modules/vehicles/vehicles-app.tsx` | Independently mounted module clients. Vehicles provides fleet CRUD, aggregate fleet costs/distance/attention, and per-vehicle history. Each client owns its state, requests, loading/error handling, and mutations. |
 | Pantry/Planning integration | `components/modules/pantry/pantry-planning-extension.tsx` | Optional Pantry-owned restock/expiry projection mounted inside Planning only when both modules and their integration are enabled. |
 | Budget compatibility route | `app/budget/page.tsx` | Authenticates and redirects the old `/budget` URL to `/#budget`. Budget is not a separate application shell. |
 | Login UI | `components/login-preview.tsx` | Client-side login preview that loads `/api/auth-config`, auto-redirects to `/auth/login`, and handles error/logout states. |
@@ -32,6 +35,7 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Pantry service | `lib/server/modules/pantry/service.ts` | Pantry validation, standardized-item catalog and zone-policy enforcement, normalization, module-bound DB reads/writes, row mapping, expiry/low-stock derivation, and overview stats. |
 | Planning service | `lib/server/modules/planning/service.ts` | Shopping-list validation, CRUD, row mapping, and module-bound DB access without Pantry dependencies. |
 | Budget service | `lib/server/modules/budget/service.ts` | Budget validation, CHF/Rappen conversion, recurrence generation, monthly and yearly dashboard calculations, category hierarchy enforcement, CRUD, goals, creditors, exports, and receipt parsing/confirmation. |
+| Vehicles service | `lib/server/modules/vehicles/service.ts`, `lib/server/modules/vehicles/activity-service.ts`, `lib/server/modules/vehicles/event-service.ts`, `lib/server/modules/vehicles/technical-service.ts`, `lib/server/modules/vehicles/tire-service.ts`, `lib/server/modules/vehicles/document-service.ts`, `lib/server/modules/vehicles/ocr-service.ts`, `lib/server/modules/vehicles/ocr-adapter.ts`, `lib/server/modules/vehicles/lease-service.ts`, `lib/server/modules/vehicles/cost-service.ts` | Vehicle CRUD; mileage/fuel/charging; service and insurance events with schedules and invoice links; typed/flexible technical data; tire sets/mounting intervals; protected documents, reviewed invoice OCR drafts, and vignettes; leasing contracts, allowance forecasts, and cost summaries; Vehicles-bound DB access. |
 | Auth service | `lib/server/auth.ts` | Keycloak OIDC/PKCE, in-memory auth state and sessions, session cookie handling, login/callback/logout handlers. |
 | Database | `lib/server/db.ts`, `lib/server/modules/*/migrations.ts` | PostgreSQL pool with verified TLS by default, module-owned locked migration chains, immutable payload checksums, schema postconditions, module-bound transaction helpers, and testing pool override. |
 | Route helpers | `lib/server/http.ts`, `lib/server/errors.ts` | JSON body parsing, id/number parsing, validated 4xx responses, and generic logged 500 responses. |
@@ -39,7 +43,7 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Styling/assets | `app/globals.css`, `public/assets/*` | Shared app/login styling and icons. Browser hardening headers are configured in `next.config.mjs`. |
 | Android client | `android-app/` | Stateless Android WebView shell. Uses the public Monura/Keycloak routes, keeps the selected instance URL in memory only, and clears WebView state between sessions. |
 | Production installer | `installation/` | Interactive Linux/Docker deployment kit with production Compose files, selectable modules, proxy modes, Keycloak realm bootstrap, non-sensitive deployment info, serialized lifecycle maintenance, verified backup, and restore scripts. |
-| Module configuration/guards | `lib/modules/index.ts`, `lib/modules/catalog.ts`, `lib/server/module-config.ts`, `lib/server/module-guard.ts`, `lib/server/module-backend-loader.ts`, `scripts/module-config.mjs` | Canonical enabled set and manifest, standalone prestart parser, auth-before-availability checks, generic disabled-route 404s, and lazy backend loading. Missing `MONURA_ENABLED_MODULES` means all modules for legacy compatibility. |
+| Module configuration/guards | `lib/modules/index.ts`, `lib/modules/catalog.ts`, `lib/server/module-config.ts`, `lib/server/module-guard.ts`, `lib/server/module-backend-loader.ts`, `scripts/module-config.mjs` | Canonical enabled set and manifest, standalone prestart parser, auth-before-availability checks, generic disabled-route 404s, and lazy backend loading. Missing `MONURA_ENABLED_MODULES` retains the pre-Vehicles Pantry/Planning/Budget legacy set. |
 
 Do not start with `backend/` or `frontend/` unless the task explicitly mentions the legacy implementation.
 
@@ -55,7 +59,7 @@ Do not start with `backend/` or `frontend/` unless the task explicitly mentions 
 | Docker stack | `docker compose up --build` |
 | Legacy Python tests | `python -m unittest backend.tests.test_app` |
 | Android debug APK | `cd android-app; .\gradlew.bat assembleDebug` (requires JDK 17 and Android SDK 35) |
-| Production install | `bash installation/install.sh [--modules pantry,planning,budget]` on the target Linux Docker server |
+| Production install | `bash installation/install.sh [--modules pantry,planning,budget,vehicles]` on the target Linux Docker server |
 | Production status | `bash installation/status.sh` |
 | Production modules | `bash installation/modules.sh list|enable|disable|purge ...` |
 | Production update | `bash installation/update.sh` (backs up before rebuilding) |
@@ -124,6 +128,31 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/budget/receipts/draft` | `POST` | `createBudgetReceiptDraft(body)` from supplied OCR text; does not create a transaction. |
 | `/api/budget/receipts/[id]/confirm` | `POST` | `confirmBudgetReceipt(id, body)`; explicit confirmation creates one paid transaction. |
 | `/api/budget/export` | `GET` | `buildBudgetExport()` as JSON; `?format=csv` exports transactions as CSV. |
+| `/api/vehicles` | `GET`, `POST` | `fetchVehicles()`, `createVehicle(body)` for Vehicles-owned fleet records. |
+| `/api/vehicles/summary` | `GET` | `getVehicleFleetSummary()` derives fleet-wide total costs, tracked distance, cost/km, per-vehicle figures, and service/tire/vignette/lease attention counts without duplicating source costs. |
+| `/api/vehicles/[id]` | `GET`, `PATCH`, `PUT`, `DELETE` | `getVehicle(id)`, `updateVehicle(id, body)`, `deleteVehicle(id)`. |
+| `/api/vehicles/[id]/mileage` | `GET`, `POST` | `getVehicleMileage(id)`, `createVehicleMileageEntry(id, body)`. Motorized vehicles accept one manual initial odometer; later odometer progress is derived from energy entries. Vehicles without energy tracking retain distance-mode entries. |
+| `/api/vehicles/[id]/mileage/analysis` | `GET` | `getVehicleMileageAnalysis(id, from?, to?)` derives the distance and daily/monthly averages for an inclusive optional `YYYY-MM-DD` period. With no bounds it uses the complete recorded history. |
+| `/api/vehicles/[id]/mileage/[entryId]` | `PATCH`, `PUT`, `DELETE` | `updateVehicleMileageEntry(id, entryId, body)`, `deleteVehicleMileageEntry(id, entryId)`. |
+| `/api/vehicles/[id]/energy` | `GET`, `POST` | `getVehicleEnergy(id)`, `createVehicleEnergyEntry(id, body)` for fuel and charging history. |
+| `/api/vehicles/[id]/energy/[entryId]` | `PATCH`, `PUT`, `DELETE` | `updateVehicleEnergyEntry(id, entryId, body)`, `deleteVehicleEnergyEntry(id, entryId)`. |
+| `/api/vehicles/[id]/events` | `GET`, `POST` | `getVehicleEvents(id)`, `createVehicleEvent(id, body)` for service, repair, cleaning, modification, and insurance history. |
+| `/api/vehicles/[id]/events/[eventId]` | `PATCH`, `PUT`, `DELETE` | `updateVehicleEvent(id, eventId, body)`, `deleteVehicleEvent(id, eventId)`. |
+| `/api/vehicles/[id]/costs` | `GET` | `getVehicleCostSummary(id)` combines acquisition, energy, and event costs with tracked distance. |
+| `/api/vehicles/[id]/tires` | `GET`, `POST` | `getVehicleTires(id)`, `createVehicleTireSet(id, body)`. |
+| `/api/vehicles/[id]/tires/[tireSetId]` | `PATCH`, `PUT`, `DELETE` | Fully update a tire set or delete it together with its mounting history. |
+| `/api/vehicles/[id]/tires/[tireSetId]/mount` | `POST` | Mount a tire set with date and odometer; only one set can be active per vehicle. |
+| `/api/vehicles/[id]/tires/[tireSetId]/remove` | `POST` | End the active mounting with a date and odometer that do not precede its mounting values. |
+| `/api/vehicles/[id]/documents` | `GET`, `POST` | List vehicle documents or upload authenticated multipart data. PDFs and JPEG/PNG/WebP images are limited to 10 MB, signature checked, hashed, and privately stored under a random name. |
+| `/api/vehicles/[id]/documents/[documentId]` | `PATCH`, `PUT`, `DELETE` | Update document metadata or delete its database row and private file. |
+| `/api/vehicles/[id]/documents/[documentId]/file` | `GET` | Integrity-check and download a protected document with private/no-store and `nosniff` headers. |
+| `/api/vehicles/[id]/vignettes` | `GET`, `POST` | List the document/vignette summary or create a generic country/region permit with validity, reminder, cost, and optional same-vehicle document. |
+| `/api/vehicles/[id]/vignettes/[vignetteId]` | `PATCH`, `PUT`, `DELETE` | Fully update or delete a vignette/permit. |
+| `/api/vehicles/[id]/lease` | `GET`, `PUT`, `DELETE` | Read, upsert, or delete the single contract of a leased vehicle. Optional `as_of=YYYY-MM-DD` makes GET calculations reproducible. |
+| `/api/vehicles/[id]/technical` | `GET`, `PUT` | Read or replace the vehicle's typed type-approval profile and additional validated specifications. |
+| `/api/vehicles/[id]/ocr-drafts` | `GET`, `POST` | List OCR reviews or parse an uploaded same-vehicle document into an editable draft from supplied text or the optional adapter. This never creates costs. |
+| `/api/vehicles/[id]/ocr-drafts/[draftId]` | `PATCH`, `PUT`, `DELETE` | Replace or delete an unconfirmed OCR review and its itemized CHF positions. |
+| `/api/vehicles/[id]/ocr-drafts/[draftId]/confirm` | `POST` | Atomically create the reviewed service/repair/cleaning event, its costs and document link, then make the draft immutable. |
 | `/auth/login` | `GET` | `handleLogin`. |
 | `/auth/callback` | `GET` | `handleCallback`. |
 | `/auth/logout` | `GET` | `handleLogout`. |
@@ -152,6 +181,22 @@ Core and enabled-module schemas are migrated at runtime by `ensureDatabase()` in
 | `budget_goals` / `budget_goal_contributions` | targets, initial amount, funding source, status; dated contributions | Current goal value is derived from initial amount plus contributions. |
 | `budget_creditors` / `budget_creditor_payments` | original/open amounts, optional payment, budget flag, status; dated payments | Payments reduce the open balance and create paid budget transactions in an explicitly selected category. |
 | `budget_receipts` / `budget_receipt_line_items` | parsed receipt header/raw text/status; extracted line details and category suggestions | A parsed receipt is a draft until the user explicitly confirms it. |
+| `vehicles` | identity, type, manufacturer/model/variant/year, VIN/frame number, registration, ownership, acquisition date/odometer/cost, energy type, notes, timestamps | Vehicles-owned master table. Acquisition costs use integer Rappen. |
+| `vehicle_mileage_entries` | vehicle/date, odometer-or-distance mode, optional odometer/distance in metres, notes, timestamps | Stores the one-time manual starting odometer for motorized vehicles or repeated distance entries for vehicles without energy tracking. Integer metres preserve kilometre inputs to three decimals; vehicle deletion cascades. |
+| `vehicle_energy_entries` | vehicle/date, optional odometer in metres, energy type, quantity in milliunits, unit, total cost in Rappen, full-fill flag, notes, timestamps | Stores fuel/charging records exactly; motorized vehicles require the current odometer and use it to advance their mileage history. Vehicle deletion cascades. Full compatible fills derive interval consumption. |
+| `vehicle_events` | vehicle/date/type, optional odometer, provider, description, modification status, cleaning scope, timestamps | Histories for service, repair, cleaning, modifications, and insurance. Type-specific fields are normalized by the service; vehicle deletion cascades. |
+| `vehicle_event_items` | event, description, cost in Rappen | Itemized labour, parts, material, or cleaning costs; event deletion cascades and totals are derived. |
+| `vehicle_tire_sets` | identity/type, manufacturer/model/dimension, production date, expected distance, purchase cost, storage, notes | Vehicles-owned tire inventory; purchase costs contribute to cost/km. |
+| `vehicle_tire_mounts` | tire set, mount/removal dates and odometers | Mounted distance is derived only from active/completed intervals; set deletion cascades. |
+| `vehicle_documents` | type/title, original and random storage names, MIME type, byte size, SHA-256, notes | Metadata for files stored outside the public tree under the private Vehicles upload directory. Vehicle deletion cascades and removes the corresponding files. |
+| `vehicle_vignettes` | country/region/type/reference, validity, cost, reminder, optional document, notes | Generic motorway vignettes, low-emission permits, and similar authorizations; document deletion clears only the optional link. |
+| `vehicle_leases` | vehicle, contract dates, rate/interval, total-or-annual distance limit, start odometer, optional document, notes | One contract per leased vehicle. Deleting its protected document clears only the link; deleting the vehicle cascades. |
+| `vehicle_technical_profiles` | vehicle, type approval, power, displacement, weights, towing capacity, seats, notes | One optional typed technical profile per vehicle; decimal kW/kg values use scaled integers. |
+| `vehicle_technical_attributes` | vehicle, name, value, unit | Up to 30 additional, case-insensitively unique type-specific specifications per vehicle. |
+| `vehicle_service_schedules` | service event, optional due date and odometer | The latest service event drives the next-service reminder; deletion follows its event. |
+| `vehicle_event_documents` | event, protected document | Optional same-vehicle invoice/receipt link; deleting either side removes only the link or event-owned relation. |
+| `vehicle_ocr_drafts` | vehicle/document, target event type, raw text, parsed/reviewed header, confidence, status, confirmed event | Review boundary between OCR and accounting. A draft is editable and cost-neutral; confirmation links it to the atomically created event. |
+| `vehicle_ocr_draft_items` | draft, raw text, reviewed description, cost in Rappen, confidence | Parsed line items remain isolated from event costs until explicit draft confirmation. |
 
 Derived DTO fields:
 
@@ -162,6 +207,16 @@ Derived DTO fields:
 | `OverviewPayload` | Stats, categories, storage zones, up to 6 alerts. |
 | `BudgetGoal` | `currentRappen` from initial value plus contribution rows. |
 | `BudgetDashboard` | salary-cycle `periodStart`/`periodEnd`, current/target cost plan, planned/actual revenue, actual spending, expense-budget remainder, cash balance, category summaries, goals, creditors, and recent transactions. |
+| `VehicleMileageSummary` | tracking mode, total travelled kilometres, current odometer, and chronological manual/energy-sourced entry deltas and cumulative distance. |
+| `VehicleMileageAnalysis` | inclusive period bounds, summed distance, entry/recorded/calendar-day counts, average kilometres per day and average 30.4375-day month, plus date buckets. |
+| `VehicleEnergySummary` | total cost, total quantity, per-entry unit price, and consumption between compatible full fills. |
+| `VehicleCostSummary` | acquisition/energy/event/tire/vignette/accrued-leasing cost breakdown, total cost, distance since the one-time manually entered initial odometer, and Rappen per kilometre; price is null at zero distance. Non-energy distance mode uses its summed tracked distance. |
+| `VehicleFleetSummary` | total cost and tracked distance across all vehicles, weighted fleet cost/km, per-vehicle cost/distance, and aggregated service/tire/vignette/lease attention counts. |
+| `VehicleTireSummary` | tire purchase total plus sets with mounting intervals, mounted distance, active state, age, and distance/age warnings. |
+| `VehicleDocumentsSummary` | protected document metadata, total vignette cost, validity status, due reminders, and optional document links. |
+| `VehicleLeaseSummary` | Contract terms plus current distance, remaining and monthly allowance, pace projection, due/total payment counts and costs, linked document, and overrun warning. |
+| `VehicleTechnicalProfile` | Type approval number, typed power/displacement/weight/seat values, flexible specifications, and notes. |
+| `VehicleOcrSummary` | Adapter availability and editable/confirmed invoice drafts with itemized costs, confidence, document, and resulting event links. |
 
 Date handling uses `YYYY-MM-DD` local dates for `best_before`. Items expiring within `EXPIRY_WARNING_DAYS = 7` are `"expiring"`; dates before today are `"expired"`; no date is `"none"`.
 
@@ -185,6 +240,15 @@ Payload validators reject unexpected fields. Empty bodies are allowed by `readJs
 | Budget creditor | name/creditor, original/open/monthly amounts, budget flag, start date, status, notes |
 | Receipt draft | `raw_text`, `file_name` |
 | Receipt confirmation | date, amount, category, merchant, payment method, notes |
+| Vehicle | `name`, `vehicle_type`, manufacturer/model/variant/year, VIN/frame number, registration number, ownership type, acquisition date/odometer/cost, energy type, notes |
+| Vehicle mileage entry | `occurred_on`, `entry_type=odometer|distance`, the matching `odometer_km` or `distance_km`, notes |
+| Vehicle energy entry | `occurred_on`, motorized vehicles' required `odometer_km`, `energy_type`, `quantity`, `unit`, optional `total_cost`, `is_full`, notes |
+| Vehicle lease | `contract_start`, `contract_end`, CHF `rate`, `payment_interval`, `distance_limit_type`, `distance_limit_km`, `start_odometer_km`, optional same-vehicle `document_id`, notes |
+| Vehicle technical profile | Optional `type_approval_number`, power/displacement/weight/towing/seat fields, notes, and up to 30 unique `{name,value,unit}` attributes |
+| Vehicle service event | Normal event fields plus optional same-vehicle `document_id`, `next_due_on`, `next_due_odometer_km`, and up to 100 cost positions |
+| Vehicle event | `event_type`, `occurred_on`, optional `odometer_km`, provider, required description, type-specific `modification_status`/`cleaning_scope`, and `items[{description,cost}]` |
+| Vehicle OCR draft creation | same-vehicle `document_id`, `target_event_type=service|repair|cleaning`, optional `raw_text`; raw text is required when no OCR adapter is configured |
+| Vehicle OCR review | provider, required valid `occurred_on` before confirmation, optional `odometer_km`, required description, and up to 100 `items[{description,cost}]` |
 
 Notable rules:
 
@@ -215,6 +279,17 @@ Notable rules:
 - Reserve accounts are optional links on manual transactions and recurring rules. Savings-category links are always credits; use an expense category for annual bills that debit the account. Planned and cancelled entries do not affect its balance.
 - Receipt parsing alone never creates a transaction; only the confirmation endpoint does.
 - Deleting a confirmed receipt transaction returns the receipt to `parsed`. Deleting a creditor-payment transaction restores the creditor’s open balance.
+- A motorized vehicle accepts exactly one manual initial odometer reading. Every later fuel/charging entry requires a chronological, non-decreasing odometer and automatically contributes its delta to the mileage summary. The initial reading cannot be deleted while such progress entries exist.
+- Mileage period analysis attributes each entry's derived distance delta to its recorded date. Optional `from`/`to` bounds are inclusive; reversed bounds are rejected. Daily and monthly averages divide the selected distance by the inclusive calendar span, including days without an entry.
+- Vehicles with `none` or `human` energy retain repeatable odometer-or-distance tracking because they have no fuel/charging workflow. A history cannot mix those two manual modes.
+- Energy units must match the carrier (`kwh` for electric, `kg` for CNG/hydrogen, and `l` for petrol/diesel/LPG); `other` accepts any supported unit.
+- Vehicle event types are `service`, `repair`, `cleaning`, `modification`, and `insurance`. Cleaning scope is interior/exterior/both; modification status is active/replaced/reverted. Insurance premiums are itemized costs and therefore participate in the shared vehicle-cost basis. Event totals are always derived from their itemized Rappen costs.
+- Any event may link one protected same-vehicle invoice or receipt. Only service events accept a next due date/odometer; the latest service is due when either threshold is reached. Event deletion cascades schedules and links, while document deletion leaves the event intact.
+- Vehicle OCR output is untrusted input. Recognition creates only an editable draft; it never creates an event or cost. Only an explicit confirmation atomically creates one service/repair/cleaning event and its positions. Confirmed drafts are immutable and cannot be confirmed twice. `MONURA_VEHICLE_OCR_URL` may point to a self-hosted HTTP(S) multipart adapter returning `{text, confidence}`; pasted recognized text works without an adapter.
+- Tire types are summer, winter, all-season, and offroad. Only one set may be mounted per vehicle; removal cannot precede its mounting date or odometer. Warnings trigger at the configured expected distance and at six years of age.
+- Only `leased` vehicles accept a lease contract, and each vehicle has at most one. Due payments occur on the contract start and each selected calendar interval through the end date. Annual distance limits are prorated by contract days using 365.2425 days/year; projections compare average distance since contract start with the full term. Accrued payments participate in cost/km.
+- Mileage and energy quantities accept at most three decimals and are stored as integer metres/milliunits. Vehicle money accepts two decimals and is stored as integer Rappen.
+- Fleet cost/km is the sum of every vehicle's derived costs divided by the sum of their tracked distances. The fleet summary reads each source of truth and never persists a second copy of a cost.
 
 ## UI Architecture
 
@@ -250,7 +325,7 @@ same module. The Pantry/Planning extension similarly refreshes only its Pantry p
 
 ### Budget Module Details
 
-- `lib/client/shell-navigation.ts` registers the top-level Pantry, Planning, and Budget workspaces. Alerts and Zones are Pantry-owned views, so they do not appear in the launcher or top module pills.
+- `lib/client/shell-navigation.ts` registers the top-level Pantry, Planning, Budget, and Vehicles workspaces. Alerts and Zones are Pantry-owned views, so they do not appear in the launcher or top module pills.
 - `components/modules/module-host.tsx` only mounts `BudgetApp` while Budget is active, avoiding budget fetches in every other workspace.
 - `/budget` is compatibility-only and redirects to `/#budget`.
 - Budget initialization is serialized per database pool with a `WeakMap` promise so parallel first-load API requests only run the one-time legacy cleanup and rule migration once.
@@ -346,6 +421,9 @@ Database config in `lib/server/config.ts`:
 | `MONURA_DB_SSLMODE` | `verify-full` by default, `disable` in isolated Compose networks |
 | `MONURA_DB_CONNECT_TIMEOUT` | `10` |
 | `MONURA_DB_DSN` | Empty; if set, overrides host/port/name/user/password |
+| `MONURA_VEHICLE_OCR_URL` | Empty; optional self-hosted invoice OCR endpoint |
+| `MONURA_VEHICLE_OCR_TOKEN` | Empty; optional Bearer token for the OCR endpoint |
+| `MONURA_VEHICLE_OCR_TIMEOUT_MS` | `20000` |
 
 Remote database TLS accepts only `verify-full`; certificate validation is never bypassed. A DSN may
 use `sslrootcert` for a private CA. `disable` must be explicit and is reserved for local or isolated
@@ -376,8 +454,8 @@ installer asks for `/srv/docker` as the Docker base directory and writes the dep
   status, module lifecycle, update, backup, and restore scripts can find the deployment.
 
 First installation accepts an interactive module selection or `--modules <csv>`. The authoritative
-`MONURA_ENABLED_MODULES` value is a canonical non-empty subset of `pantry,planning,budget` stored in
-the private deployment `.env`; missing legacy configuration means all three. `installation/modules.sh`
+`MONURA_ENABLED_MODULES` value is a canonical non-empty subset of `pantry,planning,budget,vehicles` stored in
+the private deployment `.env`; missing legacy configuration means the pre-Vehicles three-module set. `installation/modules.sh`
 lists, enables, disables, re-enables, and explicitly purges one disabled module. Enable/disable
 atomically persist the selection and recreate only the `monura` service; disable preserves schema,
 ledger entries, and rows. The Pantry/Planning extension is recomputed from the effective set and is
@@ -414,18 +492,19 @@ Use this routing map before changing module lifecycle behavior:
 
 | Concern | Primary tests |
 | --- | --- |
-| Configuration, manifests, all seven selections | `tests/module-config.test.ts`, `tests/modules-route.test.ts`, `tests/module-shell.test.tsx` |
+| Configuration, manifests, all 15 selections | `tests/module-config.test.ts`, `tests/modules-route.test.ts`, `tests/module-shell.test.tsx` |
 | Browser navigation, hashes, request isolation, integrations, both Pantry/Planning orders | `tests/module-ui-network.test.tsx`, `tests/planning-ui-crud.test.tsx`, `tests/pantry-planning-extension.test.tsx` |
 | API ownership, auth-first guards, disabled 404s, lazy backends | `tests/module-route-enforcement.test.ts`, `tests/module-route-guards.test.ts`, `tests/module-backend-boundaries.test.ts` |
 | Owned schemas, idempotence, disabled data, pending re-enable migrations, purge | `tests/module-migrations.test.ts`, `tests/postgres-module-migrations.test.ts`, `tests/module-migration-checksums.test.ts` |
 | Real installer orchestration through a deterministic Docker/Git boundary | `tests/installer-module-lifecycle.test.ts`, `tests/installer-operations.test.ts`, `tests/module-maintenance-cli.test.ts` |
 | HTTPS, Keycloak, cookies, headers, authenticated errors, credentials | `tests/security-regressions.test.ts`, run explicitly in Planning-only and all-module modes |
 | Module business rules and CRUD | `tests/monura-service.test.ts`, `tests/planning-ui-crud.test.tsx`, `tests/budget-service.test.ts` |
+| Vehicles CRUD, mileage period analysis, correction flows, fuel/charging, technical data, scheduled/itemized service/event history with document links, tires, protected documents/vignettes, review-only invoice OCR, leasing, and cost/km | `tests/vehicles-service.test.ts`, `tests/vehicles-activity-ui.test.tsx`, `tests/vehicles-events-ui.test.tsx`, `tests/vehicles-technical-ui.test.tsx`, `tests/vehicles-tires-ui.test.tsx`, `tests/vehicles-documents-service.test.ts`, `tests/vehicles-documents-ui.test.tsx`, `tests/vehicles-ocr-ui.test.tsx`, `tests/vehicles-leasing-service.test.ts`, `tests/vehicles-leasing-ui.test.tsx`, plus the shared module migration, route-guard, boundary, installer, and UI-network suites |
 
 Coverage includes:
 
 - Runtime schema creation via `pg-mem`.
-- Exact owned-schema and authenticated manifest coverage for all seven non-empty module combinations,
+- Exact owned-schema and authenticated manifest coverage for all 15 non-empty module combinations,
   including idempotent PostgreSQL restarts and pending migration application only on re-enable.
 - Executed installer lifecycle, invalid-config recovery, target rollback, update selection retention,
   verified backup/restore of disabled data, and backup-confirmed single-module purge.
@@ -448,6 +527,7 @@ Coverage includes:
 - Annual reserve settlements: a CHF 2,000 paid yearly invoice against a CHF 1,860 plan leaves July's monthly spending unchanged and reports a CHF 140 annual overrun.
 - Reserve-account credits remain visible in monthly Budget vs. Actual and the annual overview's per-month rows, whose budget balance uses planned expenses rather than actual income. Annual totals and category rollups exclude those deposits and include the final linked bill debit.
 - Receipt draft isolation, explicit confirmation before transaction creation, and restoration to draft when its booking is deleted.
+- One-time motor-vehicle odometer baselines, Energy-derived chronological mileage progress, non-energy distance-mode isolation, recalculated mileage summaries and selectable-period averages, correction flows, exact energy costs, unit validation, and full-fill consumption.
 - English-only Budget UI/locale regression coverage, including the empty-budget prompt, collapsed
   Income/Expense and primary/subcategory setup hierarchy, paginated recurring-rule cards, transaction filtering, non-blocking mutation refreshes, and password-manager form-semantics checks.
 
@@ -500,6 +580,7 @@ Treat this as legacy unless requested. If a task explicitly requires parity acro
 - Do not hard-delete recurring occurrences from the UI: they would be regenerated from their rule. Set their status to `cancelled` for that period instead.
 - Annual, semiannual, and quarterly items generate their full cash amount in the due month, while category plans use normalized monthly budget amounts.
 - Budget money DTOs use integer `*Rappen` fields. Do not perform financial persistence with floating-point CHF values.
+- Vehicle types are `car`, `motorcycle`, `bicycle`, `motorhome`, `expedition_vehicle`, `caravan`, and `trailer`; ownership is `owned` or `leased`. Acquisition cost input is CHF to two decimals and persistence/DTO output uses Rappen.
 - `/budget` redirects to `/#budget`; the actual Budget UI is mounted by the active-module host within `MonuraApp`.
 - The receipt parser is not an image/PDF OCR engine. It requires OCR text and must not create expenses before explicit confirmation.
 - PowerShell treats `[id]` as a wildcard pattern. Use `-LiteralPath` when reading files in bracketed route directories.

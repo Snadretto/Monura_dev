@@ -12,7 +12,7 @@ Health check: https://monura.example.com/api/health
 
 Modules
 -------
-Enabled:                     pantry,planning,budget
+Enabled:                     pantry,planning,budget,vehicles
 Pantry planning integration: enabled
 Manage:                      bash /path/to/Monura/installation/modules.sh list
 

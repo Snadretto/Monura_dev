@@ -81,6 +81,7 @@ validate_checksum_manifest() {
   local keycloak_entries=0
   local deployment_entries=0
   local manifest_entries=0
+  local uploads_entries=0
 
   while IFS= read -r line || [[ -n "${line}" ]]; do
     if [[ "${line}" =~ ^[a-fA-F0-9]{64}[[:space:]][[:space:]]([A-Za-z0-9._-]+)$ ]]; then
@@ -95,6 +96,7 @@ validate_checksum_manifest() {
       keycloak.dump) keycloak_entries=$((keycloak_entries + 1)) ;;
       deployment-info.txt) deployment_entries=$((deployment_entries + 1)) ;;
       backup-manifest.env) manifest_entries=$((manifest_entries + 1)) ;;
+      monura-uploads.tar.gz) uploads_entries=$((uploads_entries + 1)) ;;
       *) die "SHA256SUMS references an unexpected file: ${filename}" ;;
     esac
   done <"${BACKUP_DIR}/SHA256SUMS"
@@ -106,8 +108,14 @@ validate_checksum_manifest() {
       die "SHA256SUMS must contain exactly one deployment-info.txt entry."
     (( manifest_entries == 1 )) || \
       die "SHA256SUMS must contain exactly one backup-manifest.env entry."
+    if (( BACKUP_FORMAT_VERSION >= 2 )); then
+      (( uploads_entries == 1 )) || \
+        die "SHA256SUMS must contain exactly one monura-uploads.tar.gz entry."
+    else
+      (( uploads_entries == 0 )) || die "Backup format 1 must not contain an upload archive."
+    fi
   else
-    (( deployment_entries <= 1 && manifest_entries == 0 )) || \
+    (( deployment_entries <= 1 && manifest_entries == 0 && uploads_entries == 0 )) || \
       die "Legacy SHA256SUMS contains inconsistent metadata entries."
   fi
 }
@@ -136,6 +144,7 @@ restore_database() {
 
 require_command docker
 require_command sha256sum
+require_command tar
 load_runtime
 
 acquire_maintenance_lock "restore"
@@ -167,7 +176,8 @@ fi
 [[ -s "${BACKUP_DIR}/SHA256SUMS" ]] || die "Missing or empty ${BACKUP_DIR}/SHA256SUMS"
 
 LEGACY_BACKUP=0
-BACKUP_MODULES="${MONURA_ALL_MODULES}"
+BACKUP_FORMAT_VERSION=0
+BACKUP_MODULES="${MONURA_LEGACY_DEFAULT_MODULES}"
 if [[ -f "${BACKUP_DIR}/backup-manifest.env" ]]; then
   [[ -f "${BACKUP_DIR}/COMPLETE" ]] || die "Backup is incomplete: missing COMPLETE marker."
   [[ -s "${BACKUP_DIR}/deployment-info.txt" ]] || \
@@ -176,7 +186,9 @@ if [[ -f "${BACKUP_DIR}/backup-manifest.env" ]]; then
 
   read_manifest_value MONURA_BACKUP_FORMAT_VERSION
   (( MANIFEST_VALUE_PRESENT )) || die "Backup manifest is missing its format version."
-  [[ "${MANIFEST_VALUE}" == "1" ]] || die "Unsupported backup format version: ${MANIFEST_VALUE}"
+  [[ "${MANIFEST_VALUE}" == "1" || "${MANIFEST_VALUE}" == "2" ]] || \
+    die "Unsupported backup format version: ${MANIFEST_VALUE}"
+  BACKUP_FORMAT_VERSION="${MANIFEST_VALUE}"
 
   read_manifest_value MONURA_BACKUP_CREATED_AT
   (( MANIFEST_VALUE_PRESENT )) || die "Backup manifest is missing its creation timestamp."
@@ -204,7 +216,17 @@ if [[ -f "${BACKUP_DIR}/backup-manifest.env" ]]; then
     die "Backup manifest contains an invalid module selection."
 else
   LEGACY_BACKUP=1
-  printf 'Legacy backup detected; module selection defaults to %s.\n' "${MONURA_ALL_MODULES}"
+  printf 'Legacy backup detected; module selection defaults to %s.\n' "${MONURA_LEGACY_DEFAULT_MODULES}"
+fi
+
+if (( BACKUP_FORMAT_VERSION >= 2 )); then
+  [[ -s "${BACKUP_DIR}/monura-uploads.tar.gz" ]] || \
+    die "Backup is incomplete: missing monura-uploads.tar.gz."
+  while IFS= read -r archive_entry; do
+    case "${archive_entry}" in
+      /*|../*|*/../*|*/..) die "Protected upload archive contains an unsafe path." ;;
+    esac
+  done < <(tar -tzf "${BACKUP_DIR}/monura-uploads.tar.gz")
 fi
 
 validate_checksum_manifest
@@ -257,6 +279,15 @@ write_maintenance_journal \
   "Rerun restore.sh with the recorded BACKUP_DIR; Monura was replaced and services must remain stopped." \
   "${RESTORE_PREVIOUS_MODULES}" "${BACKUP_MODULES}" "${MONURA_WAS_RUNNING}" "${BACKUP_DIR}"
 restore_database keycloak-db keycloak keycloak "${BACKUP_DIR}/keycloak.dump"
+printf 'Restoring protected uploads...\n'
+if (( BACKUP_FORMAT_VERSION >= 2 )); then
+  compose run --rm --no-deps -T monura sh -c \
+    'mkdir -p /var/lib/monura/uploads && find /var/lib/monura/uploads -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + && tar -C /var/lib/monura/uploads -xzf -' \
+    <"${BACKUP_DIR}/monura-uploads.tar.gz"
+else
+  compose run --rm --no-deps -T monura sh -c \
+    'mkdir -p /var/lib/monura/uploads && find /var/lib/monura/uploads -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +'
+fi
 write_maintenance_journal \
   restore databases-restored \
   "Rerun restore.sh with the recorded BACKUP_DIR to revalidate both databases and configuration." \

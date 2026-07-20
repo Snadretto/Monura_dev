@@ -2,7 +2,7 @@
 
 Monura's authenticated page is a core shell. It owns the session summary, effective module
 manifest, theme, launcher, top navigation, Home cards, and hash normalization. It does not load or
-mutate Pantry, Planning, or Budget data.
+mutate Pantry, Planning, Budget, or Vehicles data.
 
 ## Component ownership
 
@@ -12,6 +12,7 @@ mutate Pantry, Planning, or Budget data.
 | Pantry | `components/modules/pantry/pantry-app.tsx` | `/api/overview`, `/api/zones`, `/api/pantry-standard-items`, `/api/items/**` |
 | Planning | `components/modules/planning/planning-app.tsx` | `/api/shopping-lists/**`, `/api/shopping-items/**` |
 | Budget | `components/modules/budget/budget-app.tsx` | `/api/budget/**` |
+| Vehicles | `components/modules/vehicles/vehicles-app.tsx` | `/api/vehicles/**` |
 | Pantry-to-Planning extension | `components/modules/pantry/pantry-planning-extension.tsx` | `/api/items`, `/api/items/:id/adjust` |
 
 `components/modules/module-host.tsx` dynamically imports only the active enabled module. Disabled
@@ -30,6 +31,9 @@ Pantry only when Pantry is enabled.
 - Pantry loads only inventory, overview, reusable catalog, and storage-zone data. Its mutations
   refresh only Pantry.
 - Budget loads only when `#budget` is active and never requests Pantry or Planning APIs.
+- Vehicles loads only when `#vehicles` is active and owns its fleet CRUD plus lazily opened
+  fleet-wide costs/distance/attention summary and per-vehicle mileage with period averages, correction forms, fuel/charging, technical profiles, scheduled/itemized events, tires,
+  protected documents, review-only invoice OCR, vignettes, and leased-vehicle contract requests.
 - Loading and request failures are displayed inside the owning module. A render error is contained
   by the module error boundary so Home and navigation remain usable.
 
@@ -53,6 +57,7 @@ After the two core metadata requests, an active single-module workspace may issu
 - Pantry-only: Pantry requests.
 - Planning-only: Planning requests.
 - Budget-only: Budget requests.
+- Vehicles-only: Vehicles requests.
 - Pantry + Planning while Planning is active: Planning requests plus the explicit extension's
   Pantry item requests.
 
@@ -62,7 +67,7 @@ extension failure isolation, and module-specific retry behavior.
 
 ## Compatibility and recovery
 
-When `MONURA_ENABLED_MODULES` is absent, the manifest still enables all three modules. Existing CSS
+When `MONURA_ENABLED_MODULES` is absent, the manifest retains the pre-Vehicles three-module set. Existing CSS
 class names, responsive layouts, same-origin links, and Budget export anchors remain unchanged for
 the Android WebView shell.
 

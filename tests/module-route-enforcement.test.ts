@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const backendLoaderMocks = vi.hoisted(() => ({
   loadBudgetBackend: vi.fn(),
   loadPantryBackend: vi.fn(),
-  loadPlanningBackend: vi.fn()
+  loadPlanningBackend: vi.fn(),
+  loadVehiclesBackend: vi.fn()
 }));
 
 vi.mock("@/lib/server/module-backend-loader", () => backendLoaderMocks);
@@ -14,6 +15,7 @@ import { GET as getBudgetDashboard } from "@/app/api/budget/dashboard/route";
 import { GET as getPantryItems, POST as createPantryItem } from "@/app/api/items/route";
 import { PATCH as updateShoppingItem } from "@/app/api/shopping-items/[id]/route";
 import { GET as getShoppingLists } from "@/app/api/shopping-lists/route";
+import { GET as getVehicles } from "@/app/api/vehicles/route";
 import { createSession, removeSession } from "@/lib/server/auth";
 
 const originalEnabledModules = process.env.MONURA_ENABLED_MODULES;
@@ -72,7 +74,8 @@ describe("disabled module route enforcement", () => {
         getShoppingLists(new NextRequest("http://localhost/api/shopping-lists")),
         getBudgetDashboard(
           new NextRequest("http://localhost/api/budget/dashboard?month=2026-07")
-        )
+        ),
+        getVehicles(new NextRequest("http://localhost/api/vehicles"))
       ]);
 
       for (const response of responses) {
@@ -85,6 +88,7 @@ describe("disabled module route enforcement", () => {
       expect(backendLoaderMocks.loadPantryBackend).not.toHaveBeenCalled();
       expect(backendLoaderMocks.loadPlanningBackend).not.toHaveBeenCalled();
       expect(backendLoaderMocks.loadBudgetBackend).not.toHaveBeenCalled();
+      expect(backendLoaderMocks.loadVehiclesBackend).not.toHaveBeenCalled();
     }
   );
 
@@ -105,6 +109,7 @@ describe("disabled module route enforcement", () => {
     ],
     ["budget", "pantry", "http://localhost/api/items", getPantryItems],
     ["budget", "planning", "http://localhost/api/shopping-lists", getShoppingLists],
+    ["budget", "vehicles", "http://localhost/api/vehicles", getVehicles],
     [
       "pantry,planning",
       "budget",
@@ -130,6 +135,7 @@ describe("disabled module route enforcement", () => {
       expect(backendLoaderMocks.loadPantryBackend).not.toHaveBeenCalled();
       expect(backendLoaderMocks.loadPlanningBackend).not.toHaveBeenCalled();
       expect(backendLoaderMocks.loadBudgetBackend).not.toHaveBeenCalled();
+      expect(backendLoaderMocks.loadVehiclesBackend).not.toHaveBeenCalled();
     }
   );
 
@@ -182,6 +188,7 @@ describe("disabled module route enforcement", () => {
       expect(backendLoaderMocks.loadPantryBackend).not.toHaveBeenCalled();
       expect(backendLoaderMocks.loadPlanningBackend).not.toHaveBeenCalled();
       expect(backendLoaderMocks.loadBudgetBackend).not.toHaveBeenCalled();
+      expect(backendLoaderMocks.loadVehiclesBackend).not.toHaveBeenCalled();
     }
   );
 });

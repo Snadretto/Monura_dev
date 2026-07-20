@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { MonuraApp } from "@/components/monura-app";
 import {
+  MODULE_IDS,
   resolveEffectiveModuleManifest,
   type ModuleId
 } from "@/lib/modules";
@@ -165,13 +166,21 @@ const MODULE_MATRIX: Array<{ name: string; enabledModuleIds: ModuleId[] }> = [
   { name: "Pantry", enabledModuleIds: ["pantry"] },
   { name: "Planning", enabledModuleIds: ["planning"] },
   { name: "Budget", enabledModuleIds: ["budget"] },
+  { name: "Vehicles", enabledModuleIds: ["vehicles"] },
   { name: "Pantry + Planning", enabledModuleIds: ["pantry", "planning"] },
   { name: "Pantry + Budget", enabledModuleIds: ["pantry", "budget"] },
   { name: "Planning + Budget", enabledModuleIds: ["planning", "budget"] },
   {
     name: "Pantry + Planning + Budget",
     enabledModuleIds: ["pantry", "planning", "budget"]
-  }
+  },
+  { name: "Pantry + Vehicles", enabledModuleIds: ["pantry", "vehicles"] },
+  { name: "Planning + Vehicles", enabledModuleIds: ["planning", "vehicles"] },
+  { name: "Budget + Vehicles", enabledModuleIds: ["budget", "vehicles"] },
+  { name: "Pantry + Planning + Vehicles", enabledModuleIds: ["pantry", "planning", "vehicles"] },
+  { name: "Pantry + Budget + Vehicles", enabledModuleIds: ["pantry", "budget", "vehicles"] },
+  { name: "Planning + Budget + Vehicles", enabledModuleIds: ["planning", "budget", "vehicles"] },
+  { name: "All modules", enabledModuleIds: ["pantry", "planning", "budget", "vehicles"] }
 ];
 
 const MATRIX_FIXTURES: Record<string, JsonFixture> = {
@@ -184,7 +193,9 @@ const MATRIX_FIXTURES: Record<string, JsonFixture> = {
   "/api/budget/yearly": BUDGET_YEAR_OVERVIEW,
   "/api/budget/categories": { categories: [BUDGET_CATEGORY] },
   "/api/budget/items": { items: [] },
-  "/api/budget/transactions": { transactions: [] }
+  "/api/budget/transactions": { transactions: [] },
+  "/api/vehicles": { vehicles: [] },
+  "/api/vehicles/summary": { summary: { vehicleCount: 0, totalCostRappen: 0, totalTrackedDistanceKm: 0, costPerKmRappen: null, serviceDueCount: 0, tireWarningCount: 0, vignetteReminderCount: 0, leaseWarningCount: 0, attentionCount: 0, entries: [] } }
 };
 
 const MODULE_REQUEST_PATHS: Record<ModuleId, string[]> = {
@@ -201,7 +212,8 @@ const MODULE_REQUEST_PATHS: Record<ModuleId, string[]> = {
     "/api/budget/items",
     "/api/budget/transactions",
     "/api/budget/yearly"
-  ]
+  ],
+  vehicles: ["/api/vehicles", "/api/vehicles/summary"]
 };
 
 afterEach(() => {
@@ -332,6 +344,7 @@ function moduleForRequest(path: string): ModuleId | null {
   }
   if (path.startsWith("/api/shopping-")) return "planning";
   if (path.startsWith("/api/budget/")) return "budget";
+  if (path.startsWith("/api/vehicles")) return "vehicles";
   return null;
 }
 
@@ -369,6 +382,9 @@ async function waitForModule(
       break;
     case "budget":
       expect(await screen.findByText("Budget structure")).toBeInTheDocument();
+      break;
+    case "vehicles":
+      expect(await screen.findByText("No vehicles yet.")).toBeInTheDocument();
       break;
   }
 }
@@ -643,7 +659,7 @@ describe("module UI network isolation", () => {
         }
       }
 
-      for (const moduleId of (["pantry", "planning", "budget"] as ModuleId[]).filter(
+      for (const moduleId of MODULE_IDS.filter(
         (candidate) => !enabledModuleIds.includes(candidate)
       )) {
         requests.length = 0;

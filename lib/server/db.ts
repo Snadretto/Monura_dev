@@ -4,6 +4,7 @@ import type { ModuleId } from "@/lib/modules";
 import { BUDGET_MIGRATIONS } from "@/lib/server/modules/budget/migrations";
 import { PANTRY_MIGRATIONS } from "@/lib/server/modules/pantry/migrations";
 import { PLANNING_MIGRATIONS } from "@/lib/server/modules/planning/migrations";
+import { VEHICLES_MIGRATIONS } from "@/lib/server/modules/vehicles/migrations";
 import {
   DB_CONNECT_TIMEOUT,
   DB_DSN,
@@ -71,7 +72,8 @@ type AppliedModuleMigration = DatabaseRow & {
 const MODULE_MIGRATIONS: Record<ModuleId, readonly ModuleMigration[]> = {
   pantry: PANTRY_MIGRATIONS,
   planning: PLANNING_MIGRATIONS,
-  budget: BUDGET_MIGRATIONS
+  budget: BUDGET_MIGRATIONS,
+  vehicles: VEHICLES_MIGRATIONS
 };
 
 let databasePoolOverride: DatabasePool | null = null;

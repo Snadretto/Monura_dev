@@ -29,6 +29,7 @@ describe("manifest-driven module shell", () => {
     expect(markup).toContain(">Planning</button>");
     expect(markup).not.toContain(">Pantry</button>");
     expect(markup).not.toContain(">Budget</button>");
+    expect(markup).not.toContain(">Vehicles</button>");
     expect(markup).not.toContain('data-extension="pantry-planning"');
     expect(markup).not.toContain("Add pantry item");
   });

@@ -2,10 +2,15 @@ import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { GET } from "@/app/api/modules/route";
+import { MODULE_IDS } from "@/lib/modules";
 import { createSession, removeSession } from "@/lib/server/auth";
 
 const originalEnabledModules = process.env.MONURA_ENABLED_MODULES;
 const activeSessionIds: string[] = [];
+const MODULE_COMBINATIONS = Array.from(
+  { length: 2 ** MODULE_IDS.length - 1 },
+  (_, maskIndex) => MODULE_IDS.filter((_, index) => ((maskIndex + 1) & (1 << index)) !== 0)
+);
 
 afterEach(() => {
   for (const sessionId of activeSessionIds.splice(0)) {
@@ -30,22 +35,14 @@ describe("GET /api/modules", () => {
     });
   });
 
-  it.each([
-    ["pantry", ["pantry"], []],
-    ["planning", ["planning"], []],
-    ["budget", ["budget"], []],
-    ["pantry,planning", ["pantry", "planning"], ["pantry-planning"]],
-    ["pantry,budget", ["pantry", "budget"], []],
-    ["planning,budget", ["planning", "budget"], []],
-    [
-      "pantry,planning,budget",
-      ["pantry", "planning", "budget"],
-      ["pantry-planning"]
-    ]
-  ] as const)(
+  it.each(MODULE_COMBINATIONS.map((enabled) => [enabled] as const))(
     "returns the exact authenticated manifest for %s",
-    async (configuredModules, expectedModules, expectedExtensions) => {
-      process.env.MONURA_ENABLED_MODULES = configuredModules;
+    async (expectedModules) => {
+      process.env.MONURA_ENABLED_MODULES = expectedModules.join(",");
+      const expectedExtensions =
+        expectedModules.includes("pantry") && expectedModules.includes("planning")
+          ? ["pantry-planning"]
+          : [];
       const sessionId = createSession(
         {
           access_token: "test-access-token",

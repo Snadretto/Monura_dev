@@ -7,11 +7,13 @@ import {
 import { BUDGET_MIGRATIONS } from "@/lib/server/modules/budget/migrations";
 import { PANTRY_MIGRATIONS } from "@/lib/server/modules/pantry/migrations";
 import { PLANNING_MIGRATIONS } from "@/lib/server/modules/planning/migrations";
+import { VEHICLES_MIGRATIONS } from "@/lib/server/modules/vehicles/migrations";
 
 const MODULE_MIGRATIONS = {
   pantry: PANTRY_MIGRATIONS,
   planning: PLANNING_MIGRATIONS,
-  budget: BUDGET_MIGRATIONS
+  budget: BUDGET_MIGRATIONS,
+  vehicles: VEHICLES_MIGRATIONS
 } as const;
 
 describe("canonical module migration checksums", () => {

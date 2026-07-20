@@ -333,3 +333,385 @@ export type BudgetYearOverview = {
   months: BudgetYearMonthSummary[];
   categories: BudgetCategorySummary[];
 };
+
+export type VehicleType =
+  | "car"
+  | "motorcycle"
+  | "bicycle"
+  | "motorhome"
+  | "expedition_vehicle"
+  | "caravan"
+  | "trailer";
+
+export type VehicleOwnershipType = "owned" | "leased";
+
+export type VehicleEnergyType =
+  | "petrol"
+  | "diesel"
+  | "electric"
+  | "hybrid"
+  | "plug_in_hybrid"
+  | "lpg"
+  | "cng"
+  | "hydrogen"
+  | "human"
+  | "none"
+  | "other";
+
+export type Vehicle = {
+  id: number;
+  name: string;
+  vehicleType: VehicleType;
+  manufacturer: string;
+  model: string;
+  variant: string;
+  modelYear: number | null;
+  vin: string;
+  registrationNumber: string;
+  ownershipType: VehicleOwnershipType;
+  acquisitionDate: string | null;
+  acquisitionOdometerKm: number | null;
+  acquisitionCostRappen: number;
+  energyType: VehicleEnergyType;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type VehicleMileageMode = "odometer" | "distance";
+
+export type VehicleMileageEntry = {
+  id: number;
+  vehicleId: number;
+  source: "manual" | "energy";
+  occurredOn: string;
+  entryType: VehicleMileageMode;
+  odometerKm: number | null;
+  distanceKm: number | null;
+  deltaKm: number;
+  cumulativeDistanceKm: number;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type VehicleMileageSummary = {
+  vehicleId: number;
+  mode: VehicleMileageMode | null;
+  currentOdometerKm: number | null;
+  trackedDistanceKm: number;
+  latestEntryOn: string | null;
+  entries: VehicleMileageEntry[];
+};
+
+export type VehicleMileageAnalysis = {
+  vehicleId: number;
+  from: string | null;
+  to: string | null;
+  distanceKm: number;
+  entryCount: number;
+  recordedDays: number;
+  calendarDays: number;
+  averageKmPerDay: number | null;
+  averageKmPerMonth: number | null;
+  daily: Array<{ date: string; distanceKm: number }>;
+};
+
+export type VehicleEnergyEntryType =
+  | "petrol"
+  | "diesel"
+  | "electric"
+  | "lpg"
+  | "cng"
+  | "hydrogen"
+  | "other";
+
+export type VehicleEnergyUnit = "l" | "kwh" | "kg";
+
+export type VehicleEnergyEntry = {
+  id: number;
+  vehicleId: number;
+  occurredOn: string;
+  odometerKm: number | null;
+  energyType: VehicleEnergyEntryType;
+  quantity: number;
+  unit: VehicleEnergyUnit;
+  totalCostRappen: number;
+  unitPriceRappen: number;
+  isFull: boolean;
+  consumptionPer100Km: number | null;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type VehicleEnergySummary = {
+  vehicleId: number;
+  totalCostRappen: number;
+  latestConsumptionPer100Km: number | null;
+  entries: VehicleEnergyEntry[];
+};
+
+export type VehicleEventType = "service" | "repair" | "cleaning" | "modification" | "insurance";
+export type VehicleModificationStatus = "active" | "replaced" | "reverted";
+export type VehicleCleaningScope = "interior" | "exterior" | "both";
+
+export type VehicleEventItem = {
+  id: number;
+  description: string;
+  costRappen: number;
+};
+
+export type VehicleEvent = {
+  id: number;
+  vehicleId: number;
+  eventType: VehicleEventType;
+  occurredOn: string;
+  odometerKm: number | null;
+  provider: string;
+  description: string;
+  modificationStatus: VehicleModificationStatus | null;
+  cleaningScope: VehicleCleaningScope | null;
+  totalCostRappen: number;
+  documentId: number | null;
+  documentTitle: string | null;
+  nextDueOn: string | null;
+  nextDueOdometerKm: number | null;
+  serviceDue: boolean;
+  items: VehicleEventItem[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type VehicleEventSummary = {
+  vehicleId: number;
+  totalCostRappen: number;
+  latestService: VehicleEvent | null;
+  serviceReminderDue: boolean;
+  entries: VehicleEvent[];
+};
+
+export type VehicleTechnicalAttribute = {
+  id: number;
+  name: string;
+  value: string;
+  unit: string;
+};
+
+export type VehicleTechnicalProfile = {
+  vehicleId: number;
+  typeApprovalNumber: string;
+  powerKw: number | null;
+  displacementCc: number | null;
+  curbWeightKg: number | null;
+  grossWeightKg: number | null;
+  payloadKg: number | null;
+  towingCapacityKg: number | null;
+  seats: number | null;
+  notes: string;
+  attributes: VehicleTechnicalAttribute[];
+  createdAt: string | null;
+  updatedAt: string | null;
+};
+
+export type VehicleOcrDraftStatus = "draft" | "confirmed";
+export type VehicleOcrTargetEventType = "service" | "repair" | "cleaning";
+
+export type VehicleOcrDraftItem = {
+  id: number;
+  rawText: string;
+  description: string;
+  costRappen: number;
+  confidence: number;
+};
+
+export type VehicleOcrDraft = {
+  id: number;
+  vehicleId: number;
+  documentId: number;
+  documentTitle: string;
+  targetEventType: VehicleOcrTargetEventType;
+  rawText: string;
+  provider: string;
+  occurredOn: string | null;
+  odometerKm: number | null;
+  description: string;
+  totalCostRappen: number;
+  confidence: number;
+  status: VehicleOcrDraftStatus;
+  confirmedEventId: number | null;
+  items: VehicleOcrDraftItem[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type VehicleOcrSummary = {
+  vehicleId: number;
+  adapterConfigured: boolean;
+  drafts: VehicleOcrDraft[];
+};
+
+export type VehicleCostSummary = {
+  vehicleId: number;
+  acquisitionCostRappen: number;
+  energyCostRappen: number;
+  eventCostRappen: number;
+  tireCostRappen: number;
+  vignetteCostRappen: number;
+  leaseCostRappen: number;
+  totalCostRappen: number;
+  trackedDistanceKm: number;
+  costPerKmRappen: number | null;
+};
+
+export type VehicleFleetEntrySummary = {
+  vehicleId: number;
+  name: string;
+  totalCostRappen: number;
+  trackedDistanceKm: number;
+  costPerKmRappen: number | null;
+  serviceDue: boolean;
+  tireWarningCount: number;
+  vignetteReminderCount: number;
+  leaseWarning: boolean;
+  attentionCount: number;
+};
+
+export type VehicleFleetSummary = {
+  vehicleCount: number;
+  totalCostRappen: number;
+  totalTrackedDistanceKm: number;
+  costPerKmRappen: number | null;
+  serviceDueCount: number;
+  tireWarningCount: number;
+  vignetteReminderCount: number;
+  leaseWarningCount: number;
+  attentionCount: number;
+  entries: VehicleFleetEntrySummary[];
+};
+
+export type VehicleLeasePaymentInterval = "monthly" | "quarterly" | "yearly";
+export type VehicleLeaseDistanceLimitType = "total" | "annual";
+
+export type VehicleLeaseSummary = {
+  id: number;
+  vehicleId: number;
+  contractStart: string;
+  contractEnd: string;
+  rateRappen: number;
+  paymentInterval: VehicleLeasePaymentInterval;
+  distanceLimitType: VehicleLeaseDistanceLimitType;
+  distanceLimitKm: number;
+  startOdometerKm: number;
+  documentId: number | null;
+  documentTitle: string | null;
+  notes: string;
+  currentOdometerKm: number | null;
+  distanceDrivenKm: number;
+  includedDistanceKm: number;
+  remainingDistanceKm: number;
+  remainingContractMonths: number;
+  availableDistancePerMonthKm: number;
+  projectedTotalDistanceKm: number;
+  projectedExcessDistanceKm: number;
+  accruedCostRappen: number;
+  totalContractCostRappen: number;
+  paymentCount: number;
+  totalPaymentCount: number;
+  warning: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type VehicleTireType = "summer" | "winter" | "all_season" | "offroad";
+
+export type VehicleTireMount = {
+  id: number;
+  mountedOn: string;
+  mountedOdometerKm: number;
+  removedOn: string | null;
+  removedOdometerKm: number | null;
+  distanceKm: number;
+};
+
+export type VehicleTireSet = {
+  id: number;
+  vehicleId: number;
+  name: string;
+  tireType: VehicleTireType;
+  manufacturer: string;
+  model: string;
+  dimension: string;
+  manufacturedOn: string | null;
+  expectedDistanceKm: number | null;
+  purchaseCostRappen: number;
+  storageLocation: string;
+  notes: string;
+  isMounted: boolean;
+  mountedDistanceKm: number;
+  ageMonths: number | null;
+  distanceWarning: boolean;
+  ageWarning: boolean;
+  createdAt: string;
+  updatedAt: string;
+  mounts: VehicleTireMount[];
+};
+
+export type VehicleTireSummary = {
+  vehicleId: number;
+  totalCostRappen: number;
+  sets: VehicleTireSet[];
+};
+
+export type VehicleDocumentType =
+  | "registration"
+  | "insurance"
+  | "invoice"
+  | "receipt"
+  | "contract"
+  | "vignette"
+  | "service"
+  | "other";
+
+export type VehicleDocument = {
+  id: number;
+  vehicleId: number;
+  documentType: VehicleDocumentType;
+  title: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  sha256: string;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type VehicleVignetteStatus = "upcoming" | "valid" | "expired";
+
+export type VehicleVignette = {
+  id: number;
+  vehicleId: number;
+  country: string;
+  region: string;
+  vignetteType: string;
+  registrationReference: string;
+  validFrom: string;
+  validUntil: string | null;
+  costRappen: number;
+  remindOn: string | null;
+  reminderDue: boolean;
+  status: VehicleVignetteStatus;
+  documentId: number | null;
+  documentTitle: string | null;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type VehicleDocumentsSummary = {
+  vehicleId: number;
+  documents: VehicleDocument[];
+  vignetteCostRappen: number;
+  vignettes: VehicleVignette[];
+};

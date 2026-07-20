@@ -21,6 +21,7 @@ function listRouteFiles(directory: string): string[] {
 }
 
 function routeOwner(routeFile: string): ModuleId | "core" {
+  if (routeFile.startsWith("app/api/vehicles/")) return "vehicles";
   if (routeFile.startsWith("app/api/budget/")) return "budget";
   if (
     routeFile.startsWith("app/api/shopping-lists/") ||
@@ -55,13 +56,14 @@ describe("module backend boundaries", () => {
     const database = readProjectFile("lib/server/db.ts");
 
     expect(database).toContain("CREATE TABLE IF NOT EXISTS monura_module_migrations");
-    expect(database).not.toMatch(/CREATE TABLE IF NOT EXISTS (items|zones|shopping_|budget_)/);
+    expect(database).not.toMatch(/CREATE TABLE IF NOT EXISTS (items|zones|shopping_|budget_|vehicles)/);
   });
 
   it("keeps every module service on its own executor and tables", () => {
     const pantry = readProjectFile("lib/server/modules/pantry/service.ts");
     const planning = readProjectFile("lib/server/modules/planning/service.ts");
     const budget = readProjectFile("lib/server/modules/budget/service.ts");
+    const vehicles = readProjectFile("lib/server/modules/vehicles/service.ts");
 
     expect(pantry).toContain('queryModuleDatabase<T>("pantry"');
     expect(pantry).toContain('withModuleTransaction("pantry"');
@@ -76,13 +78,18 @@ describe("module backend boundaries", () => {
     expect(budget).toContain('queryModuleDatabase<T>("budget"');
     expect(budget).toContain('withModuleTransaction("budget"');
     expect(budget).not.toMatch(/pantry_standard_items|shopping_lists|shopping_list_items/);
+
+    expect(vehicles).toContain('queryModuleDatabase<T>("vehicles"');
+    expect(vehicles).toContain('withModuleTransaction("vehicles"');
+    expect(vehicles).not.toMatch(/pantry_standard_items|shopping_lists|shopping_list_items|budget_/);
   });
 
   it("loads module backends only after each route guard", () => {
     const loaderNames: Record<ModuleId, string> = {
       pantry: "loadPantryBackend",
       planning: "loadPlanningBackend",
-      budget: "loadBudgetBackend"
+      budget: "loadBudgetBackend",
+      vehicles: "loadVehiclesBackend"
     };
     const routeFiles = listRouteFiles(path.join(process.cwd(), "app", "api"));
 
@@ -107,7 +114,7 @@ describe("module backend boundaries", () => {
   });
 
   it("owns every application table exactly once and keeps purge restrictive", () => {
-    const inventories = (["pantry", "planning", "budget"] as const).flatMap((moduleId) =>
+    const inventories = (["pantry", "planning", "budget", "vehicles"] as const).flatMap((moduleId) =>
       getModuleOwnedTables(moduleId).map((table) => ({ moduleId, table }))
     );
     const names = inventories.map(({ table }) => table);
@@ -131,6 +138,22 @@ describe("module backend boundaries", () => {
       "pantry_standard_items",
       "shopping_list_items",
       "shopping_lists",
+      "vehicle_documents",
+      "vehicle_energy_entries",
+      "vehicle_event_documents",
+      "vehicle_event_items",
+      "vehicle_events",
+      "vehicle_leases",
+      "vehicle_mileage_entries",
+      "vehicle_ocr_draft_items",
+      "vehicle_ocr_drafts",
+      "vehicle_service_schedules",
+      "vehicle_technical_attributes",
+      "vehicle_technical_profiles",
+      "vehicle_tire_mounts",
+      "vehicle_tire_sets",
+      "vehicle_vignettes",
+      "vehicles",
       "zones"
     ]);
 

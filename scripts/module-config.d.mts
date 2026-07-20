@@ -1,4 +1,4 @@
-export type ModuleId = "pantry" | "planning" | "budget";
+export type ModuleId = "pantry" | "planning" | "budget" | "vehicles";
 
 export type ModuleCapability =
   | "pantry.inventory"
@@ -12,6 +12,8 @@ export type ModuleCapability =
   | "budget.goals"
   | "budget.receipts"
   | "budget.reporting"
+  | "vehicles.fleet"
+  | "vehicles.records"
   | "pantry.planning.restock"
   | "pantry.planning.expiry-guidance";
 
