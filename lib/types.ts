@@ -501,6 +501,43 @@ export type VehicleTechnicalProfile = {
   updatedAt: string | null;
 };
 
+export type VehicleOcrDraftStatus = "draft" | "confirmed";
+export type VehicleOcrTargetEventType = "service" | "repair" | "cleaning";
+
+export type VehicleOcrDraftItem = {
+  id: number;
+  rawText: string;
+  description: string;
+  costRappen: number;
+  confidence: number;
+};
+
+export type VehicleOcrDraft = {
+  id: number;
+  vehicleId: number;
+  documentId: number;
+  documentTitle: string;
+  targetEventType: VehicleOcrTargetEventType;
+  rawText: string;
+  provider: string;
+  occurredOn: string | null;
+  odometerKm: number | null;
+  description: string;
+  totalCostRappen: number;
+  confidence: number;
+  status: VehicleOcrDraftStatus;
+  confirmedEventId: number | null;
+  items: VehicleOcrDraftItem[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type VehicleOcrSummary = {
+  vehicleId: number;
+  adapterConfigured: boolean;
+  drafts: VehicleOcrDraft[];
+};
+
 export type VehicleCostSummary = {
   vehicleId: number;
   acquisitionCostRappen: number;
@@ -512,6 +549,32 @@ export type VehicleCostSummary = {
   totalCostRappen: number;
   trackedDistanceKm: number;
   costPerKmRappen: number | null;
+};
+
+export type VehicleFleetEntrySummary = {
+  vehicleId: number;
+  name: string;
+  totalCostRappen: number;
+  trackedDistanceKm: number;
+  costPerKmRappen: number | null;
+  serviceDue: boolean;
+  tireWarningCount: number;
+  vignetteReminderCount: number;
+  leaseWarning: boolean;
+  attentionCount: number;
+};
+
+export type VehicleFleetSummary = {
+  vehicleCount: number;
+  totalCostRappen: number;
+  totalTrackedDistanceKm: number;
+  costPerKmRappen: number | null;
+  serviceDueCount: number;
+  tireWarningCount: number;
+  vignetteReminderCount: number;
+  leaseWarningCount: number;
+  attentionCount: number;
+  entries: VehicleFleetEntrySummary[];
 };
 
 export type VehicleLeasePaymentInterval = "monthly" | "quarterly" | "yearly";

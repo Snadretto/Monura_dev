@@ -143,6 +143,16 @@ comma element, or an unknown module name is rejected. For compatibility, an olde
 `.env` has no `MONURA_ENABLED_MODULES` line behaves as `pantry,planning,budget`; the next module
 mutation or update persists that canonical value.
 
+### Optional vehicle invoice OCR
+
+Vehicle invoice reviews work without an OCR engine by pasting recognized text. To extract protected
+PDF/image uploads automatically, add `MONURA_VEHICLE_OCR_URL` to the deployment `.env`. The
+self-hosted HTTP(S) endpoint receives multipart `file` and `document_type` fields and must return
+JSON `{ "text": "...", "confidence": 0.9 }`. `MONURA_VEHICLE_OCR_TOKEN` adds a Bearer token and
+`MONURA_VEHICLE_OCR_TIMEOUT_MS` defaults to `20000`. Recreate only the Monura app container after
+changing these values. Recognition always produces a review draft; no event or cost is created
+until a user explicitly confirms it.
+
 The optional Pantry-owned projection inside Planning is recomputed after every selection change. It
 is enabled only while both Pantry and Planning are enabled, independent of the order in which they
 were enabled. Disabling either module removes the extension without deleting either module's data.

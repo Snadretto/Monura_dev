@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 import { requestJson } from "@/lib/client/api-client";
-import type { Vehicle, VehicleEnergyType, VehicleType } from "@/lib/types";
+import type { Vehicle, VehicleEnergyType, VehicleFleetSummary, VehicleType } from "@/lib/types";
 import { VehicleActivityPanel } from "@/components/modules/vehicles/vehicle-activity-panel";
 
 const VEHICLE_TYPES: Array<{ value: VehicleType; label: string }> = [
@@ -103,6 +103,7 @@ function messageFor(error: unknown, fallback: string): string {
 
 export function VehiclesApp() {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const [fleetSummary, setFleetSummary] = useState<VehicleFleetSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [form, setForm] = useState<VehicleForm>(EMPTY_FORM);
@@ -113,18 +114,20 @@ export function VehiclesApp() {
   const [activeHistoryVehicleId, setActiveHistoryVehicleId] = useState<number | null>(null);
   const lifecycleControllerRef = useRef<AbortController | null>(null);
 
-  const acquisitionTotalRappen = useMemo(
-    () => vehicles.reduce((sum, vehicle) => sum + vehicle.acquisitionCostRappen, 0),
-    [vehicles]
-  );
-  const leasedCount = useMemo(
-    () => vehicles.filter((vehicle) => vehicle.ownershipType === "leased").length,
-    [vehicles]
+  const fleetEntries = useMemo(
+    () => new Map(fleetSummary?.entries.map((entry) => [entry.vehicleId, entry]) || []),
+    [fleetSummary]
   );
 
   async function loadVehicles(signal?: AbortSignal): Promise<void> {
-    const payload = await requestJson<{ vehicles: Vehicle[] }>("/api/vehicles", { signal });
-    if (!signal?.aborted) setVehicles(payload.vehicles);
+    const [vehiclePayload, summaryPayload] = await Promise.all([
+      requestJson<{ vehicles: Vehicle[] }>("/api/vehicles", { signal }),
+      requestJson<{ summary: VehicleFleetSummary }>("/api/vehicles/summary", { signal })
+    ]);
+    if (!signal?.aborted) {
+      setVehicles(vehiclePayload.vehicles);
+      setFleetSummary(summaryPayload.summary);
+    }
   }
 
   function startLoad(): void {
@@ -236,18 +239,28 @@ export function VehiclesApp() {
       <section className="stats-grid" aria-label="Fleet summary">
         <article className="stat-card stat-card-calm">
           <span>Fleet size</span>
-          <strong>{vehicles.length}</strong>
+          <strong>{fleetSummary?.vehicleCount ?? vehicles.length}</strong>
           <p>registered vehicles</p>
         </article>
         <article className="stat-card">
-          <span>Leasing</span>
-          <strong>{leasedCount}</strong>
-          <p>leased vehicles</p>
+          <span>Total fleet costs</span>
+          <strong className="vehicles-money-stat">{CHF.format((fleetSummary?.totalCostRappen || 0) / 100)}</strong>
+          <p>all recorded cost sources</p>
         </article>
         <article className="stat-card">
-          <span>Acquisition costs</span>
-          <strong className="vehicles-money-stat">{CHF.format(acquisitionTotalRappen / 100)}</strong>
-          <p>recorded purchase costs</p>
+          <span>Tracked distance</span>
+          <strong className="vehicles-money-stat">{(fleetSummary?.totalTrackedDistanceKm || 0).toLocaleString("en-CH")} km</strong>
+          <p>combined distance since each baseline</p>
+        </article>
+        <article className="stat-card">
+          <span>Fleet cost per kilometre</span>
+          <strong className="vehicles-money-stat">{fleetSummary?.costPerKmRappen == null ? "—" : CHF.format(fleetSummary.costPerKmRappen / 100)}</strong>
+          <p>total costs divided by tracked distance</p>
+        </article>
+        <article className={fleetSummary?.attentionCount ? "stat-card stat-card-warning" : "stat-card"}>
+          <span>Attention required</span>
+          <strong>{fleetSummary?.attentionCount || 0}</strong>
+          <p>{fleetSummary?.attentionCount ? "service, tire, vignette or lease notices" : "no due notices"}</p>
         </article>
       </section>
 
@@ -286,10 +299,22 @@ export function VehiclesApp() {
                 {vehicle.registrationNumber ? <span>{vehicle.registrationNumber}</span> : null}
                 {vehicle.acquisitionOdometerKm != null ? <span>{vehicle.acquisitionOdometerKm.toLocaleString("en-CH")} km at acquisition</span> : null}
               </div>
-              <div className="vehicle-cost-row">
-                <span>Acquisition</span>
-                <strong>{CHF.format(vehicle.acquisitionCostRappen / 100)}</strong>
-              </div>
+              {(() => {
+                const fleetEntry = fleetEntries.get(vehicle.id);
+                return <>
+                  <div className="vehicle-cost-grid">
+                    <div><span>Total costs</span><strong>{CHF.format((fleetEntry?.totalCostRappen ?? vehicle.acquisitionCostRappen) / 100)}</strong></div>
+                    <div><span>Tracked distance</span><strong>{(fleetEntry?.trackedDistanceKm || 0).toLocaleString("en-CH")} km</strong></div>
+                    <div><span>Cost / km</span><strong>{fleetEntry?.costPerKmRappen == null ? "—" : CHF.format(fleetEntry.costPerKmRappen / 100)}</strong></div>
+                  </div>
+                  {fleetEntry?.attentionCount ? <div className="vehicle-meta" aria-label={`${vehicle.name} notices`}>
+                    {fleetEntry.serviceDue ? <span>Service due</span> : null}
+                    {fleetEntry.tireWarningCount ? <span>{fleetEntry.tireWarningCount} tire warning{fleetEntry.tireWarningCount === 1 ? "" : "s"}</span> : null}
+                    {fleetEntry.vignetteReminderCount ? <span>{fleetEntry.vignetteReminderCount} vignette reminder{fleetEntry.vignetteReminderCount === 1 ? "" : "s"}</span> : null}
+                    {fleetEntry.leaseWarning ? <span>Lease allowance warning</span> : null}
+                  </div> : null}
+                </>;
+              })()}
               {vehicle.notes ? <p className="vehicle-notes">{vehicle.notes}</p> : null}
               <div className="vehicle-actions">
                 <button className="button button-secondary" type="button" onClick={() => setActiveHistoryVehicleId(vehicle.id)}>Open history</button>
@@ -303,7 +328,12 @@ export function VehiclesApp() {
 
       {activeHistoryVehicleId != null ? (() => {
         const activeVehicle = vehicles.find((vehicle) => vehicle.id === activeHistoryVehicleId);
-        return activeVehicle ? <VehicleActivityPanel vehicle={activeVehicle} onClose={() => setActiveHistoryVehicleId(null)} /> : null;
+        return activeVehicle ? <VehicleActivityPanel vehicle={activeVehicle} onClose={() => {
+          setActiveHistoryVehicleId(null);
+          void loadVehicles(lifecycleControllerRef.current?.signal).catch((error) =>
+            setNotice(messageFor(error, "Fleet summary could not be refreshed."))
+          );
+        }} /> : null;
       })() : null}
 
       {editorOpen ? (

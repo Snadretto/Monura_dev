@@ -41,14 +41,14 @@ const OWNED_TABLES: Record<ModuleId, readonly string[]> = {
     "budget_settings",
     "budget_transactions"
   ],
-  vehicles: ["vehicle_documents", "vehicle_energy_entries", "vehicle_event_documents", "vehicle_event_items", "vehicle_events", "vehicle_leases", "vehicle_mileage_entries", "vehicle_service_schedules", "vehicle_technical_attributes", "vehicle_technical_profiles", "vehicle_tire_mounts", "vehicle_tire_sets", "vehicle_vignettes", "vehicles"]
+  vehicles: ["vehicle_documents", "vehicle_energy_entries", "vehicle_event_documents", "vehicle_event_items", "vehicle_events", "vehicle_leases", "vehicle_mileage_entries", "vehicle_ocr_draft_items", "vehicle_ocr_drafts", "vehicle_service_schedules", "vehicle_technical_attributes", "vehicle_technical_profiles", "vehicle_tire_mounts", "vehicle_tire_sets", "vehicle_vignettes", "vehicles"]
 };
 
 const MIGRATION_HEADS: Record<ModuleId, number> = {
   pantry: 2,
   planning: 1,
   budget: 4,
-  vehicles: 7
+  vehicles: 8
 };
 
 let pool: (DatabasePool & { end?: () => Promise<void> }) | null = null;

@@ -20,7 +20,9 @@ The application now runs as a single `Next.js` + `TypeScript` codebase:
 - Manage vehicle master data, a one-time starting odometer with fuel/charge-derived progress, or trip-distance history for vehicles without energy tracking
 - Track leased-vehicle contract rates and distance allowances with monthly availability, end-of-term projection, document links, and accrued costs per kilometre
 - Store typed and custom type-approval data, itemized service work, next-service thresholds, and protected invoice links
+- Review protected invoice OCR as editable drafts and create itemized vehicle costs only after explicit confirmation
 - Derive current mileage, travelled distance, energy costs, unit prices, and full-fill consumption
+- Summarize total fleet costs, tracked distance, weighted cost per kilometre, and due vehicle notices
 - Keycloak-backed login flow with app sessions
 
 ## Local Development
@@ -61,6 +63,11 @@ Keycloak settings can be overridden with:
 - `MONURA_KEYCLOAK_REALM`
 - `MONURA_KEYCLOAK_CLIENT_ID`
 - `MONURA_KEYCLOAK_REDIRECT_URI`
+
+Vehicle invoices can always be reviewed from pasted OCR text. To extract uploaded PDFs/images
+through a self-hosted adapter, set `MONURA_VEHICLE_OCR_URL`; optionally set
+`MONURA_VEHICLE_OCR_TOKEN` and `MONURA_VEHICLE_OCR_TIMEOUT_MS` (default `20000`). The endpoint
+receives multipart fields `file` and `document_type` and returns JSON `{ "text": "...", "confidence": 0.9 }`.
 
 Optional application modules are selected at runtime with `MONURA_ENABLED_MODULES`. Use a
 comma-separated, non-empty subset of `pantry`, `planning`, `budget`, and `vehicles`, for example

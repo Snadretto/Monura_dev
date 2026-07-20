@@ -7,10 +7,13 @@ import {
   VEHICLES_SCHEMA_V4,
   VEHICLES_SCHEMA_V5,
   VEHICLES_SCHEMA_V6,
-  VEHICLES_SCHEMA_V7
+  VEHICLES_SCHEMA_V7,
+  VEHICLES_SCHEMA_V8
 } from "@/lib/server/modules/vehicles/schema-contracts";
 
 export const VEHICLES_OWNED_TABLES = [
+  "vehicle_ocr_draft_items",
+  "vehicle_ocr_drafts",
   "vehicle_event_documents",
   "vehicle_service_schedules",
   "vehicle_technical_attributes",
@@ -230,5 +233,33 @@ export const VEHICLES_MIGRATIONS = [
     }),
     "vehicles@7",
     VEHICLES_SCHEMA_V7
+  ),
+  withSchemaVerification(
+    defineSqlMigration({
+      version: 8,
+      name: "add-ocr-drafts",
+      checksum: "fb2376475bbf84d5c4e66ce9ecf6ea682c14595cefb1d32afdbe3cae45cdf0b3",
+      statements: [
+        `CREATE TABLE IF NOT EXISTS vehicle_ocr_drafts (
+          id SERIAL PRIMARY KEY, vehicle_id INTEGER NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+          document_id INTEGER NOT NULL REFERENCES vehicle_documents(id) ON DELETE CASCADE,
+          target_event_type TEXT NOT NULL, raw_text TEXT NOT NULL, provider TEXT NOT NULL DEFAULT '',
+          occurred_on TEXT, odometer_meters INTEGER, description TEXT NOT NULL DEFAULT '', confidence_milli INTEGER NOT NULL DEFAULT 0,
+          status TEXT NOT NULL DEFAULT 'draft', confirmed_event_id INTEGER REFERENCES vehicle_events(id) ON DELETE SET NULL,
+          created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+        )`,
+        `CREATE INDEX IF NOT EXISTS idx_vehicle_ocr_drafts_vehicle_status ON vehicle_ocr_drafts(vehicle_id,status)`,
+        `CREATE INDEX IF NOT EXISTS idx_vehicle_ocr_drafts_document ON vehicle_ocr_drafts(document_id)`,
+        `CREATE INDEX IF NOT EXISTS idx_vehicle_ocr_drafts_confirmed_event ON vehicle_ocr_drafts(confirmed_event_id)`,
+        `CREATE TABLE IF NOT EXISTS vehicle_ocr_draft_items (
+          id SERIAL PRIMARY KEY, draft_id INTEGER NOT NULL REFERENCES vehicle_ocr_drafts(id) ON DELETE CASCADE,
+          raw_text TEXT NOT NULL DEFAULT '', description TEXT NOT NULL,
+          cost_rappen INTEGER NOT NULL DEFAULT 0, confidence_milli INTEGER NOT NULL DEFAULT 0
+        )`,
+        `CREATE INDEX IF NOT EXISTS idx_vehicle_ocr_draft_items_draft ON vehicle_ocr_draft_items(draft_id)`
+      ]
+    }),
+    "vehicles@8",
+    VEHICLES_SCHEMA_V8
   )
 ] as const;

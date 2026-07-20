@@ -194,7 +194,8 @@ const MATRIX_FIXTURES: Record<string, JsonFixture> = {
   "/api/budget/categories": { categories: [BUDGET_CATEGORY] },
   "/api/budget/items": { items: [] },
   "/api/budget/transactions": { transactions: [] },
-  "/api/vehicles": { vehicles: [] }
+  "/api/vehicles": { vehicles: [] },
+  "/api/vehicles/summary": { summary: { vehicleCount: 0, totalCostRappen: 0, totalTrackedDistanceKm: 0, costPerKmRappen: null, serviceDueCount: 0, tireWarningCount: 0, vignetteReminderCount: 0, leaseWarningCount: 0, attentionCount: 0, entries: [] } }
 };
 
 const MODULE_REQUEST_PATHS: Record<ModuleId, string[]> = {
@@ -212,7 +213,7 @@ const MODULE_REQUEST_PATHS: Record<ModuleId, string[]> = {
     "/api/budget/transactions",
     "/api/budget/yearly"
   ],
-  vehicles: ["/api/vehicles"]
+  vehicles: ["/api/vehicles", "/api/vehicles/summary"]
 };
 
 afterEach(() => {

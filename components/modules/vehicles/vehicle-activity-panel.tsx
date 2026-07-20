@@ -8,6 +8,7 @@ import { VehicleTiresPanel } from "@/components/modules/vehicles/vehicle-tires-p
 import { VehicleDocumentsPanel } from "@/components/modules/vehicles/vehicle-documents-panel";
 import { VehicleLeasePanel } from "@/components/modules/vehicles/vehicle-lease-panel";
 import { VehicleTechnicalPanel } from "@/components/modules/vehicles/vehicle-technical-panel";
+import { VehicleOcrPanel } from "@/components/modules/vehicles/vehicle-ocr-panel";
 import type {
   Vehicle,
   VehicleCostSummary,
@@ -65,6 +66,7 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [eventRefreshToken, setEventRefreshToken] = useState(0);
   const [mileageForm, setMileageForm] = useState({
     occurred_on: today(),
     entry_type: (
@@ -298,10 +300,11 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
           </section>
         </div>
       )}
-      {!loading ? <VehicleEventsPanel vehicle={vehicle} onCostsChanged={() => void loadCosts()} /> : null}
+      {!loading ? <VehicleEventsPanel key={eventRefreshToken} vehicle={vehicle} onCostsChanged={() => void loadCosts()} /> : null}
       {!loading ? <VehicleTechnicalPanel vehicle={vehicle} /> : null}
       {!loading ? <VehicleTiresPanel vehicle={vehicle} onCostsChanged={() => void loadCosts()} /> : null}
       {!loading ? <VehicleDocumentsPanel vehicle={vehicle} onCostsChanged={() => void loadCosts()} /> : null}
+      {!loading ? <VehicleOcrPanel vehicle={vehicle} onConfirmed={() => { setEventRefreshToken((current) => current + 1); void loadCosts(); }} /> : null}
       {!loading && vehicle.ownershipType === "leased" ? <VehicleLeasePanel vehicle={vehicle} onCostsChanged={() => void loadCosts()} /> : null}
     </section>
   );

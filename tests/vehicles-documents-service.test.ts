@@ -17,19 +17,24 @@ import {
 } from "@/lib/server/db";
 import { ValidationError } from "@/lib/server/errors";
 import {
+  confirmVehicleOcrDraft,
   createVehicle,
   createVehicleDocument,
   createVehicleEnergyEntry,
   createVehicleEvent,
   createVehicleMileageEntry,
+  createVehicleOcrDraft,
   createVehicleVignette,
   deleteVehicle,
   deleteVehicleDocument,
   getVehicleCostSummary,
   getVehicleDocumentFile,
   getVehicleDocuments,
-  getVehicleEvents
+  getVehicleEvents,
+  getVehicleOcrDrafts,
+  updateVehicleOcrDraft
 } from "@/lib/server/modules/vehicles/service";
+import { parseVehicleInvoiceText } from "@/lib/server/modules/vehicles/ocr-service";
 
 const originalEnabledModules = process.env.MONURA_ENABLED_MODULES;
 
@@ -152,5 +157,71 @@ describe("vehicle documents and vignettes", () => {
 
     expect(await deleteVehicleDocument(vehicle.id, documentId)).toBe(true);
     expect((await getVehicleEvents(vehicle.id))?.entries[0]?.documentId).toBeNull();
+  });
+
+  it("parses an invoice into a review draft and creates costs only after confirmation", async () => {
+    const recognizedText = [
+      "Muster Garage AG",
+      "Rechnung 123",
+      "Datum 15.07.2026",
+      "Kilometerstand: 70'500 km",
+      "Arbeit 200.00 CHF",
+      "Motoröl 80.00 CHF",
+      "Total 280.00 CHF"
+    ].join("\n");
+    expect(parseVehicleInvoiceText(recognizedText, 0.82)).toMatchObject({
+      provider: "Muster Garage AG",
+      occurredOn: "2026-07-15",
+      odometerKm: 70_500,
+      items: [
+        expect.objectContaining({ description: "Arbeit", costRappen: 20_000 }),
+        expect.objectContaining({ description: "Motoröl", costRappen: 8_000 })
+      ]
+    });
+
+    const vehicle = await createVehicle({ name: "OCR car", vehicle_type: "car" });
+    const documents = await createVehicleDocument(vehicle.id, {
+      document_type: "invoice", title: "Garage invoice", notes: ""
+    }, new File(["%PDF-1.7\ninvoice"], "invoice.pdf", { type: "application/pdf" }));
+    const documentId = documents!.documents[0]!.id;
+
+    let ocr = await createVehicleOcrDraft(vehicle.id, {
+      document_id: documentId,
+      target_event_type: "service",
+      raw_text: recognizedText
+    });
+    expect(ocr?.drafts[0]).toMatchObject({
+      status: "draft", documentId, totalCostRappen: 28_000, confirmedEventId: null
+    });
+    expect((await getVehicleEvents(vehicle.id))?.entries).toHaveLength(0);
+    expect(await getVehicleCostSummary(vehicle.id)).toMatchObject({ eventCostRappen: 0 });
+
+    const draftId = ocr!.drafts[0]!.id;
+    ocr = await updateVehicleOcrDraft(vehicle.id, draftId, {
+      provider: "Muster Garage AG",
+      occurred_on: "2026-07-15",
+      odometer_km: "70500",
+      description: "Annual service from reviewed invoice",
+      items: [
+        { description: "Labour", cost: "200.00" },
+        { description: "Oil", cost: "80.00" }
+      ]
+    });
+    expect(ocr?.drafts[0]?.description).toBe("Annual service from reviewed invoice");
+    expect(await getVehicleCostSummary(vehicle.id)).toMatchObject({ eventCostRappen: 0 });
+
+    ocr = await confirmVehicleOcrDraft(vehicle.id, draftId);
+    expect(ocr?.drafts[0]).toMatchObject({ status: "confirmed", confirmedEventId: expect.any(Number) });
+    expect((await getVehicleEvents(vehicle.id))?.entries[0]).toMatchObject({
+      eventType: "service",
+      occurredOn: "2026-07-15",
+      odometerKm: 70_500,
+      provider: "Muster Garage AG",
+      documentId,
+      totalCostRappen: 28_000
+    });
+    expect(await getVehicleCostSummary(vehicle.id)).toMatchObject({ eventCostRappen: 28_000 });
+    expect(await confirmVehicleOcrDraft(vehicle.id, draftId)).toBeNull();
+    expect((await getVehicleOcrDrafts(vehicle.id))?.drafts[0]?.status).toBe("confirmed");
   });
 });

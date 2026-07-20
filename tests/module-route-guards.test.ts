@@ -81,6 +81,9 @@ const MODULE_ROUTE_INVENTORY = {
     "app/api/vehicles/[id]/lease/route.ts",
     "app/api/vehicles/[id]/mileage/[entryId]/route.ts",
     "app/api/vehicles/[id]/mileage/route.ts",
+    "app/api/vehicles/[id]/ocr-drafts/[draftId]/confirm/route.ts",
+    "app/api/vehicles/[id]/ocr-drafts/[draftId]/route.ts",
+    "app/api/vehicles/[id]/ocr-drafts/route.ts",
     "app/api/vehicles/[id]/tires/[tireSetId]/mount/route.ts",
     "app/api/vehicles/[id]/tires/[tireSetId]/remove/route.ts",
     "app/api/vehicles/[id]/tires/[tireSetId]/route.ts",
@@ -89,6 +92,7 @@ const MODULE_ROUTE_INVENTORY = {
     "app/api/vehicles/[id]/vignettes/[vignetteId]/route.ts",
     "app/api/vehicles/[id]/vignettes/route.ts",
     "app/api/vehicles/[id]/route.ts",
+    "app/api/vehicles/summary/route.ts",
     "app/api/vehicles/route.ts"
   ]
 } as const;

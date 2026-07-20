@@ -307,3 +307,36 @@ export const VEHICLES_SCHEMA_V7: MigrationSchemaContract = {
     { name: "idx_vehicle_event_documents_document", table: "vehicle_event_documents", unique: false, definitionIncludes: ["document_id"] }
   ]
 };
+
+export const VEHICLES_SCHEMA_V8: MigrationSchemaContract = {
+  tables: [
+    ...VEHICLES_SCHEMA_V7.tables,
+    defineSchemaTable("vehicle_ocr_drafts", {
+      id: "integer", vehicle_id: "integer", document_id: "integer", target_event_type: "text",
+      raw_text: "text", provider: "text", occurred_on: "text", odometer_meters: "integer", description: "text",
+      confidence_milli: "integer", status: "text", confirmed_event_id: "integer",
+      created_at: "text", updated_at: "text"
+    }, {
+      defaults: { id: "@sequence", provider: "''::text", description: "''::text", confidence_milli: "0", status: "'draft'::text" },
+      nullable: ["occurred_on", "odometer_meters", "confirmed_event_id"], primaryKey: ["id"]
+    }),
+    defineSchemaTable("vehicle_ocr_draft_items", {
+      id: "integer", draft_id: "integer", raw_text: "text", description: "text",
+      cost_rappen: "integer", confidence_milli: "integer"
+    }, { defaults: { id: "@sequence", raw_text: "''::text", cost_rappen: "0", confidence_milli: "0" }, primaryKey: ["id"] })
+  ],
+  foreignKeys: [
+    ...(VEHICLES_SCHEMA_V7.foreignKeys || []),
+    { table: "vehicle_ocr_drafts", column: "vehicle_id", referencedTable: "vehicles", referencedColumn: "id", deleteRule: "CASCADE" },
+    { table: "vehicle_ocr_drafts", column: "document_id", referencedTable: "vehicle_documents", referencedColumn: "id", deleteRule: "CASCADE" },
+    { table: "vehicle_ocr_drafts", column: "confirmed_event_id", referencedTable: "vehicle_events", referencedColumn: "id", deleteRule: "SET NULL" },
+    { table: "vehicle_ocr_draft_items", column: "draft_id", referencedTable: "vehicle_ocr_drafts", referencedColumn: "id", deleteRule: "CASCADE" }
+  ],
+  indexes: [
+    ...(VEHICLES_SCHEMA_V7.indexes || []),
+    { name: "idx_vehicle_ocr_drafts_vehicle_status", table: "vehicle_ocr_drafts", unique: false, definitionIncludes: ["vehicle_id", "status"] },
+    { name: "idx_vehicle_ocr_drafts_document", table: "vehicle_ocr_drafts", unique: false, definitionIncludes: ["document_id"] },
+    { name: "idx_vehicle_ocr_drafts_confirmed_event", table: "vehicle_ocr_drafts", unique: false, definitionIncludes: ["confirmed_event_id"] },
+    { name: "idx_vehicle_ocr_draft_items_draft", table: "vehicle_ocr_draft_items", unique: false, definitionIncludes: ["draft_id"] }
+  ]
+};

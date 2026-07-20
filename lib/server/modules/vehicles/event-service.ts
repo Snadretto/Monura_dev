@@ -188,25 +188,35 @@ export async function getVehicleEvents(vehicleId: number): Promise<VehicleEventS
 }
 
 export async function createVehicleEvent(vehicleId: number, payload: unknown): Promise<VehicleEventSummary | null> {
-  const event = normalize(payload);
   return withModuleTransaction("vehicles", async (database) => {
-    if (!(await vehicleExists(database, vehicleId))) return null;
-    await validateDocument(database, vehicleId, event.document_id);
-    const now = timestamp();
-    const inserted = await database.query<{ id: number }>(
-      `INSERT INTO vehicle_events (vehicle_id,event_type,occurred_on,odometer_meters,provider,description,modification_status,cleaning_scope,created_at,updated_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9) RETURNING id`,
-      [vehicleId,event.event_type,event.occurred_on,event.odometer_meters,event.provider,event.description,event.modification_status,event.cleaning_scope,now]
-    );
-    const eventId = asNumber(inserted.rows[0]!.id);
-    for (const item of event.items) await database.query(
-      "INSERT INTO vehicle_event_items (event_id,description,cost_rappen) VALUES ($1,$2,$3)",
-      [eventId,item.description,item.cost_rappen]
-    );
-    await saveEventDetails(database, eventId, event);
-    await database.query("UPDATE vehicles SET updated_at = $1 WHERE id = $2", [now, vehicleId]);
+    const eventId = await createVehicleEventInTransaction(database, vehicleId, payload);
+    if (eventId == null) return null;
     return summary(database, vehicleId);
   });
+}
+
+export async function createVehicleEventInTransaction(
+  database: DatabaseExecutor,
+  vehicleId: number,
+  payload: unknown
+): Promise<number | null> {
+  const event = normalize(payload);
+  if (!(await vehicleExists(database, vehicleId))) return null;
+  await validateDocument(database, vehicleId, event.document_id);
+  const now = timestamp();
+  const inserted = await database.query<{ id: number }>(
+    `INSERT INTO vehicle_events (vehicle_id,event_type,occurred_on,odometer_meters,provider,description,modification_status,cleaning_scope,created_at,updated_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9) RETURNING id`,
+    [vehicleId,event.event_type,event.occurred_on,event.odometer_meters,event.provider,event.description,event.modification_status,event.cleaning_scope,now]
+  );
+  const eventId = asNumber(inserted.rows[0]!.id);
+  for (const item of event.items) await database.query(
+    "INSERT INTO vehicle_event_items (event_id,description,cost_rappen) VALUES ($1,$2,$3)",
+    [eventId,item.description,item.cost_rappen]
+  );
+  await saveEventDetails(database, eventId, event);
+  await database.query("UPDATE vehicles SET updated_at = $1 WHERE id = $2", [now, vehicleId]);
+  return eventId;
 }
 
 export async function updateVehicleEvent(vehicleId: number, eventId: number, payload: unknown): Promise<VehicleEventSummary | null> {

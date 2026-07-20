@@ -1,7 +1,10 @@
 import { queryModuleDatabase } from "@/lib/server/db";
 import { getVehicleMileage } from "@/lib/server/modules/vehicles/activity-service";
 import { getVehicleLease } from "@/lib/server/modules/vehicles/lease-service";
-import type { VehicleCostSummary } from "@/lib/types";
+import { getVehicleEvents } from "@/lib/server/modules/vehicles/event-service";
+import { getVehicleTires } from "@/lib/server/modules/vehicles/tire-service";
+import { getVehicleDocuments } from "@/lib/server/modules/vehicles/document-service";
+import type { VehicleCostSummary, VehicleFleetEntrySummary, VehicleFleetSummary } from "@/lib/types";
 
 function asNumber(value: unknown): number { return typeof value === "number" ? value : Number(value); }
 
@@ -34,5 +37,59 @@ export async function getVehicleCostSummary(vehicleId: number): Promise<VehicleC
     vehicleId, acquisitionCostRappen, energyCostRappen, eventCostRappen, tireCostRappen, vignetteCostRappen, leaseCostRappen, totalCostRappen,
     trackedDistanceKm,
     costPerKmRappen: trackedDistanceKm > 0 ? Math.round(totalCostRappen / trackedDistanceKm) : null
+  };
+}
+
+export async function getVehicleFleetSummary(): Promise<VehicleFleetSummary> {
+  const vehicles = await queryModuleDatabase<{ id: number; name: string }>(
+    "vehicles",
+    "SELECT id,name FROM vehicles ORDER BY created_at DESC,id DESC"
+  );
+  const possibleEntries = await Promise.all(vehicles.rows.map(async (vehicle) => {
+    const vehicleId = asNumber(vehicle.id);
+    const [costs, events, tires, documents, lease] = await Promise.all([
+      getVehicleCostSummary(vehicleId),
+      getVehicleEvents(vehicleId),
+      getVehicleTires(vehicleId),
+      getVehicleDocuments(vehicleId),
+      getVehicleLease(vehicleId)
+    ]);
+    if (!costs || !events || !tires || !documents) return null;
+    const tireWarningCount = tires.sets.filter((set) => set.distanceWarning || set.ageWarning).length;
+    const vignetteReminderCount = documents.vignettes.filter((vignette) => vignette.reminderDue).length;
+    const serviceDue = events.serviceReminderDue;
+    const leaseWarning = lease?.warning || false;
+    const attentionCount = Number(serviceDue) + tireWarningCount + vignetteReminderCount + Number(leaseWarning);
+    return {
+      vehicleId,
+      name: String(vehicle.name),
+      totalCostRappen: costs.totalCostRappen,
+      trackedDistanceKm: costs.trackedDistanceKm,
+      costPerKmRappen: costs.costPerKmRappen,
+      serviceDue,
+      tireWarningCount,
+      vignetteReminderCount,
+      leaseWarning,
+      attentionCount
+    } satisfies VehicleFleetEntrySummary;
+  }));
+  const entries = possibleEntries.filter((entry): entry is VehicleFleetEntrySummary => entry != null);
+  const totalCostRappen = entries.reduce((sum, entry) => sum + entry.totalCostRappen, 0);
+  const totalTrackedDistanceKm = entries.reduce((sum, entry) => sum + entry.trackedDistanceKm, 0);
+  const serviceDueCount = entries.filter((entry) => entry.serviceDue).length;
+  const tireWarningCount = entries.reduce((sum, entry) => sum + entry.tireWarningCount, 0);
+  const vignetteReminderCount = entries.reduce((sum, entry) => sum + entry.vignetteReminderCount, 0);
+  const leaseWarningCount = entries.filter((entry) => entry.leaseWarning).length;
+  return {
+    vehicleCount: entries.length,
+    totalCostRappen,
+    totalTrackedDistanceKm,
+    costPerKmRappen: totalTrackedDistanceKm > 0 ? Math.round(totalCostRappen / totalTrackedDistanceKm) : null,
+    serviceDueCount,
+    tireWarningCount,
+    vignetteReminderCount,
+    leaseWarningCount,
+    attentionCount: serviceDueCount + tireWarningCount + vignetteReminderCount + leaseWarningCount,
+    entries
   };
 }

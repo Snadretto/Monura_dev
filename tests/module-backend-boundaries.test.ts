@@ -145,6 +145,8 @@ describe("module backend boundaries", () => {
       "vehicle_events",
       "vehicle_leases",
       "vehicle_mileage_entries",
+      "vehicle_ocr_draft_items",
+      "vehicle_ocr_drafts",
       "vehicle_service_schedules",
       "vehicle_technical_attributes",
       "vehicle_technical_profiles",

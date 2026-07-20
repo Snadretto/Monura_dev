@@ -363,9 +363,16 @@ export {
   updateVehicleEvent
 } from "@/lib/server/modules/vehicles/event-service";
 
-export { getVehicleCostSummary } from "@/lib/server/modules/vehicles/cost-service";
+export { getVehicleCostSummary, getVehicleFleetSummary } from "@/lib/server/modules/vehicles/cost-service";
 export { deleteVehicleLease, getVehicleLease, upsertVehicleLease } from "@/lib/server/modules/vehicles/lease-service";
 export { getVehicleTechnicalProfile, updateVehicleTechnicalProfile } from "@/lib/server/modules/vehicles/technical-service";
+export {
+  confirmVehicleOcrDraft,
+  createVehicleOcrDraft,
+  deleteVehicleOcrDraft,
+  getVehicleOcrDrafts,
+  updateVehicleOcrDraft
+} from "@/lib/server/modules/vehicles/ocr-service";
 
 export { createVehicleTireSet, deleteVehicleTireSet, getVehicleTires, mountVehicleTireSet, removeVehicleTireSet, updateVehicleTireSet } from "@/lib/server/modules/vehicles/tire-service";
 export {

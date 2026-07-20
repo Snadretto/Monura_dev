@@ -21,6 +21,7 @@ import {
   getVehicleEnergy,
   getVehicleCostSummary,
   getVehicleEvents,
+  getVehicleFleetSummary,
   getVehicleMileage,
   getVehicleTires,
   getVehicleTechnicalProfile,
@@ -388,6 +389,50 @@ describe("vehicles service", () => {
       trackedDistanceKm: 0,
       costPerKmRappen: null
     });
+  });
+
+  it("aggregates fleet costs, distance, cost per kilometre, and due notices", async () => {
+    const car = await createVehicle({
+      name: "Fleet car", vehicle_type: "car", energy_type: "petrol", acquisition_cost: 1000
+    });
+    const bicycle = await createVehicle({
+      name: "Fleet bicycle", vehicle_type: "bicycle", energy_type: "human", acquisition_cost: 500
+    });
+    await createVehicleMileageEntry(car.id, {
+      occurred_on: "2026-07-01", entry_type: "odometer", odometer_km: 100
+    });
+    await createVehicleEnergyEntry(car.id, {
+      occurred_on: "2026-07-10", odometer_km: 200, energy_type: "petrol",
+      quantity: 20, unit: "l", total_cost: 50
+    });
+    await createVehicleMileageEntry(bicycle.id, {
+      occurred_on: "2026-07-05", entry_type: "distance", distance_km: 50
+    });
+    await createVehicleEvent(car.id, {
+      event_type: "service", occurred_on: "2026-07-10", provider: "Garage",
+      description: "Service with elapsed schedule", next_due_on: "2026-07-11", items: []
+    });
+    await createVehicleTireSet(car.id, {
+      name: "Old tires", tire_type: "summer", manufactured_on: "2010-01-01",
+      purchase_cost: 0, manufacturer: "", model: "", dimension: "", storage_location: ""
+    });
+
+    const fleet = await getVehicleFleetSummary();
+    expect(fleet).toMatchObject({
+      vehicleCount: 2,
+      totalCostRappen: 155_000,
+      totalTrackedDistanceKm: 150,
+      costPerKmRappen: 1033,
+      serviceDueCount: 1,
+      tireWarningCount: 1,
+      vignetteReminderCount: 0,
+      leaseWarningCount: 0,
+      attentionCount: 2
+    });
+    expect(fleet.entries).toEqual([
+      expect.objectContaining({ vehicleId: bicycle.id, totalCostRappen: 50_000, trackedDistanceKm: 50, costPerKmRappen: 1000, attentionCount: 0 }),
+      expect.objectContaining({ vehicleId: car.id, totalCostRappen: 105_000, trackedDistanceKm: 100, costPerKmRappen: 1050, serviceDue: true, tireWarningCount: 1, attentionCount: 2 })
+    ]);
   });
 
   it("tracks tire mounting intervals, warnings, and tire costs", async () => {

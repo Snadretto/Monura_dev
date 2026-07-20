@@ -8,7 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { VehiclesApp } from "@/components/modules/vehicles/vehicles-app";
-import type { Vehicle } from "@/lib/types";
+import type { Vehicle, VehicleFleetSummary } from "@/lib/types";
 
 afterEach(() => {
   cleanup();
@@ -30,6 +30,33 @@ describe("Vehicles UI CRUD", () => {
 
       if (method === "GET" && url.pathname === "/api/vehicles") {
         return Response.json({ vehicles });
+      }
+      if (method === "GET" && url.pathname === "/api/vehicles/summary") {
+        const entries = vehicles.map((vehicle) => ({
+          vehicleId: vehicle.id,
+          name: vehicle.name,
+          totalCostRappen: vehicle.acquisitionCostRappen,
+          trackedDistanceKm: 0,
+          costPerKmRappen: null,
+          serviceDue: false,
+          tireWarningCount: 0,
+          vignetteReminderCount: 0,
+          leaseWarning: false,
+          attentionCount: 0
+        }));
+        const summary: VehicleFleetSummary = {
+          vehicleCount: vehicles.length,
+          totalCostRappen: entries.reduce((sum, entry) => sum + entry.totalCostRappen, 0),
+          totalTrackedDistanceKm: 0,
+          costPerKmRappen: null,
+          serviceDueCount: 0,
+          tireWarningCount: 0,
+          vignetteReminderCount: 0,
+          leaseWarningCount: 0,
+          attentionCount: 0,
+          entries
+        };
+        return Response.json({ summary });
       }
       if (method === "POST" && url.pathname === "/api/vehicles" && body) {
         const vehicle: Vehicle = {
@@ -70,8 +97,8 @@ describe("Vehicles UI CRUD", () => {
 
     expect(await screen.findByRole("heading", { name: "Touring bike" })).toBeInTheDocument();
     expect(screen.getAllByText(/CHF\s*2['’]499\.95/)).toHaveLength(2);
-    await waitFor(() => expect(requests.map(({ method }) => method)).toEqual(["GET", "POST", "GET"]));
-    expect(requests[1]?.body).toMatchObject({
+    await waitFor(() => expect(requests.map(({ method }) => method)).toEqual(["GET", "GET", "POST", "GET", "GET"]));
+    expect(requests[2]?.body).toMatchObject({
       name: "Touring bike",
       vehicle_type: "bicycle",
       energy_type: "human",
