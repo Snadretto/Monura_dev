@@ -111,7 +111,7 @@ export function VehicleLeasePanel({ vehicle, onCostsChanged }: Props) {
     }
   }
 
-  return <section className="vehicle-activity-section" aria-label="Leasing">
+  return <section className="vehicle-activity-section vehicle-section-accent vehicle-section-accent--leasing" aria-label="Leasing">
     <div className="panel-heading">
       <div><p className="panel-kicker">Leasing</p><h2>Lease contract and distance allowance</h2></div>
       {lease ? <button className="action-chip" type="button" disabled={pending} onClick={() => void remove()}>Delete contract</button> : null}

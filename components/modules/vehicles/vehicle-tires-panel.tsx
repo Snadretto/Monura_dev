@@ -119,7 +119,7 @@ export function VehicleTiresPanel({ vehicle, onCostsChanged }: VehicleTiresPanel
   }
 
   return (
-    <section className="vehicle-activity-section vehicle-events-section" aria-label="Tire management">
+    <section className="vehicle-activity-section vehicle-events-section vehicle-section-accent vehicle-section-accent--tires" aria-label="Tire management">
       <div className="vehicle-activity-summary">
         <div><span>Tire costs</span><strong>{CHF.format((summary?.totalCostRappen || 0) / 100)}</strong></div>
         <div><span>Tire sets</span><strong>{summary?.sets.length || 0}</strong></div>

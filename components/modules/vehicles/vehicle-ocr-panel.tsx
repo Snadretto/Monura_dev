@@ -181,7 +181,7 @@ export function VehicleOcrPanel({ vehicle, onConfirmed }: { vehicle: Vehicle; on
     }
   }
 
-  return <section className="vehicle-activity-section vehicle-events-section" aria-label="Invoice OCR review">
+  return <section className="vehicle-activity-section vehicle-events-section vehicle-section-accent vehicle-section-accent--ocr" aria-label="Invoice OCR review">
     <div className="vehicle-activity-summary">
       <div><span>Unconfirmed invoice drafts</span><strong>{summary?.drafts.filter((draft) => draft.status === "draft").length || 0}</strong></div>
       <div><span>OCR adapter</span><strong>{summary?.adapterConfigured ? "Configured" : "Manual text"}</strong></div>

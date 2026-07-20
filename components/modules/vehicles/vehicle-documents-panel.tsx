@@ -179,7 +179,7 @@ export function VehicleDocumentsPanel({ vehicle, onCostsChanged }: VehicleDocume
   }
 
   return (
-    <section className="vehicle-activity-section vehicle-events-section" aria-label="Documents and vignettes">
+    <section className="vehicle-activity-section vehicle-events-section vehicle-section-accent vehicle-section-accent--documents" aria-label="Documents and vignettes">
       <div className="vehicle-activity-summary">
         <div><span>Documents</span><strong>{summary?.documents.length || 0}</strong></div>
         <div><span>Vignette costs</span><strong>{CHF.format((summary?.vignetteCostRappen || 0) / 100)}</strong></div>

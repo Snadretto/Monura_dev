@@ -326,7 +326,7 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
       </div>
 
       {notice ? <p className="vehicles-notice" role="status">{notice}</p> : null}
-      {!loading && costs ? <section className="vehicle-cost-overview" aria-label="Vehicle cost per kilometre">
+      {!loading && costs ? <section className="vehicle-cost-overview vehicle-section-accent vehicle-section-accent--costs" aria-label="Vehicle cost per kilometre">
         <div><span>Total vehicle costs</span><strong>{CHF.format(costs.totalCostRappen / 100)}</strong></div>
         <div><span>Cost per kilometre</span><strong>{costs.costPerKmRappen == null ? "—" : CHF.format(costs.costPerKmRappen / 100)}</strong></div>
         <div><span>Calculation distance</span><strong>{costs.trackedDistanceKm.toLocaleString("en-CH")} km</strong></div>
@@ -334,7 +334,7 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
       </section> : null}
       {loading ? <article className="empty-state"><strong>Loading vehicle history...</strong></article> : (
         <div className="vehicle-activity-columns">
-          <section className="vehicle-activity-section" aria-label="Mileage history">
+          <section className="vehicle-activity-section vehicle-section-accent vehicle-section-accent--mileage" aria-label="Mileage history">
             <div className="vehicle-activity-summary">
               <div><span>Tracked distance</span><strong>{(mileage?.trackedDistanceKm || 0).toLocaleString("en-CH")} km</strong></div>
               <div><span>Current odometer reading</span><strong>{mileage?.currentOdometerKm == null ? "—" : `${mileage.currentOdometerKm.toLocaleString("en-CH")} km`}</strong></div>
@@ -354,7 +354,7 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
               <label><span>Notes</span><input value={mileageForm.notes} onChange={(event) => setMileageForm((current) => ({ ...current, notes: event.target.value }))} /></label>
               <button className="button button-primary" type="submit" disabled={pending}>{energyRelevant ? "Save initial odometer" : "Add mileage"}</button>
             </form>}
-            <form className="vehicle-activity-form" onSubmit={(event) => { event.preventDefault(); void loadAnalysis().catch((error) => setNotice(errorMessage(error))); }}>
+            <form className="vehicle-activity-form vehicle-feature-card--analysis" onSubmit={(event) => { event.preventDefault(); void loadAnalysis().catch((error) => setNotice(errorMessage(error))); }}>
               <h3>Mileage analysis</h3>
               <div className="form-grid">
                 <label><span>From</span><input type="date" value={analysisForm.from} onChange={(event) => setAnalysisForm((current) => ({ ...current, from: event.target.value }))} /></label>
@@ -384,7 +384,7 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
             </div>
           </section>
 
-          <section className="vehicle-activity-section" aria-label="Energy history">
+          <section className="vehicle-activity-section vehicle-section-accent vehicle-section-accent--energy" aria-label="Energy history">
             <div className="vehicle-activity-summary">
               <div><span>Energy costs</span><strong>{CHF.format((energy?.totalCostRappen || 0) / 100)}</strong></div>
               <div><span>Latest consumption</span><strong>{energy?.latestConsumptionPer100Km == null ? "—" : `${energy.latestConsumptionPer100Km.toLocaleString("en-CH")} / 100 km`}</strong></div>

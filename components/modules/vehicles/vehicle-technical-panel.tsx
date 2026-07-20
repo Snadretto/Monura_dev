@@ -59,7 +59,7 @@ export function VehicleTechnicalPanel({ vehicle }: { vehicle: Vehicle }) {
     profile.curbWeightKg, profile.grossWeightKg, profile.payloadKg, profile.towingCapacityKg, profile.seats]
     .filter((value) => value != null && value !== "").length : 0;
 
-  return <section className="vehicle-activity-section" aria-label="Technical vehicle data">
+  return <section className="vehicle-activity-section vehicle-section-accent vehicle-section-accent--technical" aria-label="Technical vehicle data">
     <div className="vehicle-activity-summary">
       <div><span>Technical core fields</span><strong>{completedCoreFields}/8</strong></div>
       <div><span>Additional specifications</span><strong>{profile?.attributes.length || 0}</strong></div>

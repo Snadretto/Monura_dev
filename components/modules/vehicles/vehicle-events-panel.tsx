@@ -89,7 +89,7 @@ export function VehicleEventsPanel({ vehicle, onCostsChanged }: { vehicle: Vehic
     finally { setPending(false); }
   }
 
-  return <section className="vehicle-activity-section vehicle-events-section" aria-label="Service and vehicle events">
+  return <section className="vehicle-activity-section vehicle-events-section vehicle-section-accent vehicle-section-accent--events" aria-label="Service and vehicle events">
     <div className="vehicle-activity-summary">
       <div><span>Service and event costs</span><strong>{CHF.format((summary?.totalCostRappen || 0) / 100)}</strong></div>
       <div><span>Recorded events</span><strong>{summary?.entries.length || 0}</strong></div>
