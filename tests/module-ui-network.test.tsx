@@ -115,6 +115,14 @@ const BUDGET_DASHBOARD: BudgetDashboard = {
   recentTransactions: []
 };
 
+const BUDGET_PERIOD = {
+  period: {
+    month: BUDGET_DASHBOARD.month,
+    startDate: BUDGET_DASHBOARD.periodStart,
+    endDate: BUDGET_DASHBOARD.periodEnd
+  }
+};
+
 const BUDGET_YEAR_OVERVIEW: BudgetYearOverview = {
   year: 2026,
   startMonth: 1,
@@ -190,6 +198,7 @@ const MATRIX_FIXTURES: Record<string, JsonFixture> = {
   "/api/items": { items: [] },
   "/api/shopping-lists": { lists: [] },
   "/api/budget/dashboard": BUDGET_DASHBOARD,
+  "/api/budget/period": BUDGET_PERIOD,
   "/api/budget/yearly": BUDGET_YEAR_OVERVIEW,
   "/api/budget/categories": { categories: [BUDGET_CATEGORY] },
   "/api/budget/items": { items: [] },
@@ -210,6 +219,7 @@ const MODULE_REQUEST_PATHS: Record<ModuleId, string[]> = {
     "/api/budget/categories",
     "/api/budget/dashboard",
     "/api/budget/items",
+    "/api/budget/period",
     "/api/budget/transactions",
     "/api/budget/yearly"
   ],
@@ -516,6 +526,7 @@ describe("module UI network isolation", () => {
   it("loads Budget alone and keeps every module request under /api/budget/", async () => {
     const { requests } = renderMode(["budget"], "budget", {
       "/api/budget/dashboard": BUDGET_DASHBOARD,
+      "/api/budget/period": BUDGET_PERIOD,
       "/api/budget/yearly": BUDGET_YEAR_OVERVIEW,
       "/api/budget/categories": { categories: [BUDGET_CATEGORY] },
       "/api/budget/items": { items: [] },
@@ -541,6 +552,7 @@ describe("module UI network isolation", () => {
       "/api/budget/categories",
       "/api/budget/dashboard",
       "/api/budget/items",
+      "/api/budget/period",
       "/api/budget/transactions",
       "/api/budget/yearly"
     ]);
@@ -744,6 +756,7 @@ describe("module UI network isolation", () => {
       "budget",
       {
         "/api/budget/dashboard": BUDGET_DASHBOARD,
+        "/api/budget/period": BUDGET_PERIOD,
         "/api/budget/yearly": BUDGET_YEAR_OVERVIEW,
         "/api/budget/categories": { categories: [BUDGET_CATEGORY] },
         "/api/budget/items": { items: [] },

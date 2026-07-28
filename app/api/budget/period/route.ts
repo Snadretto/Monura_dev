@@ -10,9 +10,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
     const auth = await requireModuleApiSession(request, "budget");
     if ("response" in auth) return auth.response;
-    const { getBudgetPeriod } = await loadBudgetBackend();
+    const { getBudgetPeriod, getCurrentBudgetPeriod } = await loadBudgetBackend();
+    const month = request.nextUrl.searchParams.get("month");
     return NextResponse.json({
-      period: await getBudgetPeriod(request.nextUrl.searchParams.get("month"))
+      period: month
+        ? await getBudgetPeriod(month)
+        : await getCurrentBudgetPeriod(request.nextUrl.searchParams.get("date"))
     });
   } catch (error) {
     return handleRouteError(error);
