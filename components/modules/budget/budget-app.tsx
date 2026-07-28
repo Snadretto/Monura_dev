@@ -18,6 +18,7 @@ import type {
   BudgetDashboard,
   BudgetGoal,
   BudgetItem,
+  BudgetPeriod,
   BudgetReceipt,
   BudgetScenario,
   BudgetTransaction,
@@ -327,6 +328,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   const [receiptAmount, setReceiptAmount] = useState("");
   const [receiptDate, setReceiptDate] = useState(localToday());
   const [receiptMerchant, setReceiptMerchant] = useState("");
+  const [currentPeriodResolved, setCurrentPeriodResolved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [addingRecommendedCategories, setAddingRecommendedCategories] = useState(false);
@@ -518,6 +520,21 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
     if (showLoading) setLoading(true);
     if (showLoading) setLoadError(null);
     try {
+      if (!currentPeriodResolved) {
+        const { period } = await fetchJson<{ period: BudgetPeriod }>(
+          `/api/budget/period?date=${localToday()}`,
+          { signal: controller.signal }
+        );
+        if (!isCurrentRefresh()) return;
+
+        setMonth(period.month);
+        setYear(period.month.slice(0, 4));
+        setPeriodStart(period.startDate);
+        setSalaryDate(period.startDate);
+        setCurrentPeriodResolved(true);
+        return;
+      }
+
       const overviewYear = /^\d{4}$/.test(selection.year) ? selection.year : localYear();
       const startMonthQuery = selection.overviewStartMonth
         ? `&startMonth=${selection.overviewStartMonth}`
@@ -596,7 +613,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
 
   useEffect(() => {
     void refresh();
-  }, [month, scenario, year, overviewStartMonth]);
+  }, [currentPeriodResolved, month, scenario, year, overviewStartMonth]);
 
   useEffect(() => {
     if (
@@ -1341,7 +1358,14 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
       <section className="budget-controls" aria-label="Budget selection">
         <label>
           <span>Budget month (ending month)</span>
-          <input type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
+          <input
+            type="month"
+            value={month}
+            onChange={(event) => {
+              setCurrentPeriodResolved(true);
+              setMonth(event.target.value);
+            }}
+          />
         </label>
         <label>
           <span>Overview year</span>

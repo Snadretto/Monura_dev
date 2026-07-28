@@ -17,6 +17,7 @@ import {
   fetchBudgetCreditors,
   fetchBudgetItems,
   fetchBudgetTransactions,
+  getCurrentBudgetPeriod,
   getBudgetPeriod,
   getBudgetReceipt,
   getBudgetDashboard,
@@ -858,6 +859,32 @@ describe("budget service", () => {
     await expect(
       updateBudgetPeriod("2026-07", { start_date: "2026-07-23" })
     ).rejects.toThrow("keep budget periods chronological");
+  });
+
+  it("resolves the current budget month from configured period start dates", async () => {
+    expect(await getCurrentBudgetPeriod("2026-07-24")).toEqual({
+      month: "2026-07",
+      startDate: "2026-06-25",
+      endDate: "2026-07-24"
+    });
+    expect(await getCurrentBudgetPeriod("2026-07-25")).toEqual({
+      month: "2026-08",
+      startDate: "2026-07-25",
+      endDate: "2026-08-24"
+    });
+
+    await updateBudgetPeriod("2026-08", { start_date: "2026-07-24" });
+
+    expect(await getCurrentBudgetPeriod("2026-07-23")).toEqual({
+      month: "2026-07",
+      startDate: "2026-06-25",
+      endDate: "2026-07-23"
+    });
+    expect(await getCurrentBudgetPeriod("2026-07-28")).toEqual({
+      month: "2026-08",
+      startDate: "2026-07-24",
+      endDate: "2026-08-24"
+    });
   });
 
   it("tracks reserve account credits from transfers and debits from annual payments", async () => {

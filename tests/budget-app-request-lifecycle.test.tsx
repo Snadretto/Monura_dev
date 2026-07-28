@@ -133,6 +133,24 @@ function yearOverview(year: number, scenario: BudgetScenario): BudgetYearOvervie
   };
 }
 
+async function resolveCurrentPeriodRequest(
+  requests: DeferredRequest[],
+  period = {
+    month: "2026-07",
+    startDate: "2026-06-25",
+    endDate: "2026-07-24"
+  }
+): Promise<void> {
+  await waitFor(() => expect(requests).toHaveLength(1));
+  expect(requests[0]?.url.pathname).toBe("/api/budget/period");
+  expect(requests[0]?.url.searchParams.get("date")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  await act(async () => {
+    requests[0]?.resolve({ period });
+    await Promise.resolve();
+  });
+  await waitFor(() => expect(requests).toHaveLength(6));
+}
+
 async function resolveRefreshBatch(
   requests: DeferredRequest[],
   offset: number,
@@ -181,8 +199,8 @@ async function resolveRefreshBatch(
 }
 
 async function finishInitialLoad(requests: DeferredRequest[]): Promise<void> {
-  await waitFor(() => expect(requests).toHaveLength(5));
-  await resolveRefreshBatch(requests, 0, {
+  await resolveCurrentPeriodRequest(requests);
+  await resolveRefreshBatch(requests, 1, {
     month: "2026-07",
     year: 2026,
     scenario: "current",
@@ -190,8 +208,8 @@ async function finishInitialLoad(requests: DeferredRequest[]): Promise<void> {
     periodEnd: "2026-07-24"
   });
 
-  await waitFor(() => expect(requests).toHaveLength(10));
-  await resolveRefreshBatch(requests, 5, {
+  await waitFor(() => expect(requests).toHaveLength(11));
+  await resolveRefreshBatch(requests, 6, {
     month: "2026-07",
     year: 2026,
     scenario: "current",
@@ -202,14 +220,34 @@ async function finishInitialLoad(requests: DeferredRequest[]): Promise<void> {
 }
 
 describe("Budget request lifecycle", () => {
+  it("loads the budget month containing today according to its configured start date", async () => {
+    const requests: DeferredRequest[] = [];
+    vi.stubGlobal("fetch", createDeferredFetch(requests));
+
+    render(<BudgetApp initialUser={TEST_USER} embedded />);
+    await resolveCurrentPeriodRequest(requests, {
+      month: "2026-08",
+      startDate: "2026-07-24",
+      endDate: "2026-08-24"
+    });
+
+    expect(screen.getByLabelText("Budget month (ending month)")).toHaveValue("2026-08");
+    expect(
+      requests.find(({ url }) => url.pathname === "/api/budget/dashboard")?.url.searchParams.get("month")
+    ).toBe("2026-08");
+    expect(
+      requests.find(({ url }) => url.pathname === "/api/budget/transactions")?.url.searchParams.get("month")
+    ).toBe("2026-08");
+  });
+
   it("uses the shared request defaults and aborts an active refresh on unmount", async () => {
     const requests: DeferredRequest[] = [];
     vi.stubGlobal("fetch", createDeferredFetch(requests));
 
     const view = render(<BudgetApp initialUser={TEST_USER} embedded />);
-    await waitFor(() => expect(requests).toHaveLength(5));
+    await resolveCurrentPeriodRequest(requests);
 
-    for (const request of requests) {
+    for (const request of requests.slice(1)) {
       expect(request.method).toBe("GET");
       expect(request.init.cache).toBe("no-store");
       expect(new Headers(request.init.headers).has("Content-Type")).toBe(false);
@@ -226,7 +264,7 @@ describe("Budget request lifecycle", () => {
     vi.stubGlobal("fetch", createDeferredFetch(requests));
 
     const view = render(<BudgetApp initialUser={TEST_USER} embedded />);
-    await waitFor(() => expect(requests).toHaveLength(5));
+    await resolveCurrentPeriodRequest(requests);
     const failedRequest = requests.find(
       ({ url }) => url.pathname === "/api/budget/dashboard"
     );
@@ -242,11 +280,11 @@ describe("Budget request lifecycle", () => {
     expect(requests.every(({ init }) => init.signal?.aborted)).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: "Retry Budget" }));
-    await waitFor(() => expect(requests).toHaveLength(10));
-    expect(requests.slice(5).every(({ init }) => !init.signal?.aborted)).toBe(true);
+    await waitFor(() => expect(requests).toHaveLength(11));
+    expect(requests.slice(6).every(({ init }) => !init.signal?.aborted)).toBe(true);
 
     view.unmount();
-    expect(requests.slice(5).every(({ init }) => init.signal?.aborted)).toBe(true);
+    expect(requests.slice(6).every(({ init }) => init.signal?.aborted)).toBe(true);
   });
 
   it("commits only the latest month, year, and scenario refresh", async () => {
@@ -260,17 +298,17 @@ describe("Budget request lifecycle", () => {
     fireEvent.change(screen.getByLabelText("Budget month (ending month)"), {
       target: { value: "2026-08" }
     });
-    await waitFor(() => expect(requests).toHaveLength(15));
+    await waitFor(() => expect(requests).toHaveLength(16));
 
     fireEvent.change(screen.getByLabelText("Overview year"), {
       target: { value: "2027" }
     });
-    await waitFor(() => expect(requests).toHaveLength(20));
+    await waitFor(() => expect(requests).toHaveLength(21));
 
     fireEvent.click(screen.getByRole("button", { name: "Target plan" }));
-    await waitFor(() => expect(requests).toHaveLength(25));
+    await waitFor(() => expect(requests).toHaveLength(26));
 
-    await resolveRefreshBatch(requests, 20, {
+    await resolveRefreshBatch(requests, 21, {
       month: "2026-08",
       year: 2027,
       scenario: "target",
@@ -279,14 +317,14 @@ describe("Budget request lifecycle", () => {
     });
     await screen.findByText("Budget period: 2026-08-05 to 2026-09-04.");
 
-    await resolveRefreshBatch(requests, 10, {
+    await resolveRefreshBatch(requests, 11, {
       month: "1999-01",
       year: 1999,
       scenario: "current",
       periodStart: "1999-01-01",
       periodEnd: "1999-01-31"
     });
-    await resolveRefreshBatch(requests, 15, {
+    await resolveRefreshBatch(requests, 16, {
       month: "2000-02",
       year: 2000,
       scenario: "current",
@@ -307,8 +345,8 @@ describe("Budget request lifecycle", () => {
     await finishInitialLoad(requests);
 
     fireEvent.click(screen.getByRole("button", { name: "Save start" }));
-    await waitFor(() => expect(requests).toHaveLength(11));
-    const mutation = requests[10];
+    await waitFor(() => expect(requests).toHaveLength(12));
+    const mutation = requests[11];
     expect(mutation.method).toBe("PATCH");
     expect(mutation.url.pathname).toBe("/api/budget/period");
     expect(mutation.url.searchParams.get("month")).toBe("2026-07");
@@ -316,8 +354,8 @@ describe("Budget request lifecycle", () => {
     fireEvent.change(screen.getByLabelText("Budget month (ending month)"), {
       target: { value: "2026-08" }
     });
-    await waitFor(() => expect(requests).toHaveLength(16));
-    await resolveRefreshBatch(requests, 11, {
+    await waitFor(() => expect(requests).toHaveLength(17));
+    await resolveRefreshBatch(requests, 12, {
       month: "2026-08",
       year: 2026,
       scenario: "current",
@@ -329,9 +367,9 @@ describe("Budget request lifecycle", () => {
       mutation.resolve({ startDate: "2026-06-25" });
       await Promise.resolve();
     });
-    await waitFor(() => expect(requests).toHaveLength(21));
+    await waitFor(() => expect(requests).toHaveLength(22));
 
-    const mutationRefresh = requests.slice(16, 21);
+    const mutationRefresh = requests.slice(17, 22);
     expect(
       mutationRefresh.find(({ url }) => url.pathname === "/api/budget/dashboard")?.url.searchParams.get(
         "month"
@@ -343,7 +381,7 @@ describe("Budget request lifecycle", () => {
       )
     ).toBe("2026-08");
 
-    await resolveRefreshBatch(requests, 16, {
+    await resolveRefreshBatch(requests, 17, {
       month: "2026-08",
       year: 2026,
       scenario: "current",
@@ -353,8 +391,8 @@ describe("Budget request lifecycle", () => {
     await screen.findByText("Budget month start updated.");
 
     fireEvent.click(screen.getByRole("button", { name: "Save start" }));
-    await waitFor(() => expect(requests).toHaveLength(22));
-    const pendingMutation = requests[21];
+    await waitFor(() => expect(requests).toHaveLength(23));
+    const pendingMutation = requests[22];
     expect(pendingMutation.method).toBe("PATCH");
     expect(pendingMutation.init.signal?.aborted).toBe(false);
 

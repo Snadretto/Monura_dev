@@ -970,6 +970,37 @@ export async function getBudgetPeriod(monthValue?: string | null): Promise<Budge
   };
 }
 
+export async function getCurrentBudgetPeriod(dateValue?: string | null): Promise<BudgetPeriod> {
+  await ensureBudgetReady();
+  const date = parseDate(dateValue ?? today(), "date")!;
+  const calendarMonth = date.slice(0, 7);
+  const configuredPeriods = await queryDatabase<{ month_key: string; start_date: string }>(
+    "SELECT month_key, start_date FROM budget_periods"
+  );
+  const configuredStarts = new Map(
+    configuredPeriods.rows.map((row) => [String(row.month_key), String(row.start_date)])
+  );
+  const periodStart = (month: string) => configuredStarts.get(month) || defaultPeriodStart(month);
+
+  let month = date >= defaultPeriodStart(shiftMonth(calendarMonth, 1))
+    ? shiftMonth(calendarMonth, 1)
+    : calendarMonth;
+
+  while (periodStart(month) > date) {
+    month = shiftMonth(month, -1);
+  }
+  while (periodStart(shiftMonth(month, 1)) <= date) {
+    month = shiftMonth(month, 1);
+  }
+
+  const startDate = periodStart(month);
+  return {
+    month,
+    startDate,
+    endDate: previousDate(periodStart(shiftMonth(month, 1)))
+  };
+}
+
 export async function updateBudgetPeriod(
   monthValue: string | null | undefined,
   payload: unknown
