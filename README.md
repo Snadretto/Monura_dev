@@ -26,6 +26,15 @@ The application now runs as a single `Next.js` + `TypeScript` codebase:
 - Summarize total fleet costs, tracked distance, weighted cost per kilometre, and due vehicle notices
 - Keycloak-backed login flow with app sessions
 
+## Workspace Design
+
+Monura uses compact responsive navigation, task-focused Budget tabs, a unified Pantry
+search, and keyboard-friendly modal editors. Light/dark surfaces and the Keycloak
+sign-in screen share a quieter visual style with improved contrast.
+
+See [Workspace design refresh](docs/workspace-design.md) for the changes, interaction
+behaviour, implementation boundaries, and verification scope.
+
 ## Local Development
 
 ```bash

@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useRef, useState, type FormEvent } from "rea
 import { requestJson } from "@/lib/client/api-client";
 import type { Vehicle, VehicleEnergyType, VehicleFleetSummary, VehicleType } from "@/lib/types";
 import { VehicleActivityPanel } from "@/components/modules/vehicles/vehicle-activity-panel";
+import { EditorDrawer } from "@/components/ui/editor-drawer";
 
 const VEHICLE_TYPES: Array<{ value: VehicleType; label: string }> = [
   { value: "car", label: "Car" },
@@ -264,7 +265,7 @@ export function VehiclesApp() {
         </article>
       </section>
 
-      {notice ? <p className="vehicles-notice" role="status">{notice}</p> : null}
+      {notice && !editorOpen ? <p className="vehicles-notice" role="status">{notice}</p> : null}
 
       {loading ? (
         <article className="empty-state" aria-live="polite">
@@ -337,16 +338,17 @@ export function VehiclesApp() {
       })() : null}
 
       {editorOpen ? (
-        <>
-          <button className="drawer-backdrop" type="button" aria-label="Close vehicle editor" onClick={closeEditor}></button>
-          <aside className="editor-drawer" aria-label={editingId ? "Edit vehicle" : "Add vehicle"}>
+          <EditorDrawer open={editorOpen} label={editingId ? "Edit vehicle" : "Add vehicle"} onClose={closeEditor}>
             <div className="drawer-header">
               <div><p className="panel-kicker">Fleet record</p><h2>{editingId ? "Edit vehicle" : "Add vehicle"}</h2></div>
               <button className="action-chip" type="button" onClick={closeEditor}>Close</button>
             </div>
             <form className="vehicle-form" onSubmit={(event) => void saveVehicle(event)}>
+              <p className="form-hint">Name is required. You can complete the other details later.</p>
               <label><span>Name</span><input required maxLength={120} value={form.name} onChange={(event) => updateForm("name", event.target.value)} placeholder="Family car" /></label>
               <label><span>Vehicle type</span><select value={form.vehicle_type} onChange={(event) => updateForm("vehicle_type", event.target.value as VehicleType)}>{VEHICLE_TYPES.map((entry) => <option key={entry.value} value={entry.value}>{entry.label}</option>)}</select></label>
+              <details className="form-details" open={editingId !== null}>
+              <summary>Identity details <span>Optional</span></summary>
               <div className="form-grid">
                 <label><span>Manufacturer</span><input value={form.manufacturer} onChange={(event) => updateForm("manufacturer", event.target.value)} /></label>
                 <label><span>Model</span><input value={form.model} onChange={(event) => updateForm("model", event.target.value)} /></label>
@@ -355,18 +357,29 @@ export function VehiclesApp() {
               </div>
               <label><span>VIN or frame number</span><input maxLength={80} value={form.vin} onChange={(event) => updateForm("vin", event.target.value)} /></label>
               <label><span>Registration number</span><input maxLength={40} value={form.registration_number} onChange={(event) => updateForm("registration_number", event.target.value)} /></label>
+              </details>
+              <fieldset className="form-fieldset"><legend>Ownership and energy</legend>
               <div className="form-grid">
                 <label><span>Ownership</span><select value={form.ownership_type} onChange={(event) => updateForm("ownership_type", event.target.value as "owned" | "leased")}><option value="owned">Owned</option><option value="leased">Leased</option></select></label>
                 <label><span>Energy type</span><select value={form.energy_type} onChange={(event) => updateForm("energy_type", event.target.value as VehicleEnergyType)}>{ENERGY_TYPES.map((entry) => <option key={entry.value} value={entry.value}>{entry.label}</option>)}</select></label>
+              </div>
+              </fieldset>
+              <details className="form-details" open={editingId !== null}>
+              <summary>Acquisition details <span>Optional</span></summary>
+              <div className="form-grid">
                 <label><span>Acquisition date</span><input type="date" value={form.acquisition_date} onChange={(event) => updateForm("acquisition_date", event.target.value)} /></label>
                 <label><span>Odometer at acquisition (km)</span><input type="number" min="0" step="1" value={form.acquisition_odometer_km} onChange={(event) => updateForm("acquisition_odometer_km", event.target.value)} /></label>
               </div>
               <label><span>Acquisition cost (CHF)</span><input type="number" min="0" step="0.01" value={form.acquisition_cost} onChange={(event) => updateForm("acquisition_cost", event.target.value)} /></label>
-              <label><span>Notes</span><textarea rows={5} maxLength={2000} value={form.notes} onChange={(event) => updateForm("notes", event.target.value)} /></label>
+              </details>
+              <label><span>Notes (optional)</span><textarea rows={2} maxLength={2000} value={form.notes} onChange={(event) => updateForm("notes", event.target.value)} /></label>
+              {notice ? <p role="status">{notice}</p> : null}
+              <div className="drawer-actions">
+              <button className="button button-outline" type="button" disabled={mutationPending} onClick={closeEditor}>Cancel</button>
               <button className="button button-primary" type="submit" disabled={mutationPending}>{mutationPending ? "Saving..." : editingId ? "Save changes" : "Add vehicle"}</button>
+              </div>
             </form>
-          </aside>
-        </>
+          </EditorDrawer>
       ) : null}
     </section>
   );

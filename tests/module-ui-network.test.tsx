@@ -385,7 +385,7 @@ async function waitForModule(
 
   switch (moduleId) {
     case "pantry":
-      expect(await screen.findByText("No items match this view.")).toBeInTheDocument();
+      expect(await screen.findByText(/Create your first storage zone\.|Your pantry is ready for its first item\./)).toBeInTheDocument();
       break;
     case "planning":
       expect(await screen.findByText("No shopping lists yet.")).toBeInTheDocument();
@@ -450,7 +450,7 @@ describe("module UI network isolation", () => {
       "/api/items": { items: [] }
     });
 
-    expect(await screen.findByText("No items match this view.")).toBeInTheDocument();
+    expect(await screen.findByText(/Create your first storage zone\.|Your pantry is ready for its first item\./)).toBeInTheDocument();
     await waitFor(() =>
       expect(requestPaths(requests)).toEqual([
         "/api/items",
@@ -504,7 +504,7 @@ describe("module UI network isolation", () => {
     });
     const user = userEvent.setup();
 
-    expect(await screen.findByText("No items match this view.")).toBeInTheDocument();
+    expect(await screen.findByText(/Create your first storage zone\.|Your pantry is ready for its first item\./)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Add pantry item" }));
     expect(
       screen.getByRole("heading", { name: "Add a storage item" })
@@ -515,9 +515,9 @@ describe("module UI network isolation", () => {
     await user.click(moduleNavigation.getByRole("button", { name: "Planning" }));
     expect(await screen.findByText("No shopping lists yet.")).toBeInTheDocument();
     await user.click(moduleNavigation.getByRole("button", { name: "Pantry" }));
-    expect(await screen.findByText("No items match this view.")).toBeInTheDocument();
+    expect(await screen.findByText(/Create your first storage zone\.|Your pantry is ready for its first item\./)).toBeInTheDocument();
 
-    expect(container.querySelector(".editor-drawer")).toHaveClass("hidden");
+    expect(container.querySelector(".editor-drawer")).not.toHaveAttribute("open");
     expect(
       screen.queryByRole("heading", { name: "Add a storage item" })
     ).not.toBeInTheDocument();

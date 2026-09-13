@@ -88,10 +88,12 @@ describe("Vehicles UI CRUD", () => {
     expect(await screen.findByText("No vehicles yet.")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Add vehicle" }));
-    const editor = screen.getByRole("complementary", { name: "Add vehicle" });
+    const editor = screen.getByRole("dialog", { name: "Add vehicle" });
+    expect(within(editor).getByLabelText("Name")).toHaveFocus();
     await user.type(within(editor).getByLabelText("Name"), "Touring bike");
     await user.selectOptions(within(editor).getByLabelText("Vehicle type"), "bicycle");
     await user.selectOptions(within(editor).getByLabelText("Energy type"), "human");
+    await user.click(within(editor).getByText("Acquisition details"));
     await user.type(within(editor).getByLabelText("Acquisition cost (CHF)"), "2499.95");
     await user.click(within(editor).getByRole("button", { name: "Add vehicle" }));
 

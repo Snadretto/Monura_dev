@@ -160,6 +160,7 @@ async function resolveRefreshBatch(
     scenario: BudgetScenario;
     periodStart: string;
     periodEnd: string;
+    categories?: BudgetCategory[];
   }
 ): Promise<void> {
   const batch = requests.slice(offset, offset + 5);
@@ -182,7 +183,7 @@ async function resolveRefreshBatch(
           request.resolve(yearOverview(values.year, values.scenario));
           break;
         case "/api/budget/categories":
-          request.resolve({ categories: [BUDGET_CATEGORY] });
+          request.resolve({ categories: values.categories ?? [BUDGET_CATEGORY] });
           break;
         case "/api/budget/items":
           request.resolve({ items: [] });
@@ -198,14 +199,15 @@ async function resolveRefreshBatch(
   });
 }
 
-async function finishInitialLoad(requests: DeferredRequest[]): Promise<void> {
+async function finishInitialLoad(requests: DeferredRequest[], categories?: BudgetCategory[]): Promise<void> {
   await resolveCurrentPeriodRequest(requests);
   await resolveRefreshBatch(requests, 1, {
     month: "2026-07",
     year: 2026,
     scenario: "current",
     periodStart: "2026-06-25",
-    periodEnd: "2026-07-24"
+    periodEnd: "2026-07-24",
+    categories
   });
 
   await waitFor(() => expect(requests).toHaveLength(11));
@@ -214,12 +216,32 @@ async function finishInitialLoad(requests: DeferredRequest[]): Promise<void> {
     year: 2026,
     scenario: "current",
     periodStart: "2026-06-25",
-    periodEnd: "2026-07-24"
+    periodEnd: "2026-07-24",
+    categories
   });
-  await screen.findByText("Budget period: 2026-06-25 to 2026-07-24.");
+  await screen.findByText("25 Jun 2026 – 24 Jul 2026");
 }
 
 describe("Budget request lifecycle", () => {
+  it("offers optional inline setup and changes views without extra module requests", async () => {
+    const requests: DeferredRequest[] = [];
+    vi.stubGlobal("fetch", createDeferredFetch(requests));
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    render(<BudgetApp initialUser={TEST_USER} embedded />);
+    await finishInitialLoad(requests, []);
+
+    expect(confirm).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Set up my budget" })).toBeVisible();
+    expect(screen.getByRole("tabpanel", { name: "Overview" })).toBeVisible();
+    fireEvent.click(screen.getByRole("tab", { name: "Transactions" }));
+    expect(screen.getByRole("tabpanel", { name: "Transactions" })).toBeVisible();
+    expect(screen.queryByRole("tabpanel", { name: "Overview" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
+    expect(screen.getByRole("button", { name: "Save start" })).toBeVisible();
+    expect(requests).toHaveLength(11);
+    expect(requests.every(request => request.method === "GET")).toBe(true);
+  });
+
   it("loads the budget month containing today according to its configured start date", async () => {
     const requests: DeferredRequest[] = [];
     vi.stubGlobal("fetch", createDeferredFetch(requests));
@@ -300,6 +322,7 @@ describe("Budget request lifecycle", () => {
     });
     await waitFor(() => expect(requests).toHaveLength(16));
 
+    fireEvent.click(screen.getByRole("tab", { name: "Annual overview" }));
     fireEvent.change(screen.getByLabelText("Overview year"), {
       target: { value: "2027" }
     });
@@ -315,7 +338,7 @@ describe("Budget request lifecycle", () => {
       periodStart: "2026-08-05",
       periodEnd: "2026-09-04"
     });
-    await screen.findByText("Budget period: 2026-08-05 to 2026-09-04.");
+    await screen.findByText("5 Aug 2026 – 4 Sept 2026");
 
     await resolveRefreshBatch(requests, 11, {
       month: "1999-01",
@@ -332,7 +355,7 @@ describe("Budget request lifecycle", () => {
       periodEnd: "2000-02-29"
     });
 
-    expect(screen.getByText("Budget period: 2026-08-05 to 2026-09-04.")).toBeInTheDocument();
+    expect(screen.getByText("5 Aug 2026 – 4 Sept 2026")).toBeInTheDocument();
     expect(screen.queryByText(/1999-01-01|2000-02-01/)).not.toBeInTheDocument();
   });
 
@@ -344,6 +367,7 @@ describe("Budget request lifecycle", () => {
     const view = render(<BudgetApp initialUser={TEST_USER} embedded />);
     await finishInitialLoad(requests);
 
+    fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
     fireEvent.click(screen.getByRole("button", { name: "Save start" }));
     await waitFor(() => expect(requests).toHaveLength(12));
     const mutation = requests[11];

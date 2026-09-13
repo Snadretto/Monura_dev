@@ -65,6 +65,7 @@ export function MonuraApp({ initialUser, initialManifest }: MonuraAppProps) {
 
   const launcherButtonRef = useRef<HTMLButtonElement | null>(null);
   const launcherPanelRef = useRef<HTMLElement | null>(null);
+  const profileRef = useRef<HTMLDetailsElement | null>(null);
   const nextPantryOpenItemRequestRef = useRef(0);
   const manifestKey = manifest.enabledModuleIds.join(",");
   const pantryEnabled = manifest.capabilities.includes("pantry.inventory");
@@ -208,6 +209,9 @@ export function MonuraApp({ initialUser, initialManifest }: MonuraAppProps) {
   useEffect(() => {
     const handleDocumentClick = (event: MouseEvent) => {
       const target = event.target as Node;
+      if (profileRef.current?.open && !profileRef.current.contains(target)) {
+        profileRef.current.open = false;
+      }
       if (
         launcherOpen &&
         launcherPanelRef.current &&
@@ -220,6 +224,11 @@ export function MonuraApp({ initialUser, initialManifest }: MonuraAppProps) {
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        if (launcherOpen) launcherButtonRef.current?.focus();
+        if (profileRef.current?.open) {
+          profileRef.current.open = false;
+          profileRef.current.querySelector("summary")?.focus();
+        }
         setLauncherOpen(false);
       }
     };
@@ -232,14 +241,16 @@ export function MonuraApp({ initialUser, initialManifest }: MonuraAppProps) {
     };
   }, [launcherOpen]);
 
+  useEffect(() => {
+    if (launcherOpen) launcherPanelRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+  }, [launcherOpen]);
+
   const activeSummary = modules.find((module) => module.id === activeModule);
 
   return (
     <>
-      <div className="ambient ambient-a"></div>
-      <div className="ambient ambient-b"></div>
-
       <main className="page-shell" data-shell-ready={navigationReady}>
+        <a className="skip-link" href="#workspace">Skip to workspace</a>
         <header className="topbar">
           <div className="topbar-start">
             <button
@@ -249,6 +260,7 @@ export function MonuraApp({ initialUser, initialManifest }: MonuraAppProps) {
               type="button"
               aria-label="Open module launcher"
               aria-expanded={launcherOpen}
+              aria-controls="module-launcher"
               onClick={(event) => {
                 event.stopPropagation();
                 setLauncherOpen((current) => !current);
@@ -277,7 +289,7 @@ export function MonuraApp({ initialUser, initialManifest }: MonuraAppProps) {
               <div className="brand-copy">
                 <p className="eyebrow">Monura</p>
                 <p className="brand-caption">
-                  {activeSummary?.caption || "Module launcher"}
+                  {activeSummary?.label || "Home"}
                 </p>
               </div>
             </div>
@@ -289,6 +301,7 @@ export function MonuraApp({ initialUser, initialManifest }: MonuraAppProps) {
                 className={`module-pill${module.id === activeModule ? " is-active" : ""}`}
                 key={module.id}
                 type="button"
+                aria-current={module.id === activeModule ? "page" : undefined}
                 onClick={() => setActiveModule(module.id)}
               >
                 {module.label}
@@ -297,6 +310,12 @@ export function MonuraApp({ initialUser, initialManifest }: MonuraAppProps) {
           </nav>
 
           <div className="topbar-actions">
+            {pantryEnabled && activeModule === "pantry" ? (
+              <button className="button button-outline shell-pantry-action" type="button" onClick={requestPantryItemEditor}>Add pantry item</button>
+            ) : null}
+            <details className="profile-menu" ref={profileRef}>
+              <summary aria-label="Account and appearance"><span className="profile-avatar" aria-hidden="true">{(session.user.displayName || session.user.username).slice(0, 1).toUpperCase()}</span><span className="profile-label">Account</span><span aria-hidden="true">⌄</span></summary>
+              <div className="profile-popover">
             <div className="session-summary" aria-live="polite">
               <span>Signed in</span>
               <strong>{session.user.displayName || session.user.username}</strong>
@@ -304,16 +323,6 @@ export function MonuraApp({ initialUser, initialManifest }: MonuraAppProps) {
             <a className="button button-outline" href={session.logoutUrl}>
               Sign out
             </a>
-            {pantryEnabled ? (
-              <button
-                className="button button-secondary"
-                type="button"
-                onClick={requestPantryItemEditor}
-                title="Add pantry item"
-              >
-                Add pantry item
-              </button>
-            ) : null}
             <button
               className="theme-toggle"
               type="button"
@@ -324,6 +333,8 @@ export function MonuraApp({ initialUser, initialManifest }: MonuraAppProps) {
             >
               <span>{theme === "dark" ? "Dark mode" : "Light mode"}</span>
             </button>
+              </div>
+            </details>
           </div>
         </header>
 
@@ -336,6 +347,7 @@ export function MonuraApp({ initialUser, initialManifest }: MonuraAppProps) {
 
         <section
           ref={launcherPanelRef}
+          id="module-launcher"
           className={`launcher-panel${launcherOpen ? "" : " hidden"}`}
           aria-label="Module launcher"
         >
@@ -382,6 +394,7 @@ export function MonuraApp({ initialUser, initialManifest }: MonuraAppProps) {
           </div>
         </section>
 
+        <div id="workspace" tabIndex={-1}>
         {!navigationReady ? (
           <section className="module-view" data-module-loading="navigation">
             <article className="empty-state" aria-live="polite">
@@ -391,6 +404,11 @@ export function MonuraApp({ initialUser, initialManifest }: MonuraAppProps) {
           </section>
         ) : activeModule === "home" ? (
           <section className="module-view" data-module="home">
+            <header className="workspace-welcome">
+              <p className="eyebrow">Your household, organised</p>
+              <h1>Welcome to Monura</h1>
+              <p>Choose a workspace to get started.</p>
+            </header>
             <section className="module-card-grid" aria-label="Available modules">
               {modules
                 .filter((module) => module.id !== "home")
@@ -426,6 +444,7 @@ export function MonuraApp({ initialUser, initialManifest }: MonuraAppProps) {
             onPantrySectionChange={openPantrySection}
           />
         ) : null}
+        </div>
       </main>
     </>
   );

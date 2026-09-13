@@ -40,7 +40,7 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Database | `lib/server/db.ts`, `lib/server/modules/*/migrations.ts` | PostgreSQL pool with verified TLS by default, module-owned locked migration chains, immutable payload checksums, schema postconditions, module-bound transaction helpers, and testing pool override. |
 | Route helpers | `lib/server/http.ts`, `lib/server/errors.ts` | JSON body parsing, id/number parsing, validated 4xx responses, and generic logged 500 responses. |
 | Shared types | `lib/types.ts` | DTOs used by UI and route/service layers. |
-| Styling/assets | `app/globals.css`, `public/assets/*` | Shared app/login styling and icons. Browser hardening headers are configured in `next.config.mjs`. |
+| Styling/assets | `app/globals.css`, `app/workspace.css`, `public/assets/*` | Base styles plus compact, responsive workspace tokens/layouts imported in that order by the root layout. Browser hardening headers are configured in `next.config.mjs`. |
 | Android client | `android-app/` | Stateless Android WebView shell. Uses the public Monura/Keycloak routes, keeps the selected instance URL in memory only, and clears WebView state between sessions. |
 | Production installer | `installation/` | Interactive Linux/Docker deployment kit with production Compose files, selectable modules, proxy modes, Keycloak realm bootstrap, non-sensitive deployment info, serialized lifecycle maintenance, verified backup, and restore scripts. |
 | Module configuration/guards | `lib/modules/index.ts`, `lib/modules/catalog.ts`, `lib/server/module-config.ts`, `lib/server/module-guard.ts`, `lib/server/module-backend-loader.ts`, `scripts/module-config.mjs` | Canonical enabled set and manifest, standalone prestart parser, auth-before-availability checks, generic disabled-route 404s, and lazy backend loading. Missing `MONURA_ENABLED_MODULES` retains the pre-Vehicles Pantry/Planning/Budget legacy set. |
@@ -319,12 +319,27 @@ same module. The Pantry/Planning extension similarly refreshes only its Pantry p
 - The pantry item editor disables credential autofill and marks all fields as non-credential data so
   password managers do not mistake pantry item names for usernames.
 - The Zones subview places the reusable standardized-item catalog directly below the Storage zones banner, before the zone editor/registry, and manages each zone's accepted item type. The item drawer switches between catalog selection and free-form fields, constraining the choice for standardized-only and free-form-only zones.
-- The shared top bar is sticky on desktop. At viewport widths up to `1180px`, it returns to normal
-  document flow so the stacked mobile/tablet navigation scrolls away instead of covering the module.
-- The 3x3 launcher button toggles the module launcher independently of the top bar's sticky state.
+- The compact shared top bar uses inline module navigation on wide screens and a 3x3 launcher
+  menu below `900px`; it is in normal document flow on small screens. Account, sign-out, and theme
+  controls are grouped in a profile menu. The optional shell Pantry action appears only in Pantry.
+- `components/ui/editor-drawer.tsx` provides native modal dialogs for Pantry, Vehicles, and Budget
+  entry/salary/receipt forms, including focus management, Escape, focus restoration, and scroll locking.
+  Vehicle identity/acquisition details are optional expandable groups; save/cancel actions stay reachable.
+- Pantry uses one inventory search with zone/category filters, compact statistics, and expandable
+  priority details after the stock list. An unconfigured pantry prioritizes creating its first zone.
+- `app/workspace.css` owns the current compact presentation and light/dark surface/action tokens.
+  Space-separated RGB variables must use slash alpha (`rgb(var(--ink-rgb) / 0.3)`), never mixed commas.
+  The actual Keycloak login additionally loads `css/compact.css` and shows only the sign-in task.
 
 ### Budget Module Details
 
+- Budget is organised into Overview, Transactions, Recurring rules, Reserves, Annual overview,
+  and Settings using keyboard-accessible `components/ui/workspace-tabs.tsx`. Switching these views
+  preserves local form state and does not load another module. Remaining budget leads the summary;
+  period start/category setup/exports live in Settings, and annual controls in Annual overview.
+- Add transaction, Record salary, and Import receipt open modal editors from the module header.
+  The selected ending-month salary-cycle calculation is unchanged, with previous/next month controls
+  and a human-readable exact date range.
 - `lib/client/shell-navigation.ts` registers the top-level Pantry, Planning, Budget, and Vehicles workspaces. Alerts and Zones are Pantry-owned views, so they do not appear in the launcher or top module pills.
 - `components/modules/module-host.tsx` only mounts `BudgetApp` while Budget is active, avoiding budget fetches in every other workspace.
 - `/budget` is compatibility-only and redirects to `/#budget`.
@@ -335,7 +350,7 @@ same module. The Pantry/Planning extension similarly refreshes only its Pantry p
 - Budget copy, notifications, form options, generated transaction metadata, month names, and CHF
   formatting use English with the `en-CH` locale. Known German payment-method values from existing
   records are displayed with English labels.
-- The budget starts empty and prompts once on module entry to add the 68-category recommended hierarchy. Newly imported recommended categories use English labels and zero-value current/target plans, never add transactions, recurring rules, goals, or creditors. The manual "Add recommended categories" action appears inside the collapsed Budget setup panel only while no categories exist. Updates do not rename existing user categories.
+- The budget starts empty and offers an optional inline setup card on Overview, without opening a browser confirmation on module entry. Newly imported recommended categories use English labels and zero-value current/target plans, never add transactions, recurring rules, goals, or creditors. The manual "Add recommended categories" action remains inside Budget structure in Settings while no categories exist. Updates do not rename existing user categories.
 - Budget setup groups all categories into Income and Expense sections; savings and liabilities are shown with expenses. Each primary/root category has a collapsed box whose header shows its type and subcategory count. Opening it reveals a compact primary-category editor followed by the existing full-size cards for its assigned subcategories.
 - Root categories drive dashboard summaries; transactions booked into subcategories roll up into their parent budget line. The Budget vs. Actual panel keeps root categories visible by default and exposes each root's subcategory budget/actual status through an expandable detail section.
 - Root category budgets are derived from the sum of their subcategory plans for both current and target scenarios. Roots remain directly editable only while they have no subcategories.

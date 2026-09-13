@@ -1,0 +1,54 @@
+:root {
+  --surface: #fff;
+  --surface-strong: #fff;
+  --page-bg: #faf8f7;
+  --text-soft: #625c5c;
+  --line: rgb(var(--ink-rgb) / 0.22);
+  --action: #b73e3a;
+  --accent-text: #a73531;
+}
+:root[data-theme="dark"] {
+  --surface: #241f20;
+  --surface-strong: #241f20;
+  --page-bg: #191617;
+  --text-soft: #c4babb;
+  --line: rgb(var(--paper-rgb) / 0.28);
+  --accent-text: #ffa4a0;
+}
+body, :root[data-theme="dark"] body { background: var(--page-bg); line-height: 1.5; }
+body::before, :root[data-theme="dark"] body::before { display: none; }
+#kc-page-title { margin: 0; }
+strong { font-family: inherit; }
+a { color: var(--accent-text); }
+.monura-shell { max-width: 520px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: 24px; display: grid; align-content: center; }
+.monura-form-panel { padding: 32px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / 0.05); backdrop-filter: none; }
+.monura-topbar { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 32px; }
+.monura-brand-lockup { gap: 10px; }
+.monura-brand-mark { width: 40px; height: 40px; border: 0; background: transparent; }
+.monura-caption { display: none; }
+.monura-eyebrow { color: var(--accent-text); }
+.monura-theme-toggle { font-size: 0.8rem; min-width: 0; min-height: 44px; border-radius: 10px; padding: 8px 12px; }
+.monura-login-heading h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 8px; }
+.monura-login-heading p { margin: 0 0 28px; color: var(--text-soft); }
+.monura-form { gap: 20px; }
+.monura-field { gap: 8px; }
+.monura-field label { font-size: 0.9rem; }
+.monura-field-row { flex-wrap: wrap; gap: 8px; }
+.monura-input { min-height: 48px; width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--surface-strong); color: var(--text); box-shadow: none; }
+:root[data-theme="dark"] .monura-input { background: var(--surface-strong); box-shadow: none; }
+.monura-input:focus { outline: 3px solid var(--accent-text); outline-offset: 2px; border-color: var(--accent-text); box-shadow: none; }
+.monura-submit { min-height: 48px; background: var(--action); border-radius: 10px; color: #fff; box-shadow: none; font-weight: 600; }
+.monura-field-error, .monura-alert-error { color: var(--accent-text); }
+.monura-alert { border: 1px solid var(--line); padding: 12px; border-radius: 10px; margin-bottom: 20px; }
+.monura-check { min-height: 44px; }
+.monura-check input { width: 18px; height: 18px; }
+.monura-panel-note { font-size: 0.9rem; text-align: center; }
+:where(button, a, input):focus-visible { outline: 3px solid var(--accent-text); outline-offset: 3px; }
+@media (max-width: 600px) {
+  .monura-shell { padding: 16px; }
+  .monura-form-panel { padding: 24px; }
+  .monura-login-heading h1 { font-size: 1.7rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 
+import { EditorDrawer } from "@/components/ui/editor-drawer";
+import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
+
 import { requestJson } from "@/lib/client/api-client";
 import {
   filterBudgetTransactions,
@@ -28,6 +31,15 @@ import type {
 
 export type BudgetAppProps = { initialUser: UserProfile; embedded?: boolean };
 type EntryKind = "expense" | "income";
+const BUDGET_VIEWS = [
+  { id: "overview", label: "Overview" },
+  { id: "transactions", label: "Transactions" },
+  { id: "rules", label: "Recurring rules" },
+  { id: "reserves", label: "Reserves" },
+  { id: "annual", label: "Annual overview" },
+  { id: "settings", label: "Settings" }
+] as const;
+type BudgetView = typeof BUDGET_VIEWS[number]["id"];
 type BudgetRefreshOptions = { showLoading?: boolean };
 type BudgetRefreshSelection = {
   month: string;
@@ -131,6 +143,11 @@ function money(rappen: number): string {
 function dateLabel(month: string): string {
   const [year, monthNumber] = month.split("-").map(Number);
   return new Intl.DateTimeFormat("en-CH", { month: "long", year: "numeric" }).format(new Date(year, monthNumber - 1, 1));
+}
+
+function periodDateLabel(value: string): string {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-CH", { day: "numeric", month: "short", year: "numeric" }).format(new Date(year, month - 1, day));
 }
 
 function shortMonthLabel(month: string): string {
@@ -285,6 +302,8 @@ function isAbortError(error: unknown): boolean {
 }
 
 export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
+  const [view, setView] = useState<BudgetView>("overview");
+  const [editor, setEditor] = useState<"entry" | "salary" | "receipt" | null>(null);
   const [month, setMonth] = useState(localMonth);
   const [year, setYear] = useState(localYear);
   const [overviewStartMonth, setOverviewStartMonth] = useState("");
@@ -333,7 +352,6 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [addingRecommendedCategories, setAddingRecommendedCategories] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const recommendedCategoryPromptShown = useRef(false);
   const lifecycleControllerRef = useRef<AbortController | null>(null);
   const refreshControllerRef = useRef<AbortController | null>(null);
   const refreshGenerationRef = useRef(0);
@@ -616,26 +634,6 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
   }, [currentPeriodResolved, month, scenario, year, overviewStartMonth]);
 
   useEffect(() => {
-    if (
-      loading ||
-      dashboard === null ||
-      categories.length > 0 ||
-      addingRecommendedCategories ||
-      recommendedCategoryPromptShown.current
-    ) {
-      return;
-    }
-
-    recommendedCategoryPromptShown.current = true;
-    const confirmed = window.confirm(
-      "Your budget has no categories. Add Monura's recommended category structure now? All budget amounts start at CHF 0.00 and can be filled in later."
-    );
-    if (confirmed) {
-      void addRecommendedCategories(false);
-    }
-  }, [loading, dashboard, categories.length, addingRecommendedCategories]);
-
-  useEffect(() => {
     const defaultStart = defaultBudgetPeriodStart(month);
     setPeriodStart(defaultStart);
     setSalaryDate(defaultStart);
@@ -705,6 +703,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
       await fetchJson("/api/budget/transactions", { method: "POST", body: JSON.stringify({ ...transactionForm, amount: Number(transactionForm.amount), category_id: Number(transactionForm.category_id), account_id: transactionForm.account_id ? Number(transactionForm.account_id) : null, account_entry_type: transactionForm.account_id ? transactionForm.account_entry_type : null, source: "manual", status: "paid", is_budget_relevant: true, is_tax_relevant: false, notes: "" }) });
       setTransactionForm(initialTransactionForm());
       await refreshAfterMutation();
+      setEditor(null);
       notify(transactionKind === "income" ? "Income recorded." : "Expense recorded.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "The transaction could not be saved.");
@@ -741,6 +740,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         })
       });
       await refreshAfterMutation();
+      setEditor(null);
       notify("Salary recorded as received income.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "The salary could not be saved.");
@@ -1136,6 +1136,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
       setReceiptText("");
       setReceiptFileName("");
       await refreshAfterMutation();
+      setEditor(null);
       notify("Receipt saved as an expense.");
     } catch (error) {
       notify(error instanceof Error ? error.message : "The receipt could not be confirmed.");
@@ -1322,6 +1323,15 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
     );
   }
 
+  function changeMonth(delta: number) {
+    const [selectedYear, selectedMonth] = month.split("-").map(Number);
+    const date = new Date(selectedYear, selectedMonth - 1 + delta, 1);
+    const nextYear = date.getFullYear();
+    if (nextYear < 1900 || nextYear > 9999) return;
+    setCurrentPeriodResolved(true);
+    setMonth(String(nextYear) + "-" + String(date.getMonth() + 1).padStart(2, "0"));
+  }
+
   return (
     <section
       className={`budget-shell${embedded ? " budget-embedded" : ""}`}
@@ -1331,12 +1341,13 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         <header className="module-header-card budget-module-header">
           <div>
             <p className="eyebrow">Budget module</p>
-            <h2>Personal finance cockpit</h2>
+            <h1>Budget</h1>
             <p className="budget-panel-copy">Plan fixed costs, record monthly spending, and keep reserves visible.</p>
           </div>
           <div className="budget-topbar-actions">
-            <a className="button button-outline" href="/api/budget/export">JSON Export</a>
-            <a className="button button-outline" href="/api/budget/export?format=csv">CSV Export</a>
+            <button className="button button-primary" type="button" disabled={loading || !dashboard} onClick={() => { setMessage(null); chooseTransactionKind("expense"); setEditor("entry"); }}>Add transaction</button>
+            <button className="button button-outline" type="button" disabled={loading || !dashboard} onClick={() => { setMessage(null); setEditor("salary"); }}>Record salary</button>
+            <button className="button button-outline" type="button" disabled={loading || !dashboard} onClick={() => { setMessage(null); setEditor("receipt"); }}>Import receipt</button>
           </div>
         </header>
       ) : (
@@ -1348,25 +1359,31 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
         </div>
         <div className="budget-topbar-actions">
           <a className="button button-outline" href="/">Home</a>
-          <a className="button button-outline" href="/api/budget/export">JSON Export</a>
-          <a className="button button-outline" href="/api/budget/export?format=csv">CSV Export</a>
+          <button className="button button-primary" type="button" disabled={loading || !dashboard} onClick={() => { setMessage(null); chooseTransactionKind("expense"); setEditor("entry"); }}>Add transaction</button>
+            <button className="button button-outline" type="button" disabled={loading || !dashboard} onClick={() => { setMessage(null); setEditor("salary"); }}>Record salary</button>
+            <button className="button button-outline" type="button" disabled={loading || !dashboard} onClick={() => { setMessage(null); setEditor("receipt"); }}>Import receipt</button>
           <a className="button button-secondary" href="/auth/logout">Sign out</a>
         </div>
         </header>
       )}
 
       <section className="budget-controls" aria-label="Budget selection">
-        <label>
-          <span>Budget month (ending month)</span>
-          <input
-            type="month"
-            value={month}
-            onChange={(event) => {
-              setCurrentPeriodResolved(true);
-              setMonth(event.target.value);
-            }}
-          />
-        </label>
+        <div className="budget-period-picker">
+          <button className="icon-button" type="button" aria-label="Previous budget month" disabled={!month || loading} onClick={() => changeMonth(-1)}>‹</button>
+          <label><span>Budget month (ending month)</span><input type="month" required value={month} onChange={(event) => {
+            if (!event.target.value) return;
+            setCurrentPeriodResolved(true); setMonth(event.target.value);
+          }} /></label>
+          <button className="icon-button" type="button" aria-label="Next budget month" disabled={!month || loading} onClick={() => changeMonth(1)}>›</button>
+        </div>
+        <p className="budget-period-caption">{dashboard ? periodDateLabel(dashboard.periodStart) + " – " + periodDateLabel(dashboard.periodEnd) : "Loading period…"}</p>
+        <div className="budget-scenario-toggle" role="group" aria-label="Budget scenario">
+          <button className={scenario === "current" ? "is-active" : ""} aria-pressed={scenario === "current"} type="button" onClick={() => setScenario("current")}>Current plan</button>
+          <button className={scenario === "target" ? "is-active" : ""} aria-pressed={scenario === "target"} type="button" onClick={() => setScenario("target")}>Target plan</button>
+        </div>
+      </section>
+      <WorkspaceTabs id="budget" label="Budget sections" tabs={BUDGET_VIEWS} value={view} onChange={setView} />
+<div className="budget-year-controls" hidden={view !== "annual"}>
         <label>
           <span>Overview year</span>
           <input
@@ -1386,28 +1403,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
             ))}
           </select>
         </label>
-        <div className="budget-scenario-toggle" role="group" aria-label="Budget scenario">
-          <button className={scenario === "current" ? "is-active" : ""} type="button" onClick={() => setScenario("current")}>Current plan</button>
-          <button className={scenario === "target" ? "is-active" : ""} type="button" onClick={() => setScenario("target")}>Target plan</button>
-        </div>
-        <form className="budget-period-control" onSubmit={(event) => void savePeriodStart(event)}>
-          <label>
-            <span>Budget month start</span>
-            <input
-              type="date"
-              required
-              value={periodStart}
-              onChange={(event) => setPeriodStart(event.target.value)}
-            />
-          </label>
-          <button className="action-chip" type="submit">Save start</button>
-        </form>
-        <p>
-          {dashboard
-            ? `Budget period: ${dashboard.periodStart} to ${dashboard.periodEnd}.`
-            : `Loading ${dateLabel(month)}.`}
-        </p>
-      </section>
+</div>
 
       {loading ? (
         <section className="budget-panel"><p>Loading budget …</p></section>
@@ -1420,190 +1416,20 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
           </button>
         </section>
       ) : <>
-        <section className="budget-panel budget-setup-panel">
-          <details className="budget-setup-details">
-            <summary className="budget-setup-summary">
-              <span className="budget-setup-title">
-                <span className="panel-kicker">Setup</span>
-                <strong>Budget structure</strong>
-              </span>
-              <span className="budget-setup-summary-meta">
-                <span className="panel-badge">{categories.length} categories</span>
-                <span className="budget-setup-chevron" aria-hidden="true">⌄</span>
-              </span>
-            </summary>
-            <div className="budget-setup-content">
-              <div className="budget-setup-intro">
-                <p className="budget-panel-copy">All transactions, rules, receipts, and creditor payments link directly to these categories. Root categories define the overview; subcategories help organize entries.</p>
-                {categories.length === 0 ? (
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    disabled={addingRecommendedCategories}
-                    onClick={() => void addRecommendedCategories()}
-                  >
-                    {addingRecommendedCategories ? "Adding …" : "Add recommended categories"}
-                  </button>
-                ) : null}
-              </div>
-              {categories.length ? (
-                <div className="budget-category-groups">
-                  <section className="budget-category-group is-income">
-                    <div className="budget-category-group-heading">
-                      <div>
-                        <h3>Income categories</h3>
-                        <p>Salary and other incoming funds.</p>
-                      </div>
-                      <span className="panel-badge">
-                        {setupIncomePrimaryCategories.length} primary · {setupIncomeCategories.length - setupIncomePrimaryCategories.length} subcategories
-                      </span>
-                    </div>
-                    {setupIncomePrimaryCategories.length ? (
-                      <div className="budget-category-family-list">
-                        {setupIncomePrimaryCategories.map(renderCategoryFamily)}
-                      </div>
-                    ) : (
-                      <p className="budget-category-group-empty">No primary income categories yet.</p>
-                    )}
-                  </section>
-                  <section className="budget-category-group is-expense">
-                    <div className="budget-category-group-heading">
-                      <div>
-                        <h3>Expense categories</h3>
-                        <p>Expenses, savings, and liabilities.</p>
-                      </div>
-                      <span className="panel-badge">
-                        {setupExpensePrimaryCategories.length} primary · {setupExpenseCategories.length - setupExpensePrimaryCategories.length} subcategories
-                      </span>
-                    </div>
-                    {setupExpensePrimaryCategories.length ? (
-                      <div className="budget-category-family-list">
-                        {setupExpensePrimaryCategories.map(renderCategoryFamily)}
-                      </div>
-                    ) : (
-                      <p className="budget-category-group-empty">No primary expense categories yet.</p>
-                    )}
-                  </section>
-                </div>
-              ) : (
-                <Empty>Create categories manually or use the recommended structure to get started.</Empty>
-              )}
-              <details className="budget-details">
-                <summary>New category</summary>
-                <form className="budget-form budget-form-compact" onSubmit={(event) => void createCategory(event)}>
-                  <label><span>Name</span><input required value={categoryForm.name} onChange={(event) => setCategoryForm((form) => ({ ...form, name: event.target.value }))} placeholder="Housing, groceries, salary" /></label>
-                  <label><span>Type</span><select value={categoryForm.kind} onChange={(event) => setCategoryForm((form) => ({ ...form, kind: event.target.value as BudgetCategoryKind, parent_id: "" }))}><option value="expense">Expense</option><option value="income">Income</option><option value="saving">Savings</option><option value="liability">Liability</option></select></label>
-                  <label><span>Parent category (optional)</span><select value={categoryForm.parent_id} onChange={(event) => setCategoryForm((form) => ({ ...form, parent_id: event.target.value }))}><option value="">None</option>{rootCategories.filter((category) => category.kind === categoryForm.kind).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-                  <label><span>Budget amount CHF</span><input type="number" min="0" step="0.01" value={categoryForm.budget_amount} onChange={(event) => setCategoryForm((form) => ({ ...form, budget_amount: event.target.value }))} /></label>
-                  <label><span>Billing period</span><select value={categoryForm.budget_frequency} onChange={(event) => setCategoryForm((form) => ({ ...form, budget_frequency: event.target.value as BudgetCategoryFrequency }))}>{CATEGORY_BUDGET_FREQUENCY_OPTIONS.map((frequency) => <option key={frequency} value={frequency}>{frequencyLabel(frequency)}</option>)}</select></label>
-                  <label><span>Sort order</span><input type="number" min="0" step="1" value={categoryForm.sort_order} onChange={(event) => setCategoryForm((form) => ({ ...form, sort_order: event.target.value }))} /></label>
-                  <label className="budget-checkbox budget-form-wide"><input type="checkbox" checked={categoryForm.active} onChange={(event) => setCategoryForm((form) => ({ ...form, active: event.target.checked }))} /><span>Activate the new category immediately</span></label>
-                  <button className="button button-primary" type="submit">Create category</button>
-                </form>
-              </details>
-            </div>
-          </details>
-        </section>
-
+        {categories.length === 0 && view === "overview" ? (
+          <section className="budget-onboarding" aria-label="Budget setup">
+            <div><h2>Your budget has no categories.</h2><p>Start with recommended categories or create your own. All budget amounts start at CHF 0.00.</p></div>
+            <div className="hero-actions"><button className="button button-secondary" type="button" disabled={addingRecommendedCategories} onClick={() => void addRecommendedCategories(false)}>{addingRecommendedCategories ? "Adding …" : "Set up my budget"}</button><button className="button button-outline" type="button" onClick={() => setView("settings")}>Create my own categories</button></div>
+          </section>
+        ) : null}
+        <div id="budget-panel-overview" role="tabpanel" aria-labelledby="budget-tab-overview" tabIndex={0} hidden={view !== "overview"} className="budget-view-panel">
         <section className="budget-summary-grid" aria-label="Budget summary">
+          <article className={`budget-stat budget-stat-primary ${dashboard.budgetRemainingRappen < 0 ? "is-danger" : "is-calm"}`}><span>Remaining budget</span><strong>{money(dashboard.budgetRemainingRappen)}</strong><small>planned expenses minus paid expenses</small></article>
           <article className="budget-stat"><span>Planned income</span><strong>{money(dashboard.plannedRevenueRappen || dashboard.safeIncomeRappen)}</strong><small>including automatic income rules</small></article>
           <article className="budget-stat is-income"><span>Income received</span><strong>{money(dashboard.actualRevenueRappen)}</strong><small>recorded manually or automatically</small></article>
           <article className="budget-stat"><span>Planned expenses</span><strong>{money(dashboard.plannedBudgetRappen)}</strong><small>{scenario === "current" ? "current plan" : "long-term target plan"}</small></article>
           <article className="budget-stat"><span>Expenses paid</span><strong>{money(dashboard.spentRappen)}</strong><small>{dashboard.budgetProgressPercent.toFixed(1)}% of the expense budget</small></article>
-          <article className={`budget-stat ${dashboard.budgetRemainingRappen < 0 ? "is-danger" : "is-calm"}`}><span>Remaining budget</span><strong>{money(dashboard.budgetRemainingRappen)}</strong><small>planned expenses minus paid expenses</small></article>
         </section>
-
-        {yearOverview ? (
-          <section className="budget-panel budget-year-panel" aria-label="Annual budget overview">
-            <details className="budget-year-details">
-              <summary className="budget-setup-summary">
-                <span className="budget-setup-title">
-                  <span className="panel-kicker">Annual overview</span>
-                  <strong>{yearOverview.year} status</strong>
-                  <span className="budget-year-summary-copy">
-                    {monthName(String(yearOverview.startMonth))} through December · {yearOverview.periodStart} to {yearOverview.periodEnd}
-                  </span>
-                </span>
-                <span className="budget-setup-summary-meta">
-                  <span className={`panel-badge ${yearOverview.budgetRemainingRappen < 0 ? "is-danger" : "is-calm"}`}>
-                    {money(yearOverview.budgetRemainingRappen)} budget variance
-                  </span>
-                  <span className="budget-setup-chevron" aria-hidden="true">⌄</span>
-                </span>
-              </summary>
-              <div className="budget-year-content">
-                <div className="budget-year-stats" aria-label="Annual totals">
-                  <article><span>Income received</span><strong>{money(yearOverview.actualRevenueRappen)}</strong></article>
-                  <article><span>Expenses paid</span><strong>{money(yearOverview.spentRappen)}</strong></article>
-                  <article><span>Expense plan</span><strong>{money(yearOverview.plannedBudgetRappen)}</strong></article>
-                  <article><span>Remaining</span><strong>{money(yearOverview.budgetRemainingRappen)}</strong></article>
-                </div>
-                <p className="budget-panel-copy">Credits to reserve accounts remain visible in the monthly rows, but are excluded from annual totals and category summaries. Each monthly budget balance is the planned expense budget minus paid expenses. The eventual debit for a bill is counted as the annual expense.</p>
-                <div className="budget-year-layout">
-                  <div className="budget-table-wrap">
-                    <table className="budget-table budget-year-table">
-                      <thead>
-                        <tr>
-                          <th>Month</th>
-                          <th>Income</th>
-                          <th>Expenses</th>
-                          <th>Budget balance</th>
-                          <th>Used</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {yearOverview.months.map((summary) => (
-                          <tr key={summary.month}>
-                            <td><strong>{shortMonthLabel(summary.month)}</strong><small>{summary.periodStart} to {summary.periodEnd}</small></td>
-                            <td>{money(summary.actualRevenueRappen)}</td>
-                            <td>{money(summary.spentRappen)}</td>
-                            <td>{money(summary.budgetRemainingRappen)}</td>
-                            <td>
-                              <div className="budget-year-progress-cell">
-                                <span>{summary.budgetProgressPercent.toFixed(1)}%</span>
-                                <div className="budget-progress"><span style={{ width: `${Math.min(summary.budgetProgressPercent, 100)}%` }}></span></div>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <div className="budget-year-category-list">
-                    {yearOverview.categories.length ? yearOverview.categories.map((category) => {
-                      const subcategorySummaries = category.subcategories || [];
-                      return (
-                        <article className="budget-year-category" data-tone={category.tone} key={category.categoryId}>
-                          <div className="budget-category-heading"><strong>{category.categoryName}</strong><span>{money(category.actualRappen)} of {money(category.budgetRappen)}</span></div>
-                          <div className="budget-progress"><span style={{ width: `${Math.min(category.progressPercent, 100)}%` }}></span></div>
-                          <div className="budget-category-meta"><span>{category.progressPercent.toFixed(1)}% used</span><span>{money(category.remainingRappen)} remaining</span></div>
-                          <p className={`budget-year-variance ${category.remainingRappen < 0 ? "is-over" : ""}`}>{annualVarianceLabel(category.remainingRappen, category.monthlyBudgetRappen)}</p>
-                          {subcategorySummaries.length > 0 ? (
-                            <details className="budget-subcategory-details budget-year-subcategory-details">
-                              <summary><span>Subcategories</span><span>{subcategorySummaries.length}</span></summary>
-                              <div className="budget-subcategory-list">
-                                {subcategorySummaries.map((subcategory) => (
-                                  <article className="budget-subcategory-row" data-tone={subcategory.tone} key={subcategory.categoryId}>
-                                    <div className="budget-subcategory-heading"><strong>{subcategory.categoryName}</strong><span>{money(subcategory.actualRappen)} of {money(subcategory.budgetRappen)}</span></div>
-                                    <div className="budget-progress"><span style={{ width: `${Math.min(subcategory.progressPercent, 100)}%` }}></span></div>
-                                    <div className="budget-category-meta"><span>{subcategory.progressPercent.toFixed(1)}% used</span><span>{money(subcategory.remainingRappen)} remaining</span></div>
-                                    <p className={`budget-year-variance ${subcategory.remainingRappen < 0 ? "is-over" : ""}`}>{annualVarianceLabel(subcategory.remainingRappen, subcategory.monthlyBudgetRappen)}</p>
-                                  </article>
-                                ))}
-                              </div>
-                            </details>
-                          ) : null}
-                        </article>
-                      );
-                    }) : <Empty>Create at least one budgeted root category to see annual category totals.</Empty>}
-                  </div>
-                </div>
-              </div>
-            </details>
-          </section>
-        ) : null}
-
-        <section className="budget-layout-main">
           <section className="budget-panel">
             <div className="budget-panel-heading"><div><p className="panel-kicker">Budget vs. actual</p><h2>Root categories</h2><p className="budget-panel-copy">Root categories stay visible by default. Open a category to review its subcategory performance.</p></div><span className="panel-badge">{money(dashboard.budgetRemainingRappen)} remaining</span></div>
             <div className="budget-category-list">
@@ -1644,104 +1470,135 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
             </div>
           </section>
 
-          <aside className="budget-panel budget-actions-panel">
-            <form className="budget-salary-card" onSubmit={(event) => void saveSalary(event)}>
-              <div>
-                <p className="panel-kicker">Salary received</p>
-                <h2>Record monthly salary</h2>
-                <p>
-                  Salary already recorded from {dashboard.periodStart} to {dashboard.periodEnd}:{" "}
-                  <strong>{money(recordedSalaryRappen)}</strong>
-                </p>
-              </div>
-              {incomeCategories.length ? (
-                <>
-                  <label>
-                    <span>Income category</span>
-                    <select value={salaryCategoryId} onChange={(event) => setSalaryCategoryId(event.target.value)}>
-                      {incomeCategories.map((category) => <option key={category.id} value={category.id}>{categoryLabel(category, categoryMap)}</option>)}
-                    </select>
-                  </label>
-                  <div className="budget-salary-fields">
-                    <label>
-                      <span>Amount CHF</span>
-                      <input
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        required
-                        value={salaryAmount}
-                        onChange={(event) => setSalaryAmount(event.target.value)}
-                      />
-                    </label>
-                    <label>
-                      <span>Date received</span>
-                      <input
-                        type="date"
-                        required
-                        value={salaryDate}
-                        onChange={(event) => setSalaryDate(event.target.value)}
-                      />
-                    </label>
-                  </div>
-                  <label className="budget-checkbox">
-                    <input
-                      type="checkbox"
-                      checked={salaryStartsMonth}
-                      onChange={(event) => setSalaryStartsMonth(event.target.checked)}
-                    />
-                    <span>Use this date as the start of the budget month</span>
-                  </label>
-                  <button className="button button-primary" type="submit">
-                    Save salary as received
-                  </button>
-                </>
-              ) : (
-                <Empty>Create an active income category before recording monthly salary.</Empty>
-              )}
-            </form>
+        </div>
 
-            <div className="budget-panel-heading">
-              <div>
-                <p className="panel-kicker">Manual entry</p>
-                <h2>{transactionKind === "income" ? "Income" : "Expense"}</h2>
-              </div>
-              <div className="budget-scenario-toggle" role="group" aria-label="Transaction type">
-                <button
-                  className={transactionKind === "expense" ? "is-active" : ""}
-                  type="button"
-                  onClick={() => chooseTransactionKind("expense")}
+        <div id="budget-panel-transactions" role="tabpanel" aria-labelledby="budget-tab-transactions" tabIndex={0} hidden={view !== "transactions"} className="budget-view-panel">
+          <section className="budget-panel">
+            <div className="budget-panel-heading"><div><p className="panel-kicker">Month</p><h2>Transactions</h2><p className="budget-panel-copy">Filter bookings or reassign them to another compatible budget category.</p></div><span className="panel-badge">{filteredTransactions.length}{hasActiveTransactionFilters ? ` of ${activeTransactions.length}` : ""}</span></div>
+            <div className="budget-transaction-filters" role="search" aria-label="Transaction filters">
+              <label>
+                <span>Primary category</span>
+                <select
+                  value={transactionFilters.rootCategoryId}
+                  onChange={(event) => updateTransactionFilter("rootCategoryId", event.target.value)}
                 >
-                  Expense
-                </button>
-                <button
-                  className={transactionKind === "income" ? "is-active" : ""}
-                  type="button"
-                  onClick={() => chooseTransactionKind("income")}
+                  <option value="">All primary categories</option>
+                  {rootCategories.map((category) => (
+                    <option key={category.id} value={category.id}>{category.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>Payment method</span>
+                <select
+                  value={transactionFilters.paymentMethod}
+                  onChange={(event) => updateTransactionFilter("paymentMethod", event.target.value)}
                 >
-                  Income
-                </button>
-              </div>
+                  <option value="">All payment methods</option>
+                  {transactionPaymentMethods.map((paymentMethod) => (
+                    <option key={paymentMethod} value={paymentMethod}>{paymentMethodLabel(paymentMethod)}</option>
+                  ))}
+                  {hasTransactionsWithoutPaymentMethod ? <option value={NO_PAYMENT_METHOD_FILTER}>No payment method</option> : null}
+                </select>
+              </label>
+              <label>
+                <span>Date</span>
+                <input
+                  type="date"
+                  min={dashboard.periodStart}
+                  max={dashboard.periodEnd}
+                  value={transactionFilters.occurredOn}
+                  onChange={(event) => updateTransactionFilter("occurredOn", event.target.value)}
+                />
+              </label>
+              <button className="action-chip" type="button" disabled={!hasActiveTransactionFilters} onClick={clearTransactionFilters}>
+                Clear filters
+              </button>
             </div>
-            {transactionCategories.length ? (
-              <form className="budget-form" onSubmit={(event) => void saveTransaction(event)}>
-                <label><span>Date</span><input type="date" required value={transactionForm.date} onChange={(event) => setTransactionForm((form) => ({ ...form, date: event.target.value }))} /></label>
-                <label><span>Amount CHF</span><input type="number" min="0.01" step="0.01" required value={transactionForm.amount} onChange={(event) => setTransactionForm((form) => ({ ...form, amount: event.target.value }))} /></label>
-                <label><span>Category</span><select required value={transactionForm.category_id} onChange={(event) => { const category = categoryMap.get(Number(event.target.value)); setTransactionForm((form) => ({ ...form, category_id: event.target.value, account_entry_type: category?.kind === "saving" ? "credit" : form.account_entry_type })); }}><option value="">Select</option>{transactionCategories.map((category) => <option key={category.id} value={category.id}>{categoryLabel(category, categoryMap)}</option>)}</select></label>
-                <label><span>{transactionKind === "income" ? "Source / employer" : "Merchant / name"}</span><input value={transactionForm.merchant} onChange={(event) => setTransactionForm((form) => ({ ...form, merchant: event.target.value }))} placeholder={transactionKind === "income" ? "Employer, fire department" : "Coop, canteen"} /></label>
-                <label><span>Payment method</span><select value={transactionForm.payment_method} onChange={(event) => setTransactionForm((form) => ({ ...form, payment_method: event.target.value }))}><option>Debit card</option><option>Credit card</option><option>Bank transfer</option><option>Cash</option><option>Twint</option><option>Invoice</option><option>Direct debit</option></select></label>
-                <label><span>Reserve account (optional)</span><select value={transactionForm.account_id} onChange={(event) => setTransactionForm((form) => ({ ...form, account_id: event.target.value, account_entry_type: event.target.value ? "credit" : form.account_entry_type }))}><option value="">None</option>{dashboardAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
-                {transactionForm.account_id ? <label><span>Account effect</span><select title={accountEffectDescription(transactionForm.account_entry_type)} value={transactionForm.account_entry_type} onChange={(event) => setTransactionForm((form) => ({ ...form, account_entry_type: event.target.value as "credit" | "debit" }))}><option value="credit" title="Adds this amount to the reserve account.">Credit account — add money</option><option value="debit" title="Subtracts this amount from the reserve account.">Debit account — withdraw money</option></select><small>{accountEffectDescription(transactionForm.account_entry_type)}</small></label> : null}
-                <label><span>Description</span><input value={transactionForm.description} onChange={(event) => setTransactionForm((form) => ({ ...form, description: event.target.value }))} /></label>
-                <button className="button button-primary" type="submit">{transactionKind === "income" ? "Save income" : "Save expense"}</button>
-              </form>
-            ) : (
-              <Empty>{transactionKind === "income" ? "An active income category is required." : "An active expense, savings, or liability category is required."}</Empty>
-            )}
-          </aside>
-        </section>
+            <div className="budget-transaction-list">
+              {visibleTransactions.length ? visibleTransactions.map((transaction) => {
+                const isEditingTransaction = editingTransactionId === transaction.id;
+                return (
+                <article
+                  className={`budget-transaction${isEditingTransaction ? " is-editing-transaction" : ""}`}
+                  data-kind={transaction.categoryKind === "income" ? "income" : "expense"}
+                  key={`${transaction.id}:${transaction.updatedAt}`}
+                >
+                  <div className="budget-transaction-copy">
+                    <div className="budget-transaction-title">
+                      <span className={`budget-entry-kind ${transaction.categoryKind === "income" ? "is-income" : "is-expense"}`}>
+                        {transaction.categoryKind === "income" ? "Income" : "Expense"}
+                      </span>
+                      <strong>{transaction.merchant || transaction.description || transaction.categoryName}</strong>
+                    </div>
+                    <p>{transaction.occurredOn} · {transaction.categoryName} · {transaction.paymentMethod ? paymentMethodLabel(transaction.paymentMethod) : "no payment method"}</p>
+                  </div>
+                  <div className="budget-transaction-value">
+                    <strong className={transaction.categoryKind === "income" ? "is-income" : ""}>
+                      {transaction.categoryKind === "income" ? "+" : "−"}{money(transaction.amountRappen)}
+                    </strong>
+                    <div className="budget-transaction-actions">
+                      {transaction.status === "planned" ? (
+                        <button className="action-chip" type="button" onClick={() => void markPaid(transaction)}>
+                          {transaction.categoryKind === "income" ? "Mark received" : "Mark paid"}
+                        </button>
+                      ) : (
+                        <span>{transaction.categoryKind === "income" ? "received" : "paid"}</span>
+                      )}
+                      <button
+                        aria-expanded={isEditingTransaction}
+                        className="action-chip"
+                        type="button"
+                        onClick={() => setEditingTransactionId((current) => current === transaction.id ? null : transaction.id)}
+                      >
+                        Reassign
+                      </button>
+                      <button
+                        className="action-chip budget-remove-booking"
+                        type="button"
+                        onClick={() => void removeTransaction(transaction)}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                  {isEditingTransaction ? (
+                    <form className="budget-transaction-edit" onSubmit={(event) => void saveTransactionCategory(transaction.id, event)}>
+                      <label>
+                        <span>Category</span>
+                        <select name="category_id" defaultValue={String(transaction.categoryId)}>
+                          {(transaction.categoryKind === "income" ? incomeCategories : expenseCategories).map((category) => (
+                            <option key={category.id} value={category.id}>
+                              {categoryLabel(category, categoryMap)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <div className="budget-transaction-edit-actions">
+                        <button className="action-chip" type="submit">Save category</button>
+                        <button className="action-chip" type="button" onClick={() => setEditingTransactionId(null)}>Cancel</button>
+                      </div>
+                    </form>
+                  ) : null}
+                </article>
+                );
+              }) : <Empty>{hasActiveTransactionFilters ? "No transactions match the selected filters." : "There are no transactions for this month yet."}</Empty>}
+            </div>
+            {transactionPageCount > 1 ? (
+              <nav className="budget-transaction-pagination" aria-label="Transaction pagination">
+                <button className="action-chip" type="button" disabled={transactionPage === 1} onClick={() => { setEditingTransactionId(null); setTransactionPage((page) => page - 1); }}>Previous</button>
+                <div className="budget-transaction-pages">
+                  {Array.from({ length: transactionPageCount }, (_, index) => index + 1).map((page) => (
+                    <button key={page} className={`action-chip${page === transactionPage ? " is-active" : ""}`} type="button" aria-current={page === transactionPage ? "page" : undefined} aria-label={`Transaction page ${page}`} onClick={() => { setEditingTransactionId(null); setTransactionPage(page); }}>{page}</button>
+                  ))}
+                </div>
+                <button className="action-chip" type="button" disabled={transactionPage === transactionPageCount} onClick={() => { setEditingTransactionId(null); setTransactionPage((page) => page + 1); }}>Next</button>
+              </nav>
+            ) : null}
+          </section>
+        </div>
 
-        <section className="budget-layout-secondary">
+        <div id="budget-panel-rules" role="tabpanel" aria-labelledby="budget-tab-rules" tabIndex={0} hidden={view !== "rules"} className="budget-view-panel">
           <section className="budget-panel">
             <div className="budget-panel-heading">
               <div>
@@ -1901,131 +1758,9 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
               )}
             </details>
           </section>
-          <section className="budget-panel">
-            <div className="budget-panel-heading"><div><p className="panel-kicker">Month</p><h2>Transactions</h2><p className="budget-panel-copy">Filter bookings or reassign them to another compatible budget category.</p></div><span className="panel-badge">{filteredTransactions.length}{hasActiveTransactionFilters ? ` of ${activeTransactions.length}` : ""}</span></div>
-            <div className="budget-transaction-filters" role="search" aria-label="Transaction filters">
-              <label>
-                <span>Primary category</span>
-                <select
-                  value={transactionFilters.rootCategoryId}
-                  onChange={(event) => updateTransactionFilter("rootCategoryId", event.target.value)}
-                >
-                  <option value="">All primary categories</option>
-                  {rootCategories.map((category) => (
-                    <option key={category.id} value={category.id}>{category.name}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span>Payment method</span>
-                <select
-                  value={transactionFilters.paymentMethod}
-                  onChange={(event) => updateTransactionFilter("paymentMethod", event.target.value)}
-                >
-                  <option value="">All payment methods</option>
-                  {transactionPaymentMethods.map((paymentMethod) => (
-                    <option key={paymentMethod} value={paymentMethod}>{paymentMethodLabel(paymentMethod)}</option>
-                  ))}
-                  {hasTransactionsWithoutPaymentMethod ? <option value={NO_PAYMENT_METHOD_FILTER}>No payment method</option> : null}
-                </select>
-              </label>
-              <label>
-                <span>Date</span>
-                <input
-                  type="date"
-                  min={dashboard.periodStart}
-                  max={dashboard.periodEnd}
-                  value={transactionFilters.occurredOn}
-                  onChange={(event) => updateTransactionFilter("occurredOn", event.target.value)}
-                />
-              </label>
-              <button className="action-chip" type="button" disabled={!hasActiveTransactionFilters} onClick={clearTransactionFilters}>
-                Clear filters
-              </button>
-            </div>
-            <div className="budget-transaction-list">
-              {visibleTransactions.length ? visibleTransactions.map((transaction) => {
-                const isEditingTransaction = editingTransactionId === transaction.id;
-                return (
-                <article
-                  className={`budget-transaction${isEditingTransaction ? " is-editing-transaction" : ""}`}
-                  data-kind={transaction.categoryKind === "income" ? "income" : "expense"}
-                  key={`${transaction.id}:${transaction.updatedAt}`}
-                >
-                  <div className="budget-transaction-copy">
-                    <div className="budget-transaction-title">
-                      <span className={`budget-entry-kind ${transaction.categoryKind === "income" ? "is-income" : "is-expense"}`}>
-                        {transaction.categoryKind === "income" ? "Income" : "Expense"}
-                      </span>
-                      <strong>{transaction.merchant || transaction.description || transaction.categoryName}</strong>
-                    </div>
-                    <p>{transaction.occurredOn} · {transaction.categoryName} · {transaction.paymentMethod ? paymentMethodLabel(transaction.paymentMethod) : "no payment method"}</p>
-                  </div>
-                  <div className="budget-transaction-value">
-                    <strong className={transaction.categoryKind === "income" ? "is-income" : ""}>
-                      {transaction.categoryKind === "income" ? "+" : "−"}{money(transaction.amountRappen)}
-                    </strong>
-                    <div className="budget-transaction-actions">
-                      {transaction.status === "planned" ? (
-                        <button className="action-chip" type="button" onClick={() => void markPaid(transaction)}>
-                          {transaction.categoryKind === "income" ? "Mark received" : "Mark paid"}
-                        </button>
-                      ) : (
-                        <span>{transaction.categoryKind === "income" ? "received" : "paid"}</span>
-                      )}
-                      <button
-                        aria-expanded={isEditingTransaction}
-                        className="action-chip"
-                        type="button"
-                        onClick={() => setEditingTransactionId((current) => current === transaction.id ? null : transaction.id)}
-                      >
-                        Reassign
-                      </button>
-                      <button
-                        className="action-chip budget-remove-booking"
-                        type="button"
-                        onClick={() => void removeTransaction(transaction)}
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-                  {isEditingTransaction ? (
-                    <form className="budget-transaction-edit" onSubmit={(event) => void saveTransactionCategory(transaction.id, event)}>
-                      <label>
-                        <span>Category</span>
-                        <select name="category_id" defaultValue={String(transaction.categoryId)}>
-                          {(transaction.categoryKind === "income" ? incomeCategories : expenseCategories).map((category) => (
-                            <option key={category.id} value={category.id}>
-                              {categoryLabel(category, categoryMap)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <div className="budget-transaction-edit-actions">
-                        <button className="action-chip" type="submit">Save category</button>
-                        <button className="action-chip" type="button" onClick={() => setEditingTransactionId(null)}>Cancel</button>
-                      </div>
-                    </form>
-                  ) : null}
-                </article>
-                );
-              }) : <Empty>{hasActiveTransactionFilters ? "No transactions match the selected filters." : "There are no transactions for this month yet."}</Empty>}
-            </div>
-            {transactionPageCount > 1 ? (
-              <nav className="budget-transaction-pagination" aria-label="Transaction pagination">
-                <button className="action-chip" type="button" disabled={transactionPage === 1} onClick={() => { setEditingTransactionId(null); setTransactionPage((page) => page - 1); }}>Previous</button>
-                <div className="budget-transaction-pages">
-                  {Array.from({ length: transactionPageCount }, (_, index) => index + 1).map((page) => (
-                    <button key={page} className={`action-chip${page === transactionPage ? " is-active" : ""}`} type="button" aria-current={page === transactionPage ? "page" : undefined} aria-label={`Transaction page ${page}`} onClick={() => { setEditingTransactionId(null); setTransactionPage(page); }}>{page}</button>
-                  ))}
-                </div>
-                <button className="action-chip" type="button" disabled={transactionPage === transactionPageCount} onClick={() => { setEditingTransactionId(null); setTransactionPage((page) => page + 1); }}>Next</button>
-              </nav>
-            ) : null}
-          </section>
-        </section>
+        </div>
 
+        <div id="budget-panel-reserves" role="tabpanel" aria-labelledby="budget-tab-reserves" tabIndex={0} hidden={view !== "reserves"} className="budget-view-panel">
         <section className="budget-layout-secondary">
           <section className="budget-panel">
             <div className="budget-panel-heading"><div><p className="panel-kicker">Reserve accounts</p><h2>Deposit balances</h2><p className="budget-panel-copy">Link paid transfers as credits and annual bills as debits to keep each reserve balance up to date.</p></div></div>
@@ -2083,12 +1818,324 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
           </section>
         </section>
 
+        </div>
+
+        <div id="budget-panel-annual" role="tabpanel" aria-labelledby="budget-tab-annual" tabIndex={0} hidden={view !== "annual"} className="budget-view-panel">
+
+        {yearOverview ? (
+          <section className="budget-panel budget-year-panel" aria-label="Annual budget overview">
+            <details className="budget-year-details" open>
+              <summary className="budget-setup-summary">
+                <span className="budget-setup-title">
+                  <span className="panel-kicker">Annual overview</span>
+                  <strong>{yearOverview.year} status</strong>
+                  <span className="budget-year-summary-copy">
+                    {monthName(String(yearOverview.startMonth))} through December · {yearOverview.periodStart} to {yearOverview.periodEnd}
+                  </span>
+                </span>
+                <span className="budget-setup-summary-meta">
+                  <span className={`panel-badge ${yearOverview.budgetRemainingRappen < 0 ? "is-danger" : "is-calm"}`}>
+                    {money(yearOverview.budgetRemainingRappen)} budget variance
+                  </span>
+                  <span className="budget-setup-chevron" aria-hidden="true">⌄</span>
+                </span>
+              </summary>
+              <div className="budget-year-content">
+                <div className="budget-year-stats" aria-label="Annual totals">
+                  <article><span>Income received</span><strong>{money(yearOverview.actualRevenueRappen)}</strong></article>
+                  <article><span>Expenses paid</span><strong>{money(yearOverview.spentRappen)}</strong></article>
+                  <article><span>Expense plan</span><strong>{money(yearOverview.plannedBudgetRappen)}</strong></article>
+                  <article><span>Remaining</span><strong>{money(yearOverview.budgetRemainingRappen)}</strong></article>
+                </div>
+                <p className="budget-panel-copy">Credits to reserve accounts remain visible in the monthly rows, but are excluded from annual totals and category summaries. Each monthly budget balance is the planned expense budget minus paid expenses. The eventual debit for a bill is counted as the annual expense.</p>
+                <div className="budget-year-layout">
+                  <div className="budget-table-wrap">
+                    <table className="budget-table budget-year-table">
+                      <thead>
+                        <tr>
+                          <th>Month</th>
+                          <th>Income</th>
+                          <th>Expenses</th>
+                          <th>Budget balance</th>
+                          <th>Used</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {yearOverview.months.map((summary) => (
+                          <tr key={summary.month}>
+                            <td><strong>{shortMonthLabel(summary.month)}</strong><small>{summary.periodStart} to {summary.periodEnd}</small></td>
+                            <td>{money(summary.actualRevenueRappen)}</td>
+                            <td>{money(summary.spentRappen)}</td>
+                            <td>{money(summary.budgetRemainingRappen)}</td>
+                            <td>
+                              <div className="budget-year-progress-cell">
+                                <span>{summary.budgetProgressPercent.toFixed(1)}%</span>
+                                <div className="budget-progress"><span style={{ width: `${Math.min(summary.budgetProgressPercent, 100)}%` }}></span></div>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="budget-year-category-list">
+                    {yearOverview.categories.length ? yearOverview.categories.map((category) => {
+                      const subcategorySummaries = category.subcategories || [];
+                      return (
+                        <article className="budget-year-category" data-tone={category.tone} key={category.categoryId}>
+                          <div className="budget-category-heading"><strong>{category.categoryName}</strong><span>{money(category.actualRappen)} of {money(category.budgetRappen)}</span></div>
+                          <div className="budget-progress"><span style={{ width: `${Math.min(category.progressPercent, 100)}%` }}></span></div>
+                          <div className="budget-category-meta"><span>{category.progressPercent.toFixed(1)}% used</span><span>{money(category.remainingRappen)} remaining</span></div>
+                          <p className={`budget-year-variance ${category.remainingRappen < 0 ? "is-over" : ""}`}>{annualVarianceLabel(category.remainingRappen, category.monthlyBudgetRappen)}</p>
+                          {subcategorySummaries.length > 0 ? (
+                            <details className="budget-subcategory-details budget-year-subcategory-details">
+                              <summary><span>Subcategories</span><span>{subcategorySummaries.length}</span></summary>
+                              <div className="budget-subcategory-list">
+                                {subcategorySummaries.map((subcategory) => (
+                                  <article className="budget-subcategory-row" data-tone={subcategory.tone} key={subcategory.categoryId}>
+                                    <div className="budget-subcategory-heading"><strong>{subcategory.categoryName}</strong><span>{money(subcategory.actualRappen)} of {money(subcategory.budgetRappen)}</span></div>
+                                    <div className="budget-progress"><span style={{ width: `${Math.min(subcategory.progressPercent, 100)}%` }}></span></div>
+                                    <div className="budget-category-meta"><span>{subcategory.progressPercent.toFixed(1)}% used</span><span>{money(subcategory.remainingRappen)} remaining</span></div>
+                                    <p className={`budget-year-variance ${subcategory.remainingRappen < 0 ? "is-over" : ""}`}>{annualVarianceLabel(subcategory.remainingRappen, subcategory.monthlyBudgetRappen)}</p>
+                                  </article>
+                                ))}
+                              </div>
+                            </details>
+                          ) : null}
+                        </article>
+                      );
+                    }) : <Empty>Create at least one budgeted root category to see annual category totals.</Empty>}
+                  </div>
+                </div>
+              </div>
+            </details>
+          </section>
+        ) : null}
+
+        </div>
+
+        <div id="budget-panel-settings" role="tabpanel" aria-labelledby="budget-tab-settings" tabIndex={0} hidden={view !== "settings"} className="budget-view-panel">
+<section className="budget-panel budget-settings-period"><h2>Budget period</h2><p>Adjust the start of the selected salary cycle. Its end follows the next cycle.</p>
+        <form className="budget-period-control" onSubmit={(event) => void savePeriodStart(event)}>
+          <label>
+            <span>Budget month start</span>
+            <input
+              type="date"
+              required
+              value={periodStart}
+              onChange={(event) => setPeriodStart(event.target.value)}
+            />
+          </label>
+          <button className="action-chip" type="submit">Save start</button>
+        </form>
+</section>
+        <section className="budget-panel budget-setup-panel">
+          <details className="budget-setup-details">
+            <summary className="budget-setup-summary">
+              <span className="budget-setup-title">
+                <span className="panel-kicker">Setup</span>
+                <strong>Budget structure</strong>
+              </span>
+              <span className="budget-setup-summary-meta">
+                <span className="panel-badge">{categories.length} categories</span>
+                <span className="budget-setup-chevron" aria-hidden="true">⌄</span>
+              </span>
+            </summary>
+            <div className="budget-setup-content">
+              <div className="budget-setup-intro">
+                <p className="budget-panel-copy">All transactions, rules, receipts, and creditor payments link directly to these categories. Root categories define the overview; subcategories help organize entries.</p>
+                {categories.length === 0 ? (
+                  <button
+                    className="button button-secondary"
+                    type="button"
+                    disabled={addingRecommendedCategories}
+                    onClick={() => void addRecommendedCategories()}
+                  >
+                    {addingRecommendedCategories ? "Adding …" : "Add recommended categories"}
+                  </button>
+                ) : null}
+              </div>
+              {categories.length ? (
+                <div className="budget-category-groups">
+                  <section className="budget-category-group is-income">
+                    <div className="budget-category-group-heading">
+                      <div>
+                        <h3>Income categories</h3>
+                        <p>Salary and other incoming funds.</p>
+                      </div>
+                      <span className="panel-badge">
+                        {setupIncomePrimaryCategories.length} primary · {setupIncomeCategories.length - setupIncomePrimaryCategories.length} subcategories
+                      </span>
+                    </div>
+                    {setupIncomePrimaryCategories.length ? (
+                      <div className="budget-category-family-list">
+                        {setupIncomePrimaryCategories.map(renderCategoryFamily)}
+                      </div>
+                    ) : (
+                      <p className="budget-category-group-empty">No primary income categories yet.</p>
+                    )}
+                  </section>
+                  <section className="budget-category-group is-expense">
+                    <div className="budget-category-group-heading">
+                      <div>
+                        <h3>Expense categories</h3>
+                        <p>Expenses, savings, and liabilities.</p>
+                      </div>
+                      <span className="panel-badge">
+                        {setupExpensePrimaryCategories.length} primary · {setupExpenseCategories.length - setupExpensePrimaryCategories.length} subcategories
+                      </span>
+                    </div>
+                    {setupExpensePrimaryCategories.length ? (
+                      <div className="budget-category-family-list">
+                        {setupExpensePrimaryCategories.map(renderCategoryFamily)}
+                      </div>
+                    ) : (
+                      <p className="budget-category-group-empty">No primary expense categories yet.</p>
+                    )}
+                  </section>
+                </div>
+              ) : (
+                <Empty>Create categories manually or use the recommended structure to get started.</Empty>
+              )}
+              <details className="budget-details">
+                <summary>New category</summary>
+                <form className="budget-form budget-form-compact" onSubmit={(event) => void createCategory(event)}>
+                  <label><span>Name</span><input required value={categoryForm.name} onChange={(event) => setCategoryForm((form) => ({ ...form, name: event.target.value }))} placeholder="Housing, groceries, salary" /></label>
+                  <label><span>Type</span><select value={categoryForm.kind} onChange={(event) => setCategoryForm((form) => ({ ...form, kind: event.target.value as BudgetCategoryKind, parent_id: "" }))}><option value="expense">Expense</option><option value="income">Income</option><option value="saving">Savings</option><option value="liability">Liability</option></select></label>
+                  <label><span>Parent category (optional)</span><select value={categoryForm.parent_id} onChange={(event) => setCategoryForm((form) => ({ ...form, parent_id: event.target.value }))}><option value="">None</option>{rootCategories.filter((category) => category.kind === categoryForm.kind).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+                  <label><span>Budget amount CHF</span><input type="number" min="0" step="0.01" value={categoryForm.budget_amount} onChange={(event) => setCategoryForm((form) => ({ ...form, budget_amount: event.target.value }))} /></label>
+                  <label><span>Billing period</span><select value={categoryForm.budget_frequency} onChange={(event) => setCategoryForm((form) => ({ ...form, budget_frequency: event.target.value as BudgetCategoryFrequency }))}>{CATEGORY_BUDGET_FREQUENCY_OPTIONS.map((frequency) => <option key={frequency} value={frequency}>{frequencyLabel(frequency)}</option>)}</select></label>
+                  <label><span>Sort order</span><input type="number" min="0" step="1" value={categoryForm.sort_order} onChange={(event) => setCategoryForm((form) => ({ ...form, sort_order: event.target.value }))} /></label>
+                  <label className="budget-checkbox budget-form-wide"><input type="checkbox" checked={categoryForm.active} onChange={(event) => setCategoryForm((form) => ({ ...form, active: event.target.checked }))} /><span>Activate the new category immediately</span></label>
+                  <button className="button button-primary" type="submit">Create category</button>
+                </form>
+              </details>
+            </div>
+          </details>
+        </section>
+
+<section className="budget-panel"><h2>Export your budget</h2><div className="hero-actions"><a className="button button-outline" href="/api/budget/export">JSON Export</a><a className="button button-outline" href="/api/budget/export?format=csv">CSV Export</a></div></section>
+        </div>
+
+        <EditorDrawer open={editor === "entry"} label="Add transaction" onClose={() => setEditor(null)}>
+          <div className="drawer-header"><h2>Add transaction</h2><button className="action-chip" type="button" onClick={() => setEditor(null)}>Close</button></div>
+            <div className="budget-panel-heading">
+              <div>
+                <p className="panel-kicker">Manual entry</p>
+                <h2>{transactionKind === "income" ? "Income" : "Expense"}</h2>
+              </div>
+              <div className="budget-scenario-toggle" role="group" aria-label="Transaction type">
+                <button
+                  className={transactionKind === "expense" ? "is-active" : ""}
+                  type="button"
+                  onClick={() => chooseTransactionKind("expense")}
+                >
+                  Expense
+                </button>
+                <button
+                  className={transactionKind === "income" ? "is-active" : ""}
+                  type="button"
+                  onClick={() => chooseTransactionKind("income")}
+                >
+                  Income
+                </button>
+              </div>
+            </div>
+            {transactionCategories.length ? (
+              <form className="budget-form" onSubmit={(event) => void saveTransaction(event)}>
+                <label><span>Date</span><input type="date" required value={transactionForm.date} onChange={(event) => setTransactionForm((form) => ({ ...form, date: event.target.value }))} /></label>
+                <label><span>Amount CHF</span><input type="number" min="0.01" step="0.01" required value={transactionForm.amount} onChange={(event) => setTransactionForm((form) => ({ ...form, amount: event.target.value }))} /></label>
+                <label><span>Category</span><select required value={transactionForm.category_id} onChange={(event) => { const category = categoryMap.get(Number(event.target.value)); setTransactionForm((form) => ({ ...form, category_id: event.target.value, account_entry_type: category?.kind === "saving" ? "credit" : form.account_entry_type })); }}><option value="">Select</option>{transactionCategories.map((category) => <option key={category.id} value={category.id}>{categoryLabel(category, categoryMap)}</option>)}</select></label>
+                <label><span>{transactionKind === "income" ? "Source / employer" : "Merchant / name"}</span><input value={transactionForm.merchant} onChange={(event) => setTransactionForm((form) => ({ ...form, merchant: event.target.value }))} placeholder={transactionKind === "income" ? "Employer, fire department" : "Coop, canteen"} /></label>
+                <label><span>Payment method</span><select value={transactionForm.payment_method} onChange={(event) => setTransactionForm((form) => ({ ...form, payment_method: event.target.value }))}><option>Debit card</option><option>Credit card</option><option>Bank transfer</option><option>Cash</option><option>Twint</option><option>Invoice</option><option>Direct debit</option></select></label>
+                <label><span>Reserve account (optional)</span><select value={transactionForm.account_id} onChange={(event) => setTransactionForm((form) => ({ ...form, account_id: event.target.value, account_entry_type: event.target.value ? "credit" : form.account_entry_type }))}><option value="">None</option>{dashboardAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
+                {transactionForm.account_id ? <label><span>Account effect</span><select title={accountEffectDescription(transactionForm.account_entry_type)} value={transactionForm.account_entry_type} onChange={(event) => setTransactionForm((form) => ({ ...form, account_entry_type: event.target.value as "credit" | "debit" }))}><option value="credit" title="Adds this amount to the reserve account.">Credit account — add money</option><option value="debit" title="Subtracts this amount from the reserve account.">Debit account — withdraw money</option></select><small>{accountEffectDescription(transactionForm.account_entry_type)}</small></label> : null}
+                <label><span>Description</span><input value={transactionForm.description} onChange={(event) => setTransactionForm((form) => ({ ...form, description: event.target.value }))} /></label>
+                <div className="drawer-actions">
+                  <button className="button button-outline" type="button" onClick={() => setEditor(null)}>Cancel</button>
+                  <button className="button button-primary" type="submit">{transactionKind === "income" ? "Save income" : "Save expense"}</button>
+                </div>
+              </form>
+            ) : (
+              <Empty>{transactionKind === "income" ? "An active income category is required." : "An active expense, savings, or liability category is required."}</Empty>
+            )}
+
+          {editor === "entry" && message ? <p role="status">{message}</p> : null}
+        </EditorDrawer>
+        <EditorDrawer open={editor === "salary"} label="Record salary" onClose={() => setEditor(null)}>
+          <div className="drawer-header"><h2>Record salary</h2><button className="action-chip" type="button" onClick={() => setEditor(null)}>Close</button></div>
+            <form className="budget-salary-card" onSubmit={(event) => void saveSalary(event)}>
+              <div>
+                <p className="panel-kicker">Salary received</p>
+                <h2>Record monthly salary</h2>
+                <p>
+                  Salary already recorded from {dashboard.periodStart} to {dashboard.periodEnd}:{" "}
+                  <strong>{money(recordedSalaryRappen)}</strong>
+                </p>
+              </div>
+              {incomeCategories.length ? (
+                <>
+                  <label>
+                    <span>Income category</span>
+                    <select value={salaryCategoryId} onChange={(event) => setSalaryCategoryId(event.target.value)}>
+                      {incomeCategories.map((category) => <option key={category.id} value={category.id}>{categoryLabel(category, categoryMap)}</option>)}
+                    </select>
+                  </label>
+                  <div className="budget-salary-fields">
+                    <label>
+                      <span>Amount CHF</span>
+                      <input
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        required
+                        value={salaryAmount}
+                        onChange={(event) => setSalaryAmount(event.target.value)}
+                      />
+                    </label>
+                    <label>
+                      <span>Date received</span>
+                      <input
+                        type="date"
+                        required
+                        value={salaryDate}
+                        onChange={(event) => setSalaryDate(event.target.value)}
+                      />
+                    </label>
+                  </div>
+                  <label className="budget-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={salaryStartsMonth}
+                      onChange={(event) => setSalaryStartsMonth(event.target.checked)}
+                    />
+                    <span>Use this date as the start of the budget month</span>
+                  </label>
+                  <div className="drawer-actions">
+                    <button className="button button-outline" type="button" onClick={() => setEditor(null)}>Cancel</button>
+                    <button className="button button-primary" type="submit">Save salary as received</button>
+                  </div>
+                </>
+              ) : (
+                <Empty>Create an active income category before recording monthly salary.</Empty>
+              )}
+            </form>
+
+
+
+          {editor === "salary" && message ? <p role="status">{message}</p> : null}
+        </EditorDrawer>
+        <EditorDrawer open={editor === "receipt"} label="Import receipt" onClose={() => setEditor(null)}>
+          <div className="drawer-header"><h2>Import receipt</h2><button className="action-chip" type="button" onClick={() => setEditor(null)}>Close</button></div>
         <section className="budget-panel">
           <div className="budget-panel-heading"><div><p className="panel-kicker">Experimental</p><h2>Scan receipt</h2><p className="budget-panel-copy">A draft is never saved as an expense automatically. A transaction is created only after explicit confirmation.</p></div></div>
           <div className="budget-receipt-layout"><form className="budget-form" onSubmit={(event) => void createReceiptDraft(event)}><label><span>Receipt file or OCR text file</span><input type="file" accept=".txt,text/plain,image/*,application/pdf" onChange={(event) => void readReceiptFile(event)} /></label><label className="budget-form-wide"><span>Recognized text</span><textarea required rows={8} value={receiptText} onChange={(event) => setReceiptText(event.target.value)} placeholder="Coop\n22.06.2026\nVegetables 6.90\nTotal 34.50" /></label><button className="button button-secondary" type="submit">Analyse draft</button></form>{receipt ? expenseCategories.length ? <form className="budget-form budget-receipt-confirm" onSubmit={(event) => void confirmReceipt(event)}><div><strong>{receiptMerchant || "Unknown merchant"}</strong><p>{receipt.lines.length} recognized items · confidence {(receipt.ocrConfidence * 100).toFixed(0)}%</p></div><ul>{receipt.lines.slice(0, 8).map((line) => <li key={line.id}>{line.name}{line.totalPriceRappen != null ? ` · ${money(line.totalPriceRappen)}` : ""}</li>)}</ul><label><span>Date</span><input type="date" value={receiptDate} onChange={(event) => setReceiptDate(event.target.value)} /></label><label><span>Merchant</span><input value={receiptMerchant} onChange={(event) => setReceiptMerchant(event.target.value)} /></label><label><span>Total amount CHF</span><input type="number" min="0.01" step="0.01" required value={receiptAmount} onChange={(event) => setReceiptAmount(event.target.value)} /></label><label><span>Budget category</span><select required value={receiptCategoryId} onChange={(event) => setReceiptCategoryId(event.target.value)}><option value="">Select</option>{expenseCategories.map((category) => <option key={category.id} value={category.id}>{categoryLabel(category, categoryMap)}</option>)}</select></label><button className="button button-primary" type="submit">Save reviewed receipt</button></form> : <Empty>An active non-income category is required to confirm the receipt.</Empty> : <Empty>Paste text or choose a text file to create a reviewable receipt draft.</Empty>}</div>
         </section>
+
+          {editor === "receipt" && message ? <p role="status">{message}</p> : null}
+        </EditorDrawer>
       </>}
-      {message ? <div className="toast">{message}</div> : null}
+      {message && !editor ? <div className="toast" role="status">{message}</div> : null}
     </section>
   );
 }

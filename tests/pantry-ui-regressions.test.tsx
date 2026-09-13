@@ -181,7 +181,7 @@ describe("Pantry UI lifecycle regressions", () => {
 
     await waitFor(() => expect(handled).toHaveBeenCalledWith(73));
     expect(handled).toHaveBeenCalledTimes(1);
-    expect(container.querySelector(".editor-drawer")).not.toHaveClass("hidden");
+    expect(container.querySelector(".editor-drawer")).toHaveAttribute("open");
 
     rerender(<Harness mounted={false} />);
     expect(container.querySelector(".editor-drawer")).not.toBeInTheDocument();
@@ -190,7 +190,7 @@ describe("Pantry UI lifecycle regressions", () => {
     await waitFor(() => expect(requests).toHaveLength(8));
     await waitFor(() => expect(screen.queryByText("Loading Pantry...")).not.toBeInTheDocument());
     expect(handled).toHaveBeenCalledTimes(1);
-    expect(container.querySelector(".editor-drawer")).toHaveClass("hidden");
+    expect(container.querySelector(".editor-drawer")).not.toHaveAttribute("open");
     expect(requests.every(({ method }) => method === "GET")).toBe(true);
   });
 

@@ -1,5 +1,7 @@
 "use client";
 
+import { EditorDrawer } from "@/components/ui/editor-drawer";
+
 import React, { useEffect, useRef, useState, type FormEvent } from "react";
 
 import {
@@ -124,34 +126,6 @@ function EmptyState({ title, detail }: { title: string; detail: string }) {
   );
 }
 
-function HighlightCards({
-  alerts,
-  fallbackTitle,
-  fallbackDetail
-}: {
-  alerts: Array<{ tone: string; label?: string; title: string; detail: string }>;
-  fallbackTitle: string;
-  fallbackDetail: string;
-}) {
-  if (!alerts.length) {
-    return (
-      <article className="highlight-card">
-        <small>steady state</small>
-        <strong>{fallbackTitle}</strong>
-        <p>{fallbackDetail}</p>
-      </article>
-    );
-  }
-
-  return alerts.slice(0, 3).map((alert) => (
-    <article className="highlight-card" key={`${alert.title}-${alert.detail}`}>
-      <small>{alert.label || alert.tone}</small>
-      <strong>{alert.title}</strong>
-      <p>{alert.detail}</p>
-    </article>
-  ));
-}
-
 function AlertCards({
   alerts,
   fallbackTitle,
@@ -229,6 +203,7 @@ export function PantryApp({
   const controlsEnabled = Boolean(zones.length);
   const isAllZones = !selectedZone;
   const hasGlobalSearch = Boolean(filters.globalSearch.trim());
+  const hasActiveFilters = Object.entries(filters).some(([key, value]) => value !== DEFAULT_FILTERS[key as keyof Filters]);
   const zoneSummaries = buildZoneSummaries(zones, allItems);
   const editorZone = zones.find((zone) => zone.name === itemForm.storage_zone) || null;
 
@@ -704,19 +679,6 @@ export function PantryApp({
     }
   }, [filters.category, pantryCategories]);
 
-  const focusTitle =
-    pantryStats.urgentItems === 0
-      ? isAllZones
-        ? "Everything is under control."
-        : `${selectedZone?.name} is under control.`
-      : pantryStats.urgentItems === 1
-        ? isAllZones
-          ? "One ingredient needs a decision."
-          : `One item in ${selectedZone?.name} needs a decision.`
-        : isAllZones
-          ? `${pantryStats.urgentItems} items need attention next.`
-          : `${pantryStats.urgentItems} items in ${selectedZone?.name} need attention.`;
-
   const pantryZoneNote = !zones.length
     ? "Create a zone first, then choose it here to browse that storage area."
     : hasGlobalSearch
@@ -761,62 +723,18 @@ export function PantryApp({
           </nav>
 
           <div className={pantrySection === "inventory" ? "" : "hidden"} data-pantry-section="inventory">
-          <header className="hero">
-            <div className="hero-copy">
-              <p className="eyebrow">Pantry module</p>
-              <div className="hero-actions">
-                <button
-                  className="button button-primary"
-                  type="button"
-                  onClick={() => openEditor()}
-                  title={!zones.length ? "Create a pantry zone first." : "Add item"}
-                >
-                  Add item
-                </button>
-                <button className="button button-secondary" type="button" onClick={() => void loadDemoItems()}>
-                  Load sample stock
-                </button>
-                <button className="button button-secondary" type="button" onClick={() => openPantrySection("zones")}>
-                  Manage zones
-                </button>
-              </div>
+          <header className="module-header-card pantry-module-header">
+            <div><p className="eyebrow">Food storage</p><h1>Pantry</h1><p>Know what you have. Use what needs attention.</p></div>
+            <div className="hero-actions">
+              <button className="button button-primary" type="button" disabled={loading || Boolean(dataError)} onClick={() => zones.length ? openEditor() : openPantrySection("zones")}>
+                {zones.length ? "Add item" : "Create your first zone"}
+              </button>
+              {zones.length ? <button className="button button-outline" type="button" onClick={() => openPantrySection("zones")}>Manage zones</button> : null}
+              <details className="sample-stock-option"><summary>Sample data</summary><button className="button button-outline" type="button" onClick={() => void loadDemoItems()}>Load sample stock</button></details>
             </div>
-
-            <section className="hero-board">
-              <div className="panel-heading">
-                <div>
-                  <p className="panel-kicker">Shelf focus</p>
-                  <h2>{focusTitle}</h2>
-                </div>
-                <span className="panel-badge">{pantryStats.urgentItems} urgent</span>
-              </div>
-              <div className="highlight-list">
-                {errorState ? (
-                  errorState
-                ) : !zones.length ? (
-                  <HighlightCards
-                    alerts={[]}
-                    fallbackTitle="No zones configured yet."
-                    fallbackDetail="Create a zone first so pantry items can be stored somewhere."
-                  />
-                ) : isAllZones ? (
-                  <HighlightCards
-                    alerts={overview?.alerts || []}
-                    fallbackTitle="No urgent shelf pressure."
-                    fallbackDetail="Your current inventory has no expiry or reserve alarms."
-                  />
-                ) : (
-                  <HighlightCards
-                    alerts={pantryAlerts}
-                    fallbackTitle={`No urgent pressure in ${selectedZone?.name}.`}
-                    fallbackDetail="This zone has no expiry or reserve alarms right now."
-                  />
-                )}
-              </div>
-            </section>
           </header>
 
-          <section className="stats-grid">
+          <section className="stats-grid" aria-label="Pantry summary" hidden={!zones.length}>
             <button className={`stat-card stat-card-button${filters.status === "all" ? " is-active" : ""}`} type="button" disabled={!controlsEnabled} onClick={() => {
               resetPantrySearches();
               setFilters((current) => ({ ...current, category: "all", status: "all" }));
@@ -851,89 +769,16 @@ export function PantryApp({
             </button>
           </section>
 
-          <section className="control-strip">
-            <label className="select-field">
-              <span>Zone</span>
-              <select
-                value={filters.location}
-                onChange={(event) => setFilters((current) => ({ ...current, location: event.target.value }))}
-              >
-                <option value="all">All zones</option>
-                {zones.map((zone) => (
-                  <option key={zone.id} value={zone.name}>
-                    {zone.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="search-field">
-              <span>Search in current view</span>
-              <input
-                type="search"
-                placeholder="Search in the selected zone or current filter..."
-                value={filters.search}
-                disabled={!controlsEnabled}
-                onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value.trim() }))}
-              />
-            </label>
-
-            <label className="search-field">
-              <span>Search all zones</span>
-              <input
-                type="search"
-                placeholder="Search everywhere, across every zone..."
-                value={filters.globalSearch}
-                disabled={!controlsEnabled}
-                onChange={(event) =>
-                  setFilters((current) => ({ ...current, globalSearch: event.target.value.trim() }))
-                }
-              />
-            </label>
-
-            <label className="select-field">
-              <span>Category</span>
-              <select
-                value={filters.category}
-                disabled={!controlsEnabled}
-                onChange={(event) =>
-                  setFilters((current) => ({
-                    ...current,
-                    category: event.target.value,
-                    categorySearch: event.target.value === "all" ? "" : current.categorySearch
-                  }))
-                }
-              >
-                <option value="all">All categories</option>
-                {pantryCategories.map((category) => (
-                  <option key={category} value={category}>
-                    {category}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="search-field">
-              <span>Search in selected category</span>
-              <input
-                type="search"
-                placeholder={
-                  filters.category === "all"
-                    ? "Choose a category first, then search inside it..."
-                    : `Search inside ${filters.category}...`
-                }
-                value={filters.categorySearch}
-                disabled={!controlsEnabled || filters.category === "all"}
-                onChange={(event) =>
-                  setFilters((current) => ({ ...current, categorySearch: event.target.value.trim() }))
-                }
-              />
-            </label>
+          <section className="control-strip pantry-filters" aria-label="Inventory filters" hidden={!zones.length}>
+            <label className="search-field"><span>Search inventory</span><input type="search" placeholder="Search items…" value={filters.search} disabled={!controlsEnabled} onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value, globalSearch: "", categorySearch: "" }))} /></label>
+            <label className="select-field"><span>Zone</span><select value={filters.location} disabled={!controlsEnabled} onChange={(event) => setFilters((current) => ({ ...current, location: event.target.value }))}><option value="all">All zones</option>{zones.map((zone) => <option key={zone.id} value={zone.name}>{zone.name}</option>)}</select></label>
+            <label className="select-field"><span>Category</span><select value={filters.category} disabled={!controlsEnabled} onChange={(event) => setFilters((current) => ({ ...current, category: event.target.value }))}><option value="all">All categories</option>{pantryCategories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
+            <button className="action-chip" type="button" hidden={!hasActiveFilters} disabled={!controlsEnabled} onClick={() => setFilters(DEFAULT_FILTERS)}>Clear filters</button>
           </section>
 
-          <p className="control-note">{pantryZoneNote}</p>
+          <p className="control-note" hidden={!zones.length}>{pantryZoneNote}</p>
 
-          <nav className="status-tabs" aria-label="Inventory status filter">
+          <nav className="status-tabs" aria-label="Inventory status filter" hidden={!zones.length}>
             {[
               { label: "All", value: "all" },
               { label: "Low stock", value: "low" },
@@ -953,38 +798,7 @@ export function PantryApp({
             ))}
           </nav>
 
-          <section className="workspace-grid">
-            <aside className="alert-panel">
-              <div className="panel-heading">
-                <div>
-                  <p className="panel-kicker">Alert rail</p>
-                  <h2>{selectedZone ? `${selectedZone.name} priority items` : "Priority items"}</h2>
-                </div>
-                <span className="panel-badge">
-                  {pantryAlerts.length} item{pantryAlerts.length === 1 ? "" : "s"}
-                </span>
-              </div>
-              <div className="alert-list">
-                {errorState ? (
-                  errorState
-                ) : !zones.length ? (
-                  <AlertCards
-                    alerts={[]}
-                    fallbackTitle="No pantry zone available yet."
-                    fallbackDetail="Create a zone before adding and reviewing pantry items."
-                  />
-                ) : (
-                  <AlertCards
-                    alerts={pantryAlerts.slice(0, 10)}
-                    fallbackTitle={selectedZone ? `Nothing critical in ${selectedZone.name}.` : "No active alerts."}
-                    fallbackDetail={selectedZone
-                      ? "This zone has no active alerts at the moment."
-                      : "Nothing is expired, expiring, or below its reserve target right now."}
-                  />
-                )}
-              </div>
-            </aside>
-
+          <section className="workspace-grid pantry-workspace">
             <section className="inventory-panel">
               <div className="panel-heading inventory-heading">
                 <div>
@@ -1006,8 +820,8 @@ export function PantryApp({
                   errorState
                 ) : !items.length ? (
                   <EmptyState
-                    title="No items match this view."
-                    detail="Adjust the search, zone, category, or status filters, or add a new ingredient to start tracking."
+                    title={!zones.length ? "Create your first storage zone." : !allItems.length ? "Your pantry is ready for its first item." : "No items match this view."}
+                    detail={!zones.length ? "Give your food a home: create a zone such as Kitchen or Cellar using the button above." : !allItems.length ? "Use Add item to start tracking food, quantities and best-before dates." : "Try a different search or clear the filters."}
                   />
                 ) : (
                   items.map((item) => {
@@ -1065,6 +879,37 @@ export function PantryApp({
                 )}
               </div>
             </section>
+            <details className="alert-panel" hidden={!zones.length}>
+              <summary className="panel-heading">
+                <div>
+                  <p className="panel-kicker">Alert rail</p>
+                  <h2>{selectedZone ? `${selectedZone.name} priority items` : "Priority items"}</h2>
+                </div>
+                <span className="panel-badge">
+                  {pantryAlerts.length} item{pantryAlerts.length === 1 ? "" : "s"}
+                </span>
+              </summary>
+              <div className="alert-list">
+                {errorState ? (
+                  errorState
+                ) : !zones.length ? (
+                  <AlertCards
+                    alerts={[]}
+                    fallbackTitle="No pantry zone available yet."
+                    fallbackDetail="Create a zone before adding and reviewing pantry items."
+                  />
+                ) : (
+                  <AlertCards
+                    alerts={pantryAlerts.slice(0, 10)}
+                    fallbackTitle={selectedZone ? `Nothing critical in ${selectedZone.name}.` : "No active alerts."}
+                    fallbackDetail={selectedZone
+                      ? "This zone has no active alerts at the moment."
+                      : "Nothing is expired, expiring, or below its reserve target right now."}
+                  />
+                )}
+              </div>
+            </details>
+
           </section>
           </div>
 
@@ -1370,12 +1215,7 @@ export function PantryApp({
           </div>
         </section>
 
-      <div
-        className={`drawer-backdrop${drawerOpen ? "" : " hidden"}`}
-        onClick={() => closeEditor()}
-      ></div>
-
-      <aside className={`editor-drawer${drawerOpen ? "" : " hidden"}`} aria-hidden={!drawerOpen}>
+      <EditorDrawer open={drawerOpen} label={editingItem ? `Edit ${editingItem.name}` : "Add a storage item"} onClose={closeEditor}>
         <div className="drawer-header">
           <div>
             <p className="panel-kicker">{editingItem ? "Update pantry record" : "New pantry record"}</p>
@@ -1582,7 +1422,8 @@ export function PantryApp({
             </button>
           </div>
         </form>
-      </aside>
+        {drawerOpen && toastMessage ? <p role="status">{toastMessage}</p> : null}
+      </EditorDrawer>
 
       <datalist id="category-options">
         {(overview?.categories || []).map((category) => (
@@ -1590,7 +1431,7 @@ export function PantryApp({
         ))}
       </datalist>
 
-      <div className={`toast${toastMessage ? "" : " hidden"}`}>{toastMessage}</div>
+      <div className={`toast${toastMessage && !drawerOpen ? "" : " hidden"}`} role="status">{drawerOpen ? "" : toastMessage}</div>
     </>
   );
 }

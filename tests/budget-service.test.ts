@@ -1,5 +1,5 @@
 import { newDb } from "pg-mem";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   addRecommendedBudgetCategories,
@@ -50,6 +50,7 @@ describe("budget service", () => {
   });
 
   afterEach(async () => {
+    vi.useRealTimers();
     if (pool.end) await pool.end();
     setDatabasePoolForTesting(null);
   });
@@ -928,6 +929,10 @@ describe("budget service", () => {
   });
 
   it("excludes reserve-account deposits from annual spending while retaining the final bill", async () => {
+    // The expected balance includes only July's automatically booked reserve transfer.
+    // A yearly read also books later due transfers when the real clock advances.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-07-15T12:00:00Z"));
     const household = await createCategory("Housing", "expense", { sort: 10 });
     const serafe = await createBudgetCategory({
       name: "Serafe", parent_id: household.id, kind: "expense", budget_amount: 360,
