@@ -39,8 +39,26 @@ type ActiveSession = {
   refreshExpiresAt: number;
 };
 
-const pendingAuths = new Map<string, PendingAuthState>();
-const activeSessions = new Map<string, ActiveSession>();
+type AuthStateStore = {
+  pendingAuths: Map<string, PendingAuthState>;
+  activeSessions: Map<string, ActiveSession>;
+};
+
+const developmentGlobal = globalThis as typeof globalThis & {
+  monuraDevelopmentAuthState?: AuthStateStore;
+};
+const authState: AuthStateStore =
+  (process.env.NODE_ENV === "development" && developmentGlobal.monuraDevelopmentAuthState) || {
+    pendingAuths: new Map<string, PendingAuthState>(),
+    activeSessions: new Map<string, ActiveSession>()
+  };
+
+// Next development recompiles routes independently; keep their login state in the same process.
+if (process.env.NODE_ENV === "development") {
+  developmentGlobal.monuraDevelopmentAuthState = authState;
+}
+
+const { pendingAuths, activeSessions } = authState;
 
 export function currentUnixTimestamp(): number {
   return Math.floor(Date.now() / 1000);

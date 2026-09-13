@@ -84,6 +84,9 @@ Do not start with `backend/` or `frontend/` unless the task explicitly mentions 
     `BudgetApp` only when Budget is enabled; a disabled or unknown hash returns to `#home`.
 
 Important auth constraint: sessions and pending auth state are stored in process memory in `lib/server/auth.ts`. They are lost on server restart and are not shared across multiple app instances.
+In development, both maps are retained on `globalThis` so Next route recompilation does not
+interrupt login or discard active sessions. `instrumentation.ts` imports the database inside the
+Node.js runtime branch to keep PostgreSQL's Node-only dependencies out of the Edge bundle.
 
 ## API Map
 
