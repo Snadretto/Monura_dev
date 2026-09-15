@@ -39,6 +39,8 @@ const VEHICLE: Vehicle = {
 function mileageAnalysis(mileage: VehicleMileageSummary): VehicleMileageAnalysis {
   return {
     vehicleId: mileage.vehicleId,
+    ownershipStartOn: mileage.ownershipStartOn,
+    emptyReason: null,
     from: mileage.entries.at(-1)?.occurredOn || null,
     to: mileage.entries[0]?.occurredOn || null,
     distanceKm: mileage.trackedDistanceKm,
@@ -51,12 +53,93 @@ function mileageAnalysis(mileage: VehicleMileageSummary): VehicleMileageAnalysis
   };
 }
 
+function mockBaselineHistories(mileage: VehicleMileageSummary) {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input), "http://localhost");
+    if (init?.method && init.method !== "GET") throw new Error("This test must not write history.");
+    const endpoint = url.pathname.split("/").at(-1)!;
+    if (endpoint === "mileage") return Response.json({ mileage });
+    if (endpoint === "analysis") {
+      const beforeOwnership = (url.searchParams.get("to") || "9999") < mileage.ownershipStartOn!;
+      return Response.json({ analysis: {
+        ...mileageAnalysis(mileage),
+        from: beforeOwnership ? null : "2026-01-01",
+        to: beforeOwnership ? null : "2026-01-31",
+        emptyReason: beforeOwnership ? "before_ownership" : null,
+        calendarDays: beforeOwnership ? 0 : 31,
+        averageKmPerDay: beforeOwnership ? null : 100 / 31,
+        averageKmPerMonth: beforeOwnership ? null : (100 / 31) * 30.4375
+      } });
+    }
+    const responses: Record<string, unknown> = {
+      energy: { energy: { vehicleId: 7, totalCostRappen: 0, latestConsumptionPer100Km: null, entries: [] } },
+      costs: { costs: { vehicleId: 7, acquisitionCostRappen: 0, energyCostRappen: 0, eventCostRappen: 0, tireCostRappen: 0, vignetteCostRappen: 0, totalCostRappen: 0, trackedDistanceKm: 0, costPerKmRappen: null } },
+      events: { events: { vehicleId: 7, totalCostRappen: 0, entries: [] } },
+      tires: { tires: { vehicleId: 7, totalCostRappen: 0, sets: [] } },
+      documents: { documents: { vehicleId: 7, documents: [], vignetteCostRappen: 0, vignettes: [] } },
+      "ocr-drafts": { ocr: { vehicleId: 7, adapterConfigured: false, drafts: [] } },
+      technical: { technical: { vehicleId: 7, typeApprovalNumber: "", powerKw: null, displacementCc: null, curbWeightKg: null, grossWeightKg: null, payloadKg: null, towingCapacityKg: null, seats: null, notes: "", attributes: [], createdAt: null, updatedAt: null } },
+      lease: { lease: null }
+    };
+    if (endpoint in responses) return Response.json(responses[endpoint]);
+    throw new Error(`Unexpected request: ${url.pathname}`);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+function baselineMileage(initialOdometer: VehicleMileageSummary["initialOdometer"]): VehicleMileageSummary {
+  return {
+    vehicleId: 7, ownershipStartOn: initialOdometer.occurredOn, initialOdometer,
+    mode: null, currentOdometerKm: initialOdometer.odometerKm,
+    trackedDistanceKm: 0, latestEntryOn: null, entries: []
+  };
+}
+
 describe("Vehicles activity UI", () => {
+  it.each(["acquisition", "lease"] as const)("enables energy entry directly from the %s baseline", async (source) => {
+    const fetchMock = mockBaselineHistories(baselineMileage({ source, occurredOn: "2026-01-01", odometerKm: 1000 }));
+    render(<VehicleActivityPanel vehicle={{ ...VEHICLE, ownershipType: source === "lease" ? "leased" : "owned" }} onClose={vi.fn()} />);
+    const mileageRegion = await screen.findByRole("region", { name: "Mileage history" });
+    expect(within(mileageRegion).getByText(source === "lease" ? /From lease contract/ : /From acquisition details/)).toBeInTheDocument();
+    expect(within(mileageRegion).queryByRole("button", { name: "Save initial odometer" })).not.toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Energy history" })).getByRole("button", { name: "Add energy entry" })).toBeInTheDocument();
+    expect(fetchMock.mock.calls.every(([, init]) => !init?.method || init.method === "GET")).toBe(true);
+  });
+
+  it.each([
+    { occurredOn: "2026-01-01", odometerKm: null },
+    { occurredOn: null, odometerKm: 1000 },
+    { occurredOn: null, odometerKm: null }
+  ])("prefills only known initial values: %j", async (initial) => {
+    mockBaselineHistories(baselineMileage({ source: "acquisition", ...initial }));
+    render(<VehicleActivityPanel vehicle={{ ...VEHICLE, acquisitionDate: initial.occurredOn, acquisitionOdometerKm: initial.odometerKm }} onClose={vi.fn()} />);
+    const mileageRegion = await screen.findByRole("region", { name: "Mileage history" });
+    expect(within(mileageRegion).getByLabelText("Date")).toHaveValue(initial.occurredOn || "");
+    expect(within(mileageRegion).getByLabelText("Odometer reading (km)")).toHaveValue(initial.odometerKm);
+    expect(screen.getByText("Initial odometer required.")).toBeInTheDocument();
+  });
+
+  it("shows the effective dates and an explicit empty state for a pre-ownership period", async () => {
+    const user = userEvent.setup();
+    const fetchMock = mockBaselineHistories(baselineMileage({ source: "acquisition", occurredOn: "2026-01-01", odometerKm: 1000 }));
+    render(<VehicleActivityPanel vehicle={VEHICLE} onClose={vi.fn()} />);
+    expect(await screen.findByText(/Effective period: 2026-01-01 – 2026-01-31 · 31 calendar days/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText("From"), "2020-01-01");
+    await user.type(screen.getByLabelText("To"), "2025-12-31");
+    await user.click(screen.getByRole("button", { name: "Analyze period" }));
+    expect(await screen.findByText("No mileage period: the selected dates are before ownership/lease start (2026-01-01).")).toBeInTheDocument();
+    expect(screen.queryByText(/Effective period:/)).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes("from=2020-01-01&to=2025-12-31"))).toBe(true);
+  });
+
   it("records mileage and a fuel stop through separate protected histories", async () => {
     const user = userEvent.setup();
     const requests: Array<{ method: string; path: string; body: Record<string, unknown> | null }> = [];
     let mileage: VehicleMileageSummary = {
       vehicleId: 7,
+      ownershipStartOn: "2026-01-01",
+      initialOdometer: { source: "acquisition", occurredOn: "2026-01-01", odometerKm: null },
       mode: null,
       currentOdometerKm: null,
       trackedDistanceKm: 0,
@@ -88,6 +171,8 @@ describe("Vehicles activity UI", () => {
       if (method === "POST" && url.pathname.endsWith("/mileage") && body) {
         mileage = {
           vehicleId: 7,
+          ownershipStartOn: "2026-01-01",
+          initialOdometer: { source: "manual", occurredOn: String(body.occurred_on), odometerKm: 1125 },
           mode: "odometer",
           currentOdometerKm: 1125,
           trackedDistanceKm: 125,
@@ -164,14 +249,14 @@ describe("Vehicles activity UI", () => {
       throw new Error(`Unexpected request: ${method} ${url.pathname}`);
     }));
 
-    render(<VehicleActivityPanel vehicle={VEHICLE} onClose={vi.fn()} />);
+    render(<VehicleActivityPanel vehicle={{ ...VEHICLE, acquisitionOdometerKm: null }} onClose={vi.fn()} />);
     expect(await screen.findByText("No mileage entries yet.")).toBeInTheDocument();
 
     const mileageRegion = screen.getByRole("region", { name: "Mileage history" });
     await user.type(within(mileageRegion).getByLabelText("Odometer reading (km)"), "1125");
     await user.click(within(mileageRegion).getByRole("button", { name: "Save initial odometer" }));
     await waitFor(() => {
-      expect(within(mileageRegion).getAllByText(/1['’]125 km/)).toHaveLength(2);
+      expect(within(mileageRegion).getAllByText(/^1['’]125 km$/)).toHaveLength(2);
     });
 
     const energyRegion = screen.getByRole("region", { name: "Energy history" });
@@ -209,6 +294,8 @@ describe("Vehicles activity UI", () => {
     let postedBody: Record<string, unknown> | null = null;
     const emptyMileage: VehicleMileageSummary = {
       vehicleId: VEHICLE.id,
+      ownershipStartOn: "2026-01-01",
+      initialOdometer: { source: "acquisition", occurredOn: "2026-01-01", odometerKm: null },
       mode: null,
       currentOdometerKm: null,
       trackedDistanceKm: 0,

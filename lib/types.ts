@@ -397,6 +397,12 @@ export type VehicleMileageEntry = {
 
 export type VehicleMileageSummary = {
   vehicleId: number;
+  ownershipStartOn: string | null;
+  initialOdometer: {
+    source: "manual" | "acquisition" | "lease";
+    occurredOn: string | null;
+    odometerKm: number | null;
+  };
   mode: VehicleMileageMode | null;
   currentOdometerKm: number | null;
   trackedDistanceKm: number;
@@ -406,6 +412,8 @@ export type VehicleMileageSummary = {
 
 export type VehicleMileageAnalysis = {
   vehicleId: number;
+  ownershipStartOn: string | null;
+  emptyReason: "before_ownership" | "no_period" | null;
   from: string | null;
   to: string | null;
   distanceKm: number;

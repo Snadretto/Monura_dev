@@ -139,20 +139,42 @@ async function withVehiclesTransaction<T>(
   return withModuleTransaction("vehicles", callback);
 }
 
+type VehicleBaseline = {
+  acquisitionOdometerMeters: number | null;
+  energyType: VehicleEnergyType;
+  ownershipStartOn: string | null;
+  initialOdometer: VehicleMileageSummary["initialOdometer"];
+};
+
 async function vehicleBaseline(
   database: DatabaseExecutor,
   vehicleId: number
-): Promise<{ acquisitionOdometerMeters: number | null; energyType: VehicleEnergyType } | null> {
-  const result = await database.query<{ acquisition_odometer_km: number | null; energy_type: VehicleEnergyType }>(
-    "SELECT acquisition_odometer_km, energy_type FROM vehicles WHERE id = $1",
+): Promise<VehicleBaseline | null> {
+  const result = await database.query(
+    `SELECT v.acquisition_date, v.acquisition_odometer_km, v.energy_type, v.ownership_type,
+            l.contract_start, l.start_odometer_meters
+     FROM vehicles v LEFT JOIN vehicle_leases l ON l.vehicle_id = v.id
+     WHERE v.id = $1`,
     [vehicleId]
   );
   const row = result.rows[0];
   if (!row) return null;
+  const useLease = row.ownership_type === "leased" && row.contract_start != null;
+  const ownershipStartOn = useLease
+    ? String(row.contract_start)
+    : row.acquisition_date == null ? null : String(row.acquisition_date);
   return {
     acquisitionOdometerMeters:
       row.acquisition_odometer_km == null ? null : asNumber(row.acquisition_odometer_km) * 1000,
-    energyType: row.energy_type
+    energyType: row.energy_type as VehicleEnergyType,
+    ownershipStartOn,
+    initialOdometer: {
+      source: useLease ? "lease" : "acquisition",
+      occurredOn: ownershipStartOn,
+      odometerKm: useLease
+        ? asNumber(row.start_odometer_meters) / 1000
+        : row.acquisition_odometer_km == null ? null : asNumber(row.acquisition_odometer_km)
+    }
   };
 }
 
@@ -217,7 +239,8 @@ function normalizeMileagePayload(
 function mileageRowsToSummary(
   vehicleId: number,
   rows: DatabaseRow[],
-  acquisitionOdometerMeters: number | null
+  acquisitionOdometerMeters: number | null,
+  baseline: Pick<VehicleMileageSummary, "ownershipStartOn" | "initialOdometer">
 ): VehicleMileageSummary {
   let mode: VehicleMileageMode | null = null;
   let previousOdometer = acquisitionOdometerMeters;
@@ -267,6 +290,7 @@ function mileageRowsToSummary(
 
   return {
     vehicleId,
+    ...baseline,
     mode,
     currentOdometerKm: mode === "odometer" && previousOdometer != null ? previousOdometer / 1000 : null,
     trackedDistanceKm: cumulativeMeters / 1000,
@@ -306,7 +330,23 @@ async function buildMileageSummary(
     const bySource = (left.source === "manual" ? 0 : 1) - (right.source === "manual" ? 0 : 1);
     return bySource || asNumber(left.id) - asNumber(right.id);
   });
-  return mileageRowsToSummary(vehicleId, rows, baseline.acquisitionOdometerMeters);
+  const manualInitial = mileageRows.rows.find((row) => row.entry_type === "odometer");
+  const initialOdometer = manualInitial
+    ? { source: "manual" as const, occurredOn: String(manualInitial.occurred_on), odometerKm: asNumber(manualInitial.odometer_meters) / 1000 }
+    : baseline.initialOdometer;
+  const automaticInitial = !manualInitial && initialOdometer.occurredOn != null && initialOdometer.odometerKm != null;
+  // Keep stored histories and their existing deltas intact. Metadata supplies a
+  // baseline only when no manual initial reading exists; it is not a new entry.
+  const summary = mileageRowsToSummary(
+    vehicleId, rows,
+    automaticInitial ? initialOdometer.odometerKm! * 1000 : baseline.acquisitionOdometerMeters,
+    { ownershipStartOn: baseline.ownershipStartOn, initialOdometer }
+  );
+  if (!rows.length && automaticInitial && usesEnergyMileage(baseline.energyType)) {
+    summary.mode = "odometer";
+    summary.currentOdometerKm = initialOdometer.odometerKm;
+  }
+  return summary;
 }
 
 export async function getVehicleMileage(vehicleId: number): Promise<VehicleMileageSummary | null> {
@@ -326,10 +366,21 @@ export async function getVehicleMileageAnalysis(
   const mileage = await getVehicleMileage(vehicleId);
   if (!mileage) return null;
   const chronological = [...mileage.entries].reverse();
-  const from = optionalAnalysisDate(fromValue, "from") || chronological[0]?.occurredOn || null;
-  const to = optionalAnalysisDate(toValue, "to") || chronological.at(-1)?.occurredOn || null;
-  if (from && to && from > to) throw new ValidationError("from must not be after to.");
-  const selected = chronological.filter((entry) =>
+  const requestedFrom = optionalAnalysisDate(fromValue, "from");
+  const requestedTo = optionalAnalysisDate(toValue, "to");
+  if (requestedFrom && requestedTo && requestedFrom > requestedTo) {
+    throw new ValidationError("from must not be after to.");
+  }
+  let from = requestedFrom || mileage.initialOdometer.occurredOn || chronological[0]?.occurredOn || null;
+  let to = requestedTo || chronological.at(-1)?.occurredOn || null;
+  if (mileage.ownershipStartOn && (!from || from < mileage.ownershipStartOn)) {
+    from = mileage.ownershipStartOn;
+  }
+  const emptyReason: VehicleMileageAnalysis["emptyReason"] =
+    to && mileage.ownershipStartOn && to < mileage.ownershipStartOn ? "before_ownership"
+      : !from || !to || from > to ? "no_period" : null;
+  if (emptyReason) from = to = null;
+  const selected = emptyReason ? [] : chronological.filter((entry) =>
     (!from || entry.occurredOn >= from) && (!to || entry.occurredOn <= to)
   );
   const dailyMap = new Map<string, number>();
@@ -344,6 +395,8 @@ export async function getVehicleMileageAnalysis(
   const averageKmPerDay = calendarDays > 0 ? distanceKm / calendarDays : null;
   return {
     vehicleId,
+    ownershipStartOn: mileage.ownershipStartOn,
+    emptyReason,
     from,
     to,
     distanceKm,
@@ -457,7 +510,8 @@ type EnergyStoragePayload = {
 
 async function initialOdometerReading(
   database: DatabaseExecutor,
-  vehicleId: number
+  vehicleId: number,
+  baseline: VehicleBaseline
 ): Promise<{ occurredOn: string; odometerMeters: number } | null> {
   const result = await database.query<{ occurred_on: string; odometer_meters: number }>(
     `SELECT occurred_on, odometer_meters
@@ -468,9 +522,12 @@ async function initialOdometerReading(
     [vehicleId]
   );
   const row = result.rows[0];
+  const automatic = baseline.initialOdometer;
   return row
     ? { occurredOn: String(row.occurred_on), odometerMeters: asNumber(row.odometer_meters) }
-    : null;
+    : automatic.occurredOn != null && automatic.odometerKm != null
+      ? { occurredOn: automatic.occurredOn, odometerMeters: automatic.odometerKm * 1000 }
+      : null;
 }
 
 function requireEnergyMileageProgress(
@@ -587,7 +644,7 @@ async function buildEnergySummary(database: DatabaseExecutor, vehicleId: number)
   const baseline = await vehicleBaseline(database, vehicleId);
   if (!baseline) return null;
   const initial = usesEnergyMileage(baseline.energyType)
-    ? await initialOdometerReading(database, vehicleId)
+    ? await initialOdometerReading(database, vehicleId, baseline)
     : null;
   const rows = await database.query(
     `SELECT * FROM vehicle_energy_entries WHERE vehicle_id = $1 ORDER BY occurred_on ASC, id ASC`,
@@ -610,7 +667,7 @@ export async function createVehicleEnergyEntry(vehicleId: number, payload: unkno
     const baseline = await vehicleBaseline(connection, vehicleId);
     if (!baseline) return null;
     if (usesEnergyMileage(baseline.energyType)) {
-      requireEnergyMileageProgress(entry, await initialOdometerReading(connection, vehicleId));
+      requireEnergyMileageProgress(entry, await initialOdometerReading(connection, vehicleId, baseline));
     }
     const now = timestamp();
     await connection.query(
@@ -653,7 +710,7 @@ export async function updateVehicleEnergyEntry(
             ? updates.odometer_meters
             : row.odometer_meters == null ? null : asNumber(row.odometer_meters)
         },
-        await initialOdometerReading(connection, vehicleId)
+        await initialOdometerReading(connection, vehicleId, baseline)
       );
     }
     const now = timestamp();

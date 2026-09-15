@@ -99,9 +99,23 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
   });
 
   const energyRelevant = vehicle.energyType !== "none" && vehicle.energyType !== "human";
-  const hasInitialOdometer = mileage?.entries.some(
+  const initialOdometer = mileage?.initialOdometer;
+  const hasInitialOdometer = (initialOdometer?.occurredOn != null && initialOdometer.odometerKm != null) || mileage?.entries.some(
     (entry) => entry.source === "manual" && entry.entryType === "odometer"
   ) || false;
+
+  function prefillInitialOdometer(summary: VehicleMileageSummary): void {
+    if (energyRelevant && summary.initialOdometer?.source !== "manual") {
+      setMileageForm((current) => ({
+        ...current,
+        entry_type: "odometer",
+        occurred_on: summary.initialOdometer?.occurredOn || "",
+        odometer_km: summary.initialOdometer?.odometerKm?.toString() ?? ""
+      }));
+    } else if (summary.mode) {
+      setMileageForm((current) => ({ ...current, entry_type: summary.mode! }));
+    }
+  }
 
   async function loadHistories(signal?: AbortSignal): Promise<void> {
     const [mileagePayload, energyPayload, costPayload, analysisPayload] = await Promise.all([
@@ -115,9 +129,7 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
     setEnergy(energyPayload.energy);
     setCosts(costPayload.costs);
     setAnalysis(analysisPayload.analysis);
-    if (mileagePayload.mileage.mode) {
-      setMileageForm((current) => ({ ...current, entry_type: mileagePayload.mileage.mode! }));
-    }
+    prefillInitialOdometer(mileagePayload.mileage);
   }
 
   async function loadCosts(): Promise<void> {
@@ -132,13 +144,14 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
     setAnalysis((await requestJson<{ analysis: VehicleMileageAnalysis }>(`/api/vehicles/${vehicle.id}/mileage/analysis${suffix}`)).analysis);
   }
 
-  async function refreshMileageAndAnalysis(): Promise<void> {
+  async function refreshMileageAndAnalysis(prefillInitial = false): Promise<void> {
     const [mileagePayload, analysisPayload] = await Promise.all([
       requestJson<{ mileage: VehicleMileageSummary }>(`/api/vehicles/${vehicle.id}/mileage`),
       requestJson<{ analysis: VehicleMileageAnalysis }>(`/api/vehicles/${vehicle.id}/mileage/analysis${analysisForm.from || analysisForm.to ? `?${new URLSearchParams(Object.entries(analysisForm).filter(([, value]) => value)).toString()}` : ""}`)
     ]);
     setMileage(mileagePayload.mileage);
     setAnalysis(analysisPayload.analysis);
+    if (prefillInitial) prefillInitialOdometer(mileagePayload.mileage);
   }
 
   useEffect(() => {
@@ -330,7 +343,7 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
         <div><span>Total vehicle costs</span><strong>{CHF.format(costs.totalCostRappen / 100)}</strong></div>
         <div><span>Cost per kilometre</span><strong>{costs.costPerKmRappen == null ? "—" : CHF.format(costs.costPerKmRappen / 100)}</strong></div>
         <div><span>Calculation distance</span><strong>{costs.trackedDistanceKm.toLocaleString("en-CH")} km</strong></div>
-        <small>Purchase {CHF.format(costs.acquisitionCostRappen / 100)} · Energy {CHF.format(costs.energyCostRappen / 100)} · Events {CHF.format(costs.eventCostRappen / 100)} · Tires {CHF.format(costs.tireCostRappen / 100)} · Vignettes {CHF.format(costs.vignetteCostRappen / 100)} · Leasing paid {CHF.format((costs.leaseCostRappen || 0) / 100)} · Distance starts at the manually recorded initial odometer.</small>
+        <small>Purchase {CHF.format(costs.acquisitionCostRappen / 100)} · Energy {CHF.format(costs.energyCostRappen / 100)} · Events {CHF.format(costs.eventCostRappen / 100)} · Tires {CHF.format(costs.tireCostRappen / 100)} · Vignettes {CHF.format(costs.vignetteCostRappen / 100)} · Leasing paid {CHF.format((costs.leaseCostRappen || 0) / 100)} · Distance uses the initial odometer or recorded distance entries.</small>
       </section> : null}
       {loading ? <article className="empty-state"><strong>Loading vehicle history...</strong></article> : (
         <div className="vehicle-activity-columns">
@@ -342,10 +355,13 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
             {energyRelevant && hasInitialOdometer ? (
               <article className="vehicle-activity-form vehicle-activity-guidance">
                 <h3>Initial odometer recorded</h3>
+                {initialOdometer?.odometerKm != null ? <p>{initialOdometer.odometerKm.toLocaleString("en-CH")} km · {initialOdometer.occurredOn} · {initialOdometer.source === "lease" ? "From lease contract" : initialOdometer.source === "acquisition" ? "From acquisition details" : "Manual initial reading"}</p> : null}
+                {initialOdometer && initialOdometer.source !== "manual" ? <small>No separate initial entry is needed. To correct the starting values, edit the {initialOdometer.source === "lease" ? "lease contract" : "vehicle acquisition details"}.</small> : null}
                 <p>Further mileage progress is recorded with the odometer reading on each fuel or charging entry.</p>
               </article>
             ) : <form className="vehicle-activity-form" onSubmit={(event) => void addMileage(event)}>
               <h3>Add mileage</h3>
+              {energyRelevant ? <p>Complete the starting date and odometer. Known acquisition or lease values are prefilled; an unknown reading stays empty.</p> : null}
               <div className="form-grid">
                 <label><span>Date</span><input type="date" required value={mileageForm.occurred_on} onChange={(event) => setMileageForm((current) => ({ ...current, occurred_on: event.target.value }))} /></label>
                 {energyRelevant ? <label><span>Tracking mode</span><input value="Initial odometer reading" disabled /></label> : <label><span>Tracking mode</span><select disabled={mileage?.mode != null} value={mileage?.mode || mileageForm.entry_type} onChange={(event) => setMileageForm((current) => ({ ...current, entry_type: event.target.value as VehicleMileageMode, odometer_km: "", distance_km: "" }))}><option value="odometer">Odometer reading</option><option value="distance">Driven distance</option></select></label>}
@@ -369,7 +385,10 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
                 <div><span>Average / day</span><strong>{analysis?.averageKmPerDay == null ? "—" : `${analysis.averageKmPerDay.toLocaleString("en-CH", { maximumFractionDigits: 2 })} km`}</strong></div>
                 <div><span>Average / month</span><strong>{analysis?.averageKmPerMonth == null ? "—" : `${analysis.averageKmPerMonth.toLocaleString("en-CH", { maximumFractionDigits: 1 })} km`}</strong></div>
               </div>
-              <small>{analysis?.from && analysis.to ? `${analysis.from} – ${analysis.to} · ${analysis.calendarDays} calendar days · ${analysis.recordedDays} recorded days` : "No mileage period available yet."}</small>
+              <small>{analysis?.emptyReason === "before_ownership"
+                ? `No mileage period: the selected dates are before ownership/lease start (${analysis.ownershipStartOn}).`
+                : analysis?.from && analysis.to ? `Effective period: ${analysis.from} – ${analysis.to} · ${analysis.calendarDays} calendar days · ${analysis.recordedDays} recorded days` : "No mileage period available for these dates."}</small>
+              {analysis?.ownershipStartOn ? <small>Analysis starts no earlier than ownership/lease start: {analysis.ownershipStartOn}.</small> : null}
             </form>
             <div className="vehicle-history-list">
               {mileage?.entries.length ? mileage.entries.map((entry) => editingMileageId === entry.id ? <form className="vehicle-activity-form" key={`edit-${entry.id}`} onSubmit={(event) => void saveMileageEdit(event)}>
@@ -425,7 +444,9 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
       {!loading ? <VehicleTiresPanel vehicle={vehicle} onCostsChanged={() => void loadCosts()} /> : null}
       {!loading ? <VehicleDocumentsPanel vehicle={vehicle} onCostsChanged={() => void loadCosts()} /> : null}
       {!loading ? <VehicleOcrPanel vehicle={vehicle} onConfirmed={() => { setEventRefreshToken((current) => current + 1); void loadCosts(); }} /> : null}
-      {!loading && vehicle.ownershipType === "leased" ? <VehicleLeasePanel vehicle={vehicle} onCostsChanged={() => void loadCosts()} /> : null}
+      {!loading && vehicle.ownershipType === "leased" ? <VehicleLeasePanel vehicle={vehicle} onCostsChanged={() => {
+        void Promise.all([loadCosts(), refreshMileageAndAnalysis(true)]).catch((error) => setNotice(errorMessage(error)));
+      }} /> : null}
     </section>
   );
 }
