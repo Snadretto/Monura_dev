@@ -435,10 +435,14 @@ export type VehicleEnergyEntryType =
   | "other";
 
 export type VehicleEnergyUnit = "l" | "kwh" | "kg";
+export type VehicleEnergyEntryKind = "single" | "periodic";
 
 export type VehicleEnergyEntry = {
   id: number;
   vehicleId: number;
+  entryKind: VehicleEnergyEntryKind;
+  periodStart: string | null;
+  periodEnd: string | null;
   occurredOn: string;
   odometerKm: number | null;
   energyType: VehicleEnergyEntryType;
@@ -455,6 +459,7 @@ export type VehicleEnergyEntry = {
 
 export type VehicleEnergySummary = {
   vehicleId: number;
+  hasPeriodicElectricity: boolean;
   totalCostRappen: number;
   latestConsumptionPer100Km: number | null;
   entries: VehicleEnergyEntry[];

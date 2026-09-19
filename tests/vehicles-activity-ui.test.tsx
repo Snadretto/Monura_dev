@@ -3,11 +3,12 @@
 import "@testing-library/jest-dom/vitest";
 
 import React from "react";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { VehicleActivityPanel } from "@/components/modules/vehicles/vehicle-activity-panel";
+import { electricityPeriodDates, VehiclePeriodicEnergyForm } from "@/components/modules/vehicles/vehicle-periodic-energy-form";
 import type { Vehicle, VehicleEnergySummary, VehicleMileageAnalysis, VehicleMileageSummary } from "@/lib/types";
 
 afterEach(() => {
@@ -96,6 +97,123 @@ function baselineMileage(initialOdometer: VehicleMileageSummary["initialOdometer
   };
 }
 
+describe("Periodic electricity UI (#45)", () => {
+  it.each([
+    ["2024-02-15", "month", "2024-02-01", "2024-02-29"],
+    ["2025-02-15", "month", "2025-02-01", "2025-02-28"],
+    ["2024-05-15", "half_year", "2024-01-01", "2024-06-30"],
+    ["2024-09-15", "half_year", "2024-07-01", "2024-12-31"],
+    ["2024-12-15", "month", "2024-12-01", "2024-12-31"],
+    ["2024-09-15", "year", "2024-01-01", "2024-12-31"]
+  ] as const)("calculates %s / %s inclusively", (reference, preset, start, end) => {
+    expect(electricityPeriodDates(reference, preset)).toEqual({ period_start: start, period_end: end });
+  });
+
+  it("supports presets/custom dates, rejects reversed dates, and preserves a rejected draft", async () => {
+    const user = userEvent.setup();
+    const saved = vi.fn();
+    const fetchMock = vi.fn(async () => Response.json({ error: "This period overlaps another electricity entry." }, { status: 400 }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<VehiclePeriodicEnergyForm vehicleId={7} onSaved={saved} />);
+    fireEvent.change(screen.getByLabelText("Period start"), { target: { value: "2024-09-15" } });
+    expect(screen.getByLabelText("Period preset")).toHaveValue("custom");
+    await user.selectOptions(screen.getByLabelText("Period preset"), "half_year");
+    expect(screen.getByLabelText("Period start")).toHaveValue("2024-07-01");
+    expect(screen.getByLabelText("Period end")).toHaveValue("2024-12-31");
+    await user.type(screen.getByLabelText("Vehicle electricity (kWh)"), "600.125");
+    await user.type(screen.getByLabelText("Period cost (CHF)"), "150.25");
+    await user.type(screen.getByLabelText("Period notes"), "Vehicle share only");
+    fireEvent.change(screen.getByLabelText("Period end"), { target: { value: "2024-06-30" } });
+    await user.click(screen.getByRole("button", { name: "Add electricity period" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Period start must not be after period end.");
+    expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Period end"), { target: { value: "2024-12-31" } });
+    await user.click(screen.getByRole("button", { name: "Add electricity period" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("overlaps");
+    expect(screen.getByLabelText("Vehicle electricity (kWh)")).toHaveValue(600.125);
+    expect(screen.getByLabelText("Period cost (CHF)")).toHaveValue(150.25);
+    expect(screen.getByLabelText("Period notes")).toHaveValue("Vehicle share only");
+    expect(saved).not.toHaveBeenCalled();
+  });
+
+  it("requires both quantity and explicit cost, but accepts known zero cost", async () => {
+    const user = userEvent.setup();
+    const energy = { vehicleId: 7, entries: [], totalCostRappen: 0, hasPeriodicElectricity: true, latestConsumptionPer100Km: null };
+    const fetchMock = vi.fn(async () => Response.json({ energy }));
+    vi.stubGlobal("fetch", fetchMock);
+    const saved = vi.fn(async () => {});
+    render(<VehiclePeriodicEnergyForm vehicleId={7} onSaved={saved} />);
+    await user.type(screen.getByLabelText("Vehicle electricity (kWh)"), "600");
+    await user.click(screen.getByRole("button", { name: "Add electricity period" }));
+    expect(fetchMock).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText("Period cost (CHF)"), "0");
+    await user.click(screen.getByRole("button", { name: "Add electricity period" }));
+    await waitFor(() => expect(saved).toHaveBeenCalledWith(energy));
+    expect(screen.getByLabelText("Vehicle electricity (kWh)")).toHaveValue(null);
+    expect(screen.getByLabelText("Period cost (CHF)")).toHaveValue(null);
+  });
+
+  it.each(["plug_in_hybrid", "electric", "petrol", "hybrid", "human"] as const)("shows the independent period form only for eligible %s vehicles", async (energyType) => {
+    mockBaselineHistories(baselineMileage({ source: "acquisition", occurredOn: null, odometerKm: null }));
+    render(<VehicleActivityPanel vehicle={{ ...VEHICLE, energyType, acquisitionOdometerKm: null }} onClose={vi.fn()} />);
+    const region = await screen.findByRole("region", { name: "Energy history" });
+    const form = within(region).queryByRole("form", { name: "Add electricity period" });
+    if (energyType === "plug_in_hybrid" || energyType === "electric") {
+      expect(form).toBeInTheDocument();
+      expect(within(form!).queryByRole("checkbox")).not.toBeInTheDocument();
+      expect(within(form!).queryByLabelText(/odometer/i)).not.toBeInTheDocument();
+    } else expect(form).not.toBeInTheDocument();
+  });
+
+  it("creates, edits and deletes a labelled period and refreshes costs without synthetic mileage", async () => {
+    const user = userEvent.setup();
+    const baseFetch = mockBaselineHistories(baselineMileage({ source: "acquisition", occurredOn: null, odometerKm: null }));
+    let energy: VehicleEnergySummary = { vehicleId: 7, entries: [], totalCostRappen: 0, hasPeriodicElectricity: false, latestConsumptionPer100Km: null };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
+      if (/\/energy(?:\/99)?$/.test(path)) {
+        if (init?.method === "DELETE") energy = { ...energy, entries: [], totalCostRappen: 0, hasPeriodicElectricity: false };
+        else if (init?.method === "POST" || init?.method === "PUT") {
+          const body = JSON.parse(String(init.body));
+          expect(Object.keys(body).sort()).toEqual(["entry_kind", "period_start", "period_end", "quantity", "total_cost", "notes"].sort());
+          energy = { ...energy, hasPeriodicElectricity: true, totalCostRappen: Math.round(Number(body.total_cost) * 100), entries: [{
+            id: 99, vehicleId: 7, entryKind: "periodic", periodStart: body.period_start, periodEnd: body.period_end,
+            occurredOn: body.period_end, energyType: "electric", quantity: Number(body.quantity), unit: "kwh", isFull: false,
+            odometerKm: null, consumptionPer100Km: null, totalCostRappen: Math.round(Number(body.total_cost) * 100), unitPriceRappen: 25,
+            notes: body.notes, createdAt: "2024-07-01", updatedAt: "2024-07-01"
+          }] };
+        }
+        return Response.json({ energy });
+      }
+      return baseFetch(input, init);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    render(<VehicleActivityPanel vehicle={{ ...VEHICLE, energyType: "plug_in_hybrid", acquisitionOdometerKm: null }} onClose={vi.fn()} />);
+    const region = await screen.findByRole("region", { name: "Energy history" });
+    fireEvent.change(screen.getByLabelText("Period start"), { target: { value: "2024-01-01" } });
+    fireEvent.change(screen.getByLabelText("Period end"), { target: { value: "2024-06-30" } });
+    await user.type(screen.getByLabelText("Vehicle electricity (kWh)"), "600");
+    await user.type(screen.getByLabelText("Period cost (CHF)"), "150");
+    await user.click(screen.getByRole("button", { name: "Add electricity period" }));
+    expect(await within(region).findByText(/Electricity period · 600 kwh/)).toHaveTextContent("150.00");
+    expect(within(region).getByText(/2024-01-01 – 2024-06-30/)).toHaveTextContent("No mileage or consumption calculation");
+    expect(within(region).getByText(/Electricity consumption per 100 km is unavailable/)).toBeInTheDocument();
+    await user.click(within(region).getByRole("button", { name: "Edit" }));
+    expect(screen.getByLabelText("Period cost (CHF)")).toHaveValue(150);
+    await user.clear(screen.getByLabelText("Period cost (CHF)"));
+    await user.type(screen.getByLabelText("Period cost (CHF)"), "175.25");
+    await user.click(screen.getByRole("button", { name: "Save electricity period" }));
+    expect(await within(region).findByText(/Electricity period · 600 kwh/)).toHaveTextContent("175.25");
+    await user.click(within(region).getByRole("button", { name: "Delete" }));
+    expect(await within(region).findByText("No energy entries yet.")).toBeInTheDocument();
+    expect(within(region).queryByText(/Electricity consumption per 100 km is unavailable/)).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([path]) => String(path).endsWith("/costs"))).toHaveLength(4);
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method && init.method !== "GET").map(([path, init]) => [String(path), init?.method]))
+      .toEqual([["/api/vehicles/7/energy", "POST"], ["/api/vehicles/7/energy/99", "PUT"], ["/api/vehicles/7/energy/99", "DELETE"]]);
+  });
+});
+
 describe("Vehicles activity UI", () => {
   it.each(["acquisition", "lease"] as const)("enables energy entry directly from the %s baseline", async (source) => {
     const fetchMock = mockBaselineHistories(baselineMileage({ source, occurredOn: "2026-01-01", odometerKm: 1000 }));
@@ -148,6 +266,7 @@ describe("Vehicles activity UI", () => {
     };
     let energy: VehicleEnergySummary = {
       vehicleId: 7,
+      hasPeriodicElectricity: false,
       totalCostRappen: 0,
       latestConsumptionPer100Km: null,
       entries: []
@@ -217,11 +336,15 @@ describe("Vehicles activity UI", () => {
         };
         energy = {
           vehicleId: 7,
+          hasPeriodicElectricity: false,
           totalCostRappen: 7650,
           latestConsumptionPer100Km: null,
           entries: [{
             id: 2,
             vehicleId: 7,
+            entryKind: "single",
+            periodStart: null,
+            periodEnd: null,
             occurredOn: String(body.occurred_on),
             odometerKm: 1200,
             energyType: "petrol",
@@ -304,6 +427,7 @@ describe("Vehicles activity UI", () => {
     };
     const emptyEnergy: VehicleEnergySummary = {
       vehicleId: VEHICLE.id,
+      hasPeriodicElectricity: false,
       totalCostRappen: 0,
       latestConsumptionPer100Km: null,
       entries: []

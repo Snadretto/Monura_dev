@@ -59,6 +59,9 @@ a { color: var(--accent-text); }
 .budget-stat.is-danger { border-color: var(--danger); }
 .status-pill.expired, .mini-chip.expired { color: var(--danger); }
 .status-pill.expiring, .mini-chip.expiring { color: var(--warning); }
+.vehicle-events-section input[aria-invalid="true"] { border-color: var(--danger); }
+.vehicle-cost-item-row { align-items: start; }
+.vehicle-cost-item-error { color: var(--danger); font-size: 0.85rem; margin: 6px 0 0; }
 :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 3px solid var(--accent-text); outline-offset: 3px;
 }

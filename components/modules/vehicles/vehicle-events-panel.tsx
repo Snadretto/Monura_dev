@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, type FormEvent } from "react";
+import React, { useEffect, useId, useState, type FormEvent } from "react";
 import { requestJson } from "@/lib/client/api-client";
 import type {
   Vehicle, VehicleCleaningScope, VehicleDocumentsSummary, VehicleEvent, VehicleEventSummary,
@@ -11,6 +11,8 @@ const CHF = new Intl.NumberFormat("en-CH", { style: "currency", currency: "CHF" 
 const today = () => new Date().toISOString().slice(0, 10);
 type CostItemForm = { description: string; cost: string };
 const emptyCostItem = (): CostItemForm => ({ description: "", cost: "" });
+const needsCostItemDescription = (item: CostItemForm): boolean =>
+  item.cost.trim() !== "" && item.description.trim() === "";
 const emptyForm = () => ({
   event_type: "service" as VehicleEventType, occurred_on: today(), odometer_km: "", provider: "",
   description: "", modification_status: "active" as VehicleModificationStatus,
@@ -25,6 +27,8 @@ export function VehicleEventsPanel({ vehicle, onCostsChanged }: { vehicle: Vehic
   const [notice, setNotice] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [showCostItemErrors, setShowCostItemErrors] = useState(false);
+  const costItemErrorId = useId();
 
   async function load(): Promise<void> {
     setSummary((await requestJson<{ events: VehicleEventSummary }>(`/api/vehicles/${vehicle.id}/events`)).events);
@@ -45,7 +49,14 @@ export function VehicleEventsPanel({ vehicle, onCostsChanged }: { vehicle: Vehic
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault(); if (pending) return;
-    setPending(true); setNotice(null);
+    setNotice(null);
+    const invalidItemIndex = form.items.findIndex(needsCostItemDescription);
+    if (invalidItemIndex !== -1) {
+      setShowCostItemErrors(true);
+      event.currentTarget.querySelector<HTMLInputElement>(`[name="cost-item-${invalidItemIndex}"]`)?.focus();
+      return;
+    }
+    setPending(true);
     try {
       const body = {
         event_type: form.event_type, occurred_on: form.occurred_on, odometer_km: form.odometer_km,
@@ -53,19 +64,22 @@ export function VehicleEventsPanel({ vehicle, onCostsChanged }: { vehicle: Vehic
         ...(form.event_type === "modification" ? { modification_status: form.modification_status } : {}),
         ...(form.event_type === "cleaning" ? { cleaning_scope: form.cleaning_scope } : {}),
         ...(form.event_type === "service" ? { next_due_on: form.next_due_on, next_due_odometer_km: form.next_due_odometer_km } : {}),
-        items: form.items.filter((item) => item.description.trim()).map((item) => ({ description: item.description, cost: item.cost || "0" }))
+        items: form.items
+          .filter((item) => item.description.trim() !== "" || item.cost.trim() !== "")
+          .map((item) => ({ description: item.description.trim(), cost: item.cost.trim() || "0" }))
       };
       const path = editingId == null ? `/api/vehicles/${vehicle.id}/events` : `/api/vehicles/${vehicle.id}/events/${editingId}`;
       setSummary((await requestJson<{ events: VehicleEventSummary }>(path, {
         method: editingId == null ? "POST" : "PUT", body: JSON.stringify(body)
       })).events);
-      onCostsChanged(); setForm(emptyForm()); setEditingId(null); setNotice(editingId == null ? "Vehicle event added." : "Vehicle event updated.");
+      onCostsChanged(); setForm(emptyForm()); setEditingId(null); setShowCostItemErrors(false); setNotice(editingId == null ? "Vehicle event added." : "Vehicle event updated.");
     } catch (error) { setNotice(error instanceof Error ? error.message : "Event could not be saved."); }
     finally { setPending(false); }
   }
 
   function edit(entry: VehicleEvent): void {
     setEditingId(entry.id);
+    setShowCostItemErrors(false);
     setForm({
       event_type: entry.eventType,
       occurred_on: entry.occurredOn,
@@ -112,16 +126,33 @@ export function VehicleEventsPanel({ vehicle, onCostsChanged }: { vehicle: Vehic
       </div>
       <label><span>Description</span><input required value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} /></label>
       <div className="vehicle-history-list">
-        {form.items.map((item, index) => <div className="form-grid" key={index}>
-          <label><span>Cost item</span><input placeholder={form.event_type === "insurance" ? "Insurance premium" : "Labour, part, cleaning..."} value={item.description} onChange={(event) => updateCostItem(index, "description", event.target.value)} /></label>
-          <label><span>Cost (CHF)</span><input type="number" min="0" step="0.01" value={item.cost} onChange={(event) => updateCostItem(index, "cost", event.target.value)} /></label>
-          {form.items.length > 1 ? <button className="action-chip" type="button" onClick={() => setForm((current) => ({ ...current, items: current.items.filter((_, position) => position !== index) }))}>Remove cost item</button> : null}
-        </div>)}
+        {form.items.map((item, index) => {
+          const invalid = showCostItemErrors && needsCostItemDescription(item);
+          const errorId = `${costItemErrorId}-${index}`;
+          return <div className="form-grid vehicle-cost-item-row" key={index}>
+            <div>
+              <label>
+                <span>Cost item</span>
+                <input
+                  name={`cost-item-${index}`}
+                  aria-invalid={invalid || undefined}
+                  aria-describedby={invalid ? errorId : undefined}
+                  placeholder={form.event_type === "insurance" ? "Insurance premium" : "Labour, part, cleaning..."}
+                  value={item.description}
+                  onChange={(event) => updateCostItem(index, "description", event.target.value)}
+                />
+              </label>
+              {invalid ? <p className="vehicle-cost-item-error" id={errorId} role="alert">Cost item {index + 1}: Enter a description for the amount.</p> : null}
+            </div>
+            <label><span>Cost (CHF)</span><input type="number" min="0" step="0.01" value={item.cost} onChange={(event) => updateCostItem(index, "cost", event.target.value)} /></label>
+            {form.items.length > 1 ? <button className="action-chip" type="button" onClick={() => setForm((current) => ({ ...current, items: current.items.filter((_, position) => position !== index) }))}>Remove cost item</button> : null}
+          </div>;
+        })}
       </div>
       <button className="button button-secondary" type="button" onClick={() => setForm((current) => ({ ...current, items: [...current.items, emptyCostItem()] }))}>Add cost item</button>
       <div className="vehicle-actions">
         <button className="button button-primary" disabled={pending}>{editingId == null ? "Add event" : "Save event"}</button>
-        {editingId != null ? <button className="action-chip" type="button" onClick={() => { setEditingId(null); setForm(emptyForm()); }}>Cancel edit</button> : null}
+        {editingId != null ? <button className="action-chip" type="button" onClick={() => { setEditingId(null); setForm(emptyForm()); setShowCostItemErrors(false); }}>Cancel edit</button> : null}
       </div>
     </form>
     <div className="vehicle-history-list">{summary?.entries.length ? summary.entries.map((entry) => <article className="vehicle-history-entry" key={entry.id}><div>

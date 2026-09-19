@@ -28,7 +28,7 @@ enabled and composes their public APIs without giving Planning access to Pantry 
 
 Core creates only `monura_module_migrations`. Enabled modules then run their own contiguous,
 forward-only chain in deterministic manifest order. The current heads are Pantry 2, Planning 1,
-Budget 4, and Vehicles 8. Vehicles version 2 adds mileage and fuel/charging history; version 3 adds
+Budget 4, and Vehicles 9. Vehicles version 2 adds mileage and fuel/charging history; version 3 adds
 service, repair, cleaning, modification events, and their cost items without changing existing records.
 Vehicles version 4 adds tire sets and mounting intervals.
 Vehicles version 5 adds private document metadata and generic vignettes/permits. Document binaries
@@ -37,6 +37,12 @@ Vehicles version 6 adds the one-contract-per-vehicle leasing table, including it
 Vehicles version 7 adds typed/flexible technical data, next-service schedules, and protected event-document links.
 Vehicles version 8 adds review-only invoice OCR drafts and line items. OCR confirmation atomically
 creates an itemized event; recognition itself never contributes to vehicle costs.
+Vehicles version 9 adds nullable inclusive period dates to the existing energy table for periodic
+electricity totals. Existing entries remain unchanged single records. A check constraint restricts
+periods to electricity/kWh with no odometer or full-charge flag. Prior schema contracts allow the
+new columns on restart; their migration payloads/checksums remain unchanged. Per-vehicle row locks
+serialize energy mutations and overlap validation. Period costs use the existing cost source once;
+no other module or Core table changes.
 Budget version 4 adopts the historic marker-based data transformations into the same
 locked migration lifecycle.
 

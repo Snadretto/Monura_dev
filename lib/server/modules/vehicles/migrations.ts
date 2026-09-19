@@ -8,7 +8,8 @@ import {
   VEHICLES_SCHEMA_V5,
   VEHICLES_SCHEMA_V6,
   VEHICLES_SCHEMA_V7,
-  VEHICLES_SCHEMA_V8
+  VEHICLES_SCHEMA_V8,
+  VEHICLES_SCHEMA_V9
 } from "@/lib/server/modules/vehicles/schema-contracts";
 
 export const VEHICLES_OWNED_TABLES = [
@@ -261,5 +262,24 @@ export const VEHICLES_MIGRATIONS = [
     }),
     "vehicles@8",
     VEHICLES_SCHEMA_V8
+  ),
+  withSchemaVerification(
+    defineSqlMigration({
+      version: 9,
+      name: "add-periodic-electricity",
+      checksum: "cdae1778aa1168c5471278bf9d588152d044ac206a534b51b2a42131fb0935a3",
+      statements: [
+        `ALTER TABLE vehicle_energy_entries ADD COLUMN IF NOT EXISTS period_start TEXT`,
+        `ALTER TABLE vehicle_energy_entries ADD COLUMN IF NOT EXISTS period_end TEXT`,
+        `ALTER TABLE vehicle_energy_entries ADD CONSTRAINT vehicle_energy_period_valid CHECK (
+          (period_start IS NULL AND period_end IS NULL) OR
+          (period_start IS NOT NULL AND period_end IS NOT NULL AND period_start <= period_end
+           AND occurred_on = period_end AND energy_type = 'electric' AND unit = 'kwh'
+           AND odometer_meters IS NULL AND is_full = FALSE)
+        )`
+      ]
+    }),
+    "vehicles@9",
+    VEHICLES_SCHEMA_V9
   )
 ] as const;

@@ -92,6 +92,8 @@ export const VEHICLES_SCHEMA_V2: MigrationSchemaContract = {
           notes: "''::text"
         },
         nullable: ["odometer_meters"],
+        // Added by v9; older migration verifiers must also accept the upgraded table.
+        optionalColumns: [["period_start", "text", true], ["period_end", "text", true]],
         primaryKey: ["id"]
       }
     )
@@ -339,4 +341,11 @@ export const VEHICLES_SCHEMA_V8: MigrationSchemaContract = {
     { name: "idx_vehicle_ocr_drafts_confirmed_event", table: "vehicle_ocr_drafts", unique: false, definitionIncludes: ["confirmed_event_id"] },
     { name: "idx_vehicle_ocr_draft_items_draft", table: "vehicle_ocr_draft_items", unique: false, definitionIncludes: ["draft_id"] }
   ]
+};
+
+export const VEHICLES_SCHEMA_V9: MigrationSchemaContract = {
+  ...VEHICLES_SCHEMA_V8,
+  tables: VEHICLES_SCHEMA_V8.tables.map((table) => table.name === "vehicle_energy_entries"
+    ? { ...table, columns: [...table.columns, ...(table.optionalColumns || [])], optionalColumns: [] }
+    : table)
 };

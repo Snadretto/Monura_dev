@@ -99,7 +99,9 @@ describeWithPostgres("PostgreSQL module migration integration", () => {
         ].sort()
       );
     }
-  }, 30_000);
+  // This exercises every migration chain across 15 fresh schemas, including Vehicles v9.
+  // Allow for slower local Docker disks without weakening individual assertions.
+  }, 120_000);
 
   it("adopts an unledgered legacy schema without changing module data", async () => {
     const database = await resetDatabase();

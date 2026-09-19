@@ -9,6 +9,7 @@ import {
 import { ValidationError } from "@/lib/server/errors";
 import type {
   VehicleEnergyEntry,
+  VehicleEnergyEntryKind,
   VehicleEnergyEntryType,
   VehicleEnergySummary,
   VehicleEnergyType,
@@ -499,6 +500,8 @@ export async function deleteVehicleMileageEntry(vehicleId: number, entryId: numb
 
 type EnergyStoragePayload = {
   occurred_on?: string;
+  period_start?: string | null;
+  period_end?: string | null;
   odometer_meters?: number | null;
   energy_type?: VehicleEnergyEntryType;
   quantity_milliunits?: number;
@@ -556,8 +559,34 @@ function assertEnergyUnit(type: VehicleEnergyEntryType, unit: VehicleEnergyUnit)
   }
 }
 
-function normalizeEnergyPayload(payload: Record<string, unknown>, partial = false): EnergyStoragePayload {
-  rejectUnexpected(payload, ["occurred_on", "odometer_km", "energy_type", "quantity", "unit", "total_cost", "is_full", "notes"]);
+function normalizePeriodicEnergyPayload(payload: Record<string, unknown>, partial: boolean): EnergyStoragePayload {
+  rejectUnexpected(payload, ["entry_kind", "period_start", "period_end", "quantity", "total_cost", "notes"]);
+  const result: EnergyStoragePayload = partial ? {} : {
+    energy_type: "electric", unit: "kwh", odometer_meters: null, is_full: false
+  };
+  if (!partial || "period_start" in payload) result.period_start = parseDate(payload.period_start, "period_start");
+  if (!partial || "period_end" in payload) {
+    result.period_end = parseDate(payload.period_end, "period_end");
+    result.occurred_on = result.period_end;
+  }
+  if (!partial || "quantity" in payload) result.quantity_milliunits = parseScaledDecimal(payload.quantity, "quantity")!;
+  if (!partial || "total_cost" in payload) {
+    if (payload.total_cost == null || String(payload.total_cost).trim() === "") {
+      throw new ValidationError("total_cost is required for period totals; enter 0 for a known zero cost.");
+    }
+    result.total_cost_rappen = parseMoney(payload.total_cost, "total_cost");
+  }
+  if (!partial || "notes" in payload) result.notes = cleanText(payload.notes, "notes");
+  return result;
+}
+
+function normalizeEnergyPayload(
+  payload: Record<string, unknown>, partial = false, currentKind: VehicleEnergyEntryKind = "single"
+): EnergyStoragePayload {
+  const kind = parseEnum(payload.entry_kind ?? currentKind, "entry_kind", ["single", "periodic"] as const);
+  if (partial && kind !== currentKind) throw new ValidationError("entry_kind cannot be changed; correct or delete the existing entry instead.");
+  if (kind === "periodic") return normalizePeriodicEnergyPayload(payload, partial);
+  rejectUnexpected(payload, ["entry_kind", "occurred_on", "odometer_km", "energy_type", "quantity", "unit", "total_cost", "is_full", "notes"]);
   const result: EnergyStoragePayload = {};
   if (!partial || "occurred_on" in payload) result.occurred_on = parseDate(payload.occurred_on, "occurred_on");
   if (!partial || "odometer_km" in payload) {
@@ -580,12 +609,43 @@ function normalizeEnergyPayload(payload: Record<string, unknown>, partial = fals
   return result;
 }
 
+async function validateEnergyEntry(
+  database: DatabaseExecutor, vehicleId: number, baseline: VehicleBaseline,
+  entry: EnergyStoragePayload, entryId: number | null = null
+): Promise<void> {
+  const periodic = entry.period_start != null;
+  if (periodic) {
+    if (baseline.energyType !== "plug_in_hybrid" && baseline.energyType !== "electric") {
+      throw new ValidationError("Periodic electricity is only available for plug-in hybrid and electric vehicles.");
+    }
+    if (!entry.period_end || entry.period_start! > entry.period_end) {
+      throw new ValidationError("period_start must not be after period_end.");
+    }
+  } else if (usesEnergyMileage(baseline.energyType)) {
+    requireEnergyMileageProgress(entry, await initialOdometerReading(database, vehicleId, baseline));
+  }
+  if (entry.energy_type !== "electric") return;
+  const overlap = await database.query(
+    `SELECT id FROM vehicle_energy_entries
+     WHERE vehicle_id = $1 AND energy_type = 'electric' AND ($2::integer IS NULL OR id <> $2)
+       AND ($3::boolean = TRUE OR period_start IS NOT NULL)
+       AND COALESCE(period_start, occurred_on) <= $4
+       AND COALESCE(period_end, occurred_on) >= $5
+     LIMIT 1`,
+    [vehicleId, entryId, periodic, entry.period_end ?? entry.occurred_on, entry.period_start ?? entry.occurred_on]
+  );
+  if (overlap.rows[0]) {
+    throw new ValidationError("This period overlaps another electricity entry. Correct the dates or remove duplicate electricity entries first; nothing has been replaced.");
+  }
+}
+
 function energyRowsToSummary(
   vehicleId: number,
   rows: DatabaseRow[],
   acquisitionOdometerMeters: number | null
 ): VehicleEnergySummary {
   const previousFull = new Map<string, number>();
+  const hasPeriodicElectricity = rows.some((row) => row.period_start != null);
   let previousObservedOdometer = acquisitionOdometerMeters;
   const entries: VehicleEnergyEntry[] = [];
   for (const row of rows) {
@@ -607,7 +667,7 @@ function energyRowsToSummary(
     const full = Boolean(row.is_full);
     let consumption: number | null = null;
     const intervalKey = `${type}:${unit}`;
-    if (full && odometerMeters != null) {
+    if (full && odometerMeters != null && !(type === "electric" && hasPeriodicElectricity)) {
       const previous = previousFull.get(intervalKey);
       if (previous != null && odometerMeters > previous) {
         consumption = Math.round(((quantityMilliunits / 1000) / ((odometerMeters - previous) / 1000)) * 100_000) / 1000;
@@ -617,6 +677,9 @@ function energyRowsToSummary(
     entries.push({
       id: asNumber(row.id),
       vehicleId,
+      entryKind: row.period_start == null ? "single" : "periodic",
+      periodStart: row.period_start == null ? null : String(row.period_start),
+      periodEnd: row.period_end == null ? null : String(row.period_end),
       occurredOn: String(row.occurred_on),
       odometerKm: odometerMeters == null ? null : odometerMeters / 1000,
       energyType: type,
@@ -634,6 +697,7 @@ function energyRowsToSummary(
   const latestConsumption = [...entries].reverse().find((entry) => entry.consumptionPer100Km != null)?.consumptionPer100Km ?? null;
   return {
     vehicleId,
+    hasPeriodicElectricity,
     totalCostRappen: entries.reduce((sum, entry) => sum + entry.totalCostRappen, 0),
     latestConsumptionPer100Km: latestConsumption,
     entries: entries.reverse()
@@ -664,18 +728,19 @@ export async function getVehicleEnergy(vehicleId: number): Promise<VehicleEnergy
 export async function createVehicleEnergyEntry(vehicleId: number, payload: unknown): Promise<VehicleEnergySummary | null> {
   const entry = normalizeEnergyPayload(requireObject(payload));
   return withVehiclesTransaction(async (connection) => {
+    // Serialize checks and writes per vehicle so concurrent requests cannot
+    // insert overlapping totals/charges after both see an empty period.
+    await connection.query("SELECT id FROM vehicles WHERE id = $1 FOR UPDATE", [vehicleId]);
     const baseline = await vehicleBaseline(connection, vehicleId);
     if (!baseline) return null;
-    if (usesEnergyMileage(baseline.energyType)) {
-      requireEnergyMileageProgress(entry, await initialOdometerReading(connection, vehicleId, baseline));
-    }
+    await validateEnergyEntry(connection, vehicleId, baseline, entry);
     const now = timestamp();
     await connection.query(
       `INSERT INTO vehicle_energy_entries
          (vehicle_id, occurred_on, odometer_meters, energy_type, quantity_milliunits, unit,
-          total_cost_rappen, is_full, notes, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)`,
-      [vehicleId, entry.occurred_on, entry.odometer_meters, entry.energy_type, entry.quantity_milliunits, entry.unit, entry.total_cost_rappen, entry.is_full, entry.notes, now]
+          total_cost_rappen, is_full, notes, created_at, updated_at, period_start, period_end)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11, $12)`,
+      [vehicleId, entry.occurred_on, entry.odometer_meters, entry.energy_type, entry.quantity_milliunits, entry.unit, entry.total_cost_rappen, entry.is_full, entry.notes, now, entry.period_start ?? null, entry.period_end ?? null]
     );
     const summary = await buildEnergySummary(connection, vehicleId);
     await touchVehicle(connection, vehicleId, now);
@@ -689,30 +754,29 @@ export async function updateVehicleEnergyEntry(
   payload: unknown
 ): Promise<VehicleEnergySummary | null> {
   return withVehiclesTransaction(async (connection) => {
+    await connection.query("SELECT id FROM vehicles WHERE id = $1 FOR UPDATE", [vehicleId]);
     const current = await connection.query(
       "SELECT * FROM vehicle_energy_entries WHERE id = $1 AND vehicle_id = $2",
       [entryId, vehicleId]
     );
     const row = current.rows[0];
     if (!row) return null;
-    const updates = normalizeEnergyPayload(requireObject(payload), true);
+    const updates = normalizeEnergyPayload(requireObject(payload), true, row.period_start == null ? "single" : "periodic");
     const columns = Object.keys(updates);
     if (!columns.length) throw new ValidationError("Provide at least one field to update.");
     const nextType = (updates.energy_type ?? String(row.energy_type)) as VehicleEnergyEntryType;
     const nextUnit = (updates.unit ?? String(row.unit)) as VehicleEnergyUnit;
     assertEnergyUnit(nextType, nextUnit);
     const baseline = await vehicleBaseline(connection, vehicleId);
-    if (baseline && usesEnergyMileage(baseline.energyType)) {
-      requireEnergyMileageProgress(
-        {
-          occurred_on: updates.occurred_on ?? String(row.occurred_on),
-          odometer_meters: updates.odometer_meters !== undefined
-            ? updates.odometer_meters
-            : row.odometer_meters == null ? null : asNumber(row.odometer_meters)
-        },
-        await initialOdometerReading(connection, vehicleId, baseline)
-      );
-    }
+    if (!baseline) return null;
+    await validateEnergyEntry(connection, vehicleId, baseline, {
+      occurred_on: updates.occurred_on ?? String(row.occurred_on),
+      odometer_meters: updates.odometer_meters !== undefined
+        ? updates.odometer_meters : row.odometer_meters == null ? null : asNumber(row.odometer_meters),
+      energy_type: nextType,
+      period_start: updates.period_start ?? (row.period_start == null ? null : String(row.period_start)),
+      period_end: updates.period_end ?? (row.period_end == null ? null : String(row.period_end))
+    }, entryId);
     const now = timestamp();
     const next = { ...updates, updated_at: now };
     const nextColumns = Object.keys(next);
@@ -729,6 +793,7 @@ export async function updateVehicleEnergyEntry(
 
 export async function deleteVehicleEnergyEntry(vehicleId: number, entryId: number): Promise<boolean> {
   return withVehiclesTransaction(async (connection) => {
+    await connection.query("SELECT id FROM vehicles WHERE id = $1 FOR UPDATE", [vehicleId]);
     const deleted = await connection.query(
       "DELETE FROM vehicle_energy_entries WHERE id = $1 AND vehicle_id = $2",
       [entryId, vehicleId]

@@ -9,6 +9,7 @@ import { VehicleDocumentsPanel } from "@/components/modules/vehicles/vehicle-doc
 import { VehicleLeasePanel } from "@/components/modules/vehicles/vehicle-lease-panel";
 import { VehicleTechnicalPanel } from "@/components/modules/vehicles/vehicle-technical-panel";
 import { VehicleOcrPanel } from "@/components/modules/vehicles/vehicle-ocr-panel";
+import { VehiclePeriodicEnergyForm } from "@/components/modules/vehicles/vehicle-periodic-energy-form";
 import type {
   Vehicle,
   VehicleCostSummary,
@@ -327,6 +328,13 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
     finally { setPending(false); }
   }
 
+  async function saveElectricityPeriod(summary: VehicleEnergySummary): Promise<void> {
+    setEnergy(summary);
+    setEditingEnergyId(null);
+    await loadCosts();
+    setNotice("Electricity period saved.");
+  }
+
   return (
     <section className="vehicle-activity-panel" aria-label={`${vehicle.name} history`}>
       <div className="panel-heading">
@@ -408,6 +416,7 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
               <div><span>Energy costs</span><strong>{CHF.format((energy?.totalCostRappen || 0) / 100)}</strong></div>
               <div><span>Latest consumption</span><strong>{energy?.latestConsumptionPer100Km == null ? "—" : `${energy.latestConsumptionPer100Km.toLocaleString("en-CH")} / 100 km`}</strong></div>
             </div>
+            {energy?.hasPeriodicElectricity ? <p className="vehicle-empty-copy">Electricity consumption per 100 km is unavailable while period totals are used: free charging or other energy may be missing. Recorded costs are included once; mileage is unchanged.</p> : null}
             {energyRelevant && hasInitialOdometer ? <form className="vehicle-activity-form" onSubmit={(event) => void addEnergy(event)}>
               <h3>Add fuel or charge</h3>
               <div className="form-grid">
@@ -421,8 +430,9 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
               <label><span>Notes</span><input value={energyForm.notes} onChange={(event) => setEnergyForm((current) => ({ ...current, notes: event.target.value }))} /></label>
               <button className="button button-primary" type="submit" disabled={pending}>Add energy entry</button>
             </form> : energyRelevant ? <article className="empty-state"><strong>Initial odometer required.</strong><p>Record the one-time starting odometer above before adding fuel or charging entries.</p></article> : <article className="empty-state"><strong>Energy tracking is not applicable.</strong><p>Change the vehicle energy type to enable fuel or charging entries.</p></article>}
+            {editingEnergyId == null && (vehicle.energyType === "plug_in_hybrid" || vehicle.energyType === "electric") ? <VehiclePeriodicEnergyForm vehicleId={vehicle.id} onSaved={saveElectricityPeriod} /> : null}
             <div className="vehicle-history-list">
-              {energy?.entries.length ? energy.entries.map((entry) => editingEnergyId === entry.id ? <form className="vehicle-activity-form" key={`edit-${entry.id}`} onSubmit={(event) => void saveEnergyEdit(event)}>
+              {energy?.entries.length ? energy.entries.map((entry) => editingEnergyId === entry.id ? entry.entryKind === "periodic" ? <VehiclePeriodicEnergyForm key={`period-${entry.id}`} vehicleId={vehicle.id} entry={entry} onSaved={saveElectricityPeriod} onCancel={() => setEditingEnergyId(null)} /> : <form className="vehicle-activity-form" key={`edit-${entry.id}`} onSubmit={(event) => void saveEnergyEdit(event)}>
                 <h3>Edit fuel or charge</h3>
                 <div className="form-grid">
                   <label><span>Date</span><input required type="date" value={energyEditForm.occurred_on} onChange={(event) => setEnergyEditForm((current) => ({ ...current, occurred_on: event.target.value }))} /></label>
@@ -434,7 +444,7 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
                 </div>
                 <label><span>Notes</span><input value={energyEditForm.notes} onChange={(event) => setEnergyEditForm((current) => ({ ...current, notes: event.target.value }))} /></label>
                 <div className="vehicle-actions"><button className="button button-primary" disabled={pending}>Save energy entry</button><button className="action-chip" type="button" onClick={() => setEditingEnergyId(null)}>Cancel</button></div>
-              </form> : <article className="vehicle-history-entry" key={entry.id}><div><strong>{entry.quantity.toLocaleString("en-CH")} {entry.unit} · {CHF.format(entry.totalCostRappen / 100)}</strong><span>{entry.occurredOn}{entry.odometerKm == null ? "" : ` · ${entry.odometerKm.toLocaleString("en-CH")} km`}</span>{entry.consumptionPer100Km != null ? <p>{entry.consumptionPer100Km.toLocaleString("en-CH")} {entry.unit}/100 km</p> : null}</div><div className="vehicle-actions"><button className="action-chip" type="button" disabled={pending} onClick={() => startEnergyEdit(entry)}>Edit</button><button className="action-chip" type="button" disabled={pending} onClick={() => void removeEnergy(entry.id)}>Delete</button></div></article>) : <p className="vehicle-empty-copy">No energy entries yet.</p>}
+              </form> : <article className="vehicle-history-entry" key={entry.id}><div><strong>{entry.entryKind === "periodic" ? "Electricity period · " : ""}{entry.quantity.toLocaleString("en-CH")} {entry.unit} · {CHF.format(entry.totalCostRappen / 100)}</strong><span>{entry.entryKind === "periodic" ? `${entry.periodStart} – ${entry.periodEnd} · No mileage or consumption calculation` : `${entry.occurredOn}${entry.odometerKm == null ? "" : ` · ${entry.odometerKm.toLocaleString("en-CH")} km`}`}</span>{entry.consumptionPer100Km != null ? <p>{entry.consumptionPer100Km.toLocaleString("en-CH")} {entry.unit}/100 km</p> : null}{entry.notes ? <p>{entry.notes}</p> : null}</div><div className="vehicle-actions"><button className="action-chip" type="button" disabled={pending} onClick={() => startEnergyEdit(entry)}>Edit</button><button className="action-chip" type="button" disabled={pending} onClick={() => void removeEnergy(entry.id)}>Delete</button></div></article>) : <p className="vehicle-empty-copy">No energy entries yet.</p>}
             </div>
           </section>
         </div>
