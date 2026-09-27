@@ -2,6 +2,7 @@ import { Pool, type PoolConfig, type QueryResultRow } from "pg";
 
 import type { ModuleId } from "@/lib/modules";
 import { applyCoreMigrations } from "@/lib/server/core/migration-runner";
+import { assertOutsideHouseholdWork } from "@/lib/server/households/execution-scope";
 import { BUDGET_MIGRATIONS } from "@/lib/server/modules/budget/migrations";
 import { PANTRY_MIGRATIONS } from "@/lib/server/modules/pantry/migrations";
 import { PLANNING_MIGRATIONS } from "@/lib/server/modules/planning/migrations";
@@ -35,7 +36,7 @@ export type DatabaseExecutor = {
 };
 
 export type DatabaseConnection = DatabaseExecutor & {
-  release(): void;
+  release(discard?: boolean): void;
 };
 
 export type DatabasePool = DatabaseExecutor & {
@@ -155,6 +156,7 @@ function createPool(): DatabasePool {
 }
 
 export function getDatabasePool(): DatabasePool {
+  assertOutsideHouseholdWork();
   if (databasePoolOverride) {
     return databasePoolOverride;
   }
@@ -167,6 +169,7 @@ export function getDatabasePool(): DatabasePool {
 }
 
 export async function closeDatabasePool(): Promise<void> {
+  assertOutsideHouseholdWork();
   if (databasePoolOverride) {
     return;
   }
@@ -301,6 +304,7 @@ async function initializeCoreDatabase(): Promise<void> {
 }
 
 export async function ensureCoreDatabase(): Promise<void> {
+  assertOutsideHouseholdWork();
   if (!coreDatabaseReadyPromise) {
     coreDatabaseReadyPromise = initializeCoreDatabase().catch((error) => {
       coreDatabaseReadyPromise = null;

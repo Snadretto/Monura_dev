@@ -18,3 +18,17 @@ export class ModuleUnavailableError extends Error {
     this.name = "ModuleUnavailableError";
   }
 }
+
+export class HouseholdUnavailableError extends Error {
+  constructor() {
+    super("Not found.");
+    this.name = "HouseholdUnavailableError";
+  }
+}
+
+export class HouseholdContextError extends Error {
+  constructor() {
+    super("Household context is missing or has changed. Reload and select a household.");
+    this.name = "HouseholdContextError";
+  }
+}

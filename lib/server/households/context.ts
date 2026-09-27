@@ -1,0 +1,146 @@
+import { isKnownModuleId, type ModuleId } from "@/lib/modules";
+import {
+  ensureCoreDatabase, getDatabasePool,
+  type DatabaseExecutor, type DatabaseQueryResult, type DatabaseRow
+} from "@/lib/server/db";
+import { HouseholdContextError, HouseholdUnavailableError, ModuleUnavailableError } from "@/lib/server/errors";
+import { assertHouseholdModuleAvailable } from "@/lib/server/households/module-policy";
+import { assertHouseholdDatabaseBoundary, quoteDatabaseIdentifier } from "@/lib/server/households/rls";
+import type { SubjectIdentity } from "@/lib/server/households/identity";
+import { assertOutsideHouseholdWork, runHouseholdWork } from "@/lib/server/households/execution-scope";
+
+declare const contextBrand: unique symbol;
+export type HouseholdContext = Readonly<{
+  identityId: string;
+  householdId: string;
+  moduleId: ModuleId;
+  revision: string;
+  [contextBrand]: true;
+}>;
+
+// #57 supplies this snapshot from server-owned session state AFTER authentication.
+// Never construct it from a request body, header or an unvalidated JWT.
+export type HouseholdSessionSnapshot = Readonly<{
+  identity: SubjectIdentity;
+  householdId: string;
+  revision: string;
+}>;
+
+type ContextState = {
+  database: DatabaseExecutor;
+  accepting: boolean;
+  pending: Set<Promise<unknown>>;
+  failure?: { error: unknown };
+};
+const contexts = new WeakMap<HouseholdContext, ContextState>();
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// A forged/deserialized context, another module's context or an escaped context
+// cannot open a query. All domain parameters must be bound, never concatenated.
+export function queryHouseholdDatabase<T extends DatabaseRow = DatabaseRow>(
+  context: HouseholdContext,
+  moduleId: ModuleId,
+  sql: string,
+  params: readonly unknown[] = []
+): Promise<DatabaseQueryResult<T>> {
+  const state = context && contexts.get(context);
+  if (!state?.accepting || context.moduleId !== moduleId) {
+    return Promise.reject(new HouseholdContextError());
+  }
+  const promise = state.database.query<T>(sql, params);
+  state.pending.add(promise);
+  // Attach both handlers without hiding a rejection from the caller.
+  void promise.then(() => state.pending.delete(promise), error => {
+    state.failure ??= { error };
+    state.pending.delete(promise);
+  });
+  return promise;
+}
+
+export async function withHouseholdTransaction<T>(
+  session: HouseholdSessionSnapshot,
+  moduleId: ModuleId,
+  expectedRevision: string,
+  callback: (context: HouseholdContext) => Promise<T>
+): Promise<T> {
+  assertOutsideHouseholdWork();
+  if (!session || !session.identity || !uuid.test(session.householdId) ||
+      typeof session.identity.issuer !== "string" || !session.identity.issuer ||
+      typeof session.identity.subject !== "string" || !session.identity.subject ||
+      typeof session.revision !== "string" || !session.revision ||
+      typeof expectedRevision !== "string" || session.revision !== expectedRevision) {
+    throw new HouseholdContextError();
+  }
+  if (!isKnownModuleId(moduleId)) throw new ModuleUnavailableError();
+  // Capture before the first await: a later session switch must not retarget work.
+  const { issuer, subject } = session.identity;
+  const { householdId, revision } = session;
+  const role = process.env.MONURA_HOUSEHOLD_DB_ROLE?.trim() || "";
+  if (!role) throw new Error("MONURA_HOUSEHOLD_DB_ROLE is required; privileged fallback is disabled.");
+  const quotedRole = quoteDatabaseIdentifier(role); // No privileged fallback.
+  await ensureCoreDatabase();
+  const connection = await getDatabasePool().connect();
+  let transaction = false;
+  let discardConnection = false;
+  let context: HouseholdContext | undefined;
+  let state: ContextState | undefined;
+  try {
+    await connection.query("BEGIN");
+    transaction = true;
+    // These locks serialize revocation/deactivation with already-authorized work.
+    // They remain held after SET LOCAL ROLE and until domain COMMIT/ROLLBACK.
+    const access = await connection.query<{ identity_id: string }>(
+      `SELECT i.id AS identity_id
+       FROM monura_identities i
+       JOIN monura_household_memberships m ON m.identity_id = i.id
+       JOIN monura_households h ON h.id = m.household_id
+       WHERE i.issuer = $1 AND i.subject = $2 AND h.id = $3
+         AND i.is_active AND m.is_active AND h.is_active
+       FOR SHARE OF i, m, h`, [issuer, subject, householdId]
+    );
+    if (!access.rows[0]) throw new HouseholdUnavailableError();
+    const assignments = await connection.query<{ module_id: string }>(
+      `SELECT module_id FROM monura_household_modules
+       WHERE household_id = $1 AND is_enabled ORDER BY module_id FOR SHARE`, [householdId]
+    );
+    assertHouseholdModuleAvailable(moduleId, assignments.rows.map(row => row.module_id));
+    const schemaResult = await connection.query<{ schema: string }>("SELECT current_schema() AS schema");
+    const schema = schemaResult.rows[0]?.schema;
+    const quotedSchema = quoteDatabaseIdentifier(schema || "");
+    // Match policy UUID equality even if a caller supplied uppercase UUID text.
+    await connection.query(
+      "SELECT set_config('monura.household_id', $1, true), set_config('monura.module_id', $2, true)",
+      [householdId.toLowerCase(), moduleId]
+    );
+    await connection.query(`SET LOCAL search_path TO ${quotedSchema}, pg_catalog, pg_temp`);
+    await connection.query(`SET LOCAL ROLE ${quotedRole}`);
+    await assertHouseholdDatabaseBoundary(connection, role, schema, moduleId);
+    context = Object.freeze({
+      identityId: access.rows[0].identity_id, householdId: householdId.toLowerCase(), moduleId, revision
+    }) as HouseholdContext;
+    state = { database: connection, accepting: true, pending: new Set() };
+    contexts.set(context, state);
+    const result = await runHouseholdWork(() => callback(context!));
+    state.accepting = false;
+    // Do not release a pooled connection while a callback's unawaited SQL is in flight.
+    await Promise.all([...state.pending]);
+    if (state.failure) throw state.failure.error;
+    await connection.query("COMMIT");
+    transaction = false;
+    return result;
+  } catch (error) {
+    if (state) {
+      state.accepting = false;
+      await Promise.allSettled([...state.pending]);
+    }
+    if (transaction) {
+      try { await connection.query("ROLLBACK"); }
+      catch { discardConnection = true; }
+    }
+    throw error;
+  } finally {
+    if (state) state.accepting = false;
+    if (context) contexts.delete(context);
+    connection.release(discardConnection);
+  }
+}

@@ -23,6 +23,11 @@ The new Core household tables are a foundation checkpoint for #55/#56, not activ
 They seed no household, identity, admin or legacy ownership. Existing routes, services and files
 remain single-household. See [Household tenancy foundation](household-tenancy-foundation.md) for the
 current implementation boundary and remaining work before tenant-aware module services are enabled.
+The subsequent [household execution boundary](household-access-boundary.md) provides transaction-local
+authorization, restricted role/RLS checks and composite-reference verification. It rejects the current
+unconverted module schemas and is not wired into existing routes yet. Normal domain callbacks through
+that boundary cannot open the privileged pool used for migration/maintenance. SQL remains trusted
+server code; operator role/grant provisioning and each module's ownership migration are still required.
 
 There are no cross-module foreign keys. Pantry inventory, standardized items, zones, overview,
 alerts, expiry state, and quantity/restock mutations remain Pantry-owned. Planning owns shopping

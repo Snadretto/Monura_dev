@@ -1,6 +1,6 @@
 # Household tenancy: Core foundation checkpoint
 
-Status: 2026-09-27, first implementation checkpoint for [#56](https://github.com/Snadretto/Monura_dev/issues/56)
+Status: 2026-09-27, foundation and transaction-boundary checkpoints for [#56](https://github.com/Snadretto/Monura_dev/issues/56)
 under [#55](https://github.com/Snadretto/Monura_dev/issues/55).
 
 **This is not a tenant-isolated release.** Existing module services, routes, sessions and files still
@@ -20,6 +20,10 @@ No user acceptance test has been performed: **Noch nicht durch einen Benutzer ge
   authenticate a request, create memberships, authorize a household or change existing routes.
 - In-memory and real PostgreSQL coverage, including restarts, atomic failure rollback, concurrent
   Core startup, schema drift, relational constraints and preservation across module purge.
+- Subsequent checkpoint: authorized transaction-local contexts, current membership/module checks,
+  restricted effective database roles, verified forced RLS and composite-reference checks. The
+  [household access boundary](household-access-boundary.md) is implemented but deliberately not wired
+  into the existing single-household routes/services until the dependent conversion work.
 
 ## Data ownership and migration contract
 
@@ -88,15 +92,16 @@ An empty effective set returns an empty manifest, **not** the legacy global defa
 temporary unavailability even if the later creation form requires an initial selection. Whether
 the creation form permits zero selected modules is still an open product decision.
 
-The helpers consume supplied assignment IDs, not database records or an authenticated context.
-The future authorization layer must load current enabled assignments and check active identity,
-household and membership first. `assertHouseholdModuleAvailable` alone is not an authorization guard.
+The pure helpers consume supplied assignment IDs, not authenticated context. The new transaction
+boundary loads and locks current active identity, household, membership and enabled assignments
+before applying these helpers. `assertHouseholdModuleAvailable` alone is not an authorization guard.
 
-## Intended boundary and remaining Core work
+## Boundary implementation and remaining work
 
 The architectural direction is one PostgreSQL schema with explicit household ownership, not a
 database or Keycloak realm per household. Existing tables are deliberately not half-converted here.
-Before closing #56, implement and test the following contract beneath the API layer:
+The [transaction-boundary contract](household-access-boundary.md) implements the database portion
+below; session wiring and production module conversions remain separate, explicitly unfinished work:
 
 1. Trusted authentication resolves the stable identity; server-owned session state binds an active
    household and context revision. Request headers/body/URLs are only selection or revision inputs,
@@ -114,16 +119,20 @@ Before closing #56, implement and test the following contract beneath the API la
    their own table/API boundary; references to Core ownership must be explicit. Raw maintenance
    access is a separate privileged path, unavailable to normal domain services.
 
-Row-level security is a potential additional defense, **not enabled here**. PostgreSQL
+The selected additional database defense is forced row-level security under a restricted effective
+domain role, entered with `SET LOCAL ROLE` inside the authorized Core transaction. It is implemented
+and tested in the new access path, **not enabled on the existing production module tables yet**. PostgreSQL
 [documents](https://www.postgresql.org/docs/16/ddl-rowsecurity.html) that superusers and `BYPASSRLS`
 roles bypass policies, and table owners normally do too unless forced. The installer/runtime role
-separation must therefore be evaluated before claiming RLS protects data. If selected, use a
-non-owner, non-superuser, non-`BYPASSRLS` application role, a separate migration role, default-deny
-policies and transaction-local context on the same connection. PostgreSQL's
+separation is therefore checked on every authorized transaction: no owner/superuser/`BYPASSRLS` domain
+role, no Core or schema-write privileges, validated restrictive policies and composite references.
+Maintenance remains a separate privileged execution path, blocked within domain callbacks. PostgreSQL's
 [`set_config(..., true)`](https://www.postgresql.org/docs/16/functions-admin.html#FUNCTIONS-ADMIN-SET)
 is transaction-local, but setting it alone does not authenticate a household or establish a policy.
-Required PostgreSQL tests must include pool reuse, concurrent A/B work, absent/forged context,
-cross-household references and revocation. This choice remains part of the unfinished Core boundary.
+PostgreSQL tests cover pool reuse, concurrent A/B work, absent/forged context, cross-household
+references and revocation. Actual role provisioning and module migrations remain required before
+rollout. This is not a sandbox for arbitrary SQL or compromised server code; see the boundary's
+explicit trust model and remaining operator/admin work.
 
 ## Existing installations and handover
 
@@ -136,8 +145,9 @@ restore, files, pending module migrations and idempotent recovery still need imp
 Continue in the agreed issue order: #56 Core, #57 login/session, #58 administration, #59
 Pantry/Planning, #60 Budget, #61 Vehicles/files/OCR, #62 navigation/switching, #63 operational rollout,
 #64 integrated security and acceptance. Keep #55 as the parent tracker. Do not move to #57 on the
-basis of this checkpoint or mark #56 complete: context enforcement, revocation/concurrency tests,
-maintenance privileges and the admin recovery contract are still outstanding.
+basis of this checkpoint or mark #56 complete: the admin-access product decision and operator
+bootstrap/recovery implementation still need completion. The transaction-context, RLS and
+revocation/concurrency groundwork is now present; existing application routes remain unchanged.
 
 ## Verification and limits
 
@@ -153,7 +163,7 @@ The temporary database/container was removed. No push or deployment is part of t
 - Full suite on the development notebook's Node 26: `NODE_OPTIONS=--no-experimental-webstorage npm test`.
   The flag avoids a native WebStorage/jsdom conflict; no application authentication is disabled.
 - Real PostgreSQL: set `MONURA_TEST_DATABASE_URL` to a **disposable test database** and run
-  `npm test -- tests/postgres-core-household-migrations.test.ts tests/postgres-module-migrations.test.ts tests/postgres-vehicles-periodic-energy.test.ts --no-file-parallelism --testTimeout=30000`.
+  `npm test -- tests/postgres-core-household-migrations.test.ts tests/postgres-household-context.test.ts tests/postgres-module-migrations.test.ts tests/postgres-vehicles-periodic-energy.test.ts --no-file-parallelism --testTimeout=30000`.
   Use a separate temporary `MONURA_UPLOAD_ROOT` too. These suites create/drop only random test schemas,
   but should not share a production database. Serial suites avoid unnecessary contention on the
   database-wide migration advisory locks; the Core suite separately tests concurrent startup.

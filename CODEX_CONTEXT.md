@@ -38,7 +38,7 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Vehicles service | `lib/server/modules/vehicles/service.ts`, `lib/server/modules/vehicles/activity-service.ts`, `lib/server/modules/vehicles/event-service.ts`, `lib/server/modules/vehicles/technical-service.ts`, `lib/server/modules/vehicles/tire-service.ts`, `lib/server/modules/vehicles/document-service.ts`, `lib/server/modules/vehicles/ocr-service.ts`, `lib/server/modules/vehicles/ocr-adapter.ts`, `lib/server/modules/vehicles/lease-service.ts`, `lib/server/modules/vehicles/cost-service.ts` | Vehicle CRUD; mileage/fuel/charging; service and insurance events with schedules and invoice links; typed/flexible technical data; tire sets/mounting intervals; protected documents, reviewed invoice OCR drafts, and vignettes; leasing contracts, allowance forecasts, and cost summaries; Vehicles-bound DB access. |
 | Auth service | `lib/server/auth.ts` | Keycloak OIDC/PKCE, in-memory auth state and sessions, session cookie handling, login/callback/logout handlers. |
 | Database | `lib/server/db.ts`, `lib/server/core/`, `lib/server/modules/*/migrations.ts` | PostgreSQL pool with verified TLS by default, separately ledgered Core and module-owned locked migration chains, immutable payload checksums, schema postconditions, module-bound transaction helpers, and testing pool override. |
-| Household foundation (#55/#56, incomplete) | `lib/server/core/`, `lib/server/households/`, `docs/household-tenancy-foundation.md` | Additive Core schema and pure identity/module-policy helpers only. Existing auth, module services and files are not tenant-isolated yet; no admin or household is seeded. Resume remaining #56 context/authorization work before #57. |
+| Household foundation (#55/#56, incomplete) | `lib/server/core/`, `lib/server/households/`, `docs/household-tenancy-foundation.md`, `docs/household-access-boundary.md` | Core schema, identity/module policies and tested authorized transaction contexts with restricted effective roles/forced RLS. New path refuses unconverted tables. Existing auth/services/files are not wired to it yet; no admin/household seeded. Finish admin/bootstrap decisions and work in #56 before #57. |
 | Route helpers | `lib/server/http.ts`, `lib/server/errors.ts` | JSON body parsing, id/number parsing, validated 4xx responses, and generic logged 500 responses. |
 | Shared types | `lib/types.ts` | DTOs used by UI and route/service layers. |
 | Styling/assets | `app/globals.css`, `app/workspace.css`, `public/assets/*` | Base styles plus compact, responsive workspace tokens/layouts imported in that order by the root layout. Browser hardening headers are configured in `next.config.mjs`. |
@@ -527,7 +527,7 @@ Use this routing map before changing module lifecycle behavior:
 | Browser navigation, hashes, request isolation, integrations, both Pantry/Planning orders | `tests/module-ui-network.test.tsx`, `tests/planning-ui-crud.test.tsx`, `tests/pantry-planning-extension.test.tsx` |
 | API ownership, auth-first guards, disabled 404s, lazy backends | `tests/module-route-enforcement.test.ts`, `tests/module-route-guards.test.ts`, `tests/module-backend-boundaries.test.ts` |
 | Owned schemas, idempotence, disabled data, pending re-enable migrations, purge | `tests/module-migrations.test.ts`, `tests/postgres-module-migrations.test.ts`, `tests/module-migration-checksums.test.ts` |
-| Core household foundation, stable identity extraction, per-household module policy (not runtime tenancy) | `tests/core-household-migrations.test.ts`, `tests/household-policy.test.ts`, `tests/postgres-core-household-migrations.test.ts` |
+| Core household foundation, identity/module policies and authorized DB contexts (not integrated application tenancy) | `tests/core-household-migrations.test.ts`, `tests/household-policy.test.ts`, `tests/household-context.test.ts`, `tests/postgres-core-household-migrations.test.ts`, `tests/postgres-household-context.test.ts` |
 | Real installer orchestration through a deterministic Docker/Git boundary | `tests/installer-module-lifecycle.test.ts`, `tests/installer-operations.test.ts`, `tests/module-maintenance-cli.test.ts` |
 | HTTPS, Keycloak, cookies, headers, authenticated errors, credentials | `tests/security-regressions.test.ts`, run explicitly in Planning-only and all-module modes |
 | Module business rules and CRUD | `tests/monura-service.test.ts`, `tests/planning-ui-crud.test.tsx`, `tests/budget-service.test.ts` |
@@ -599,8 +599,10 @@ Treat this as legacy unless requested. If a task explicitly requires parity acro
 ## Common Pitfalls
 
 - Household Core tables are only a foundation checkpoint. Existing modules, files and sessions remain
-  single-household; do not treat the new policy helpers as authenticated household guards. Follow
-  `docs/household-tenancy-foundation.md` and finish #56 before starting #57 or enabling multi-household use.
+  single-household; do not treat the pure policy helpers as authenticated guards. The new transaction
+  path requires a trusted server session snapshot and an explicit `MONURA_HOUSEHOLD_DB_ROLE`, rejects
+  unconverted schemas and blocks ordinary privileged pool access within domain callbacks. Follow
+  `docs/household-access-boundary.md`; admin/bootstrap work in #56 still precedes #57 and any rollout.
 - On Node 26, the full jsdom suite needs `NODE_OPTIONS=--no-experimental-webstorage` to avoid the
   native WebStorage conflict. Optional PostgreSQL suites require a disposable `MONURA_TEST_DATABASE_URL`;
   use serial files and a 30-second test timeout when sharing that database's migration advisory locks.
