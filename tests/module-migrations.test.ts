@@ -2,6 +2,7 @@ import { newDb } from "pg-mem";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { MODULE_IDS, type ModuleId } from "@/lib/modules";
+import { CORE_OWNED_TABLES } from "@/lib/server/core/migrations";
 import {
   ensureCoreDatabase,
   ensureDatabase,
@@ -100,7 +101,7 @@ describe("module-owned migrations", () => {
     async (_label, enabledModuleIds) => {
     const database = await useFreshDatabase(enabledModuleIds);
     const expectedTables = [
-      "monura_module_migrations",
+      ...CORE_OWNED_TABLES,
       ...enabledModuleIds.flatMap((moduleId) => OWNED_TABLES[moduleId])
     ].sort();
 
@@ -150,7 +151,7 @@ describe("module-owned migrations", () => {
     await expect(fetchItems()).rejects.toBeInstanceOf(ModuleUnavailableError);
     await expect(fetchBudgetCategories()).rejects.toBeInstanceOf(ModuleUnavailableError);
     expect(await publicTableNames(database)).toEqual([
-      "monura_module_migrations",
+      ...CORE_OWNED_TABLES,
       "shopping_list_items",
       "shopping_lists"
     ]);
@@ -275,6 +276,7 @@ describe("module-owned migrations", () => {
     expect(remainingTables).not.toContain("shopping_lists");
     expect(remainingTables).not.toContain("shopping_list_items");
     expect(remainingTables).toContain("budget_transactions");
+    for (const table of CORE_OWNED_TABLES) expect(remainingTables).toContain(table);
     const remainingLedger = await database.query<{ module_id: string }>(
       "SELECT DISTINCT module_id FROM monura_module_migrations ORDER BY module_id"
     );

@@ -4,6 +4,7 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { MODULE_IDS, type ModuleId } from "@/lib/modules";
+import { CORE_OWNED_TABLES } from "@/lib/server/core/migrations";
 import {
   ensureDatabase,
   type DatabasePool,
@@ -94,7 +95,7 @@ describeWithPostgres("PostgreSQL module migration integration", () => {
 
       expect(await tableNames()).toEqual(
         [
-          "monura_module_migrations",
+          ...CORE_OWNED_TABLES,
           ...enabledModuleIds.flatMap((moduleId) => getModuleOwnedTables(moduleId))
         ].sort()
       );
@@ -269,7 +270,7 @@ describeWithPostgres("PostgreSQL module migration integration", () => {
     );
     expect(Number(ledger.rows[0]?.total)).toBe(0);
     expect(await tableNames()).toEqual([
-      "monura_module_migrations",
+      ...CORE_OWNED_TABLES,
       "shopping_list_items",
       "shopping_lists"
     ]);
@@ -358,7 +359,7 @@ describeWithPostgres("PostgreSQL module migration integration", () => {
     );
     expect(ledger.rows).toEqual([{ module_id: "planning", version: 1 }]);
     expect(await tableNames()).toEqual([
-      "monura_module_migrations",
+      ...CORE_OWNED_TABLES,
       "shopping_list_items",
       "shopping_lists"
     ]);

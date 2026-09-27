@@ -8,7 +8,7 @@ database; it does not delete its schema or data.
 
 | Owner | Routes | Tables |
 | --- | --- | --- |
-| Core | `/api/auth-config`, `/api/health`, `/api/modules`, `/api/session`, `/auth/**` | `monura_module_migrations` |
+| Core | `/api/auth-config`, `/api/health`, `/api/modules`, `/api/session`, `/auth/**` | `monura_module_migrations`, `monura_core_migrations`, `monura_identities`, `monura_households`, `monura_household_memberships`, `monura_household_modules`, `monura_household_audit`, `monura_legacy_household` |
 | Pantry | `/api/items/**`, `/api/zones/**`, `/api/pantry-standard-items/**`, `/api/overview` | `items`, `zones`, `pantry_standard_items` |
 | Planning | `/api/shopping-lists/**`, `/api/shopping-items/**` | `shopping_lists`, `shopping_list_items` |
 | Budget | `/api/budget/**` and the `/budget` page compatibility entry | all 13 `budget_*` tables |
@@ -19,6 +19,11 @@ contracts. Route handlers authenticate and check the effective module manifest b
 loading the owning backend. Each service also uses a module-bound database executor, so a direct
 call to a disabled service fails before its schema is created or queried.
 
+The new Core household tables are a foundation checkpoint for #55/#56, not active tenant isolation.
+They seed no household, identity, admin or legacy ownership. Existing routes, services and files
+remain single-household. See [Household tenancy foundation](household-tenancy-foundation.md) for the
+current implementation boundary and remaining work before tenant-aware module services are enabled.
+
 There are no cross-module foreign keys. Pantry inventory, standardized items, zones, overview,
 alerts, expiry state, and quantity/restock mutations remain Pantry-owned. Planning owns shopping
 lists only. The optional `pantry-planning` UI extension becomes available when both capabilities are
@@ -26,7 +31,9 @@ enabled and composes their public APIs without giving Planning access to Pantry 
 
 ## Migration lifecycle
 
-Core creates only `monura_module_migrations`. Enabled modules then run their own contiguous,
+Core creates the existing module ledger and runs its separate checksummed chain tracked in
+`monura_core_migrations`. Core version 1 adds the six household/identity data tables listed above,
+without changing existing domain rows or assigning access. Enabled modules then run their own contiguous,
 forward-only chain in deterministic manifest order. The current heads are Pantry 2, Planning 1,
 Budget 4, and Vehicles 9. Vehicles version 2 adds mileage and fuel/charging history; version 3 adds
 service, repair, cleaning, modification events, and their cost items without changing existing records.
@@ -46,9 +53,10 @@ no other module or Core table changes.
 Budget version 4 adopts the historic marker-based data transformations into the same
 locked migration lifecycle.
 
-Core creates its ledger through a dedicated transaction while holding a global PostgreSQL advisory
-lock. This prevents two fresh application instances from racing while PostgreSQL creates the same
-catalog objects. Each module migration then:
+Core creates both ledgers and applies/verifies its own migrations through a dedicated transaction
+while holding the global Core PostgreSQL advisory lock. Its bootstrap, schema checks and recorded
+versions roll back together on failure. This prevents two fresh application instances from racing
+while PostgreSQL creates the same catalog objects. Each module migration then:
 
 1. obtains the module's PostgreSQL transaction advisory lock,
 2. rechecks the ledger after acquiring the lock,
@@ -93,7 +101,8 @@ creates and verifies a fresh full Monura/Keycloak backup, rebuilds the plan, and
 exact `PURGE <module>` input or the exact target-bound automation flag
 `--confirm-purge-module-data=<module>`. The final hash is passed to `purgeModuleData`, which rejects a
 plan changed since confirmation. The target's tables and ledger rows are the only deleted database
-objects; the Core ledger table, other module state, Keycloak, database containers, and other modules'
+objects; all Core tables (including household assignments and audit), other module state, Keycloak,
+database containers, and other modules'
 upload directories remain outside the purge boundary.
 
 ## Deployment, recovery, and rollback

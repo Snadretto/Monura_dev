@@ -1,6 +1,7 @@
 import { Pool, type PoolConfig, type QueryResultRow } from "pg";
 
 import type { ModuleId } from "@/lib/modules";
+import { applyCoreMigrations } from "@/lib/server/core/migration-runner";
 import { BUDGET_MIGRATIONS } from "@/lib/server/modules/budget/migrations";
 import { PANTRY_MIGRATIONS } from "@/lib/server/modules/pantry/migrations";
 import { PLANNING_MIGRATIONS } from "@/lib/server/modules/planning/migrations";
@@ -282,6 +283,7 @@ async function initializeCoreDatabase(): Promise<void> {
         UNIQUE (module_id, name)
       )
     `);
+    await applyCoreMigrations(connection, migrationVerificationOptions());
     await connection.query("COMMIT");
     transactionStarted = false;
   } catch (error) {

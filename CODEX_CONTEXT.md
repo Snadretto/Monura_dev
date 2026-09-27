@@ -37,7 +37,8 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Budget service | `lib/server/modules/budget/service.ts` | Budget validation, CHF/Rappen conversion, recurrence generation, monthly and yearly dashboard calculations, category hierarchy enforcement, CRUD, goals, creditors, exports, and receipt parsing/confirmation. |
 | Vehicles service | `lib/server/modules/vehicles/service.ts`, `lib/server/modules/vehicles/activity-service.ts`, `lib/server/modules/vehicles/event-service.ts`, `lib/server/modules/vehicles/technical-service.ts`, `lib/server/modules/vehicles/tire-service.ts`, `lib/server/modules/vehicles/document-service.ts`, `lib/server/modules/vehicles/ocr-service.ts`, `lib/server/modules/vehicles/ocr-adapter.ts`, `lib/server/modules/vehicles/lease-service.ts`, `lib/server/modules/vehicles/cost-service.ts` | Vehicle CRUD; mileage/fuel/charging; service and insurance events with schedules and invoice links; typed/flexible technical data; tire sets/mounting intervals; protected documents, reviewed invoice OCR drafts, and vignettes; leasing contracts, allowance forecasts, and cost summaries; Vehicles-bound DB access. |
 | Auth service | `lib/server/auth.ts` | Keycloak OIDC/PKCE, in-memory auth state and sessions, session cookie handling, login/callback/logout handlers. |
-| Database | `lib/server/db.ts`, `lib/server/modules/*/migrations.ts` | PostgreSQL pool with verified TLS by default, module-owned locked migration chains, immutable payload checksums, schema postconditions, module-bound transaction helpers, and testing pool override. |
+| Database | `lib/server/db.ts`, `lib/server/core/`, `lib/server/modules/*/migrations.ts` | PostgreSQL pool with verified TLS by default, separately ledgered Core and module-owned locked migration chains, immutable payload checksums, schema postconditions, module-bound transaction helpers, and testing pool override. |
+| Household foundation (#55/#56, incomplete) | `lib/server/core/`, `lib/server/households/`, `docs/household-tenancy-foundation.md` | Additive Core schema and pure identity/module-policy helpers only. Existing auth, module services and files are not tenant-isolated yet; no admin or household is seeded. Resume remaining #56 context/authorization work before #57. |
 | Route helpers | `lib/server/http.ts`, `lib/server/errors.ts` | JSON body parsing, id/number parsing, validated 4xx responses, and generic logged 500 responses. |
 | Shared types | `lib/types.ts` | DTOs used by UI and route/service layers. |
 | Styling/assets | `app/globals.css`, `app/workspace.css`, `public/assets/*` | Base styles plus compact, responsive workspace tokens/layouts imported in that order by the root layout. Browser hardening headers are configured in `next.config.mjs`. |
@@ -169,6 +170,13 @@ Core and enabled-module schemas are migrated at runtime by `ensureDatabase()` in
 | Table | Main columns | Notes |
 | --- | --- | --- |
 | `monura_module_migrations` | `module_id`, `version`, immutable name/checksum, timing/revision metadata | Core-owned forward-only migration ledger. It is never a module purge target; purge removes only rows for the selected disabled owner. |
+| `monura_core_migrations` | `version`, immutable name/checksum, `applied_at` | Separately locked Core chain, currently v1 household foundation. Same Core transaction as module-ledger bootstrap. |
+| `monura_identities` | UUID `id`, unique exact `issuer`/`subject`, active/admin flags | Stable account reference; admin defaults false. Not yet wired into existing sessions. No credentials or implicit first admin. |
+| `monura_households` | UUID `id`, `name`, active flag | Household metadata only; does not yet scope domain tables. |
+| `monura_household_memberships` | `household_id`, `identity_id`, active flag | Composite primary key; many households per identity. Core references restrict deletion. |
+| `monura_household_modules` | `household_id`, `module_id`, enabled flag | Independent assignments; usable set must intersect installed and globally enabled modules. No runtime route wiring yet. |
+| `monura_household_audit` | UUID `id`, optional household/actor references, action, JSON details, time | Audit storage only; later admin services must write limited, credential-free events. |
+| `monura_legacy_household` | singleton key `1`, `household_id`, confirmation time | Empty until an explicit privileged upgrade confirms legacy ownership; disabled modules must later use the same owner. |
 | `items` | `id`, `name`, `category`, optional `standard_item_id`, `storage_zone`, `quantity`, `unit`, `minimum_quantity`, `best_before`, `notes`, timestamps | `storage_zone` is text, not a DB foreign key. Service validates it against `zones`; standardized rows inherit name/category/unit from their catalog definition. |
 | `zones` | `id`, `name`, `floor`, `room`, `details`, `acceptance_mode`, timestamps | Unique index on `LOWER(name)`. Modes are `standardized_only`, `universal`, and `freeform_only`; existing zones migrate to `universal`. |
 | `pantry_standard_items` | `id`, `name`, `category`, `unit`, timestamps | Reusable case-insensitively unique definitions that may be linked from inventory records in multiple compatible zones. |
@@ -519,6 +527,7 @@ Use this routing map before changing module lifecycle behavior:
 | Browser navigation, hashes, request isolation, integrations, both Pantry/Planning orders | `tests/module-ui-network.test.tsx`, `tests/planning-ui-crud.test.tsx`, `tests/pantry-planning-extension.test.tsx` |
 | API ownership, auth-first guards, disabled 404s, lazy backends | `tests/module-route-enforcement.test.ts`, `tests/module-route-guards.test.ts`, `tests/module-backend-boundaries.test.ts` |
 | Owned schemas, idempotence, disabled data, pending re-enable migrations, purge | `tests/module-migrations.test.ts`, `tests/postgres-module-migrations.test.ts`, `tests/module-migration-checksums.test.ts` |
+| Core household foundation, stable identity extraction, per-household module policy (not runtime tenancy) | `tests/core-household-migrations.test.ts`, `tests/household-policy.test.ts`, `tests/postgres-core-household-migrations.test.ts` |
 | Real installer orchestration through a deterministic Docker/Git boundary | `tests/installer-module-lifecycle.test.ts`, `tests/installer-operations.test.ts`, `tests/module-maintenance-cli.test.ts` |
 | HTTPS, Keycloak, cookies, headers, authenticated errors, credentials | `tests/security-regressions.test.ts`, run explicitly in Planning-only and all-module modes |
 | Module business rules and CRUD | `tests/monura-service.test.ts`, `tests/planning-ui-crud.test.tsx`, `tests/budget-service.test.ts` |
@@ -526,6 +535,9 @@ Use this routing map before changing module lifecycle behavior:
 
 Coverage includes:
 
+- Core household-schema restarts, no automatic identity/admin/household grants, separate assignments,
+  migration checksum/schema drift detection, real PostgreSQL atomic rollback/concurrent startup and
+  preservation during module purge. This does not yet cover tenant-isolated module access.
 - Runtime schema creation via `pg-mem`.
 - Exact owned-schema and authenticated manifest coverage for all 15 non-empty module combinations,
   including idempotent PostgreSQL restarts and pending migration application only on re-enable.
@@ -586,6 +598,12 @@ Treat this as legacy unless requested. If a task explicitly requires parity acro
 
 ## Common Pitfalls
 
+- Household Core tables are only a foundation checkpoint. Existing modules, files and sessions remain
+  single-household; do not treat the new policy helpers as authenticated household guards. Follow
+  `docs/household-tenancy-foundation.md` and finish #56 before starting #57 or enabling multi-household use.
+- On Node 26, the full jsdom suite needs `NODE_OPTIONS=--no-experimental-webstorage` to avoid the
+  native WebStorage conflict. Optional PostgreSQL suites require a disposable `MONURA_TEST_DATABASE_URL`;
+  use serial files and a 30-second test timeout when sharing that database's migration advisory locks.
 - `items.storage_zone` is denormalized text. A zone rename has explicit code to propagate the new name to items.
 - Deleting a zone is intentionally blocked while items reference it.
 - Pantry fetches all items and filters them locally, even though `/api/items` also supports query filters.
