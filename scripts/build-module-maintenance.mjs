@@ -19,3 +19,16 @@ await build({
   logLevel: "info",
   tsconfig: path.resolve("tsconfig.json")
 });
+
+await build({
+  entryPoints: [path.resolve("scripts", "instance-admin.ts")],
+  outfile: path.join(outputDirectory, "instance-admin.mjs"),
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  target: "node24",
+  packages: "external",
+  sourcemap: false,
+  logLevel: "info",
+  tsconfig: path.resolve("tsconfig.json")
+});

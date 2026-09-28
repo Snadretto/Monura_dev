@@ -32,3 +32,10 @@ export class HouseholdContextError extends Error {
     this.name = "HouseholdContextError";
   }
 }
+
+export class AuthorizationError extends Error {
+  constructor() {
+    super("Forbidden.");
+    this.name = "AuthorizationError";
+  }
+}

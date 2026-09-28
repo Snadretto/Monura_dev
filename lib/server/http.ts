@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import {
   AuthenticationError,
+  AuthorizationError,
   HouseholdContextError,
   HouseholdUnavailableError,
   ModuleUnavailableError,
@@ -48,6 +49,9 @@ export function parseNumber(value: unknown, fieldName: string): number {
 }
 
 export function handleRouteError(error: unknown): NextResponse {
+  if (error instanceof AuthorizationError) {
+    return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+  }
   if (error instanceof ModuleUnavailableError || error instanceof HouseholdUnavailableError) {
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }

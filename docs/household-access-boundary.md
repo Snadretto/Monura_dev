@@ -1,7 +1,7 @@
 # Household access boundary (#56)
 
-Status: 2026-09-27. The Core execution boundary is implemented and tested. Authentication/session
-wiring (#57), administrative operations/bootstrap, production module conversions (#59–#61) and
+Status: 2026-09-28. The Core execution boundary, administrative services and operator bootstrap are
+implemented and tested. Authentication/session wiring (#57), administrative web UI (#58), module conversions (#59–#61) and
 operational provisioning (#63) are still outstanding. This is **not** an enabled multi-household
 release. See [the foundation checkpoint](household-tenancy-foundation.md) for schema ownership and
 the overall handover. **Noch nicht durch einen Benutzer getestet.**
@@ -119,26 +119,18 @@ discard stale UI responses/drafts and synchronize tabs; Core database isolation 
 | Unsafe/missing runtime role, policy drift, unconverted module or forbidden maintenance access | Fail closed; log operational error server-side, generic HTTP 500. Never fall back to legacy global queries. |
 | Domain FK/uniqueness/RLS write failure | Transaction rollback; module services must validate/map expected domain conflicts without exposing raw constraint data. |
 
-## Admin/bootstrap decisions still needed before #56 closes
+## Confirmed administration and bootstrap contract
 
-The instance-admin flag is not used as an implicit membership bypass. Whether administration also
-grants automatic domain access still requires the explicit product decision requested from the user.
-No admin API, first-admin promotion or account lookup by display name/email is enabled here.
+Confirmed by the user on 2026-09-28: the instance-admin flag never bypasses household membership.
+An admin may explicitly assign themselves membership, with the same atomic audit as other grants.
+The new Core administration services enforce this distinction, current administrator authorization,
+last-active-admin protection and a shared transaction lock with operator recovery.
 
-The intended operator-only bootstrap/recovery contract is:
-
-1. The operator obtains the exact subject from the configured Keycloak realm through an authorized
-   administration channel, and confirms the matching issuer. No browser visitor chooses the target.
-2. A local maintenance tool requires explicit target-bound confirmation and an audit reason. It uses
-   maintenance credentials, not a household context or a public HTTP route.
-3. Under a global Core administration lock, resolve/create only that issuer/subject identity and
-   record the administrative grant and audit atomically. An inactive identity requires a separate
-   explicit reactivation decision; do not silently reactivate it.
-4. Recovery is the same authenticated operator operation, not a password reset, first-login fallback,
-   realm-wide membership grant or change of legacy-data ownership.
-5. Once administrative product semantics are confirmed, implement and test the tool, last-admin
-   protections and audit writes. There is deliberately no fictional runnable bootstrap command in
-   this document; the operator tool remains outstanding.
+The implemented `instance-admin.mjs` CLI uses operator-only plan/apply with target- and state-bound
+confirmation for first-admin setup or recovery. It never runs on login or promotes the first visitor.
+Inactive identities require explicit recovery/reactivation, and rights/audit commit atomically.
+See [instance administration](instance-administration.md) for exact commands, trust assumptions,
+concurrency rules and the remaining authenticated web integration in #57/#58.
 
 Also confirm whether the later creation form permits a household with no selected modules. The
 existing policy's empty effective state remains necessary regardless of that UI decision.
@@ -153,11 +145,12 @@ writes, composite references, membership/assignment changes, A/B concurrency, st
 pool reuse after commit/rollback, escaped contexts, policy/role/grant drift, `BYPASSRLS`, column-level
 Core grants, unvalidated foreign keys and unawaited/caught query failures.
 
-At this checkpoint, 404 regular tests and 38 PostgreSQL tests passed, as did TypeScript and the
-production build. Use the disposable-database invocation in the foundation document, now including
+At the original 2026-09-27 boundary checkpoint, 404 regular tests and 38 PostgreSQL tests passed, as
+did TypeScript and the production build. Use the disposable-database invocation in the foundation document, including
 `tests/postgres-household-context.test.ts`. Temporary role/schema/container data are cleaned up;
 there are no stored passwords or real household/test-account records.
 
-Resume #56 with the outstanding product decision and admin/bootstrap implementation; do not mark it
-complete merely because the transaction boundary passes. Then #57 may connect the authenticated
-session contract. Existing data ownership still requires the explicit legacy anchor from #63.
+The Core administration/bootstrap completion and its additional tests are described in
+[instance administration](instance-administration.md). The next issue is #57's authenticated session
+contract; existing data ownership still requires the explicit legacy anchor from #63. Completion of
+Core does not activate multi-household operation or replace the integrated acceptance in #64.

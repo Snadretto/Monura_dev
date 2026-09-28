@@ -9,6 +9,8 @@ import {
   type HouseholdContext, type HouseholdSessionSnapshot
 } from "@/lib/server/households/context";
 import { householdRowSecurityStatements } from "@/lib/server/households/rls";
+import { KEYCLOAK_REALM, KEYCLOAK_URL } from "@/lib/server/config";
+import { setHouseholdMembership } from "@/lib/server/core/administration";
 
 const postgresUrl = process.env.MONURA_TEST_DATABASE_URL;
 const describeWithPostgres = postgresUrl ? describe.sequential : describe.skip;
@@ -20,7 +22,7 @@ describeWithPostgres("PostgreSQL household access boundary", () => {
   const schema = `monura_scope_${suffix}`;
   const role = `monura_scope_role_${suffix}`;
   const a = randomUUID(), b = randomUUID(), alice = randomUUID(), bob = randomUUID();
-  const issuer = "https://issuer.example.test/realms/monura";
+  const issuer = `${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}`;
   let admin: Pool;
   let pool: Pool;
 
@@ -145,6 +147,20 @@ describeWithPostgres("PostgreSQL household access boundary", () => {
     expect(await inHousehold(b, async () => true)).toBe(true);
     process.env.MONURA_ENABLED_MODULES = "budget";
     await expect(inHousehold(b, async () => true)).rejects.toBeInstanceOf(ModuleUnavailableError);
+  });
+
+  it("gives an admin domain access only after explicit audited self-enrolment, and removes it on revocation", async () => {
+    await pool.query("UPDATE monura_identities SET is_instance_admin = TRUE WHERE id = $1", [bob]);
+    const actor = { issuer, subject: "bob" };
+    await expect(inHousehold(b, async () => true, "bob")).rejects.toBeInstanceOf(HouseholdUnavailableError);
+    await setHouseholdMembership(actor, { householdId: b, identityId: bob, active: true, reason: "Explicit admin self-enrolment" });
+    expect(await inHousehold(b, async context => (await queryHouseholdDatabase(context, "planning", "SELECT id FROM shopping_lists")).rows, "bob"))
+      .toEqual([{ id: 2 }]);
+    expect((await pool.query("SELECT actor_identity_id, details FROM monura_household_audit WHERE household_id = $1", [b])).rows[0])
+      .toMatchObject({ actor_identity_id: bob, details: { selfAssignment: true, identityId: bob, after: true } });
+    await setHouseholdMembership(actor, { householdId: b, identityId: bob, active: false, reason: "Explicit admin withdrawal" });
+    await expect(inHousehold(b, async () => true, "bob")).rejects.toBeInstanceOf(HouseholdUnavailableError);
+    expect(await inHousehold(a, async () => true, "bob")).toBe(true);
   });
 
   it("does not reuse a context outside its transaction or accept a copied context", async () => {

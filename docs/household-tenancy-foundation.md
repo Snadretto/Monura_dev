@@ -1,10 +1,10 @@
 # Household tenancy: Core foundation checkpoint
 
-Status: 2026-09-27, foundation and transaction-boundary checkpoints for [#56](https://github.com/Snadretto/Monura_dev/issues/56)
+Status: 2026-09-28, Core foundation, transaction boundary and administration for [#56](https://github.com/Snadretto/Monura_dev/issues/56)
 under [#55](https://github.com/Snadretto/Monura_dev/issues/55).
 
 **This is not a tenant-isolated release.** Existing module services, routes, sessions and files still
-use the single-household model. Neither issue is complete. Do not enable or advertise production
+use the single-household model. Core completion does not complete the parent issue. Do not enable or advertise production
 multi-household operation until the Core boundary and the dependent module/lifecycle work are done.
 No user acceptance test has been performed: **Noch nicht durch einen Benutzer getestet.**
 
@@ -24,6 +24,9 @@ No user acceptance test has been performed: **Noch nicht durch einen Benutzer ge
   restricted effective database roles, verified forced RLS and composite-reference checks. The
   [household access boundary](household-access-boundary.md) is implemented but deliberately not wired
   into the existing single-household routes/services until the dependent conversion work.
+- Confirmed admin/domain separation with explicit audited self-enrolment, serialized Core permission
+  changes, last-admin protection and an operator-only plan/apply bootstrap/recovery CLI. See
+  [instance administration](instance-administration.md); no real admin grant was performed.
 
 ## Data ownership and migration contract
 
@@ -37,7 +40,7 @@ Core owns these objects regardless of enabled modules:
 | `monura_households` | Household UUID, name and active flag. Names are labels, not authorization identifiers. |
 | `monura_household_memberships` | One row per `(household_id, identity_id)`, with an active flag; one identity may belong to multiple households. |
 | `monura_household_modules` | One row per `(household_id, module_id)`, with an enabled flag. |
-| `monura_household_audit` | Storage for actor, target household, action, time and limited JSON details; no audit-writing API exists yet. |
+| `monura_household_audit` | Actor, target household, action, time and limited details; Core admin changes and operator recovery write their audits in the same transaction. |
 | `monura_legacy_household` | At most one explicit ownership anchor for legacy domain data; empty until a privileged, confirmed upgrade step sets it. |
 
 Foreign keys use `RESTRICT`: deleting a referenced household/identity must not silently cascade
@@ -66,15 +69,17 @@ explains why the issuer/subject pair, rather than profile fields, identifies an 
 `subjectIdentityFromValidatedClaims` validates/extracts that pair; it is not a JWT signature, audience,
 expiry or nonce validator. Wiring it into authentication belongs to the following work.
 
-The stored `is_instance_admin` flag is inert at this checkpoint. There is no first-visitor promotion,
-bootstrap credential, test login, implicit realm-wide membership or new admin endpoint. Keycloak
-continues to own passwords and authentication.
+The user confirmed on 2026-09-28 that admins require explicit household membership for domain data,
+but may grant themselves that membership. Core services now check the current admin flag for
+authorization changes and audit explicit grants, including self-enrolment. Domain access remains
+separate. There is no first-visitor promotion, default credential, implicit realm-wide membership or
+new administrative HTTP endpoint. Keycloak continues to own passwords and authentication.
 
-Before an admin API is exposed, settle the proposed distinction between instance administration and
-domain access. The safe proposed contract is explicit household membership even for administrators,
-with audited membership changes. First-admin bootstrap/recovery must be a separately privileged,
-operator-confirmed operation identifying an exact issuer/subject; it must not be an ordinary web
-request or a match by display name. The concrete operator workflow is still to be implemented.
+The [operator-only CLI](instance-administration.md) implements first-admin bootstrap/recovery using
+an exact configured issuer/subject, reviewed plan hash and explicit reactivation where needed.
+Permission and audit writes are atomic, concurrent changes are serialized, and the last current-issuer
+active administrator cannot be removed through the normal admin service. Web/session wiring follows
+in #57/#58; no existing account was promoted as part of development.
 
 ## Household module policy
 
@@ -132,22 +137,24 @@ is transaction-local, but setting it alone does not authenticate a household or 
 PostgreSQL tests cover pool reuse, concurrent A/B work, absent/forged context, cross-household
 references and revocation. Actual role provisioning and module migrations remain required before
 rollout. This is not a sandbox for arbitrary SQL or compromised server code; see the boundary's
-explicit trust model and remaining operator/admin work.
+explicit trust model and the remaining session, administrative UI and role-provisioning work.
 
 ## Existing installations and handover
 
 Plan #63 now: legacy data from every module, including disabled modules, must ultimately map to one
 explicitly confirmed original household. Do not infer its owner from whoever logs in first or from
 the active household when a disabled module is re-enabled. The empty singleton anchor prepares this
-handover without moving existing rows. Initial membership selection, operator bootstrap, backup and
-restore, files, pending module migrations and idempotent recovery still need implementation.
+handover without moving existing rows. Operator admin recovery is implemented separately; initial
+legacy household/membership selection, backup/restore, files, pending module migrations and upgrade
+recovery remain part of the dependent rollout work.
 
 Continue in the agreed issue order: #56 Core, #57 login/session, #58 administration, #59
 Pantry/Planning, #60 Budget, #61 Vehicles/files/OCR, #62 navigation/switching, #63 operational rollout,
-#64 integrated security and acceptance. Keep #55 as the parent tracker. Do not move to #57 on the
-basis of this checkpoint or mark #56 complete: the admin-access product decision and operator
-bootstrap/recovery implementation still need completion. The transaction-context, RLS and
-revocation/concurrency groundwork is now present; existing application routes remain unchanged.
+#64 integrated security and acceptance. Keep #55 as the parent tracker. The Core scope now includes
+the confirmed admin rule and operator recovery in addition to schema, RLS and authorization services.
+The next implementation entry is #57; existing application routes remain unchanged and no partially
+isolated multi-household operation may be released. The optional empty-household creation UI choice
+belongs to #58, not a silent decision in the Core layer.
 
 ## Verification and limits
 
@@ -157,13 +164,17 @@ disposable PostgreSQL 16 container. An initial parallel PostgreSQL run hit the e
 test's five-second timeout; the documented serial invocation passed without changing assertions.
 The temporary database/container was removed. No push or deployment is part of this checkpoint.
 
+The final 2026-09-28 Core verification passed 417 regular tests and all 46 PostgreSQL tests, plus
+TypeScript and the production build. See [instance administration](instance-administration.md#tests-and-handover)
+for the new safety checks and the first-run UI test failure followed by successful reruns.
+
 - `npm test -- tests/household-policy.test.ts tests/core-household-migrations.test.ts tests/module-migrations.test.ts tests/module-migration-checksums.test.ts`
 - `node_modules/.bin/tsc --noEmit`
 - `npm run build`
 - Full suite on the development notebook's Node 26: `NODE_OPTIONS=--no-experimental-webstorage npm test`.
   The flag avoids a native WebStorage/jsdom conflict; no application authentication is disabled.
 - Real PostgreSQL: set `MONURA_TEST_DATABASE_URL` to a **disposable test database** and run
-  `npm test -- tests/postgres-core-household-migrations.test.ts tests/postgres-household-context.test.ts tests/postgres-module-migrations.test.ts tests/postgres-vehicles-periodic-energy.test.ts --no-file-parallelism --testTimeout=30000`.
+  `npm test -- tests/postgres-core-household-migrations.test.ts tests/postgres-household-context.test.ts tests/postgres-core-administration.test.ts tests/postgres-module-migrations.test.ts tests/postgres-vehicles-periodic-energy.test.ts --no-file-parallelism --testTimeout=30000`.
   Use a separate temporary `MONURA_UPLOAD_ROOT` too. These suites create/drop only random test schemas,
   but should not share a production database. Serial suites avoid unnecessary contention on the
   database-wide migration advisory locks; the Core suite separately tests concurrent startup.

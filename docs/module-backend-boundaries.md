@@ -28,6 +28,10 @@ authorization, restricted role/RLS checks and composite-reference verification. 
 unconverted module schemas and is not wired into existing routes yet. Normal domain callbacks through
 that boundary cannot open the privileged pool used for migration/maintenance. SQL remains trusted
 server code; operator role/grant provisioning and each module's ownership migration are still required.
+Core administration and the [operator bootstrap/recovery CLI](instance-administration.md) now share
+a serialized, audited mutation contract. Admins have no implicit domain bypass; explicit membership,
+including audited self-enrolment, is required. The operator CLI is not an online endpoint. Module
+purge cannot delete Core identities, memberships, audit history or administrative grants.
 
 There are no cross-module foreign keys. Pantry inventory, standardized items, zones, overview,
 alerts, expiry state, and quantity/restock mutations remain Pantry-owned. Planning owns shopping

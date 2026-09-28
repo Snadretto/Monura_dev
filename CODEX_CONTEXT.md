@@ -38,7 +38,7 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Vehicles service | `lib/server/modules/vehicles/service.ts`, `lib/server/modules/vehicles/activity-service.ts`, `lib/server/modules/vehicles/event-service.ts`, `lib/server/modules/vehicles/technical-service.ts`, `lib/server/modules/vehicles/tire-service.ts`, `lib/server/modules/vehicles/document-service.ts`, `lib/server/modules/vehicles/ocr-service.ts`, `lib/server/modules/vehicles/ocr-adapter.ts`, `lib/server/modules/vehicles/lease-service.ts`, `lib/server/modules/vehicles/cost-service.ts` | Vehicle CRUD; mileage/fuel/charging; service and insurance events with schedules and invoice links; typed/flexible technical data; tire sets/mounting intervals; protected documents, reviewed invoice OCR drafts, and vignettes; leasing contracts, allowance forecasts, and cost summaries; Vehicles-bound DB access. |
 | Auth service | `lib/server/auth.ts` | Keycloak OIDC/PKCE, in-memory auth state and sessions, session cookie handling, login/callback/logout handlers. |
 | Database | `lib/server/db.ts`, `lib/server/core/`, `lib/server/modules/*/migrations.ts` | PostgreSQL pool with verified TLS by default, separately ledgered Core and module-owned locked migration chains, immutable payload checksums, schema postconditions, module-bound transaction helpers, and testing pool override. |
-| Household foundation (#55/#56, incomplete) | `lib/server/core/`, `lib/server/households/`, `docs/household-tenancy-foundation.md`, `docs/household-access-boundary.md` | Core schema, identity/module policies and tested authorized transaction contexts with restricted effective roles/forced RLS. New path refuses unconverted tables. Existing auth/services/files are not wired to it yet; no admin/household seeded. Finish admin/bootstrap decisions and work in #56 before #57. |
+| Household Core (#56 implemented; overall #55 incomplete) | `lib/server/core/`, `lib/server/households/`, `docs/household-tenancy-foundation.md`, `docs/household-access-boundary.md`, `docs/instance-administration.md` | Core schema, identity/module policies, authorized transaction contexts with restricted roles/RLS, audited administration and operator recovery. Admins need membership but may explicitly self-enrol (confirmed 2026-09-28). New path refuses unconverted tables; auth/services/files are not wired yet. Next: #57. No automatic admin/household seed. |
 | Route helpers | `lib/server/http.ts`, `lib/server/errors.ts` | JSON body parsing, id/number parsing, validated 4xx responses, and generic logged 500 responses. |
 | Shared types | `lib/types.ts` | DTOs used by UI and route/service layers. |
 | Styling/assets | `app/globals.css`, `app/workspace.css`, `public/assets/*` | Base styles plus compact, responsive workspace tokens/layouts imported in that order by the root layout. Browser hardening headers are configured in `next.config.mjs`. |
@@ -63,6 +63,7 @@ Do not start with `backend/` or `frontend/` unless the task explicitly mentions 
 | Production install | `bash installation/install.sh [--modules pantry,planning,budget,vehicles]` on the target Linux Docker server |
 | Production status | `bash installation/status.sh` |
 | Production modules | `bash installation/modules.sh list|enable|disable|purge ...` |
+| Operator first-admin/recovery | After build: `node .next/standalone/scripts/instance-admin.mjs plan|apply bootstrap|recover ...`; see `docs/instance-administration.md` for required target/reason/confirmation and environment. Never expose through HTTP. |
 | Production update | `bash installation/update.sh` (backs up before rebuilding) |
 | Production backup | `bash installation/backup.sh` |
 | Production restore | `bash installation/restore.sh <completed-backup-directory>` |
@@ -175,7 +176,7 @@ Core and enabled-module schemas are migrated at runtime by `ensureDatabase()` in
 | `monura_households` | UUID `id`, `name`, active flag | Household metadata only; does not yet scope domain tables. |
 | `monura_household_memberships` | `household_id`, `identity_id`, active flag | Composite primary key; many households per identity. Core references restrict deletion. |
 | `monura_household_modules` | `household_id`, `module_id`, enabled flag | Independent assignments; usable set must intersect installed and globally enabled modules. No runtime route wiring yet. |
-| `monura_household_audit` | UUID `id`, optional household/actor references, action, JSON details, time | Audit storage only; later admin services must write limited, credential-free events. |
+| `monura_household_audit` | UUID `id`, optional household/actor references, action, JSON details, time | Core admin services and operator CLI write rights changes and audit atomically. Operator actor is null with explicit source; reasons must not contain credentials. |
 | `monura_legacy_household` | singleton key `1`, `household_id`, confirmation time | Empty until an explicit privileged upgrade confirms legacy ownership; disabled modules must later use the same owner. |
 | `items` | `id`, `name`, `category`, optional `standard_item_id`, `storage_zone`, `quantity`, `unit`, `minimum_quantity`, `best_before`, `notes`, timestamps | `storage_zone` is text, not a DB foreign key. Service validates it against `zones`; standardized rows inherit name/category/unit from their catalog definition. |
 | `zones` | `id`, `name`, `floor`, `room`, `details`, `acceptance_mode`, timestamps | Unique index on `LOWER(name)`. Modes are `standardized_only`, `universal`, and `freeform_only`; existing zones migrate to `universal`. |
@@ -528,6 +529,7 @@ Use this routing map before changing module lifecycle behavior:
 | API ownership, auth-first guards, disabled 404s, lazy backends | `tests/module-route-enforcement.test.ts`, `tests/module-route-guards.test.ts`, `tests/module-backend-boundaries.test.ts` |
 | Owned schemas, idempotence, disabled data, pending re-enable migrations, purge | `tests/module-migrations.test.ts`, `tests/postgres-module-migrations.test.ts`, `tests/module-migration-checksums.test.ts` |
 | Core household foundation, identity/module policies and authorized DB contexts (not integrated application tenancy) | `tests/core-household-migrations.test.ts`, `tests/household-policy.test.ts`, `tests/household-context.test.ts`, `tests/postgres-core-household-migrations.test.ts`, `tests/postgres-household-context.test.ts` |
+| Admin/domain separation, explicit self-enrolment, last-admin protection, operator recovery and atomic auditing | `tests/core-administration.test.ts`, `tests/instance-admin-cli.test.ts`, `tests/postgres-core-administration.test.ts`, plus `tests/postgres-household-context.test.ts` |
 | Real installer orchestration through a deterministic Docker/Git boundary | `tests/installer-module-lifecycle.test.ts`, `tests/installer-operations.test.ts`, `tests/module-maintenance-cli.test.ts` |
 | HTTPS, Keycloak, cookies, headers, authenticated errors, credentials | `tests/security-regressions.test.ts`, run explicitly in Planning-only and all-module modes |
 | Module business rules and CRUD | `tests/monura-service.test.ts`, `tests/planning-ui-crud.test.tsx`, `tests/budget-service.test.ts` |
@@ -602,7 +604,8 @@ Treat this as legacy unless requested. If a task explicitly requires parity acro
   single-household; do not treat the pure policy helpers as authenticated guards. The new transaction
   path requires a trusted server session snapshot and an explicit `MONURA_HOUSEHOLD_DB_ROLE`, rejects
   unconverted schemas and blocks ordinary privileged pool access within domain callbacks. Follow
-  `docs/household-access-boundary.md`; admin/bootstrap work in #56 still precedes #57 and any rollout.
+  `docs/household-access-boundary.md` and `docs/instance-administration.md`; Core #56 is implemented,
+  but #57 authentication/session wiring and subsequent module/operational conversions precede rollout.
 - On Node 26, the full jsdom suite needs `NODE_OPTIONS=--no-experimental-webstorage` to avoid the
   native WebStorage conflict. Optional PostgreSQL suites require a disposable `MONURA_TEST_DATABASE_URL`;
   use serial files and a 30-second test timeout when sharing that database's migration advisory locks.

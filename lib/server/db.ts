@@ -477,18 +477,31 @@ async function executeTransaction<T>(
   callback: (connection: DatabaseConnection) => Promise<T>
 ): Promise<T> {
   const connection = await getDatabasePool().connect();
-
+  let discardConnection = false;
   try {
     await connection.query("BEGIN");
     const result = await callback(connection);
     await connection.query("COMMIT");
     return result;
   } catch (error) {
-    await connection.query("ROLLBACK");
+    try { await connection.query("ROLLBACK"); }
+    catch { discardConnection = true; }
     throw error;
   } finally {
-    connection.release();
+    connection.release(discardConnection);
   }
+}
+
+// Every Core authorization mutation (including operator recovery) shares this
+// lock, so concurrent demotions cannot each remove the other last administrator.
+export async function withCoreAdministrationTransaction<T>(
+  callback: (connection: DatabaseConnection) => Promise<T>
+): Promise<T> {
+  await ensureCoreDatabase();
+  return executeTransaction(async connection => {
+    await acquireMigrationLock(connection, "monura:core-administration");
+    return callback(connection);
+  });
 }
 
 export async function withTransaction<T>(
