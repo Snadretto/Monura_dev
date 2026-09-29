@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "jose": "^6.2.12",
     "next": "^15.5.20",
     "pg": "^8.13.0",
     "react": "^19.0.0",

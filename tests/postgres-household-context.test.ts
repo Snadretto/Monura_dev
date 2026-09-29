@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { NextRequest } from "next/server";
 
 import { ensureCoreDatabase, getDatabasePool, setDatabasePoolForTesting, type DatabasePool } from "@/lib/server/db";
 import { HouseholdContextError, HouseholdUnavailableError, ModuleUnavailableError } from "@/lib/server/errors";
@@ -9,8 +10,10 @@ import {
   type HouseholdContext, type HouseholdSessionSnapshot
 } from "@/lib/server/households/context";
 import { householdRowSecurityStatements } from "@/lib/server/households/rls";
-import { KEYCLOAK_REALM, KEYCLOAK_URL } from "@/lib/server/config";
+import { KEYCLOAK_REALM, KEYCLOAK_URL, KEYCLOAK_REDIRECT_URI } from "@/lib/server/config";
 import { setHouseholdMembership } from "@/lib/server/core/administration";
+import { createSession, getActiveSession, removeSession, selectSessionHousehold } from "@/lib/server/auth";
+import { withHouseholdApiTransaction } from "@/lib/server/households/http";
 
 const postgresUrl = process.env.MONURA_TEST_DATABASE_URL;
 const describeWithPostgres = postgresUrl ? describe.sequential : describe.skip;
@@ -25,6 +28,23 @@ describeWithPostgres("PostgreSQL household access boundary", () => {
   const issuer = `${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}`;
   let admin: Pool;
   let pool: Pool;
+  const sessionIds: string[] = [];
+
+  async function browserSession() {
+    const id = await createSession({ access_token: "synthetic", expires_in: 3600 },
+      { username: "alice", displayName: "Synthetic Alice", email: "alice@example.invalid" }, { issuer, subject: "alice" }, "synthetic-nonce");
+    sessionIds.push(id);
+    const initial = (await getActiveSession(id)).session!;
+    await selectSessionHousehold(id, a, initial.revision);
+    const selected = (await getActiveSession(id)).session!;
+    const origin = new URL(KEYCLOAK_REDIRECT_URI).origin;
+    const request = () => new NextRequest(`${origin}/api/synthetic-planning`, { method: "POST", headers: {
+      cookie: `monura_session=${id}`, origin, "X-Monura-CSRF": selected.csrfToken, "X-Monura-Context": selected.revision
+    } });
+    return { id, selected, request };
+  }
+
+  afterEach(() => { for (const id of sessionIds.splice(0)) removeSession(id); });
 
   function session(householdId: string = a, subject = "alice"): HouseholdSessionSnapshot {
     return { identity: { issuer, subject }, householdId, revision: `revision-${householdId}` };
@@ -107,6 +127,53 @@ describeWithPostgres("PostgreSQL household access boundary", () => {
       expect(() => getDatabasePool()).toThrow("cannot open privileged");
     });
     expect((await pool.query("SELECT name FROM shopping_lists WHERE id = 2")).rows).toEqual([{ name: "Groceries" }]);
+  });
+
+  it("keeps an authorized in-flight browser write in A while the session switches to B", async () => {
+    const browser = await browserSession(), entered = deferred(), release = deferred();
+    const writing = withHouseholdApiTransaction(browser.request(), "planning", async context => {
+      entered.resolve();
+      await release.promise;
+      expect(context.householdId).toBe(a);
+      return (await queryHouseholdDatabase(context, "planning", "UPDATE shopping_lists SET name = 'Written in A' RETURNING id")).rows;
+    });
+    try {
+      await entered.promise;
+      await selectSessionHousehold(browser.id, b, browser.selected.revision);
+      await expect(withHouseholdApiTransaction(browser.request(), "planning", async () => { throw new Error("Stale callback executed"); }))
+        .rejects.toBeInstanceOf(HouseholdContextError);
+    } finally { release.resolve(); }
+    expect(await writing).toEqual([{ id: 1 }]);
+    expect((await pool.query("SELECT name FROM shopping_lists WHERE id = 2")).rows).toEqual([{ name: "Groceries" }]);
+  });
+
+  it("rechecks live membership after browser admission and rejects subsequent revoked requests", async () => {
+    const browser = await browserSession(), entered = deferred(), release = deferred();
+    const writing = withHouseholdApiTransaction(browser.request(), "planning", async context => {
+      entered.resolve(); await release.promise;
+      return (await queryHouseholdDatabase(context, "planning", "UPDATE shopping_lists SET name = 'Before revocation' RETURNING id")).rows;
+    });
+    await entered.promise;
+    const revoke = pool.query("UPDATE monura_household_memberships SET is_active = FALSE WHERE identity_id = $1 AND household_id = $2", [alice, a]);
+    release.resolve();
+    expect(await writing).toEqual([{ id: 1 }]);
+    await revoke;
+    await expect(withHouseholdApiTransaction(browser.request(), "planning", async () => { throw new Error("Revoked callback executed"); }))
+      .rejects.toBeInstanceOf(HouseholdContextError);
+    expect((await getActiveSession(browser.id)).session?.householdId).toBeNull();
+  });
+
+  it("binds current browser requests to assigned modules, not forged household headers", async () => {
+    const browser = await browserSession(), request = browser.request();
+    request.headers.set("X-Monura-Household", b);
+    expect(await withHouseholdApiTransaction(request, "planning", async context => {
+      expect(context.householdId).toBe(a);
+      return (await queryHouseholdDatabase(context, "planning", "SELECT id FROM shopping_lists")).rows;
+    })).toEqual([{ id: 1 }]);
+    await pool.query("UPDATE monura_household_modules SET is_enabled = FALSE WHERE household_id = $1", [a]);
+    await expect(withHouseholdApiTransaction(browser.request(), "planning", async () => true)).rejects.toBeInstanceOf(ModuleUnavailableError);
+    const csrf = browser.request(); csrf.headers.set("origin", "https://attacker.invalid");
+    await expect(withHouseholdApiTransaction(csrf, "planning", async () => true)).rejects.toThrow("Forbidden");
   });
 
   it("denies foreign household mutations and rolls back earlier writes", async () => {

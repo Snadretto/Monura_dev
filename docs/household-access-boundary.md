@@ -1,15 +1,15 @@
 # Household access boundary (#56)
 
-Status: 2026-09-28. The Core execution boundary, administrative services and operator bootstrap are
-implemented and tested. Authentication/session wiring (#57), administrative web UI (#58), module conversions (#59–#61) and
-operational provisioning (#63) are still outstanding. This is **not** an enabled multi-household
+Status: 2026-09-29. The Core execution boundary, administrative services, operator bootstrap and
+[authentication/session handoff (#57)](household-authentication.md) are implemented and tested.
+Administrative web UI (#58), module conversions (#59–#61) and operational provisioning (#63) are still outstanding. This is **not** an enabled multi-household
 release. See [the foundation checkpoint](household-tenancy-foundation.md) for schema ownership and
 the overall handover. **Noch nicht durch einen Benutzer getestet.**
 
 ## Entry and service contracts
 
 `withHouseholdTransaction(sessionSnapshot, moduleId, expectedRevision, callback)` is a trusted Core
-entry point, not a public authentication endpoint. #57 must supply `sessionSnapshot` from the
+entry point, not a public authentication endpoint. #57's `withHouseholdApiTransaction` supplies `sessionSnapshot` from the
 authenticated, server-owned session; never deserialize it from browser JSON. Its identity is the
 validated issuer/subject pair, its household the server-confirmed active selection, and its revision
 the current session context revision. The request supplies only `expectedRevision`, allowing a stale
@@ -88,7 +88,8 @@ The boundary checks every accessible relation in the selected schema, not just t
 module: an overbroad grant to Core, an unconverted table or a view is rejected before domain code
 runs. Required tables for the requested module must all exist and be protected. The current
 production module tables do not yet meet this contract, so this new access path refuses them until
-their respective conversions. Existing single-household routes are unchanged in this checkpoint.
+their respective conversions. #57 now blocks the existing global module routes and does not mount
+their clients; replacing that temporary denial requires a complete context-bound service conversion.
 
 ## Revocation, switching and errors
 
@@ -106,8 +107,8 @@ whereas a subsequent operation observes a global disablement. Normal environment
 the application's existing restart/configuration lifecycle.
 
 A session switch after admission cannot retarget an in-flight operation. An operation using an old
-revision against a new session snapshot is rejected. #57 still needs to make authentication,
-session snapshot acquisition and selection/revision updates authoritative and race-safe. #62 must
+revision against a new session snapshot is rejected. #57 now provides verified authentication,
+synchronous snapshot admission and compare-and-swap selection/revision updates. #62 must
 discard stale UI responses/drafts and synchronize tabs; Core database isolation does not do that.
 
 | Condition | Contract |
@@ -130,7 +131,7 @@ The implemented `instance-admin.mjs` CLI uses operator-only plan/apply with targ
 confirmation for first-admin setup or recovery. It never runs on login or promotes the first visitor.
 Inactive identities require explicit recovery/reactivation, and rights/audit commit atomically.
 See [instance administration](instance-administration.md) for exact commands, trust assumptions,
-concurrency rules and the remaining authenticated web integration in #57/#58.
+concurrency rules and the remaining admin web integration in #58; #57 supplies its authenticated guard.
 
 Also confirm whether the later creation form permits a household with no selected modules. The
 existing policy's empty effective state remains necessary regardless of that UI decision.
@@ -151,6 +152,6 @@ did TypeScript and the production build. Use the disposable-database invocation 
 there are no stored passwords or real household/test-account records.
 
 The Core administration/bootstrap completion and its additional tests are described in
-[instance administration](instance-administration.md). The next issue is #57's authenticated session
-contract; existing data ownership still requires the explicit legacy anchor from #63. Completion of
+[instance administration](instance-administration.md). The authenticated session contract now follows in
+[#57's handover](household-authentication.md); next is #58. Existing data ownership still requires the explicit legacy anchor from #63. Completion of
 Core does not activate multi-household operation or replace the integrated acceptance in #64.

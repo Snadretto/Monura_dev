@@ -1,18 +1,17 @@
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextResponse, NextRequest } from "next/server";
 
-import { requireApiSession } from "@/lib/server/auth";
+import { requireApiSession, sessionPayload } from "@/lib/server/auth";
+import { privateJson } from "@/lib/server/households/http";
+import { handleRouteError } from "@/lib/server/http";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
-  const authResult = await requireApiSession(request);
-  if ("response" in authResult) {
-    return authResult.response;
+  try {
+    const authResult = await requireApiSession(request);
+    if ("response" in authResult) return authResult.response;
+    return privateJson(sessionPayload(authResult.session));
+  } catch (error) {
+    return handleRouteError(error);
   }
-
-  return NextResponse.json({
-    authenticated: true,
-    user: authResult.session.user,
-    logoutUrl: "/auth/logout"
-  });
 }

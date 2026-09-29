@@ -90,3 +90,16 @@ export async function requestJson<T>(
 
   return parsed.payload as T;
 }
+
+// Bind at page/module mount, not in a global mutable "current household" variable.
+// A new household requires a new client and discarded drafts (integration #62).
+export function createHouseholdApiClient(context: Readonly<{ contextRevision: string; csrfToken: string }>) {
+  const { contextRevision, csrfToken } = context;
+  return <T>(url: string, options: RequestInit = {}): Promise<T> => {
+    if (!url.startsWith("/api/") || /[\\\u0000-\u0020]/.test(url)) throw new Error("A local API URL is required.");
+    const headers = new Headers(options.headers);
+    headers.set("X-Monura-Context", contextRevision);
+    if (!["GET", "HEAD"].includes((options.method || "GET").toUpperCase())) headers.set("X-Monura-CSRF", csrfToken);
+    return requestJson<T>(url, { ...options, headers, credentials: "same-origin", redirect: "error" });
+  };
+}

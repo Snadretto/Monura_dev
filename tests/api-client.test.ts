@@ -1,9 +1,41 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ApiRequestError, requestJson } from "@/lib/client/api-client";
+import { ApiRequestError, createHouseholdApiClient, requestJson } from "@/lib/client/api-client";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("household-bound client", () => {
+  it("keeps old forms bound to their rendered revision instead of a new global selection", async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => Response.json({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    const context = { contextRevision: "revision-a", csrfToken: "csrf-a" };
+    const oldForm = createHouseholdApiClient(context);
+    context.contextRevision = "revision-b";
+    context.csrfToken = "csrf-b";
+    const newForm = createHouseholdApiClient(context);
+    await oldForm("/api/items", { method: "POST", body: "{}", headers: { "X-Monura-Context": "forged" } });
+    await newForm("/api/items");
+    const oldHeaders = new Headers(fetchMock.mock.calls[0][1].headers);
+    const newHeaders = new Headers(fetchMock.mock.calls[1][1].headers);
+    expect(oldHeaders.get("X-Monura-Context")).toBe("revision-a");
+    expect(oldHeaders.get("X-Monura-CSRF")).toBe("csrf-a");
+    expect(newHeaders.get("X-Monura-Context")).toBe("revision-b");
+    expect(newHeaders.has("X-Monura-CSRF")).toBe(false);
+    expect(fetchMock.mock.calls[0][1].credentials).toBe("same-origin");
+    expect(fetchMock.mock.calls[0][1].redirect).toBe("error");
+    expect(() => oldForm("https://attacker.invalid/api/items")).toThrow("local API");
+    expect(() => oldForm("//attacker.invalid/api/items")).toThrow("local API");
+  });
+
+  it("does not fetch a new revision or retry a rejected stale write", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ error: "Household context changed." }, { status: 409 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const oldForm = createHouseholdApiClient({ contextRevision: "old", csrfToken: "old-csrf" });
+    await expect(oldForm("/api/items", { method: "POST", body: "{}" })).rejects.toMatchObject({ status: 409 });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
 });
 
 describe("requestJson", () => {

@@ -6,8 +6,8 @@ membership, just as they may assign other users. This is an audited state change
 of listing/opening a household. Removing that membership removes data access while retaining the
 separate administration capability.
 
-The Core contract and operator CLI are implemented. Authenticated HTTP/session wiring belongs to
-#57 and the administrator UI/directory lookup to #58. No new administrative web endpoint is exposed
+The Core contract and operator CLI are implemented. [#57](household-authentication.md) supplies verified
+sessions and a household-independent admin guard; administrator UI/directory lookup belongs to #58. No new administrative web endpoint is exposed
 yet. The existing domain modules remain single-household until #59–#61; this is not a multi-tenant
 release. **Noch nicht durch einen Benutzer getestet.**
 
@@ -99,7 +99,7 @@ Bootstrap refuses an existing active administrator for the configured issuer. Tw
 bootstrap attempts cannot both succeed. The tool creates or promotes only the selected identity and
 audits with `source: operator-cli` and a null OIDC actor; it does not impersonate the target account.
 It does not assign a household, bypass domain guards or change legacy ownership. Additional admins
-can be granted through authenticated administration once #57/#58 are connected.
+can be granted through authenticated administration once #58's routes/UI are connected.
 
 ## Recovery and inactive accounts
 
@@ -138,7 +138,7 @@ was not used. These checks are not browser or human acceptance.
 
 The UI choice of whether a **new** household may start with zero selected modules remains for #58.
 Temporarily disabling all assignments on an existing household is supported and does not delete data.
-This does not block the Core foundation's acceptance. Continue with #57's authenticated stable identity,
-0/1/multiple-household login and authoritative session/revision contract; expose administrative web
+This does not block the Core foundation's acceptance. #57 now supplies authenticated stable identity,
+0/1/multiple-household login and the authoritative session/revision contract. Continue with #58; expose administrative web
 operations only with authentication and CSRF protection. #55 stays open until the dependent modules,
 operations and integrated acceptance in #64 are complete. No push/deployment is implied by Core completion.

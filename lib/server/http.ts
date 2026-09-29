@@ -49,6 +49,14 @@ export function parseNumber(value: unknown, fieldName: string): number {
 }
 
 export function handleRouteError(error: unknown): NextResponse {
+  const response = routeErrorResponse(error);
+  // Household/session-specific failures must not be reused by shared caches.
+  response.headers.set("Cache-Control", "private, no-store");
+  response.headers.set("Vary", "Cookie");
+  return response;
+}
+
+function routeErrorResponse(error: unknown): NextResponse {
   if (error instanceof AuthorizationError) {
     return NextResponse.json({ error: "Forbidden." }, { status: 403 });
   }

@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
 
-import { MonuraApp } from "@/components/monura-app";
-import { getServerSession } from "@/lib/server/auth";
-import { getEffectiveModuleManifest } from "@/lib/server/module-config";
+import { HouseholdAccess } from "@/components/household-access";
+import { getServerSession, sessionPayload } from "@/lib/server/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +11,8 @@ export default async function HomePage() {
     redirect("/login?next=/");
   }
 
-  const manifest = getEffectiveModuleManifest();
-
-  return <MonuraApp initialUser={session.user} initialManifest={manifest} />;
+  if (!session.householdId) redirect("/households");
+  // #59–#62 reconnect the module shell only after its services and client request
+  // lifetimes are household-bound. Never render global module clients here.
+  return <HouseholdAccess initialSession={sessionPayload(session)} workspace />;
 }

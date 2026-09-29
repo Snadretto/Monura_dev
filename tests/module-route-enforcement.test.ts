@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const backendLoaderMocks = vi.hoisted(() => ({
   loadBudgetBackend: vi.fn(),
@@ -16,17 +16,16 @@ import { GET as getPantryItems, POST as createPantryItem } from "@/app/api/items
 import { PATCH as updateShoppingItem } from "@/app/api/shopping-items/[id]/route";
 import { GET as getShoppingLists } from "@/app/api/shopping-lists/route";
 import { GET as getVehicles } from "@/app/api/vehicles/route";
-import { createSession, removeSession } from "@/lib/server/auth";
+import { householdAuthFixture } from "./helpers/household-auth-fixture";
 
 const originalEnabledModules = process.env.MONURA_ENABLED_MODULES;
-const activeSessionIds: string[] = [];
+let fixture: Awaited<ReturnType<typeof householdAuthFixture>>;
 
-afterEach(() => {
+beforeEach(async () => { fixture = await householdAuthFixture(); });
+afterEach(async () => {
   vi.clearAllMocks();
 
-  for (const sessionId of activeSessionIds.splice(0)) {
-    removeSession(sessionId);
-  }
+  await fixture.close();
 
   if (originalEnabledModules === undefined) {
     delete process.env.MONURA_ENABLED_MODULES;
@@ -35,24 +34,11 @@ afterEach(() => {
   }
 });
 
-function authenticatedRequest(
+async function authenticatedRequest(
   url: string,
   init: { method?: string; headers?: HeadersInit; body?: BodyInit } = {}
-): NextRequest {
-  const sessionId = createSession(
-    {
-      access_token: "module-route-test-access-token",
-      refresh_token: "module-route-test-refresh-token",
-      expires_in: 3600,
-      refresh_expires_in: 7200
-    },
-    {
-      username: "module-route-test",
-      displayName: "Module Route Test",
-      email: "module-route@example.com"
-    }
-  );
-  activeSessionIds.push(sessionId);
+): Promise<NextRequest> {
+  const sessionId = await fixture.login();
 
   const headers = new Headers(init.headers);
   headers.set("cookie", `monura_session=${sessionId}`);
@@ -128,7 +114,7 @@ describe("disabled module route enforcement", () => {
     async (enabled, _disabled, url, request) => {
       process.env.MONURA_ENABLED_MODULES = enabled;
 
-      const response = await request(authenticatedRequest(url));
+      const response = await request(await authenticatedRequest(url));
 
       expect(response.status).toBe(404);
       expect(await response.json()).toEqual({ error: "Not found." });
@@ -143,9 +129,9 @@ describe("disabled module route enforcement", () => {
     {
       operation: "POST Pantry item",
       enabled: "planning",
-      invoke: () =>
+      invoke: async () =>
         createPantryItem(
-          authenticatedRequest("http://localhost/api/items", {
+          await authenticatedRequest("http://localhost/api/items", {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ name: "Must not be created" })
@@ -155,9 +141,9 @@ describe("disabled module route enforcement", () => {
     {
       operation: "PATCH Planning item",
       enabled: "pantry",
-      invoke: () =>
+      invoke: async () =>
         updateShoppingItem(
-          authenticatedRequest("http://localhost/api/shopping-items/1", {
+          await authenticatedRequest("http://localhost/api/shopping-items/1", {
             method: "PATCH",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ is_checked: true })
@@ -168,9 +154,9 @@ describe("disabled module route enforcement", () => {
     {
       operation: "DELETE Budget transaction",
       enabled: "pantry",
-      invoke: () =>
+      invoke: async () =>
         deleteBudgetTransaction(
-          authenticatedRequest("http://localhost/api/budget/transactions/1", {
+          await authenticatedRequest("http://localhost/api/budget/transactions/1", {
             method: "DELETE"
           }),
           { params: Promise.resolve({ id: "1" }) }

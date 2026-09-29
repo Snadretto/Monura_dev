@@ -8,7 +8,7 @@ database; it does not delete its schema or data.
 
 | Owner | Routes | Tables |
 | --- | --- | --- |
-| Core | `/api/auth-config`, `/api/health`, `/api/modules`, `/api/session`, `/auth/**` | `monura_module_migrations`, `monura_core_migrations`, `monura_identities`, `monura_households`, `monura_household_memberships`, `monura_household_modules`, `monura_household_audit`, `monura_legacy_household` |
+| Core | `/api/auth-config`, `/api/health`, `/api/modules`, `/api/session`, `/api/households/**`, `/auth/**`, `/households` | `monura_module_migrations`, `monura_core_migrations`, `monura_identities`, `monura_households`, `monura_household_memberships`, `monura_household_modules`, `monura_household_audit`, `monura_legacy_household` |
 | Pantry | `/api/items/**`, `/api/zones/**`, `/api/pantry-standard-items/**`, `/api/overview` | `items`, `zones`, `pantry_standard_items` |
 | Planning | `/api/shopping-lists/**`, `/api/shopping-items/**` | `shopping_lists`, `shopping_list_items` |
 | Budget | `/api/budget/**` and the `/budget` page compatibility entry | all 13 `budget_*` tables |
@@ -19,13 +19,16 @@ contracts. Route handlers authenticate and check the effective module manifest b
 loading the owning backend. Each service also uses a module-bound database executor, so a direct
 call to a disabled service fails before its schema is created or queried.
 
-The new Core household tables are a foundation checkpoint for #55/#56, not active tenant isolation.
-They seed no household, identity, admin or legacy ownership. Existing routes, services and files
-remain single-household. See [Household tenancy foundation](household-tenancy-foundation.md) for the
+The Core household tables and [authentication handoff](household-authentication.md) are checkpoints for
+#55, not a finished tenant-isolated release. Migrations seed no households, identities, admins or legacy
+ownership; verified login may create an ordinary identity reference without grants. Existing services
+and files remain single-household and #57 blocks their legacy HTTP routes before backend loading.
+See [Household tenancy foundation](household-tenancy-foundation.md) for the
 current implementation boundary and remaining work before tenant-aware module services are enabled.
 The subsequent [household execution boundary](household-access-boundary.md) provides transaction-local
 authorization, restricted role/RLS checks and composite-reference verification. It rejects the current
-unconverted module schemas and is not wired into existing routes yet. Normal domain callbacks through
+unconverted module schemas. `withHouseholdApiTransaction` supplies authenticated session snapshots
+for #59–#61's converted routes; it must replace preliminary guards followed by global SQL. Normal domain callbacks through
 that boundary cannot open the privileged pool used for migration/maintenance. SQL remains trusted
 server code; operator role/grant provisioning and each module's ownership migration are still required.
 Core administration and the [operator bootstrap/recovery CLI](instance-administration.md) now share

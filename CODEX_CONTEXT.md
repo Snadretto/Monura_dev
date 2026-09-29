@@ -20,10 +20,16 @@ The active GUI is English-only. Additional interface languages are intentionally
 
 The active application is the root `Next.js` + `TypeScript` app.
 
+**Feature-branch checkpoint (#55/#57, 2026-09-29): not ready for deployment.** Login and household
+selection are connected, but `/` currently renders a Core-only status screen and legacy domain APIs
+are deliberately denied. The module implementations below remain in the repository for conversion;
+they are not mounted on the live branch entry page. Read `docs/household-authentication.md` before
+continuing. Next: #58; module, navigation and operational work #59–#64 is still required.
+
 | Area | Files | Notes |
 | --- | --- | --- |
-| App shell | `app/layout.tsx`, `app/page.tsx`, `app/login/page.tsx` | Home is protected and redirects unauthenticated users to `/login?next=/`. Login page renders the Keycloak preview/redirect UI. |
-| Main UI shell | `components/monura-app.tsx`, `components/modules/module-host.tsx`, `components/shell/module-error-boundary.tsx` | Authenticated shell, manifest-driven navigation, active-module loading, and per-module render error boundaries. The shell only revalidates `/api/session` and `/api/modules`. |
+| App entry | `app/layout.tsx`, `app/page.tsx`, `app/login/page.tsx`, `app/households/page.tsx`, `components/household-access.tsx` | Protected home, 0/1/multiple-household login, explicit selection/status UI without domain prefetch. Existing module shell is intentionally disconnected until conversion. |
+| Retained module UI shell | `components/monura-app.tsx`, `components/modules/module-host.tsx`, `components/shell/module-error-boundary.tsx` | Manifest-driven navigation and per-module boundaries. Must be reconnected with household-bound requests and stale-state handling in #59–#62, not mounted as-is. |
 | Module UIs | `components/modules/pantry/pantry-app.tsx`, `components/modules/planning/planning-app.tsx`, `components/modules/budget/budget-app.tsx`, `components/modules/vehicles/vehicles-app.tsx` | Independently mounted module clients. Vehicles provides fleet CRUD, aggregate fleet costs/distance/attention, and per-vehicle history. Each client owns its state, requests, loading/error handling, and mutations. |
 | Pantry/Planning integration | `components/modules/pantry/pantry-planning-extension.tsx` | Optional Pantry-owned restock/expiry projection mounted inside Planning only when both modules and their integration are enabled. |
 | Budget compatibility route | `app/budget/page.tsx` | Authenticates and redirects the old `/budget` URL to `/#budget`. Budget is not a separate application shell. |
@@ -36,9 +42,9 @@ The active application is the root `Next.js` + `TypeScript` app.
 | Planning service | `lib/server/modules/planning/service.ts` | Shopping-list validation, CRUD, row mapping, and module-bound DB access without Pantry dependencies. |
 | Budget service | `lib/server/modules/budget/service.ts` | Budget validation, CHF/Rappen conversion, recurrence generation, monthly and yearly dashboard calculations, category hierarchy enforcement, CRUD, goals, creditors, exports, and receipt parsing/confirmation. |
 | Vehicles service | `lib/server/modules/vehicles/service.ts`, `lib/server/modules/vehicles/activity-service.ts`, `lib/server/modules/vehicles/event-service.ts`, `lib/server/modules/vehicles/technical-service.ts`, `lib/server/modules/vehicles/tire-service.ts`, `lib/server/modules/vehicles/document-service.ts`, `lib/server/modules/vehicles/ocr-service.ts`, `lib/server/modules/vehicles/ocr-adapter.ts`, `lib/server/modules/vehicles/lease-service.ts`, `lib/server/modules/vehicles/cost-service.ts` | Vehicle CRUD; mileage/fuel/charging; service and insurance events with schedules and invoice links; typed/flexible technical data; tire sets/mounting intervals; protected documents, reviewed invoice OCR drafts, and vignettes; leasing contracts, allowance forecasts, and cost summaries; Vehicles-bound DB access. |
-| Auth service | `lib/server/auth.ts` | Keycloak OIDC/PKCE, in-memory auth state and sessions, session cookie handling, login/callback/logout handlers. |
+| Auth service | `lib/server/auth.ts`, `lib/server/oidc.ts`, `lib/server/households/session-access.ts`, `lib/server/households/http.ts` | Signed OIDC identity, PKCE/browser-bound state/nonce, process-local sessions, current Core access, CSRF-protected selection, revisions and authenticated DB-context handoff. |
 | Database | `lib/server/db.ts`, `lib/server/core/`, `lib/server/modules/*/migrations.ts` | PostgreSQL pool with verified TLS by default, separately ledgered Core and module-owned locked migration chains, immutable payload checksums, schema postconditions, module-bound transaction helpers, and testing pool override. |
-| Household Core (#56 implemented; overall #55 incomplete) | `lib/server/core/`, `lib/server/households/`, `docs/household-tenancy-foundation.md`, `docs/household-access-boundary.md`, `docs/instance-administration.md` | Core schema, identity/module policies, authorized transaction contexts with restricted roles/RLS, audited administration and operator recovery. Admins need membership but may explicitly self-enrol (confirmed 2026-09-28). New path refuses unconverted tables; auth/services/files are not wired yet. Next: #57. No automatic admin/household seed. |
+| Household Core/Auth (#56/#57 implemented; overall #55 incomplete) | `lib/server/core/`, `lib/server/households/`, `docs/household-tenancy-foundation.md`, `docs/household-access-boundary.md`, `docs/instance-administration.md`, `docs/household-authentication.md` | Schema, policy, restricted roles/RLS, audited administration and operator recovery, now connected to authenticated sessions. Admins need membership but may explicitly self-enrol. Legacy domain routes are blocked pending conversion. Next: #58. No automatic admin/household grant. |
 | Route helpers | `lib/server/http.ts`, `lib/server/errors.ts` | JSON body parsing, id/number parsing, validated 4xx responses, and generic logged 500 responses. |
 | Shared types | `lib/types.ts` | DTOs used by UI and route/service layers. |
 | Styling/assets | `app/globals.css`, `app/workspace.css`, `public/assets/*` | Base styles plus compact, responsive workspace tokens/layouts imported in that order by the root layout. Browser hardening headers are configured in `next.config.mjs`. |
@@ -68,7 +74,7 @@ Do not start with `backend/` or `frontend/` unless the task explicitly mentions 
 | Production backup | `bash installation/backup.sh` |
 | Production restore | `bash installation/restore.sh <completed-backup-directory>` |
 
-`package.json` uses Next `^15.5.20`, React `^19.0.0`, TypeScript `^5.7.2`, `pg`, Vitest `^3.2.7`, and `pg-mem`. It also pins npm `overrides` for `postcss`, `vite`, and `esbuild` to keep `npm audit` clean across both local npm and the Docker Node `24-alpine` build. Docker uses Node `24-alpine` and Next standalone output.
+`package.json` uses Next `^15.5.20`, React `^19.0.0`, TypeScript `^5.7.2`, `pg`, `jose` `^6.2.12`, Vitest `^3.2.7`, and `pg-mem`. Overrides for `postcss`, `vite`, and `esbuild` remain pinned. The September 2026 audit reported existing vulnerable dependencies, including Next.js; do not assume this checkout is audit-clean. Docker uses Node `24-alpine` and Next standalone output.
 
 ## Request Flow
 
@@ -77,16 +83,14 @@ Do not start with `backend/` or `frontend/` unless the task explicitly mentions 
 3. If no valid session, Next redirects to `/login?next=/`.
 4. `/login` renders `LoginPreview`, which fetches `/api/auth-config`.
 5. If not authenticated and no error/logout query exists, login preview redirects to `/auth/login?next=...`.
-6. `/auth/login` creates PKCE verifier/challenge and pending state in memory, then redirects to Keycloak.
+6. `/auth/login` creates PKCE verifier/challenge, pending state and nonce, binds state to an HttpOnly browser cookie, then redirects to Keycloak.
 7. Keycloak redirects to `/auth/callback`.
-8. Callback exchanges code for tokens, builds a user profile from JWT claims, stores an in-memory app session, sets `monura_session`, and redirects back to the sanitized next path.
-9. The authenticated Core shell loads `/api/session` and `/api/modules`, then only the active enabled
-   module loads its owned APIs. Home and disabled hashes load no module data.
-10. Module navigation is hash-based. Selecting Budget changes the URL to `/#budget` and mounts
-    `BudgetApp` only when Budget is enabled; a disabled or unknown hash returns to `#home`.
+8. Callback verifies browser state and signed ID-token issuer/audience/expiry/nonce, registers the exact stable identity without granting rights, then creates a session with current memberships.
+9. Zero/multiple active households lead to `/households`; exactly one is selected at login. Selection uses a CSRF/Origin-protected POST and matching context revision. Reload retains a valid selection; new multi-household login asks again.
+10. Core status UI loads no domain data. `/api/modules` projects only the confirmed household with a matching revision. Existing global module APIs are denied until #59–#61 replace their services and guards; the hash-based module shell returns only with the safe client integration in #62.
 
 Important auth constraint: sessions and pending auth state are stored in process memory in `lib/server/auth.ts`. They are lost on server restart and are not shared across multiple app instances.
-In development, both maps are retained on `globalThis` so Next route recompilation does not
+In development, versioned state (including single-flight refreshes) is retained on `globalThis` so Next route recompilation does not
 interrupt login or discard active sessions. `instrumentation.ts` imports the database inside the
 Node.js runtime branch to keep PostgreSQL's Node-only dependencies out of the Edge bundle.
 
@@ -98,8 +102,9 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | --- | --- | --- |
 | `/api/health` | `GET` | Returns `{ status: "ok" }`. |
 | `/api/auth-config` | `GET` | `getRequestSession`, `buildAuthConfig`; clears stale session cookie if needed. |
-| `/api/session` | `GET` | Returns active session payload. |
-| `/api/modules` | `GET` | Returns the authenticated effective module manifest and optional integrations. |
+| `/api/session`, `/api/households` | `GET` | Current profile, own active households, active selection, context revision, CSRF token and admin flag. No OIDC tokens or foreign directory. |
+| `/api/households/select` | `POST` | Explicit current membership selection, JSON `householdId`, matching `X-Monura-Context`, `X-Monura-CSRF` and configured external `Origin`. |
+| `/api/modules` | `GET` | Confirmed household policy manifest and integrations, matching `X-Monura-Context` required; no global fallback or override of rollout block. |
 | `/api/overview` | `GET` | `computeOverview(await fetchItems())`. |
 | `/api/items` | `GET`, `POST` | `fetchItems(filters)`, `createItem(body)`. Query filters: `search`, `category`, `location`, `status`. |
 | `/api/items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateItem(id, body)`, `deleteItem(id)`. |
@@ -162,7 +167,7 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/auth/callback` | `GET` | `handleCallback`. |
 | `/auth/logout` | `GET` | `handleLogout`. |
 
-Route handlers are intentionally thin. Put rules in the owning `lib/server/modules/<module>/service.ts`, not in `app/api/**/route.ts`. Module routes authenticate and check availability before dynamically loading that backend.
+Route handlers are intentionally thin. Put rules in the owning `lib/server/modules/<module>/service.ts`, not in `app/api/**/route.ts`. At this checkpoint the legacy module route guard always denies before backend loading. Converted routes must run all domain work inside `withHouseholdApiTransaction` and use context-bound services/files; do not merely remove the denial.
 
 ## Data Model
 
@@ -172,10 +177,10 @@ Core and enabled-module schemas are migrated at runtime by `ensureDatabase()` in
 | --- | --- | --- |
 | `monura_module_migrations` | `module_id`, `version`, immutable name/checksum, timing/revision metadata | Core-owned forward-only migration ledger. It is never a module purge target; purge removes only rows for the selected disabled owner. |
 | `monura_core_migrations` | `version`, immutable name/checksum, `applied_at` | Separately locked Core chain, currently v1 household foundation. Same Core transaction as module-ledger bootstrap. |
-| `monura_identities` | UUID `id`, unique exact `issuer`/`subject`, active/admin flags | Stable account reference; admin defaults false. Not yet wired into existing sessions. No credentials or implicit first admin. |
+| `monura_identities` | UUID `id`, unique exact `issuer`/`subject`, active/admin flags | Verified login resolves/creates this reference and rechecks it on requests; admin defaults false. No credentials, implicit membership or first admin. |
 | `monura_households` | UUID `id`, `name`, active flag | Household metadata only; does not yet scope domain tables. |
 | `monura_household_memberships` | `household_id`, `identity_id`, active flag | Composite primary key; many households per identity. Core references restrict deletion. |
-| `monura_household_modules` | `household_id`, `module_id`, enabled flag | Independent assignments; usable set must intersect installed and globally enabled modules. No runtime route wiring yet. |
+| `monura_household_modules` | `household_id`, `module_id`, enabled flag | Independent assignments intersect installed/global enablement in authenticated metadata and transaction checks. Legacy domain APIs remain rollout-blocked. |
 | `monura_household_audit` | UUID `id`, optional household/actor references, action, JSON details, time | Core admin services and operator CLI write rights changes and audit atomically. Operator actor is null with explicit source; reasons must not contain credentials. |
 | `monura_legacy_household` | singleton key `1`, `household_id`, confirmation time | Empty until an explicit privileged upgrade confirms legacy ownership; disabled modules must later use the same owner. |
 | `items` | `id`, `name`, `category`, optional `standard_item_id`, `storage_zone`, `quantity`, `unit`, `minimum_quantity`, `best_before`, `notes`, timestamps | `storage_zone` is text, not a DB foreign key. Service validates it against `zones`; standardized rows inherit name/category/unit from their catalog definition. |
@@ -530,6 +535,7 @@ Use this routing map before changing module lifecycle behavior:
 | Owned schemas, idempotence, disabled data, pending re-enable migrations, purge | `tests/module-migrations.test.ts`, `tests/postgres-module-migrations.test.ts`, `tests/module-migration-checksums.test.ts` |
 | Core household foundation, identity/module policies and authorized DB contexts (not integrated application tenancy) | `tests/core-household-migrations.test.ts`, `tests/household-policy.test.ts`, `tests/household-context.test.ts`, `tests/postgres-core-household-migrations.test.ts`, `tests/postgres-household-context.test.ts` |
 | Admin/domain separation, explicit self-enrolment, last-admin protection, operator recovery and atomic auditing | `tests/core-administration.test.ts`, `tests/instance-admin-cli.test.ts`, `tests/postgres-core-administration.test.ts`, plus `tests/postgres-household-context.test.ts` |
+| Signed OIDC, browser-bound login, household selection, session revisions/refresh/logout, no domain prefetch | `tests/oidc-household-login.test.ts`, `tests/household-sessions.test.ts`, `tests/auth-development-state.test.ts`, `tests/household-access-ui.test.tsx`, `tests/api-client.test.ts`, plus `tests/postgres-household-context.test.ts` |
 | Real installer orchestration through a deterministic Docker/Git boundary | `tests/installer-module-lifecycle.test.ts`, `tests/installer-operations.test.ts`, `tests/module-maintenance-cli.test.ts` |
 | HTTPS, Keycloak, cookies, headers, authenticated errors, credentials | `tests/security-regressions.test.ts`, run explicitly in Planning-only and all-module modes |
 | Module business rules and CRUD | `tests/monura-service.test.ts`, `tests/planning-ui-crud.test.tsx`, `tests/budget-service.test.ts` |
@@ -552,7 +558,7 @@ Coverage includes:
 - Zone existence requirement, rename propagation, delete guard.
 - Standardized Pantry item reuse across zones, zone acceptance-mode enforcement, definition propagation/delete guards, and incompatible zone-policy transition guards.
 - Shopping list and item creation/update/delete/counts.
-- Auth config, PKCE URL generation, logout URL generation, next-path sanitization, JWT profile parsing.
+- Auth config, PKCE/state/nonce, signed OIDC claims, stable identity, 0/1/multiple households, selection/revision/CSRF and refresh/logout/restart behavior.
 - Production HTTPS enforcement, secure-cookie behavior, verified PostgreSQL TLS, generic 500
   responses, hardened browser headers, and demo-credential regression checks.
 - Empty-budget bootstrap without legacy seeded demo data.
@@ -569,7 +575,7 @@ Coverage includes:
 - English-only Budget UI/locale regression coverage, including the empty-budget prompt, collapsed
   Income/Expense and primary/subcategory setup hierarchy, paginated recurring-rule cards, transaction filtering, non-blocking mutation refreshes, and password-manager form-semantics checks.
 
-Run `npm test` after service, auth, DB, route, or type changes. If the default Vitest worker cannot spawn in a restricted Windows sandbox, use `npx vitest run --pool=threads --maxWorkers=1 --minWorkers=1`. Run `npm audit` after dependency changes; the Docker build should also report `found 0 vulnerabilities`. Run `npm run build`; update the local Docker test instance with `docker compose up -d --build monura` and verify `http://localhost:8000/api/health`.
+Run `npm test` after service, auth, DB, route, or type changes. If subprocesses are sandbox-blocked, obtain permission and rerun rather than removing assertions. Run `npm audit` after dependency changes and report existing findings; a passing build does not establish dependency safety. Run `npm run build`. Update the local Docker test instance only when deployment is explicitly requested and the branch is deployable; the #57 checkpoint is deliberately not ready for that.
 
 Legacy Python tests mirror many service behaviors under `backend/tests/test_app.py`. They are not run by `npm test`.
 
@@ -591,7 +597,7 @@ Treat this as legacy unless requested. If a task explicitly requires parity acro
 - For planning business rules, edit `lib/server/modules/planning/service.ts` and the relevant module/service tests.
 - For budget business rules, edit `lib/server/modules/budget/service.ts` and update `tests/budget-service.test.ts`.
 - For API shape, update `lib/types.ts`, service functions, route handlers, and UI fetch/mapping code together.
-- For auth behavior, edit `lib/server/auth.ts`; remember sessions are process-local maps.
+- For auth behavior, follow `docs/household-authentication.md` and edit the auth/OIDC/Core session helpers; sessions are process-local maps.
 - For shared shell/module navigation, edit `components/monura-app.tsx`, `components/modules/module-host.tsx`, and `lib/client/shell-navigation.ts`. Module-only UI belongs below `components/modules/<module>/`; keep cross-module projections in an explicitly gated integration component.
 - For visual changes, use `app/globals.css`; Keycloak theme has separate CSS under `keycloak/themes/monura/login/resources/css/monura-login.css`.
 - For new persistent fields, append an immutable migration to the owning module, then update row mappers, validators, shared types, tests, and any form state.
@@ -600,12 +606,12 @@ Treat this as legacy unless requested. If a task explicitly requires parity acro
 
 ## Common Pitfalls
 
-- Household Core tables are only a foundation checkpoint. Existing modules, files and sessions remain
-  single-household; do not treat the pure policy helpers as authenticated guards. The new transaction
+- Household Core/Auth is a foundation checkpoint. Sessions are household-aware; existing modules and
+  files are not converted and their legacy HTTP access is blocked. Do not treat pure policies as authenticated guards. The transaction
   path requires a trusted server session snapshot and an explicit `MONURA_HOUSEHOLD_DB_ROLE`, rejects
   unconverted schemas and blocks ordinary privileged pool access within domain callbacks. Follow
-  `docs/household-access-boundary.md` and `docs/instance-administration.md`; Core #56 is implemented,
-  but #57 authentication/session wiring and subsequent module/operational conversions precede rollout.
+  `docs/household-access-boundary.md`, `docs/instance-administration.md` and `docs/household-authentication.md`;
+  #56/#57 are implemented, but #58–#64 and dependency remediation precede release.
 - On Node 26, the full jsdom suite needs `NODE_OPTIONS=--no-experimental-webstorage` to avoid the
   native WebStorage conflict. Optional PostgreSQL suites require a disposable `MONURA_TEST_DATABASE_URL`;
   use serial files and a 30-second test timeout when sharing that database's migration advisory locks.

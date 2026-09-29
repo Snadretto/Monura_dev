@@ -422,7 +422,7 @@ describe("monura service", () => {
 
   it("builds auth config and auth URLs", () => {
     const config = buildAuthConfig();
-    const authorizationUrl = buildAuthorizationUrl("state-123", buildCodeChallenge("verifier-value"));
+    const authorizationUrl = buildAuthorizationUrl("state-123", buildCodeChallenge("verifier-value"), "synthetic-nonce");
     const logoutUrl = buildLogoutUrl("id-token-value");
 
     expect(config.enabled).toBe(true);
@@ -437,18 +437,11 @@ describe("monura service", () => {
     expect(logoutUrl).toContain("id_token_hint=id-token-value");
   });
 
-  it("sanitizes next paths and reads user profiles from id tokens", () => {
-    const header = Buffer.from(JSON.stringify({ alg: "none" })).toString("base64url");
-    const payload = Buffer.from(
-      JSON.stringify({
+  it("sanitizes next paths and projects profiles from already validated claims", () => {
+    const profile = buildUserProfile({
         preferred_username: "chef",
         name: "Monura Chef",
         email: "chef@monura.local"
-      })
-    ).toString("base64url");
-
-    const profile = buildUserProfile({
-      id_token: `${header}.${payload}.signature`
     });
 
     expect(sanitizeNextPath("/alerts")).toBe("/alerts");

@@ -2,11 +2,10 @@
 
 import { useEffect, useState } from "react";
 import type { AuthConfigPayload } from "@/lib/types";
+import { sanitizeNextPath } from "@/lib/auth-navigation";
 
 function readNextPath(): string {
-  const next = new URLSearchParams(window.location.search).get("next") || "/";
-  if (!next.startsWith("/") || next.startsWith("//") || next.startsWith("/auth/")) return "/";
-  return next;
+  return sanitizeNextPath(new URLSearchParams(window.location.search).get("next"));
 }
 
 export function LoginPreview() {

@@ -3,8 +3,10 @@
 Status: 2026-09-28, Core foundation, transaction boundary and administration for [#56](https://github.com/Snadretto/Monura_dev/issues/56)
 under [#55](https://github.com/Snadretto/Monura_dev/issues/55).
 
-**This is not a tenant-isolated release.** Existing module services, routes, sessions and files still
-use the single-household model. Core completion does not complete the parent issue. Do not enable or advertise production
+**This is not a tenant-isolated release.** Existing module services and files still use the
+single-household model. The subsequent [#57 authentication checkpoint](household-authentication.md)
+connects household-aware sessions but blocks legacy domain routes and client mounting. Core completion
+does not complete the parent issue. Do not enable or advertise production
 multi-household operation until the Core boundary and the dependent module/lifecycle work are done.
 No user acceptance test has been performed: **Noch nicht durch einen Benutzer getestet.**
 
@@ -67,7 +69,8 @@ memberships on username, email or a client-supplied user ID. The
 [OIDC claim-stability contract](https://openid.net/specs/openid-connect-core-1_0.html#ClaimStability)
 explains why the issuer/subject pair, rather than profile fields, identifies an account.
 `subjectIdentityFromValidatedClaims` validates/extracts that pair; it is not a JWT signature, audience,
-expiry or nonce validator. Wiring it into authentication belongs to the following work.
+expiry or nonce validator. The verified OIDC authentication flow in #57 now uses this extractor
+after token validation; see [the session contract](household-authentication.md).
 
 The user confirmed on 2026-09-28 that admins require explicit household membership for domain data,
 but may grant themselves that membership. Core services now check the current admin flag for
@@ -78,8 +81,8 @@ new administrative HTTP endpoint. Keycloak continues to own passwords and authen
 The [operator-only CLI](instance-administration.md) implements first-admin bootstrap/recovery using
 an exact configured issuer/subject, reviewed plan hash and explicit reactivation where needed.
 Permission and audit writes are atomic, concurrent changes are serialized, and the last current-issuer
-active administrator cannot be removed through the normal admin service. Web/session wiring follows
-in #57/#58; no existing account was promoted as part of development.
+active administrator cannot be removed through the normal admin service. Session wiring is now in
+#57; admin routes/UI follow in #58. No existing account was promoted as part of development.
 
 ## Household module policy
 
@@ -106,7 +109,7 @@ before applying these helpers. `assertHouseholdModuleAvailable` alone is not an 
 The architectural direction is one PostgreSQL schema with explicit household ownership, not a
 database or Keycloak realm per household. Existing tables are deliberately not half-converted here.
 The [transaction-boundary contract](household-access-boundary.md) implements the database portion
-below; session wiring and production module conversions remain separate, explicitly unfinished work:
+below; session wiring is implemented in #57 and production module conversions remain unfinished work:
 
 1. Trusted authentication resolves the stable identity; server-owned session state binds an active
    household and context revision. Request headers/body/URLs are only selection or revision inputs,
@@ -137,7 +140,7 @@ is transaction-local, but setting it alone does not authenticate a household or 
 PostgreSQL tests cover pool reuse, concurrent A/B work, absent/forged context, cross-household
 references and revocation. Actual role provisioning and module migrations remain required before
 rollout. This is not a sandbox for arbitrary SQL or compromised server code; see the boundary's
-explicit trust model and the remaining session, administrative UI and role-provisioning work.
+explicit trust model and the remaining administrative UI, module and role-provisioning work.
 
 ## Existing installations and handover
 
@@ -152,8 +155,9 @@ Continue in the agreed issue order: #56 Core, #57 login/session, #58 administrat
 Pantry/Planning, #60 Budget, #61 Vehicles/files/OCR, #62 navigation/switching, #63 operational rollout,
 #64 integrated security and acceptance. Keep #55 as the parent tracker. The Core scope now includes
 the confirmed admin rule and operator recovery in addition to schema, RLS and authorization services.
-The next implementation entry is #57; existing application routes remain unchanged and no partially
-isolated multi-household operation may be released. The optional empty-household creation UI choice
+The subsequent #57 implementation provides verified sessions and blocks unsafe legacy domain routes;
+the next implementation entry is #58. No partially isolated multi-household operation may be released.
+The optional empty-household creation UI choice
 belongs to #58, not a silent decision in the Core layer.
 
 ## Verification and limits
