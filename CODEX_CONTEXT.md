@@ -20,11 +20,14 @@ The active GUI is English-only. Additional interface languages are intentionally
 
 The active application is the root `Next.js` + `TypeScript` app.
 
-**Feature-branch checkpoint (#55/#57, 2026-09-29): not ready for deployment.** Login and household
+**Feature-branch checkpoint (#55/#58, 2026-09-30): not ready for deployment.** Login and household
 selection are connected, but `/` currently renders a Core-only status screen and legacy domain APIs
 are deliberately denied. The module implementations below remain in the repository for conversion;
 they are not mounted on the live branch entry page. Read `docs/household-authentication.md` before
-continuing. Next: #58; module, navigation and operational work #59–#64 is still required.
+continuing. #58 now has a protected Core admin UI, directory search and explicit membership changes;
+household activation/module-edit web operations await product approval. A new household may have
+zero modules (confirmed); its members open Home with an empty-module hint. Read
+`docs/household-administration-ui.md` and finish #58 before #59. Work #59–#64 is still required.
 
 | Area | Files | Notes |
 | --- | --- | --- |
@@ -43,6 +46,7 @@ continuing. Next: #58; module, navigation and operational work #59–#64 is stil
 | Budget service | `lib/server/modules/budget/service.ts` | Budget validation, CHF/Rappen conversion, recurrence generation, monthly and yearly dashboard calculations, category hierarchy enforcement, CRUD, goals, creditors, exports, and receipt parsing/confirmation. |
 | Vehicles service | `lib/server/modules/vehicles/service.ts`, `lib/server/modules/vehicles/activity-service.ts`, `lib/server/modules/vehicles/event-service.ts`, `lib/server/modules/vehicles/technical-service.ts`, `lib/server/modules/vehicles/tire-service.ts`, `lib/server/modules/vehicles/document-service.ts`, `lib/server/modules/vehicles/ocr-service.ts`, `lib/server/modules/vehicles/ocr-adapter.ts`, `lib/server/modules/vehicles/lease-service.ts`, `lib/server/modules/vehicles/cost-service.ts` | Vehicle CRUD; mileage/fuel/charging; service and insurance events with schedules and invoice links; typed/flexible technical data; tire sets/mounting intervals; protected documents, reviewed invoice OCR drafts, and vignettes; leasing contracts, allowance forecasts, and cost summaries; Vehicles-bound DB access. |
 | Auth service | `lib/server/auth.ts`, `lib/server/oidc.ts`, `lib/server/households/session-access.ts`, `lib/server/households/http.ts` | Signed OIDC identity, PKCE/browser-bound state/nonce, process-local sessions, current Core access, CSRF-protected selection, revisions and authenticated DB-context handoff. |
+| Core admin UI/directory (#58 checkpoint) | `app/admin/page.tsx`, `app/api/admin/`, `components/household-administration.tsx`, `lib/server/core/household-administration.ts`, `lib/server/core/household-record.ts`, `lib/server/core/keycloak-directory.ts`, `lib/server/core/admin-http.ts` | Admin-only metadata management without household membership; empty-module creation, revision-protected rename and explicit pre-login membership assignment/revocation. Read-only Keycloak service credentials stay server-side; no password/account editing. |
 | Database | `lib/server/db.ts`, `lib/server/core/`, `lib/server/modules/*/migrations.ts` | PostgreSQL pool with verified TLS by default, separately ledgered Core and module-owned locked migration chains, immutable payload checksums, schema postconditions, module-bound transaction helpers, and testing pool override. |
 | Household Core/Auth (#56/#57 implemented; overall #55 incomplete) | `lib/server/core/`, `lib/server/households/`, `docs/household-tenancy-foundation.md`, `docs/household-access-boundary.md`, `docs/instance-administration.md`, `docs/household-authentication.md` | Schema, policy, restricted roles/RLS, audited administration and operator recovery, now connected to authenticated sessions. Admins need membership but may explicitly self-enrol. Legacy domain routes are blocked pending conversion. Next: #58. No automatic admin/household grant. |
 | Route helpers | `lib/server/http.ts`, `lib/server/errors.ts` | JSON body parsing, id/number parsing, validated 4xx responses, and generic logged 500 responses. |
@@ -105,6 +109,11 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/session`, `/api/households` | `GET` | Current profile, own active households, active selection, context revision, CSRF token and admin flag. No OIDC tokens or foreign directory. |
 | `/api/households/select` | `POST` | Explicit current membership selection, JSON `householdId`, matching `X-Monura-Context`, `X-Monura-CSRF` and configured external `Origin`. |
 | `/api/modules` | `GET` | Confirmed household policy manifest and integrations, matching `X-Monura-Context` required; no global fallback or override of rollout block. |
+| `/api/admin/households` | `GET`, `POST` | Current admin only; paged household list/installed inventory or atomic creation with explicit module IDs (empty allowed) and reason. |
+| `/api/admin/households/[householdId]` | `GET`, `PATCH` | Admin metadata with current revision; guarded rename only. No domain data or implicit membership. |
+| `/api/admin/directory/users` | `GET` | Admin-only bounded Keycloak search via read-only service client. No local user import on search. |
+| `/api/admin/households/[householdId]/memberships` | `POST` | Exact provider-resolved subject + admin revision + reason; fresh admin authorization and atomic identity reference/grant/audit. |
+| `/api/admin/households/[householdId]/memberships/[identityId]` | `DELETE` | Explicit revocation in that household only; independent of Keycloak availability, no provider account deletion. |
 | `/api/overview` | `GET` | `computeOverview(await fetchItems())`. |
 | `/api/items` | `GET`, `POST` | `fetchItems(filters)`, `createItem(body)`. Query filters: `search`, `category`, `location`, `status`. |
 | `/api/items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateItem(id, body)`, `deleteItem(id)`. |
@@ -408,6 +417,7 @@ Docker entry point.
 | `MONURA_KEYCLOAK_REALM` | `monura` |
 | `MONURA_KEYCLOAK_CLIENT_ID` | `monura-web` |
 | `MONURA_KEYCLOAK_REDIRECT_URI` | `https://monura.snadro.ddns.net/auth/callback` |
+| `MONURA_KEYCLOAK_DIRECTORY_CLIENT_ID`, `MONURA_KEYCLOAK_DIRECTORY_CLIENT_SECRET` | Empty; optional separate server-only read client for `/admin`. Never reuse browser credentials or commit real values. Setup: `docs/household-administration-ui.md`. |
 
 Keycloak realm and theme:
 
@@ -536,6 +546,7 @@ Use this routing map before changing module lifecycle behavior:
 | Core household foundation, identity/module policies and authorized DB contexts (not integrated application tenancy) | `tests/core-household-migrations.test.ts`, `tests/household-policy.test.ts`, `tests/household-context.test.ts`, `tests/postgres-core-household-migrations.test.ts`, `tests/postgres-household-context.test.ts` |
 | Admin/domain separation, explicit self-enrolment, last-admin protection, operator recovery and atomic auditing | `tests/core-administration.test.ts`, `tests/instance-admin-cli.test.ts`, `tests/postgres-core-administration.test.ts`, plus `tests/postgres-household-context.test.ts` |
 | Signed OIDC, browser-bound login, household selection, session revisions/refresh/logout, no domain prefetch | `tests/oidc-household-login.test.ts`, `tests/household-sessions.test.ts`, `tests/auth-development-state.test.ts`, `tests/household-access-ui.test.tsx`, `tests/api-client.test.ts`, plus `tests/postgres-household-context.test.ts` |
+| Admin UI/API, empty households, read-only directory, pre-login assignments, stale forms, atomic rollback and concurrent edits | `tests/household-administration-api.test.ts`, `tests/keycloak-directory.test.ts`, `tests/household-administration-ui.test.tsx`, `tests/household-access-ui.test.tsx`, `tests/postgres-core-administration.test.ts` |
 | Real installer orchestration through a deterministic Docker/Git boundary | `tests/installer-module-lifecycle.test.ts`, `tests/installer-operations.test.ts`, `tests/module-maintenance-cli.test.ts` |
 | HTTPS, Keycloak, cookies, headers, authenticated errors, credentials | `tests/security-regressions.test.ts`, run explicitly in Planning-only and all-module modes |
 | Module business rules and CRUD | `tests/monura-service.test.ts`, `tests/planning-ui-crud.test.tsx`, `tests/budget-service.test.ts` |

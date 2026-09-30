@@ -8,7 +8,7 @@ database; it does not delete its schema or data.
 
 | Owner | Routes | Tables |
 | --- | --- | --- |
-| Core | `/api/auth-config`, `/api/health`, `/api/modules`, `/api/session`, `/api/households/**`, `/auth/**`, `/households` | `monura_module_migrations`, `monura_core_migrations`, `monura_identities`, `monura_households`, `monura_household_memberships`, `monura_household_modules`, `monura_household_audit`, `monura_legacy_household` |
+| Core | `/api/auth-config`, `/api/health`, `/api/modules`, `/api/session`, `/api/households/**`, `/api/admin/**`, `/auth/**`, `/households`, `/admin` | `monura_module_migrations`, `monura_core_migrations`, `monura_identities`, `monura_households`, `monura_household_memberships`, `monura_household_modules`, `monura_household_audit`, `monura_legacy_household` |
 | Pantry | `/api/items/**`, `/api/zones/**`, `/api/pantry-standard-items/**`, `/api/overview` | `items`, `zones`, `pantry_standard_items` |
 | Planning | `/api/shopping-lists/**`, `/api/shopping-items/**` | `shopping_lists`, `shopping_list_items` |
 | Budget | `/api/budget/**` and the `/budget` page compatibility entry | all 13 `budget_*` tables |

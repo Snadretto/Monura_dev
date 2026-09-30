@@ -2,7 +2,9 @@
 
 Status: 2026-09-29. The Core execution boundary, administrative services, operator bootstrap and
 [authentication/session handoff (#57)](household-authentication.md) are implemented and tested.
-Administrative web UI (#58), module conversions (#59–#61) and operational provisioning (#63) are still outstanding. This is **not** an enabled multi-household
+The [administrative web checkpoint (#58)](household-administration-ui.md) now adds creation/rename,
+directory lookup and explicit membership management; further product approvals remain open.
+Module conversions (#59–#61) and operational provisioning (#63) are outstanding. This is **not** an enabled multi-household
 release. See [the foundation checkpoint](household-tenancy-foundation.md) for schema ownership and
 the overall handover. **Noch nicht durch einen Benutzer getestet.**
 
@@ -131,10 +133,10 @@ The implemented `instance-admin.mjs` CLI uses operator-only plan/apply with targ
 confirmation for first-admin setup or recovery. It never runs on login or promotes the first visitor.
 Inactive identities require explicit recovery/reactivation, and rights/audit commit atomically.
 See [instance administration](instance-administration.md) for exact commands, trust assumptions,
-concurrency rules and the remaining admin web integration in #58; #57 supplies its authenticated guard.
+concurrency rules; #57 supplies the authenticated guard used by the #58 administration checkpoint.
 
-Also confirm whether the later creation form permits a household with no selected modules. The
-existing policy's empty effective state remains necessary regardless of that UI decision.
+The user confirmed household creation with no selected modules. The #58 Home view explains that
+no module is available, without rejecting the valid household membership or assigning defaults.
 
 ## Tests and handover
 

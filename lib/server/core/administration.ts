@@ -1,7 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { withCoreAdministrationTransaction, type DatabaseExecutor } from "@/lib/server/db";
 import { HouseholdUnavailableError, ValidationError } from "@/lib/server/errors";
 import type { SubjectIdentity } from "@/lib/server/households/identity";
-import { validateHouseholdModuleSelection } from "@/lib/server/households/module-policy";
+import { getInstalledModuleIds, validateHouseholdModuleSelection } from "@/lib/server/households/module-policy";
+import { assertAdminHouseholdRevision } from "@/lib/server/core/household-record";
+import { resolveDirectoryUser, searchDirectoryUsers } from "@/lib/server/core/keycloak-directory";
 import {
   recordAdministrationAudit, requireAuditReason, requireBoolean, requireCoreId,
   requireInstanceAdmin, type CoreIdentityRow
@@ -25,14 +28,12 @@ async function requireHousehold(database: DatabaseExecutor, id: string): Promise
 
 // All functions require a SERVER-authenticated actor; routes/CSRF live in #57/#58.
 // Even self-enrolment is an explicit, authorized, audited mutation, not a read side effect.
-export async function setHouseholdMembership(
-  actor: SubjectIdentity,
-  input: { householdId: string; identityId: string; active: boolean; reason: string }
-): Promise<{ changed: boolean }> {
-  return withCoreAdministrationTransaction(async database => {
-    const administrator = await requireInstanceAdmin(database, actor);
+type MembershipChange = { householdId: string; identityId: string; active: boolean; reason: string; revision?: unknown };
+
+async function changeMembership(database: DatabaseExecutor, administrator: CoreIdentityRow, input: MembershipChange) {
     const householdId = requireCoreId(input.householdId), identityId = requireCoreId(input.identityId);
     const active = requireBoolean(input.active), reason = requireAuditReason(input.reason);
+    if (input.revision !== undefined) await assertAdminHouseholdRevision(database, householdId, input.revision);
     const householdActive = await requireHousehold(database, householdId);
     const target = await findIdentity(database, identityId);
     if (active && target.issuer !== administrator.issuer) {
@@ -56,17 +57,55 @@ export async function setHouseholdMembership(
       active ? "household.membership.granted" : "household.membership.revoked",
       { identityId, before, after: active, selfAssignment: administrator.id === identityId, reason });
     return { changed: true };
+}
+
+export async function setHouseholdMembership(actor: SubjectIdentity, input: MembershipChange): Promise<{ changed: boolean }> {
+  return withCoreAdministrationTransaction(async database => {
+    return changeMembership(database, await requireInstanceAdmin(database, actor), input);
+  });
+}
+
+// Network I/O is outside the Core lock; reauthorize afterwards. Only exact
+// provider-resolved IDs are imported, never a browser-supplied issuer or profile.
+export async function searchAssignableUsers(actor: SubjectIdentity, search: unknown, first: number) {
+  await withCoreAdministrationTransaction(database => requireInstanceAdmin(database, actor));
+  const users = await searchDirectoryUsers(search, first);
+  await withCoreAdministrationTransaction(database => requireInstanceAdmin(database, actor));
+  return users;
+}
+
+export async function assignDirectoryMembership(actor: SubjectIdentity, input: {
+  householdId: string; subject: unknown; revision: unknown; reason: unknown;
+}) {
+  await withCoreAdministrationTransaction(async database => {
+    await requireInstanceAdmin(database, actor);
+    await assertAdminHouseholdRevision(database, requireCoreId(input.householdId), input.revision);
+    requireAuditReason(input.reason);
+  });
+  const user = await resolveDirectoryUser(input.subject);
+  return withCoreAdministrationTransaction(async database => {
+    const admin = await requireInstanceAdmin(database, actor);
+    const householdId = requireCoreId(input.householdId), reason = requireAuditReason(input.reason);
+    await assertAdminHouseholdRevision(database, householdId, input.revision);
+    if (!await requireHousehold(database, householdId)) throw new ValidationError("Reactivate the household before granting membership.");
+    await database.query(`INSERT INTO monura_identities (id, issuer, subject) VALUES ($1, $2, $3)
+      ON CONFLICT (issuer, subject) DO NOTHING`, [randomUUID(), admin.issuer, user.subject]);
+    const identity = (await database.query<{ id: string }>(
+      "SELECT id FROM monura_identities WHERE issuer = $1 AND subject = $2", [admin.issuer, user.subject]
+    )).rows[0];
+    return changeMembership(database, admin, { householdId, identityId: identity.id, active: true, reason });
   });
 }
 
 export async function setHouseholdModules(
   actor: SubjectIdentity,
-  input: { householdId: string; moduleIds: unknown; reason: string }
+  input: { householdId: string; moduleIds: unknown; reason: string; revision?: unknown }
 ): Promise<{ changed: boolean }> {
   return withCoreAdministrationTransaction(async database => {
     const administrator = await requireInstanceAdmin(database, actor);
     const householdId = requireCoreId(input.householdId), reason = requireAuditReason(input.reason);
-    const selected = validateHouseholdModuleSelection(input.moduleIds);
+    const selected = validateHouseholdModuleSelection(input.moduleIds, getInstalledModuleIds());
+    if (input.revision !== undefined) await assertAdminHouseholdRevision(database, householdId, input.revision);
     await requireHousehold(database, householdId);
     const assignments = await database.query<{ module_id: string; is_enabled: boolean }>(
       "SELECT module_id, is_enabled FROM monura_household_modules WHERE household_id = $1 ORDER BY module_id", [householdId]

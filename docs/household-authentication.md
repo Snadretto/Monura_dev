@@ -51,7 +51,8 @@ administrative service, not a login side effect.
 
 The selection page shows only the user's own active households, even for an instance admin. The
 admin/domain separation confirmed in #56 remains unchanged. `requireInstanceAdminApiSession` needs
-no selected household; #58 can build admin routes on that guard plus #56's transactional services.
+no selected household; the [#58 administration checkpoint](household-administration-ui.md) now builds
+guarded household/directory routes on it plus #56's transactional services.
 It is not an operator-recovery endpoint or a replacement for transactional mutation authorization.
 
 ## HTTP/client contract
@@ -136,8 +137,9 @@ operator CLI bundles) passed. The initial full run encountered sandbox `spawnSyn
 installer fixtures; rerun with subprocess permission was successful. PostgreSQL verification uses
 a separate temporary database, never the running app.
 These checks do not constitute a real-Keycloak browser or human acceptance; integrated acceptance
-remains #64 and #55 remains open. Next implementation issue: #58 (admin UI/directory). The pending
-product choice about creating a household with zero modules remains for that issue.
+remains #64 and #55 remains open. #58's admin UI/directory checkpoint is implemented; household
+activation and later module editing still await product approval. The user confirmed empty-module
+creation: members can log in to Home and see an empty-module hint, without loading any domain data.
 
 The final `npm audit` on 2026-09-29 reported **10 existing affected packages** (4 moderate, 5 high,
 1 critical), including Next.js; `jose` was not in the report. Package/lock changes here add only

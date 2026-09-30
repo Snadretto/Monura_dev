@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import {
   AuthenticationError,
+  AdministrationConflictError,
+  DirectoryUnavailableError,
   AuthorizationError,
   HouseholdContextError,
   HouseholdUnavailableError,
@@ -63,7 +65,10 @@ function routeErrorResponse(error: unknown): NextResponse {
   if (error instanceof ModuleUnavailableError || error instanceof HouseholdUnavailableError) {
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }
-  if (error instanceof HouseholdContextError) {
+  if (error instanceof DirectoryUnavailableError) {
+    return NextResponse.json({ error: error.message }, { status: 503 });
+  }
+  if (error instanceof HouseholdContextError || error instanceof AdministrationConflictError) {
     return NextResponse.json({ error: error.message }, { status: 409 });
   }
   if (error instanceof ValidationError) {

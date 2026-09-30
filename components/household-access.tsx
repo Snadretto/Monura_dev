@@ -5,8 +5,8 @@ import { ApiRequestError, requestJson } from "@/lib/client/api-client";
 import { sanitizeNextPath } from "@/lib/auth-navigation";
 import type { HouseholdSessionPayload } from "@/lib/types";
 
-export function HouseholdAccess({ initialSession, nextPath = "/", workspace = false }: {
-  initialSession: HouseholdSessionPayload; nextPath?: string; workspace?: boolean;
+export function HouseholdAccess({ initialSession, nextPath = "/", workspace = false, noModules = false }: {
+  initialSession: HouseholdSessionPayload; nextPath?: string; workspace?: boolean; noModules?: boolean;
 }) {
   const [session, setSession] = useState(initialSession);
   const [pending, setPending] = useState(false);
@@ -44,8 +44,10 @@ export function HouseholdAccess({ initialSession, nextPath = "/", workspace = fa
       {empty ? <p>Ask an instance administrator to assign you to a household. No household data is available.</p> :
         workspace && active ? <>
           <div className="auth-login-status" role="status">
-            <h2>Household selected</h2>
-            <p>Module access is not enabled in this development checkpoint. Household migrations and module conversion must be completed first.</p>
+            <p className="eyebrow">Home</p>
+            <h2>{noModules ? "No modules available" : "Household selected"}</h2>
+            <p>{noModules ? "No modules have been made available for this household yet. You can stay on Home or contact an instance administrator."
+              : "Module access is not enabled in this development checkpoint. Household migrations and module conversion must be completed first."}</p>
           </div>
           <a className="button" href="/households">Household selection</a>
         </> : <>
@@ -58,7 +60,7 @@ export function HouseholdAccess({ initialSession, nextPath = "/", workspace = fa
             </li>)}
           </ul>
         </>}
-      {session.isInstanceAdmin ? <p className="auth-login-status">You are an instance administrator. Administration does not grant household data access; the administration interface follows in the next implementation step.</p> : null}
+      {session.isInstanceAdmin ? <div className="auth-login-status"><p>You are an instance administrator. Administration does not grant household data access.</p><a className="button" href="/admin">Administration</a></div> : null}
       {error ? <p role="alert">{error}</p> : null}
       {pending ? <p role="status">Opening household…</p> : null}
       <a className="auth-signout" href={session.logoutUrl}>Sign out</a>

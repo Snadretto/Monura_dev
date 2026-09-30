@@ -7,8 +7,9 @@ of listing/opening a household. Removing that membership removes data access whi
 separate administration capability.
 
 The Core contract and operator CLI are implemented. [#57](household-authentication.md) supplies verified
-sessions and a household-independent admin guard; administrator UI/directory lookup belongs to #58. No new administrative web endpoint is exposed
-yet. The existing domain modules remain single-household until #59–#61; this is not a multi-tenant
+sessions and a household-independent admin guard. The [#58 UI/directory checkpoint](household-administration-ui.md)
+now exposes guarded household creation/rename and membership management; household activation and
+later module-edit web operations remain pending product approval. Existing domain modules remain single-household until #59–#61; this is not a multi-tenant
 release. **Noch nicht durch einen Benutzer getestet.**
 
 ## Core service contract
@@ -21,7 +22,9 @@ household or household membership. Domain access still requires both membership 
 
 | Function | Scope |
 | --- | --- |
-| `setHouseholdMembership` | Explicit grant/revocation for one existing local identity and household; self-assignment is allowed and marked in the audit. No password/account deletion. |
+| `setHouseholdMembership` | Explicit grant/revocation for one existing local identity and household; self-assignment is allowed and marked in the audit. The #58 web path requires the current administrative revision. No password/account deletion. |
+| `assignDirectoryMembership` | Admin-only exact Keycloak subject lookup outside the DB lock, followed by fresh authorization/revision validation and atomic identity reference, membership and audit. Allows pre-login assignment without name/email fallback. |
+| `createHousehold`, `renameHousehold` | Atomic metadata/installed-module creation and revision-protected rename; no implicit membership, global activation or legacy ownership. Empty selection is allowed. |
 | `setHouseholdModules` | Validate against installed modules, preserve disabled assignment rows, and update one household without changing global module configuration or domain data. |
 | `setInstanceAdmin` | Explicit additional administrative grants/demotions to existing identities. No unauthenticated self-promotion. |
 | `setIdentityActive` | Explicit local identity activation/deactivation, not a Keycloak account/password operation. |
@@ -64,7 +67,7 @@ not automatically load a local `.env` file. No new password or recovery secret i
 Obtain the **exact subject/Keycloak user ID** from the intended account in the configured realm via
 an authorized Keycloak administration channel. The CLI checks issuer equality and subject syntax;
 it does not query Keycloak's directory or establish that the chosen account exists. Never substitute
-an email, display name or username. Directory integration is separate work in #58.
+an email, display name or username. The #58 directory integration remains separate from this operator-only recovery path.
 
 Review a plan first (replace all example values; do not copy an example subject as a real account):
 
@@ -99,7 +102,7 @@ Bootstrap refuses an existing active administrator for the configured issuer. Tw
 bootstrap attempts cannot both succeed. The tool creates or promotes only the selected identity and
 audits with `source: operator-cli` and a null OIDC actor; it does not impersonate the target account.
 It does not assign a household, bypass domain guards or change legacy ownership. Additional admins
-can be granted through authenticated administration once #58's routes/UI are connected.
+can be granted through the authenticated Core service; #58's household UI exposes no role-promotion endpoint.
 
 ## Recovery and inactive accounts
 
@@ -136,9 +139,10 @@ was not used. These checks are not browser or human acceptance.
 - `tests/postgres-household-context.test.ts`: an admin cannot read household B before explicit
   self-enrolment, can afterward through the RLS boundary, and loses access after membership revocation.
 
-The UI choice of whether a **new** household may start with zero selected modules remains for #58.
-Temporarily disabling all assignments on an existing household is supported and does not delete data.
-This does not block the Core foundation's acceptance. #57 now supplies authenticated stable identity,
-0/1/multiple-household login and the authoritative session/revision contract. Continue with #58; expose administrative web
-operations only with authentication and CSRF protection. #55 stays open until the dependent modules,
+The user confirmed that a **new** household may start with zero selected modules. Its members open
+Home with a clear empty-module hint. #58 now provides Core web administration with authentication,
+CSRF protection and administrative revision checks. Household activation and later module editing
+still require product approval before exposing web operations. Temporarily disabling all assignments
+through the existing server-only service preserves data. Continue #58 after those decisions.
+#55 stays open until the dependent modules,
 operations and integrated acceptance in #64 are complete. No push/deployment is implied by Core completion.

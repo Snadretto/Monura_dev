@@ -75,14 +75,16 @@ after token validation; see [the session contract](household-authentication.md).
 The user confirmed on 2026-09-28 that admins require explicit household membership for domain data,
 but may grant themselves that membership. Core services now check the current admin flag for
 authorization changes and audit explicit grants, including self-enrolment. Domain access remains
-separate. There is no first-visitor promotion, default credential, implicit realm-wide membership or
-new administrative HTTP endpoint. Keycloak continues to own passwords and authentication.
+separate. There is no first-visitor promotion, default credential or implicit realm-wide membership.
+The [#58 Core admin UI](household-administration-ui.md) exposes only authenticated administration;
+operator recovery is never exposed through HTTP. Keycloak owns passwords and authentication.
 
 The [operator-only CLI](instance-administration.md) implements first-admin bootstrap/recovery using
 an exact configured issuer/subject, reviewed plan hash and explicit reactivation where needed.
 Permission and audit writes are atomic, concurrent changes are serialized, and the last current-issuer
 active administrator cannot be removed through the normal admin service. Session wiring is now in
-#57; admin routes/UI follow in #58. No existing account was promoted as part of development.
+#57; admin routes/UI are now a #58 checkpoint with its remaining product approvals documented.
+No existing account was promoted as part of development.
 
 ## Household module policy
 
@@ -96,9 +98,9 @@ active household's enabled assignments. Integrations derive from that same inter
 installation must not automatically assign a module to any household. Global disablement remains
 an operational block; household selection never installs or globally enables software.
 
-An empty effective set returns an empty manifest, **not** the legacy global default. This supports
-temporary unavailability even if the later creation form requires an initial selection. Whether
-the creation form permits zero selected modules is still an open product decision.
+An empty effective set returns an empty manifest, **not** the legacy global default. The user has
+confirmed that the creation form permits zero selected modules. Members can log in to Home and see
+an empty-module hint. This also handles temporary global unavailability without granting substitutes.
 
 The pure helpers consume supplied assignment IDs, not authenticated context. The new transaction
 boundary loads and locks current active identity, household, membership and enabled assignments
@@ -157,8 +159,8 @@ Pantry/Planning, #60 Budget, #61 Vehicles/files/OCR, #62 navigation/switching, #
 the confirmed admin rule and operator recovery in addition to schema, RLS and authorization services.
 The subsequent #57 implementation provides verified sessions and blocks unsafe legacy domain routes;
 the next implementation entry is #58. No partially isolated multi-household operation may be released.
-The optional empty-household creation UI choice
-belongs to #58, not a silent decision in the Core layer.
+Empty-module household creation is explicitly confirmed and implemented in #58, not inferred
+silently from the Core policy. Later module editing and household activation still await approval.
 
 ## Verification and limits
 

@@ -5,11 +5,12 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { build } from "esbuild";
 import { Pool } from "pg";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { KEYCLOAK_REALM, KEYCLOAK_URL } from "@/lib/server/config";
 import { ensureCoreDatabase, setDatabasePoolForTesting, type DatabasePool } from "@/lib/server/db";
-import { setHouseholdMembership, setHouseholdModules, setIdentityActive, setInstanceAdmin } from "@/lib/server/core/administration";
+import { assignDirectoryMembership, setHouseholdMembership, setHouseholdModules, setIdentityActive, setInstanceAdmin } from "@/lib/server/core/administration";
+import { createHousehold, getHouseholdAdministration, renameHousehold } from "@/lib/server/core/household-administration";
 import { planOperatorAdmin, applyOperatorAdmin, type OperatorAdminRequest } from "@/lib/server/core/operator-admin";
 
 const postgresUrl = process.env.MONURA_TEST_DATABASE_URL;
@@ -40,6 +41,8 @@ describeWithPostgres("PostgreSQL Core administrator safety", () => {
     await ensureCoreDatabase();
   });
 
+  afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
   afterAll(async () => {
     setDatabasePoolForTesting(null);
     await pool?.end();
@@ -62,6 +65,61 @@ describeWithPostgres("PostgreSQL Core administrator safety", () => {
       BEGIN RAISE EXCEPTION 'synthetic audit failure'; END; $$`);
     await pool.query("CREATE TRIGGER reject_admin_audit BEFORE INSERT ON monura_household_audit FOR EACH ROW EXECUTE FUNCTION fail_admin_audit()");
   }
+
+  function syntheticDirectory() {
+    vi.stubEnv("MONURA_KEYCLOAK_DIRECTORY_CLIENT_ID", "synthetic-read-only");
+    vi.stubEnv("MONURA_KEYCLOAK_DIRECTORY_CLIENT_SECRET", "synthetic-not-real");
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url.endsWith("/token")
+      ? { access_token: "synthetic-service-token" }
+      : { id: "synthetic-pre-login", username: "synthetic", enabled: true })));
+  }
+
+  it("rolls back creation, module assignments and directory identity import on audit failure", async () => {
+    await fixture(); syntheticDirectory();
+    const record = await getHouseholdAdministration(actor, household);
+    await failAudit();
+    await expect(createHousehold(actor, { name: "Must roll back", moduleIds: ["planning"], reason: "Synthetic test" })).rejects.toThrow("synthetic audit failure");
+    await expect(assignDirectoryMembership(actor, { householdId: household, subject: "synthetic-pre-login", revision: record.revision, reason: "Synthetic grant" })).rejects.toThrow("synthetic audit failure");
+    expect((await pool.query("SELECT * FROM monura_households")).rowCount).toBe(1);
+    expect((await pool.query("SELECT * FROM monura_household_modules")).rowCount).toBe(0);
+    expect((await pool.query("SELECT * FROM monura_household_memberships")).rowCount).toBe(0);
+    expect((await pool.query("SELECT * FROM monura_identities WHERE subject = 'synthetic-pre-login'")).rowCount).toBe(0);
+  });
+
+  it("serializes concurrent administration forms and rejects stale revisions", async () => {
+    await fixture();
+    const record = await getHouseholdAdministration(actor, household);
+    const results = await Promise.allSettled(["First", "Second"].map(name =>
+      renameHousehold(actor, household, { name, revision: record.revision, reason: "Concurrent edit" })));
+    expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    const rejected = results.find(result => result.status === "rejected") as PromiseRejectedResult;
+    expect(rejected.reason.message).toContain("household changed");
+    expect((await pool.query("SELECT * FROM monura_household_audit WHERE action = 'household.renamed'")).rowCount).toBe(1);
+  });
+
+  it("never duplicates a pre-login identity or household membership under concurrent assignment", async () => {
+    await fixture(); syntheticDirectory();
+    const record = await getHouseholdAdministration(actor, household);
+    const input = { householdId: household, subject: "synthetic-pre-login", revision: record.revision, reason: "Explicit grant" };
+    const results = await Promise.allSettled([assignDirectoryMembership(actor, input), assignDirectoryMembership(actor, input)]);
+    expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    expect((await pool.query("SELECT * FROM monura_identities WHERE subject = 'synthetic-pre-login'")).rowCount).toBe(1);
+    expect((await pool.query("SELECT * FROM monura_household_memberships")).rowCount).toBe(1);
+    expect((await pool.query("SELECT * FROM monura_household_audit WHERE action = 'household.membership.granted'")).rowCount).toBe(1);
+    const current = await getHouseholdAdministration(actor, household);
+    expect(await assignDirectoryMembership(actor, { ...input, revision: current.revision })).toEqual({ changed: false });
+  });
+
+  it("allows concurrent explicit A/B grants to the same stable new user without changing other grants", async () => {
+    await fixture(); syntheticDirectory();
+    const otherHousehold = await createHousehold(actor, { name: "B", moduleIds: [], reason: "Synthetic B" });
+    const initial = await getHouseholdAdministration(actor, household);
+    await Promise.all([initial, otherHousehold].map(record => assignDirectoryMembership(actor, {
+      householdId: record.id, subject: "synthetic-pre-login", revision: record.revision, reason: "Explicit independent grant"
+    })));
+    expect((await pool.query("SELECT * FROM monura_identities WHERE subject = 'synthetic-pre-login'")).rowCount).toBe(1);
+    expect((await pool.query("SELECT * FROM monura_household_memberships")).rowCount).toBe(2);
+  });
 
   it("allows only one simultaneous first-admin bootstrap", async () => {
     const first = request(), second = request(other.subject);

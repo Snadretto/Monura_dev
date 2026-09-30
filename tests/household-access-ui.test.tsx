@@ -44,3 +44,18 @@ it("shows the selected household without mounting unconverted module clients", (
   expect(screen.getByText(/Module access is not enabled/)).toBeTruthy();
   expect(fetchMock).not.toHaveBeenCalled();
 });
+
+it("keeps a household with no available modules on Home, distinct from having no household", () => {
+  const fetchMock = vi.fn(); vi.stubGlobal("fetch", fetchMock);
+  render(<HouseholdAccess initialSession={{ ...initial, activeHousehold: initial.households[0] }} workspace noModules />);
+  expect(screen.getByText("Home")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "No modules available" })).toBeTruthy();
+  expect(screen.queryByText("No household assigned")).toBeNull();
+  expect(screen.queryByRole("link", { name: "Administration" })).toBeNull();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it("offers the independent administration entry even without household membership", () => {
+  render(<HouseholdAccess initialSession={{ ...initial, households: [], isInstanceAdmin: true }} />);
+  expect(screen.getByRole("link", { name: "Administration" }).getAttribute("href")).toBe("/admin");
+});
