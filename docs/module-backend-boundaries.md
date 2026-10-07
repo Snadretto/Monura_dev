@@ -1,5 +1,8 @@
 # Module backend boundaries
 
+Read the [household feature checkpoint](feature-checkpoint.md) for the connected entry flow
+and rollout blocks, and [development commands](development.md) for focused verification.
+
 Monura keeps one PostgreSQL database while assigning every application table, route, service, and
 migration to exactly one owner. Disabling a module prevents its backend from loading or querying the
 database; it does not delete its schema or data.

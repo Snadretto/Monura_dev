@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - "feat/**"
       - "feature/**"
       - "test/**"
   pull_request:
@@ -44,15 +45,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run tests
+      - name: Check types and run fast tests
+        run: npm run check
+
+      - name: Run PostgreSQL integration tests
         env:
           MONURA_TEST_DATABASE_URL: postgresql://monura:monura-test-password@localhost:5432/monura_test?sslmode=disable
-        run: npm test
+        run: npm run test:postgres
 
       - name: Check installer shell scripts
-        run: |
-          bash -n installation/*.sh
-          shellcheck installation/*.sh
+        run: npm run check:installer
 
       - name: Validate production Compose
         env:

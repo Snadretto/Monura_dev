@@ -1,5 +1,9 @@
 # Module frontend boundaries
 
+This describes the retained module shell. The [household feature checkpoint](feature-checkpoint.md)
+currently connects `HouseholdAccess` instead; module mounting resumes only after household-bound
+services and client lifetimes are integrated. The ownership rules below remain the conversion contract.
+
 Monura's authenticated page is a core shell. It owns the session summary, effective module
 manifest, theme, launcher, top navigation, Home cards, and hash normalization. It does not load or
 mutate Pantry, Planning, Budget, or Vehicles data.
@@ -80,7 +84,7 @@ container and reload open browser/WebView sessions so they receive the new serve
 Run:
 
 ```bash
-npm test
+npm run check
 npm run build
 ```
 

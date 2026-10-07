@@ -1,0 +1,84 @@
+# API reference
+
+Read only the reference needed for the task. Paths are repository-relative.
+The [household feature checkpoint](../feature-checkpoint.md) describes the connected
+runtime; retained domain APIs/UI below are blocked pending household conversion.
+
+
+All data APIs except `/api/health` and `/api/auth-config` require `requireApiSession(request)`.
+
+| Route | Methods | Service functions |
+| --- | --- | --- |
+| `/api/health` | `GET` | Returns `{ status: "ok" }`. |
+| `/api/auth-config` | `GET` | `getRequestSession`, `buildAuthConfig`; clears stale session cookie if needed. |
+| `/api/session`, `/api/households` | `GET` | Current profile, own active households, active selection, context revision, CSRF token and admin flag. No OIDC tokens or foreign directory. |
+| `/api/households/select` | `POST` | Explicit current membership selection, JSON `householdId`, matching `X-Monura-Context`, `X-Monura-CSRF` and configured external `Origin`. |
+| `/api/modules` | `GET` | Confirmed household policy manifest and integrations, matching `X-Monura-Context` required; no global fallback or override of rollout block. |
+| `/api/admin/households` | `GET`, `POST` | Current admin only; paged household list/installed inventory or atomic creation with explicit module IDs (empty allowed) and reason. |
+| `/api/admin/households/[householdId]` | `GET`, `PATCH` | Admin metadata with current revision; guarded rename only. No domain data or implicit membership. |
+| `/api/admin/directory/users` | `GET` | Admin-only bounded Keycloak search via read-only service client. No local user import on search. |
+| `/api/admin/households/[householdId]/memberships` | `POST` | Exact provider-resolved subject + admin revision + reason; fresh admin authorization and atomic identity reference/grant/audit. |
+| `/api/admin/households/[householdId]/memberships/[identityId]` | `DELETE` | Explicit revocation in that household only; independent of Keycloak availability, no provider account deletion. |
+| `/api/overview` | `GET` | `computeOverview(await fetchItems())`. |
+| `/api/items` | `GET`, `POST` | `fetchItems(filters)`, `createItem(body)`. Query filters: `search`, `category`, `location`, `status`. |
+| `/api/items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateItem(id, body)`, `deleteItem(id)`. |
+| `/api/items/[id]/adjust` | `POST` | `adjustQuantity(id, delta)`. Clamps quantity at zero. |
+| `/api/pantry-standard-items` | `GET`, `POST` | `fetchStandardItems()`, `createStandardItem(body)` for reusable Pantry definitions. |
+| `/api/pantry-standard-items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateStandardItem(id, body)`, `deleteStandardItem(id)`; updates propagate to linked inventory records and deletion is blocked while referenced. |
+| `/api/zones` | `GET`, `POST` | `fetchZones()`, `createZone(body)`. |
+| `/api/zones/[id]` | `PATCH`, `PUT`, `DELETE` | `updateZone(id, body)`, `deleteZone(id)`. |
+| `/api/shopping-lists` | `GET`, `POST` | `fetchShoppingLists()`, `createShoppingList(body)`. |
+| `/api/shopping-lists/[id]` | `PATCH`, `PUT`, `DELETE` | `updateShoppingList(id, body)`, `deleteShoppingList(id)`. |
+| `/api/shopping-lists/[id]/items` | `POST` | `createShoppingListItem(listId, body)`. |
+| `/api/shopping-items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateShoppingListItem(id, body)`, `deleteShoppingListItem(id)`. |
+| `/api/budget/dashboard` | `GET` | `getBudgetDashboard(month, scenario)`. Query: `month=YYYY-MM`, `scenario=current|target`. |
+| `/api/budget/yearly` | `GET`, `PATCH`, `PUT` | `getBudgetYearOverview(year, scenario, startMonth)` returns annual salary-cycle month summaries and category rollups. Query: `year=YYYY`, `scenario=current|target`, optional `startMonth=1..12`; without the query override it uses the persisted overview start and includes through December of the selected year. `updateBudgetOverviewStartMonth(body)` persists `start_month`. |
+| `/api/budget/period` | `GET`, `PATCH`, `PUT` | `getBudgetPeriod(month)`, `updateBudgetPeriod(month, body)` for salary-cycle month boundaries. |
+| `/api/budget/categories` | `GET`, `POST` | `fetchBudgetCategories()`, `createBudgetCategory(body)`. |
+| `/api/budget/categories/recommended` | `POST` | `addRecommendedBudgetCategories()` adds missing recommended categories with zero-value plans without replacing matching user categories. |
+| `/api/budget/categories/[id]` | `PATCH`, `PUT`, `DELETE` | `updateBudgetCategory(id, body)`, `deleteBudgetCategory(id)`. |
+| `/api/budget/items` | `GET`, `POST` | `fetchBudgetItems()`, `createBudgetItem(body)` for recurring/fixed-cost templates. |
+| `/api/budget/items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateBudgetItem(id, body)`, `deleteBudgetItem(id)`. |
+| `/api/budget/transactions` | `GET`, `POST` | `fetchBudgetTransactions({ month, status })`, `createBudgetTransaction(body)`. |
+| `/api/budget/transactions/[id]` | `PATCH`, `PUT`, `DELETE` | `updateBudgetTransaction(id, body)`, `deleteBudgetTransaction(id)`. |
+| `/api/budget/accounts` | `GET`, `POST` | `fetchBudgetAccounts()`, `createBudgetAccount(body)` for reserve/deposit balances. |
+| `/api/budget/accounts/[id]` | `PATCH`, `PUT`, `DELETE` | `updateBudgetAccount(id, body)`, `deleteBudgetAccount(id)`. |
+| `/api/budget/goals` | `GET`, `POST` | `fetchBudgetGoals()`, `createBudgetGoal(body)`. |
+| `/api/budget/goals/[id]` | `PATCH`, `PUT` | `updateBudgetGoal(id, body)`. |
+| `/api/budget/goals/[id]/contributions` | `POST` | `contributeToBudgetGoal(id, body)`. |
+| `/api/budget/creditors` | `GET`, `POST` | `fetchBudgetCreditors()`, `createBudgetCreditor(body)`. |
+| `/api/budget/creditors/[id]` | `PATCH`, `PUT` | `updateBudgetCreditor(id, body)`. |
+| `/api/budget/creditors/[id]/payments` | `POST` | `recordBudgetCreditorPayment(id, body)`; also creates a paid transaction. |
+| `/api/budget/receipts/draft` | `POST` | `createBudgetReceiptDraft(body)` from supplied OCR text; does not create a transaction. |
+| `/api/budget/receipts/[id]/confirm` | `POST` | `confirmBudgetReceipt(id, body)`; explicit confirmation creates one paid transaction. |
+| `/api/budget/export` | `GET` | `buildBudgetExport()` as JSON; `?format=csv` exports transactions as CSV. |
+| `/api/vehicles` | `GET`, `POST` | `fetchVehicles()`, `createVehicle(body)` for Vehicles-owned fleet records. |
+| `/api/vehicles/summary` | `GET` | `getVehicleFleetSummary()` derives fleet-wide total costs, tracked distance, cost/km, per-vehicle figures, and service/tire/vignette/lease attention counts without duplicating source costs. |
+| `/api/vehicles/[id]` | `GET`, `PATCH`, `PUT`, `DELETE` | `getVehicle(id)`, `updateVehicle(id, body)`, `deleteVehicle(id)`. |
+| `/api/vehicles/[id]/mileage` | `GET`, `POST` | `getVehicleMileage(id)`, `createVehicleMileageEntry(id, body)`. Motorized vehicles reuse a complete acquisition/lease initial odometer unless a manual initial reading already exists; later progress comes from energy entries. The response includes `initialOdometer` (source/date/km, nullable for missing values) and `ownershipStartOn`. Non-energy vehicles retain distance-mode entries. |
+| `/api/vehicles/[id]/mileage/analysis` | `GET` | `getVehicleMileageAnalysis(id, from?, to?)` derives distance and daily/monthly averages for an inclusive optional `YYYY-MM-DD` period, clamped to ownership/lease start. The response reports effective `from`/`to`, `ownershipStartOn`, and `emptyReason`; a wholly earlier period has null bounds/averages, zero days/distance, and `emptyReason=before_ownership`. |
+| `/api/vehicles/[id]/mileage/[entryId]` | `PATCH`, `PUT`, `DELETE` | `updateVehicleMileageEntry(id, entryId, body)`, `deleteVehicleMileageEntry(id, entryId)`. |
+| `/api/vehicles/[id]/energy` | `GET`, `POST` | `getVehicleEnergy(id)`, `createVehicleEnergyEntry(id, body)` for individual fuel/charging history and periodic vehicle electricity totals. |
+| `/api/vehicles/[id]/energy/[entryId]` | `PATCH`, `PUT`, `DELETE` | `updateVehicleEnergyEntry(id, entryId, body)`, `deleteVehicleEnergyEntry(id, entryId)`. |
+| `/api/vehicles/[id]/events` | `GET`, `POST` | `getVehicleEvents(id)`, `createVehicleEvent(id, body)` for service, repair, cleaning, modification, and insurance history. |
+| `/api/vehicles/[id]/events/[eventId]` | `PATCH`, `PUT`, `DELETE` | `updateVehicleEvent(id, eventId, body)`, `deleteVehicleEvent(id, eventId)`. |
+| `/api/vehicles/[id]/costs` | `GET` | `getVehicleCostSummary(id)` combines acquisition, energy, and event costs with tracked distance. |
+| `/api/vehicles/[id]/tires` | `GET`, `POST` | `getVehicleTires(id)`, `createVehicleTireSet(id, body)`. |
+| `/api/vehicles/[id]/tires/[tireSetId]` | `PATCH`, `PUT`, `DELETE` | Fully update a tire set or delete it together with its mounting history. |
+| `/api/vehicles/[id]/tires/[tireSetId]/mount` | `POST` | Mount a tire set with date and odometer; only one set can be active per vehicle. |
+| `/api/vehicles/[id]/tires/[tireSetId]/remove` | `POST` | End the active mounting with a date and odometer that do not precede its mounting values. |
+| `/api/vehicles/[id]/documents` | `GET`, `POST` | List vehicle documents or upload authenticated multipart data. PDFs and JPEG/PNG/WebP images are limited to 10 MB, signature checked, hashed, and privately stored under a random name. |
+| `/api/vehicles/[id]/documents/[documentId]` | `PATCH`, `PUT`, `DELETE` | Update document metadata or delete its database row and private file. |
+| `/api/vehicles/[id]/documents/[documentId]/file` | `GET` | Integrity-check and download a protected document with private/no-store and `nosniff` headers. |
+| `/api/vehicles/[id]/vignettes` | `GET`, `POST` | List the document/vignette summary or create a generic country/region permit with validity, reminder, cost, and optional same-vehicle document. |
+| `/api/vehicles/[id]/vignettes/[vignetteId]` | `PATCH`, `PUT`, `DELETE` | Fully update or delete a vignette/permit. |
+| `/api/vehicles/[id]/lease` | `GET`, `PUT`, `DELETE` | Read, upsert, or delete the single contract of a leased vehicle. Optional `as_of=YYYY-MM-DD` makes GET calculations reproducible. |
+| `/api/vehicles/[id]/technical` | `GET`, `PUT` | Read or replace the vehicle's typed type-approval profile and additional validated specifications. |
+| `/api/vehicles/[id]/ocr-drafts` | `GET`, `POST` | List OCR reviews or parse an uploaded same-vehicle document into an editable draft from supplied text or the optional adapter. This never creates costs. |
+| `/api/vehicles/[id]/ocr-drafts/[draftId]` | `PATCH`, `PUT`, `DELETE` | Replace or delete an unconfirmed OCR review and its itemized CHF positions. |
+| `/api/vehicles/[id]/ocr-drafts/[draftId]/confirm` | `POST` | Atomically create the reviewed service/repair/cleaning event, its costs and document link, then make the draft immutable. |
+| `/auth/login` | `GET` | `handleLogin`. |
+| `/auth/callback` | `GET` | `handleCallback`. |
+| `/auth/logout` | `GET` | `handleLogout`. |
+
+Route handlers are intentionally thin. Put rules in the owning `lib/server/modules/<module>/service.ts`, not in `app/api/**/route.ts`. At this checkpoint the legacy module route guard always denies before backend loading. Converted routes must run all domain work inside `withHouseholdApiTransaction` and use context-bound services/files; do not merely remove the denial.

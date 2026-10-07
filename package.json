@@ -9,7 +9,17 @@
     "postbuild": "node scripts/build-module-maintenance.mjs",
     "prestart": "node scripts/validate-runtime-config.mjs",
     "start": "next start",
-    "test": "vitest run"
+    "test": "node scripts/run-tests.mjs",
+    "test:unit": "node scripts/run-tests.mjs --suite=unit",
+    "test:postgres": "node scripts/run-tests.mjs --suite=postgres",
+    "test:budget": "node scripts/run-tests.mjs --suite=budget",
+    "test:pantry": "node scripts/run-tests.mjs --suite=pantry",
+    "test:planning": "node scripts/run-tests.mjs --suite=planning",
+    "test:vehicles": "node scripts/run-tests.mjs --suite=vehicles",
+    "test:core": "node scripts/run-tests.mjs --suite=core",
+    "typecheck": "tsc --noEmit --incremental false",
+    "check": "npm run typecheck && npm run test:unit",
+    "check:installer": "bash scripts/check-installer.sh"
   },
   "dependencies": {
     "jose": "^6.2.12",

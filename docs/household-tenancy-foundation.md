@@ -175,12 +175,12 @@ TypeScript and the production build. See [instance administration](instance-admi
 for the new safety checks and the first-run UI test failure followed by successful reruns.
 
 - `npm test -- tests/household-policy.test.ts tests/core-household-migrations.test.ts tests/module-migrations.test.ts tests/module-migration-checksums.test.ts`
-- `node_modules/.bin/tsc --noEmit`
+- `npm run typecheck`
 - `npm run build`
-- Full suite on the development notebook's Node 26: `NODE_OPTIONS=--no-experimental-webstorage npm test`.
-  The flag avoids a native WebStorage/jsdom conflict; no application authentication is disabled.
+- Full suite: `npm test`. The test runner handles the development notebook's Node 26
+  native WebStorage/jsdom conflict without disabling application authentication.
 - Real PostgreSQL: set `MONURA_TEST_DATABASE_URL` to a **disposable test database** and run
-  `npm test -- tests/postgres-core-household-migrations.test.ts tests/postgres-household-context.test.ts tests/postgres-core-administration.test.ts tests/postgres-module-migrations.test.ts tests/postgres-vehicles-periodic-energy.test.ts --no-file-parallelism --testTimeout=30000`.
+  `npm run test:postgres`; [development guidance](development.md) owns selection and timeouts.
   Use a separate temporary `MONURA_UPLOAD_ROOT` too. These suites create/drop only random test schemas,
   but should not share a production database. Serial suites avoid unnecessary contention on the
   database-wide migration advisory locks; the Core suite separately tests concurrent startup.
