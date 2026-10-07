@@ -155,5 +155,6 @@ there are no stored passwords or real household/test-account records.
 
 The Core administration/bootstrap completion and its additional tests are described in
 [instance administration](instance-administration.md). The authenticated session contract now follows in
-[#57's handover](household-authentication.md); next is #58. Existing data ownership still requires the explicit legacy anchor from #63. Completion of
+[#57's handover](household-authentication.md); #58's administration now includes approved activation
+and module editing, and next is #59. Existing data ownership still requires the explicit legacy anchor from #63. Completion of
 Core does not activate multi-household operation or replace the integrated acceptance in #64.

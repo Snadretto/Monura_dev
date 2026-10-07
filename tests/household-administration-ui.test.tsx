@@ -94,17 +94,86 @@ it("does not render a late A response over a subsequently selected B", async () 
   await waitFor(() => expect(screen.queryByRole("heading", { name: "Manage Household A" })).toBeNull());
 });
 
-it("does not retarget or reopen A when its admitted write completes after opening B", async () => {
+it.each(["Rename household", "Save module assignments", "Deactivate household"])("does not retarget A's %s when its write completes after opening B", async label => {
   let finish!: (response: Response) => void;
-  fetchMock.mockImplementation(async (url, options) => options?.method === "PATCH" ? new Promise(resolve => { finish = resolve; })
+  fetchMock.mockImplementation(async (url, options) => options?.method ? new Promise(resolve => { finish = resolve; })
     : Response.json(String(url).endsWith("/a") ? a : String(url).endsWith("/b") ? b : initial));
   render(<HouseholdAdministration initial={initial} csrfToken="synthetic-csrf" />); await openA();
   fireEvent.change(screen.getByLabelText("Reason for administrative change"), { target: { value: "A only" } });
-  fireEvent.click(screen.getByRole("button", { name: "Rename household" }));
+  fireEvent.click(screen.getByRole("button", { name: label }));
   fireEvent.click(screen.getByRole("button", { name: "Household B" }));
   await screen.findByRole("heading", { name: "Manage Household B" });
   finish(Response.json({ ...a, revision: "new-a" }));
   await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).includes("?first="))).toBe(true));
-  expect(mutations()[0][0]).toBe("/api/admin/households/a");
+  expect(mutations()[0][0]).toBe(`/api/admin/households/a${label === "Rename household" ? "" : label === "Save module assignments" ? "/modules" : "/activation"}`);
   expect(within(screen.getByRole("main")).getByRole("heading", { name: "Manage Household B" })).toBeTruthy();
+});
+
+it("reviews module assignments, preserves globally disabled options and submits the editor revision", async () => {
+  render(<HouseholdAdministration initial={initial} csrfToken="synthetic-csrf" />); await openA();
+  const editor = within(screen.getByRole("region", { name: "Manage Household A" }));
+  fireEvent.click(editor.getByLabelText("Planning"));
+  fireEvent.click(editor.getByLabelText(/Budget — temporarily disabled/));
+  fireEvent.change(editor.getByLabelText("Reason for administrative change"), { target: { value: "Reviewed assignments" } });
+  fireEvent.click(editor.getByRole("button", { name: "Save module assignments" }));
+  await waitFor(() => expect(mutations()).toHaveLength(1));
+  expect(mutations()[0][0]).toBe("/api/admin/households/a/modules");
+  expect(mutations()[0][1]?.method).toBe("PUT");
+  expect(requestBody(mutations()[0])).toEqual({ moduleIds: ["planning", "budget"], revision: "revision-a", reason: "Reviewed assignments" });
+  expect(new Headers(mutations()[0][1]?.headers).get("X-Monura-CSRF")).toBe("synthetic-csrf");
+  expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("preserves its stored data"));
+  expect(fetchMock.mock.calls.every(([url]) => String(url).startsWith("/api/admin/"))).toBe(true);
+});
+
+it("preserves a failed module draft and permits an empty selection after explicit reload", async () => {
+  const assigned = { ...a, moduleIds: ["planning"] };
+  fetchMock.mockImplementation(async (url, options) => options?.method === "PUT"
+    ? Response.json({ error: "Household changed; review the current state." }, { status: 409 })
+    : Response.json(String(url).endsWith("/a") ? assigned : initial));
+  render(<HouseholdAdministration initial={initial} csrfToken="synthetic-csrf" />); await openA();
+  const editor = () => within(screen.getByRole("region", { name: "Manage Household A" }));
+  fireEvent.click(editor().getByLabelText("Planning"));
+  fireEvent.change(editor().getByLabelText("Reason for administrative change"), { target: { value: "Remove assignments" } });
+  fireEvent.click(editor().getByRole("button", { name: "Save module assignments" }));
+  await screen.findByRole("alert");
+  expect((editor().getByLabelText("Planning") as HTMLInputElement).checked).toBe(false);
+  expect(requestBody(mutations()[0]).moduleIds).toEqual([]);
+  expect(editor().getByRole("button", { name: "Save module assignments" }).matches(":disabled")).toBe(true);
+  expect(mutations()).toHaveLength(1);
+  fireEvent.click(editor().getByRole("button", { name: "Reload household (discard changes)" }));
+  await waitFor(() => expect((editor().getByLabelText("Planning") as HTMLInputElement).checked).toBe(true));
+  expect(screen.queryByRole("alert")).toBeNull(); expect(mutations()).toHaveLength(1);
+});
+
+it.each([true, false])("explicitly confirms household activation changes from active=%s", async active => {
+  fetchMock.mockImplementation(async url => Response.json(String(url).endsWith("/a") ? { ...a, active } : initial));
+  render(<HouseholdAdministration initial={initial} csrfToken="synthetic-csrf" />); await openA();
+  fireEvent.change(screen.getByLabelText("Reason for administrative change"), { target: { value: "Reviewed availability" } });
+  fireEvent.click(screen.getByRole("button", { name: active ? "Deactivate household" : "Reactivate household" }));
+  await waitFor(() => expect(mutations()).toHaveLength(1));
+  expect(mutations()[0][0]).toBe("/api/admin/households/a/activation");
+  expect(requestBody(mutations()[0])).toEqual({ active: !active, revision: "revision-a", reason: "Reviewed availability" });
+  expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining(active ? "preserved" : "Existing members regain access"));
+});
+
+it("does not mutate modules or household availability when confirmation is declined", async () => {
+  vi.mocked(window.confirm).mockReturnValue(false);
+  render(<HouseholdAdministration initial={initial} csrfToken="synthetic-csrf" />); await openA();
+  fireEvent.change(screen.getByLabelText("Reason for administrative change"), { target: { value: "Review first" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save module assignments" }));
+  fireEvent.click(screen.getByRole("button", { name: "Deactivate household" }));
+  expect(window.confirm).toHaveBeenCalledTimes(2); expect(mutations()).toHaveLength(0);
+});
+
+it("requires explicit removal of an uninstalled assignment without silently dropping it on another edit", async () => {
+  fetchMock.mockImplementation(async url => Response.json(String(url).endsWith("/a") ? { ...a, moduleIds: ["vehicles"] } : initial));
+  render(<HouseholdAdministration initial={initial} csrfToken="synthetic-csrf" />); await openA();
+  const editor = within(screen.getByRole("region", { name: "Manage Household A" }));
+  fireEvent.click(editor.getByLabelText("Planning"));
+  expect((editor.getByLabelText(/vehicles — not installed/) as HTMLInputElement).checked).toBe(true);
+  fireEvent.click(editor.getByLabelText(/vehicles — not installed/));
+  fireEvent.change(editor.getByLabelText("Reason for administrative change"), { target: { value: "Remove absent module explicitly" } });
+  fireEvent.click(editor.getByRole("button", { name: "Save module assignments" }));
+  await waitFor(() => expect(mutations()).toHaveLength(1));
+  expect(requestBody(mutations()[0]).moduleIds).toEqual(["planning"]);
 });

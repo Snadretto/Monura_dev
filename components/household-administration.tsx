@@ -2,17 +2,20 @@
 
 import React, { useRef, useState } from "react";
 import type { AdminHousehold, AdminHouseholdList, AdminModule, DirectorySearch, DirectoryUser } from "@/lib/administration-types";
-import type { ModuleId } from "@/lib/modules";
 import { ApiRequestError, requestJson } from "@/lib/client/api-client";
 
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : "The request could not be completed.";
 
-function ModuleChoices({ modules, selected, onChange }: { modules: AdminModule[]; selected: string[]; onChange: (ids: ModuleId[]) => void }) {
+function ModuleChoices({ modules, selected, onChange }: { modules: AdminModule[]; selected: string[]; onChange: (ids: string[]) => void }) {
   return <fieldset className="admin-module-choices"><legend>Modules (optional)</legend>
     <p>Select any installed modules, or leave all unchecked. This does not install or globally enable software.</p>
     {modules.map(module => <label key={module.id}><input type="checkbox" checked={selected.includes(module.id)}
-      onChange={event => onChange(modules.filter(item => item.id === module.id ? event.target.checked : selected.includes(item.id)).map(item => item.id))} />
+      onChange={event => onChange(event.target.checked ? [...selected, module.id] : selected.filter(id => id !== module.id))} />
       {module.label}{!module.globallyEnabled ? " — temporarily disabled on this instance" : ""}</label>)}
+    {selected.filter(id => !modules.some(module => module.id === id)).map(id => <label key={id}>
+      <input type="checkbox" checked onChange={() => onChange(selected.filter(item => item !== id))} />
+      {id} — not installed; remove this assignment before saving
+    </label>)}
   </fieldset>;
 }
 
@@ -20,6 +23,7 @@ function HouseholdEditor({ household, modules, csrfToken, directoryConfigured, r
   household: AdminHousehold; modules: AdminModule[]; csrfToken: string; directoryConfigured: boolean; reload: () => Promise<void>;
 }) {
   const [name, setName] = useState(household.name);
+  const [moduleIds, setModuleIds] = useState(household.moduleIds);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
@@ -70,6 +74,25 @@ function HouseholdEditor({ household, modules, csrfToken, directoryConfigured, r
       </form>
       <h3>Assigned modules</h3>
       <p>{household.moduleIds.length ? household.moduleIds.map(id => modules.find(module => module.id === id)?.label ?? `${id} (not installed)`).join(", ") : "No modules assigned. Members can open Home."}</p>
+      <form onSubmit={event => {
+        event.preventDefault();
+        if (window.confirm(`Save module assignments for ${household.name}? Removing a module withdraws access and preserves its stored data.`)) {
+          void mutate(`${target}/modules`, "PUT", { moduleIds });
+        }
+      }}>
+        <ModuleChoices modules={modules} selected={moduleIds} onChange={setModuleIds} />
+        <p>Removed modules keep their data for later reassignment. Other households are unaffected.</p>
+        <button className="button" disabled={!reason.trim()} type="submit">Save module assignments</button>
+      </form>
+      <h3>Household availability</h3>
+      <p>Deactivation withdraws household access. Memberships, module assignments and stored data are preserved for reactivation.</p>
+      <button className="button" disabled={!reason.trim()} onClick={() => {
+        if (window.confirm(household.active
+          ? `Deactivate ${household.name}? Members will lose household access. Stored data and memberships are preserved.`
+          : `Reactivate ${household.name}? Existing members regain access to its assigned, available modules.`)) {
+          void mutate(`${target}/activation`, "PATCH", { active: !household.active });
+        }
+      }}>{household.active ? "Deactivate household" : "Reactivate household"}</button>
       <h3>Members</h3>
       <p>Removing access here leaves the Keycloak account, other households and all stored module data unchanged.</p>
       {!household.members.length ? <p>No members assigned.</p> : <ul className="admin-record-list">
@@ -110,7 +133,7 @@ export function HouseholdAdministration({ initial, csrfToken }: { initial: Admin
   const [first, setFirst] = useState(0);
   const [household, setHousehold] = useState<AdminHousehold | null>(null);
   const [name, setName] = useState("");
-  const [moduleIds, setModuleIds] = useState<ModuleId[]>([]);
+  const [moduleIds, setModuleIds] = useState<string[]>([]);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);

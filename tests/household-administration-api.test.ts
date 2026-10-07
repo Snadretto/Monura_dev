@@ -6,6 +6,8 @@ import { GET as detail, PATCH as rename } from "@/app/api/admin/households/[hous
 import { POST as assign } from "@/app/api/admin/households/[householdId]/memberships/route";
 import { DELETE as revoke } from "@/app/api/admin/households/[householdId]/memberships/[identityId]/route";
 import { GET as search } from "@/app/api/admin/directory/users/route";
+import { PUT as modules } from "@/app/api/admin/households/[householdId]/modules/route";
+import { PATCH as activation } from "@/app/api/admin/households/[householdId]/activation/route";
 import { getActiveSession, createSession, removeSession, householdDestination } from "@/lib/server/auth";
 import { getHouseholdAdministration, createHousehold, renameHousehold } from "@/lib/server/core/household-administration";
 import { assignDirectoryMembership } from "@/lib/server/core/administration";
@@ -39,6 +41,12 @@ function request(path = "/api/admin/households", method = "GET", body?: unknown,
 }
 const context = (id: string) => ({ params: Promise.resolve({ householdId: id }) });
 async function record(id: string = fixture.a) { return getHouseholdAdministration(fixture.identity, id); }
+async function changeModules(moduleIds: unknown, revision?: string) {
+  return modules(request(undefined, "PUT", { moduleIds, revision: revision ?? (await record()).revision, reason: "Reviewed modules" }), context(fixture.a));
+}
+async function changeActive(active: unknown, revision?: string) {
+  return activation(request(undefined, "PATCH", { active, revision: revision ?? (await record()).revision, reason: "Reviewed availability" }), context(fixture.a));
+}
 async function grant(id: string = fixture.a, subject = target.id) {
   return assign(request(`/api/admin/households/${id}/memberships`, "POST", {
     subject, reason: "Synthetic explicit assignment", revision: (await record(id)).revision
@@ -115,10 +123,100 @@ describe("household administration HTTP boundary", () => {
     const forged = request(undefined, "POST", { isInstanceAdmin: true }, { "X-Monura-Household": fixture.foreign });
     for (const response of [await list(request()), await create(forged), await detail(request(), context(fixture.a)),
       await rename(request(undefined, "PATCH", {}), context(fixture.a)), await assign(request(undefined, "POST", {}), context(fixture.a)),
+      await modules(request(undefined, "PUT", {}), context(fixture.a)), await activation(request(undefined, "PATCH", {}), context(fixture.a)),
       await revoke(request(undefined, "DELETE", {}), { params: Promise.resolve({ householdId: fixture.a, identityId: fixture.identityId }) }),
       await search(request("/api/admin/directory/users?search=test"))]) expect(response.status).toBe(403);
     expect(provider).not.toHaveBeenCalled();
     expect((await list(new NextRequest(`${origin}/api/admin/households`))).status).toBe(401);
+    expect((await modules(new NextRequest(`${origin}/api/admin/households/${fixture.a}/modules`, { method: "PUT" }), context(fixture.a))).status).toBe(401);
+    expect((await activation(new NextRequest(`${origin}/api/admin/households/${fixture.a}/activation`, { method: "PATCH" }), context(fixture.a))).status).toBe(401);
+  });
+
+  it("edits and restores only A's module assignments while existing sessions recheck access", async () => {
+    expect((await grant()).status).toBe(200);
+    const id = await createSession(fixture.tokens, fixture.user, { ...fixture.identity, subject: target.id }, "synthetic-nonce");
+    try {
+      const selected = (await getActiveSession(id)).session!;
+      const beforeB = await record(fixture.b);
+      expect((await changeModules([])).status).toBe(200);
+      expect((await record()).moduleIds).toEqual([]);
+      expect((await getAuthorizedHouseholdManifest(selected.identity, fixture.a)).enabledModuleIds).toEqual([]);
+      expect((await getActiveSession(id)).session!.householdId).toBe(fixture.a);
+      expect((await record()).members).toHaveLength(1);
+      expect(await record(fixture.b)).toEqual(beforeB);
+      vi.stubEnv("MONURA_ENABLED_MODULES", "planning");
+      expect((await changeModules(["planning", "budget"])).status).toBe(200);
+      expect((await record()).moduleIds).toEqual(["budget", "planning"]);
+      expect((await getAuthorizedHouseholdManifest(selected.identity, fixture.a)).enabledModuleIds).toEqual(["planning"]);
+      expect(process.env.MONURA_ENABLED_MODULES).toBe("planning");
+      const auditBefore = (await fixture.pool.query("SELECT * FROM monura_household_audit")).rows.length;
+      const same = await changeModules(["budget", "planning"]);
+      expect(await same.json()).toEqual({ changed: false });
+      expect((await fixture.pool.query("SELECT * FROM monura_household_audit")).rows).toHaveLength(auditBefore);
+    } finally { removeSession(id); }
+  });
+
+  it("deactivates and reactivates A without deleting grants or switching a running session to B", async () => {
+    expect((await grant()).status).toBe(200); expect((await grant(fixture.b)).status).toBe(200);
+    const id = await createSession(fixture.tokens, fixture.user, { ...fixture.identity, subject: target.id }, "synthetic-nonce");
+    try {
+      const { selectSessionHousehold } = await import("@/lib/server/auth");
+      await selectSessionHousehold(id, fixture.a, (await getActiveSession(id)).session!.revision);
+      const initialSession = (await getActiveSession(id)).session!;
+      const before = await record(), beforeB = await record(fixture.b);
+      expect((await changeActive(false)).status).toBe(200);
+      expect(await record()).toMatchObject({ active: false, members: before.members, moduleIds: before.moduleIds });
+      const current = (await getActiveSession(id)).session!;
+      expect(current.householdId).toBeNull(); expect(current.revision).not.toBe(initialSession.revision);
+      expect(current.households.map(item => item.id)).toEqual([fixture.b]);
+      await expect(getAuthorizedHouseholdManifest(current.identity, fixture.a)).rejects.toThrow("Not found");
+      expect((await grant()).status).toBe(400);
+      expect((await changeActive(true)).status).toBe(200);
+      expect(await record()).toMatchObject({ active: true, members: before.members, moduleIds: before.moduleIds });
+      expect(await record(fixture.b)).toEqual(beforeB);
+      const restored = (await getActiveSession(id)).session!;
+      expect(restored.householdId).toBeNull(); expect(restored.households).toHaveLength(2);
+      await selectSessionHousehold(id, fixture.a, restored.revision);
+      expect((await getActiveSession(id)).session!.householdId).toBe(fixture.a);
+      const unchanged = await changeActive(true);
+      expect(await unchanged.json()).toEqual({ changed: false });
+      const audit = (await fixture.pool.query("SELECT details FROM monura_household_audit WHERE action = 'household.activation.changed'")).rows;
+      expect(audit).toEqual([{ details: { before: true, after: false, reason: "Reviewed availability" } },
+        { details: { before: false, after: true, reason: "Reviewed availability" } }]);
+    } finally { removeSession(id); }
+  });
+
+  it("rejects uninstalled selections and stale forms after module or activation changes are reversed", async () => {
+    const initial = await record();
+    vi.spyOn(policy, "getInstalledModuleIds").mockReturnValue(["planning"]);
+    expect((await changeModules(["budget"])).status).toBe(400);
+    expect((await record()).revision).toBe(initial.revision);
+    vi.restoreAllMocks();
+    expect((await changeModules([])).status).toBe(200);
+    expect((await changeModules(initial.moduleIds)).status).toBe(200);
+    expect((await changeModules([], initial.revision)).status).toBe(409);
+    const beforeActivation = await record();
+    expect((await changeActive(false)).status).toBe(200);
+    expect((await changeActive(true)).status).toBe(200);
+    expect((await changeActive(false, beforeActivation.revision)).status).toBe(409);
+    expect((await activation(request(undefined, "PATCH", { active: false, revision: initial.revision, reason: "Missing" }), context(randomUUID()))).status).toBe(404);
+  });
+
+  it.each(["modules", "activation"] as const)("protects %s mutations with CSRF, Origin, strict JSON and revisions", async kind => {
+    const handle = kind === "modules" ? modules : activation, method = kind === "modules" ? "PUT" : "PATCH";
+    const input = kind === "modules" ? { moduleIds: [] } : { active: false };
+    const before = await record();
+    const body = { ...input, revision: before.revision, reason: "Explicit administrative change" };
+    const forgedHeaders: Record<string, string>[] = [{ "X-Monura-CSRF": "wrong" }, { origin: "https://attacker.invalid" }];
+    for (const headers of forgedHeaders) {
+      expect((await handle(request(undefined, method, body, headers), context(fixture.a))).status).toBe(403);
+    }
+    expect((await handle(request(undefined, method, body, { "content-type": "text/plain" }), context(fixture.a))).status).toBe(400);
+    for (const invalid of [{ ...body, actor: fixture.identity }, { ...input, reason: body.reason },
+      { ...body, reason: "" }, { ...body, revision: null }, kind === "modules" ? { ...body, moduleIds: "planning" } : { ...body, active: "false" }]) {
+      expect((await handle(request(undefined, method, invalid), context(fixture.a))).status).toBeGreaterThanOrEqual(400);
+    }
+    expect(await record()).toEqual(before);
   });
 
   it.each(["csrf", "origin", "type", "role"])("rejects manipulated creation (%s) before mutation", async kind => {

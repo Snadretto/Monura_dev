@@ -16,6 +16,8 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/modules` | `GET` | Confirmed household policy manifest and integrations, matching `X-Monura-Context` required; no global fallback or override of rollout block. |
 | `/api/admin/households` | `GET`, `POST` | Current admin only; paged household list/installed inventory or atomic creation with explicit module IDs (empty allowed) and reason. |
 | `/api/admin/households/[householdId]` | `GET`, `PATCH` | Admin metadata with current revision; guarded rename only. No domain data or implicit membership. |
+| `/api/admin/households/[householdId]/modules` | `PUT` | Explicit installed `moduleIds` (empty allowed), administrative revision and reason; audited assignment updates preserve stored data and other households. |
+| `/api/admin/households/[householdId]/activation` | `PATCH` | Explicit boolean `active`, administrative revision and reason; audited deactivation/reactivation preserves memberships, assignments and stored data. |
 | `/api/admin/directory/users` | `GET` | Admin-only bounded Keycloak search via read-only service client. No local user import on search. |
 | `/api/admin/households/[householdId]/memberships` | `POST` | Exact provider-resolved subject + admin revision + reason; fresh admin authorization and atomic identity reference/grant/audit. |
 | `/api/admin/households/[householdId]/memberships/[identityId]` | `DELETE` | Explicit revocation in that household only; independent of Keycloak availability, no provider account deletion. |

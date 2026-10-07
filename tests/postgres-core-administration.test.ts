@@ -9,7 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { KEYCLOAK_REALM, KEYCLOAK_URL } from "@/lib/server/config";
 import { ensureCoreDatabase, setDatabasePoolForTesting, type DatabasePool } from "@/lib/server/db";
-import { assignDirectoryMembership, setHouseholdMembership, setHouseholdModules, setIdentityActive, setInstanceAdmin } from "@/lib/server/core/administration";
+import { assignDirectoryMembership, setHouseholdActive, setHouseholdMembership, setHouseholdModules, setIdentityActive, setInstanceAdmin } from "@/lib/server/core/administration";
 import { createHousehold, getHouseholdAdministration, renameHousehold } from "@/lib/server/core/household-administration";
 import { planOperatorAdmin, applyOperatorAdmin, type OperatorAdminRequest } from "@/lib/server/core/operator-admin";
 
@@ -97,6 +97,19 @@ describeWithPostgres("PostgreSQL Core administrator safety", () => {
     expect((await pool.query("SELECT * FROM monura_household_audit WHERE action = 'household.renamed'")).rowCount).toBe(1);
   });
 
+  it.each(["modules", "activation"] as const)("serializes concurrent %s changes and rejects the stale editor", async operation => {
+    await fixture();
+    const record = await getHouseholdAdministration(actor, household);
+    const common = { householdId: household, revision: record.revision, reason: "Concurrent reviewed change" };
+    const results = await Promise.allSettled(operation === "modules"
+      ? [["planning"], ["budget"]].map(moduleIds => setHouseholdModules(actor, { ...common, moduleIds }))
+      : [false, false].map(active => setHouseholdActive(actor, { ...common, active })));
+    expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    const rejected = results.find(result => result.status === "rejected") as PromiseRejectedResult;
+    expect(rejected.reason.message).toContain("household changed");
+    expect((await pool.query("SELECT * FROM monura_household_audit")).rowCount).toBe(1);
+  });
+
   it("never duplicates a pre-login identity or household membership under concurrent assignment", async () => {
     await fixture(); syntheticDirectory();
     const record = await getHouseholdAdministration(actor, household);
@@ -140,15 +153,44 @@ describeWithPostgres("PostgreSQL Core administrator safety", () => {
     expect((await pool.query("SELECT * FROM monura_household_audit")).rowCount).toBe(1);
   });
 
-  it("rolls back membership/module/admin changes when their audit insert fails", async () => {
+  it("rolls back membership/module/activation/admin changes when their audit insert fails", async () => {
     await fixture();
+    const record = await getHouseholdAdministration(actor, household);
     await failAudit();
     await expect(setHouseholdMembership(actor, { householdId: household, identityId: a, active: true, reason: "Self-enrolment" })).rejects.toThrow("synthetic audit failure");
     await expect(setHouseholdModules(actor, { householdId: household, moduleIds: ["planning"], reason: "Module assignment" })).rejects.toThrow("synthetic audit failure");
+    await expect(setHouseholdActive(actor, { householdId: household, active: false, revision: record.revision, reason: "Deactivate explicitly" })).rejects.toThrow("synthetic audit failure");
     await expect(setInstanceAdmin(actor, b, true, "Additional administrator")).rejects.toThrow("synthetic audit failure");
     expect((await pool.query("SELECT * FROM monura_household_memberships")).rowCount).toBe(0);
     expect((await pool.query("SELECT * FROM monura_household_modules")).rowCount).toBe(0);
+    expect((await getHouseholdAdministration(actor, household)).active).toBe(true);
     expect((await pool.query("SELECT is_instance_admin FROM monura_identities WHERE id = $1", [b])).rows).toEqual([{ is_instance_admin: false }]);
+  });
+
+  it("restores activation and module changes on audit failure without altering the stored data or B", async () => {
+    await fixture();
+    const otherHousehold = await createHousehold(actor, { name: "B", moduleIds: ["planning"], reason: "Independent B" });
+    await setHouseholdMembership(actor, { householdId: household, identityId: b, active: true, reason: "Keep member" });
+    await setHouseholdModules(actor, { householdId: household, moduleIds: ["planning"], reason: "Initial module" });
+    await pool.query("CREATE TABLE synthetic_household_records (household_id UUID NOT NULL, content TEXT NOT NULL)");
+    await pool.query("INSERT INTO synthetic_household_records VALUES ($1, 'A data'), ($2, 'B data')", [household, otherHousehold.id]);
+    const initial = await getHouseholdAdministration(actor, household);
+    await setHouseholdActive(actor, { householdId: household, active: false, revision: initial.revision, reason: "Deactivate A" });
+    await setHouseholdModules(actor, { householdId: household, moduleIds: [], reason: "Withdraw A module" });
+    const inactive = await getHouseholdAdministration(actor, household);
+    await failAudit();
+    await expect(setHouseholdActive(actor, { householdId: household, active: true, revision: inactive.revision, reason: "Must roll back" })).rejects.toThrow("synthetic audit failure");
+    await expect(setHouseholdModules(actor, { householdId: household, moduleIds: ["planning"], revision: inactive.revision, reason: "Must roll back" })).rejects.toThrow("synthetic audit failure");
+    expect(await getHouseholdAdministration(actor, household)).toEqual(inactive);
+    await pool.query("DROP TRIGGER reject_admin_audit ON monura_household_audit");
+    await setHouseholdModules(actor, { householdId: household, moduleIds: ["planning"], revision: inactive.revision, reason: "Restore A module" });
+    const reassigned = await getHouseholdAdministration(actor, household);
+    await setHouseholdActive(actor, { householdId: household, active: true, revision: reassigned.revision, reason: "Reactivate A" });
+    expect(await getHouseholdAdministration(actor, household)).toMatchObject({ active: true, moduleIds: initial.moduleIds, members: initial.members });
+    expect(await getHouseholdAdministration(actor, otherHousehold.id)).toEqual(otherHousehold);
+    expect((await pool.query("SELECT * FROM synthetic_household_records ORDER BY content")).rows).toEqual([
+      { household_id: household, content: "A data" }, { household_id: otherHousehold.id, content: "B data" }
+    ]);
   });
 
   it("rolls back first-admin creation and recovery/reactivation when auditing fails", async () => {

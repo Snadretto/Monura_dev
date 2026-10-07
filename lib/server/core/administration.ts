@@ -3,7 +3,7 @@ import { withCoreAdministrationTransaction, type DatabaseExecutor } from "@/lib/
 import { HouseholdUnavailableError, ValidationError } from "@/lib/server/errors";
 import type { SubjectIdentity } from "@/lib/server/households/identity";
 import { getInstalledModuleIds, validateHouseholdModuleSelection } from "@/lib/server/households/module-policy";
-import { assertAdminHouseholdRevision } from "@/lib/server/core/household-record";
+import { assertAdminHouseholdRevision, readAdminHousehold } from "@/lib/server/core/household-record";
 import { resolveDirectoryUser, searchDirectoryUsers } from "@/lib/server/core/keycloak-directory";
 import {
   recordAdministrationAudit, requireAuditReason, requireBoolean, requireCoreId,
@@ -94,6 +94,25 @@ export async function assignDirectoryMembership(actor: SubjectIdentity, input: {
       "SELECT id FROM monura_identities WHERE issuer = $1 AND subject = $2", [admin.issuer, user.subject]
     )).rows[0];
     return changeMembership(database, admin, { householdId, identityId: identity.id, active: true, reason });
+  });
+}
+
+export async function setHouseholdActive(actor: SubjectIdentity, input: {
+  householdId: string; active: unknown; revision: unknown; reason: unknown;
+}): Promise<{ changed: boolean }> {
+  return withCoreAdministrationTransaction(async database => {
+    const administrator = await requireInstanceAdmin(database, actor);
+    const householdId = requireCoreId(input.householdId), active = requireBoolean(input.active);
+    const reason = requireAuditReason(input.reason);
+    await assertAdminHouseholdRevision(database, householdId, input.revision);
+    const before = await readAdminHousehold(database, householdId);
+    if (before.active === active) return { changed: false };
+    // Preserve memberships, assignments and domain data. The update waits for
+    // admitted household transactions; subsequent access rechecks this flag.
+    await database.query("UPDATE monura_households SET is_active = $1 WHERE id = $2", [active, householdId]);
+    await recordAdministrationAudit(database, administrator.id, householdId,
+      "household.activation.changed", { before: before.active, after: active, reason });
+    return { changed: true };
   });
 }
 

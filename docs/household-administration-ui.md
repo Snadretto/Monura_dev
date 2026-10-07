@@ -1,11 +1,11 @@
 # Household administration checkpoint (#58)
 
-Status: 2026-09-30. The Core administration UI and directory integration are implemented;
-#58 is still open pending the product decisions below. **This is not a deployable multi-household
+Status: 2026-10-07. The Core administration UI, directory integration, later module changes and
+household deactivation/reactivation are implemented. **This is not a deployable multi-household
 release.** The unconverted domain APIs stay blocked as described in
 [the authentication contract](household-authentication.md). **Noch nicht durch einen Benutzer getestet.**
 
-## Confirmed behavior and pending decisions
+## Confirmed behavior
 
 The user explicitly confirmed that a new household may have **zero assigned modules**. Its members
 can log in normally and open Home, where “No modules available” explains the empty workspace. This
@@ -17,10 +17,14 @@ existing Keycloak users, explicitly grant membership (including before first log
 only a selected household membership. No implicit membership for the creator, local identity
 reactivation, administrator promotion, global module activation or legacy-data ownership.
 
-Still awaiting explicit approval in #58: household deactivation/reactivation and editing module
-assignments after creation. No new web operation for those proposals is exposed at this checkpoint.
-The existing #56 server-only assignment service remains available to trusted code. No household
-deletion or movement/deletion of domain data is implemented.
+On 2026-10-07 the user explicitly approved both later module assignment/deactivation and household
+deactivation/reactivation. The editor exposes these operations with a reason and explicit confirmation.
+Empty module selections remain allowed. Deactivation changes only availability: memberships,
+assignments and stored data remain intact. Reassignment/reactivation restores access only for current
+active members and currently available modules, without installing or globally enabling software.
+Missing installed modules are shown as selected, unavailable assignments; changing another checkbox
+does not silently drop them. They must be explicitly removed before saving a valid module selection.
+No household deletion or movement/deletion of domain data is implemented.
 
 ## Administration entry and authorization
 
@@ -43,6 +47,8 @@ network I/O as well. Operator bootstrap/recovery remains local-only; see
 | `POST /api/admin/households` | `name`, explicit `moduleIds` (including `[]`), `reason`. Creates household, assignments and audit atomically. |
 | `GET /api/admin/households/:householdId` | Household metadata, enabled assignment IDs, active membership references and administrative `revision`. No domain records. |
 | `PATCH /api/admin/households/:householdId` | `name`, `revision`, `reason`; rename only. |
+| `PUT /api/admin/households/:householdId/modules` | Explicit `moduleIds` (including `[]`), `revision`, `reason`; validate current inventory and update only this household's assignments with audit. |
+| `PATCH /api/admin/households/:householdId/activation` | Explicit boolean `active`, `revision`, `reason`; change availability with audit, preserving assignments, memberships and data. |
 | `GET /api/admin/directory/users?search=…&first=0` | Current read-only Keycloak search; 2–100-character query, 20 results per page, no local imports. |
 | `POST /api/admin/households/:householdId/memberships` | Exact Keycloak `subject`, `revision`, `reason`; fresh provider resolution followed by atomic local identity reference + grant + audit. |
 | `DELETE /api/admin/households/:householdId/memberships/:identityId` | `revision`, `reason`; deactivate that membership only. No provider write and no directory dependency for revocation. |
@@ -65,6 +71,20 @@ from `MONURA_ENABLED_MODULES`. Creation validates the current installed inventor
 write transaction. Temporarily globally disabled installed modules remain selectable and are visibly
 marked; selection does not lift their global block. Unknown/uninstalled choices cause a validation
 error before any household is inserted. New module installations never imply new assignments.
+
+Both new web mutations recheck current administrator rights, inventory where applicable and the
+administrative revision under the shared Core lock. Effective activation changes record
+`household.activation.changed` with the before/after flags; module edits use
+`household.modules.changed` with the before/after selections. No-op changes do not add audit events.
+An audit failure rolls back availability/assignments in the same transaction.
+
+Already-authorized household transactions retain their share locks and complete in their original
+context before deactivation commits. New work then fails authorization. Module removal does not
+invalidate valid household membership: an empty effective manifest still opens Core Home. Household
+deactivation removes it from the next session check and clears a selected inactive household with
+a new session revision, without switching to another household. Reactivation restores its availability;
+it does not silently restore the old browser selection. Background/domain work must use the same
+context-bound access contract; production module conversion remains #59–#61.
 
 ## Keycloak read-only directory setup
 
@@ -129,7 +149,17 @@ pre-login A/B assignments). All fixtures/provider responses are synthetic. On 20
 PostgreSQL 16 instance, which was subsequently removed. TypeScript, production build and both
 CLI bundles passed. No real Keycloak browser test or user acceptance has occurred.
 
-Continue #58 after the two pending product approvals; then #59. Keep #55 open. Complete #59–#63
+Final verification on 2026-10-07 used Node 24.21.0: TypeScript and all 526 regular tests passed;
+all 58 opt-in PostgreSQL tests passed separately against a dedicated disposable PostgreSQL 16
+container. The production build and both CLI bundles passed, as did `git diff --check`. New tests
+cover both mutation endpoints, CSRF/Origin/admin checks, stale revisions after reverted changes,
+empty/reassigned modules, session invalidation without fallback, explicit UI confirmations and
+preserved failed drafts. Real PostgreSQL tests cover audit-failure rollback during deactivation,
+reactivation and module reassignment, concurrent editors, data/grant preservation and deactivation
+waiting for admitted writes. No real household database, Keycloak account or provider configuration
+was changed. Real Keycloak/browser and human acceptance remain #64.
+
+Continue with #59 after the #58 technical handover. Keep #55 open. Complete #59–#63
 and integrated security/browser/user acceptance in #64 before enabling a full household installation.
 The existing dependency security findings documented for #57 are not remediated by this change;
 no dependency versions were changed here.

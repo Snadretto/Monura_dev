@@ -8,8 +8,8 @@ separate administration capability.
 
 The Core contract and operator CLI are implemented. [#57](household-authentication.md) supplies verified
 sessions and a household-independent admin guard. The [#58 UI/directory checkpoint](household-administration-ui.md)
-now exposes guarded household creation/rename and membership management; household activation and
-later module-edit web operations remain pending product approval. Existing domain modules remain single-household until #59–#61; this is not a multi-tenant
+now exposes guarded household creation/rename, membership management, explicit household activation
+and later module editing (approved on 2026-10-07). Existing domain modules remain single-household until #59–#61; this is not a multi-tenant
 release. **Noch nicht durch einen Benutzer getestet.**
 
 ## Core service contract
@@ -26,6 +26,7 @@ household or household membership. Domain access still requires both membership 
 | `assignDirectoryMembership` | Admin-only exact Keycloak subject lookup outside the DB lock, followed by fresh authorization/revision validation and atomic identity reference, membership and audit. Allows pre-login assignment without name/email fallback. |
 | `createHousehold`, `renameHousehold` | Atomic metadata/installed-module creation and revision-protected rename; no implicit membership, global activation or legacy ownership. Empty selection is allowed. |
 | `setHouseholdModules` | Validate against installed modules, preserve disabled assignment rows, and update one household without changing global module configuration or domain data. |
+| `setHouseholdActive` | Revision-protected, audited availability change for one household; preserve memberships, assignments and domain data. Wait for admitted transactions before deactivation commits. |
 | `setInstanceAdmin` | Explicit additional administrative grants/demotions to existing identities. No unauthenticated self-promotion. |
 | `setIdentityActive` | Explicit local identity activation/deactivation, not a Keycloak account/password operation. |
 
@@ -142,7 +143,7 @@ was not used. These checks are not browser or human acceptance.
 The user confirmed that a **new** household may start with zero selected modules. Its members open
 Home with a clear empty-module hint. #58 now provides Core web administration with authentication,
 CSRF protection and administrative revision checks. Household activation and later module editing
-still require product approval before exposing web operations. Temporarily disabling all assignments
-through the existing server-only service preserves data. Continue #58 after those decisions.
+were approved on 2026-10-07 and are exposed through revision-protected, audited web operations.
+Disabling assignments or the household preserves data. Continue with #59 after the #58 handover.
 #55 stays open until the dependent modules,
 operations and integrated acceptance in #64 are complete. No push/deployment is implied by Core completion.

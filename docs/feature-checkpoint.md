@@ -9,8 +9,9 @@ tenant-isolated release. Update this page when an issue changes the connected en
   session revision, CSRF protection and Core-only entry are connected.
 - #58: Protected household administration, read-only directory search, create/rename,
   explicit membership assignment/revocation and zero-module household Home are implemented.
-  Household activation and existing-household module editing remain pending product decisions.
-- Complete #58 before #59. #59–#61 convert the domain services, routes and private files;
+  Household deactivation/reactivation and later module editing were explicitly approved on
+  2026-10-07 and are implemented with audit, revision checks and data preservation.
+- Next is #59. #59–#61 convert the domain services, routes and private files;
   #62 reconnects the module shell and safe household switching; #63–#64 cover upgrade
   operations and acceptance. Follow each issue's dependency/history before implementing it.
 

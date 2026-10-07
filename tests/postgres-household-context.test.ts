@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 import { ensureCoreDatabase, getDatabasePool, setDatabasePoolForTesting, type DatabasePool } from "@/lib/server/db";
@@ -11,7 +11,8 @@ import {
 } from "@/lib/server/households/context";
 import { householdRowSecurityStatements } from "@/lib/server/households/rls";
 import { KEYCLOAK_REALM, KEYCLOAK_URL, KEYCLOAK_REDIRECT_URI } from "@/lib/server/config";
-import { setHouseholdMembership } from "@/lib/server/core/administration";
+import { setHouseholdActive, setHouseholdMembership, setHouseholdModules } from "@/lib/server/core/administration";
+import { getHouseholdAdministration } from "@/lib/server/core/household-administration";
 import { createSession, getActiveSession, removeSession, selectSessionHousehold } from "@/lib/server/auth";
 import { withHouseholdApiTransaction } from "@/lib/server/households/http";
 
@@ -313,6 +314,46 @@ describeWithPostgres("PostgreSQL household access boundary", () => {
     expect(await work).toEqual([{ id: 1 }]);
     await expect(withHouseholdTransaction(snapshot, "planning", oldRevision, async () => true))
       .rejects.toBeInstanceOf(HouseholdContextError);
+  });
+
+  it.each(["assignment", "household"] as const)("waits for admitted writes before administrative %s deactivation and restores the same data", async target => {
+    await pool.query("UPDATE monura_identities SET is_instance_admin = TRUE WHERE id = $1", [alice]);
+    const actor = { issuer, subject: "alice" };
+    const browser = await browserSession();
+    const record = await getHouseholdAdministration(actor, a);
+    const entered = deferred(), finish = deferred();
+    const running = inHousehold(a, async context => {
+      entered.resolve(); await finish.promise;
+      await queryHouseholdDatabase(context, "planning", "UPDATE shopping_lists SET name = 'Before admin deactivation' WHERE id = 1");
+    });
+    await entered.promise;
+    const input = { householdId: a, revision: record.revision, reason: "Withdraw A access" };
+    const change = target === "assignment"
+      ? setHouseholdModules(actor, { ...input, moduleIds: [] })
+      : setHouseholdActive(actor, { ...input, active: false });
+    try {
+      const query = target === "assignment" ? "UPDATE monura_household_modules SET is_enabled%" : "UPDATE monura_households SET is_active%";
+      await vi.waitFor(async () => {
+        const result = await admin.query<{ blocked: boolean }>(`SELECT EXISTS (
+          SELECT 1 FROM pg_stat_activity WHERE datname = current_database()
+          AND wait_event_type = 'Lock' AND query LIKE $1) AS blocked`, [query]);
+        expect(result.rows[0].blocked).toBe(true);
+      }, { timeout: 5000 });
+    } finally {
+      finish.resolve();
+      await Promise.all([running, change]);
+    }
+    await expect(inHousehold(a, async () => true)).rejects.toBeInstanceOf(
+      target === "assignment" ? ModuleUnavailableError : HouseholdUnavailableError
+    );
+    await expect(withHouseholdApiTransaction(browser.request(), "planning", async () => true)).rejects.toBeInstanceOf(
+      target === "assignment" ? ModuleUnavailableError : HouseholdContextError
+    );
+    expect(await inHousehold(b, async context => (await queryHouseholdDatabase(context, "planning", "SELECT name FROM shopping_lists")).rows)).toEqual([{ name: "Groceries" }]);
+    const revoked = await getHouseholdAdministration(actor, a);
+    if (target === "assignment") await setHouseholdModules(actor, { ...input, revision: revoked.revision, moduleIds: ["planning"] });
+    else await setHouseholdActive(actor, { ...input, revision: revoked.revision, active: true });
+    expect(await inHousehold(a, async context => (await queryHouseholdDatabase(context, "planning", "SELECT name FROM shopping_lists")).rows)).toEqual([{ name: "Before admin deactivation" }]);
   });
 
   it("denies all rows for the runtime role without transaction-local context", async () => {

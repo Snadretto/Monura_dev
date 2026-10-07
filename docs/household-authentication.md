@@ -138,7 +138,7 @@ installer fixtures; rerun with subprocess permission was successful. PostgreSQL 
 a separate temporary database, never the running app.
 These checks do not constitute a real-Keycloak browser or human acceptance; integrated acceptance
 remains #64 and #55 remains open. #58's admin UI/directory checkpoint is implemented; household
-activation and later module editing still await product approval. The user confirmed empty-module
+activation and later module editing were approved and implemented on 2026-10-07. The user confirmed empty-module
 creation: members can log in to Home and see an empty-module hint, without loading any domain data.
 
 The final `npm audit` on 2026-09-29 reported **10 existing affected packages** (4 moderate, 5 high,

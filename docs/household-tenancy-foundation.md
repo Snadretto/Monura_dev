@@ -83,7 +83,7 @@ The [operator-only CLI](instance-administration.md) implements first-admin boots
 an exact configured issuer/subject, reviewed plan hash and explicit reactivation where needed.
 Permission and audit writes are atomic, concurrent changes are serialized, and the last current-issuer
 active administrator cannot be removed through the normal admin service. Session wiring is now in
-#57; admin routes/UI are now a #58 checkpoint with its remaining product approvals documented.
+#57; #58's admin routes/UI include the approved module editing and household activation operations.
 No existing account was promoted as part of development.
 
 ## Household module policy
@@ -158,9 +158,11 @@ Pantry/Planning, #60 Budget, #61 Vehicles/files/OCR, #62 navigation/switching, #
 #64 integrated security and acceptance. Keep #55 as the parent tracker. The Core scope now includes
 the confirmed admin rule and operator recovery in addition to schema, RLS and authorization services.
 The subsequent #57 implementation provides verified sessions and blocks unsafe legacy domain routes;
-the next implementation entry is #58. No partially isolated multi-household operation may be released.
+The #58 administration is implemented; the next implementation entry is #59.
+No partially isolated multi-household operation may be released.
 Empty-module household creation is explicitly confirmed and implemented in #58, not inferred
-silently from the Core policy. Later module editing and household activation still await approval.
+silently from the Core policy. Later module editing and household activation were explicitly approved
+and implemented on 2026-10-07.
 
 ## Verification and limits
 
