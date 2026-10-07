@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { MODULE_IDS, type ModuleId } from "@/lib/modules";
 import { CORE_OWNED_TABLES } from "@/lib/server/core/migrations";
 import {
+  ensureCoreDatabase,
   ensureDatabase,
   type DatabasePool,
   setDatabasePoolForTesting
@@ -19,7 +20,6 @@ import { BUDGET_MIGRATIONS } from "@/lib/server/modules/budget/migrations";
 import { PANTRY_MIGRATIONS } from "@/lib/server/modules/pantry/migrations";
 import { PLANNING_MIGRATIONS } from "@/lib/server/modules/planning/migrations";
 import { fetchBudgetCategories } from "@/lib/server/modules/budget/service";
-import { fetchShoppingLists } from "@/lib/server/modules/planning/service";
 
 const postgresUrl = process.env.MONURA_TEST_DATABASE_URL;
 const describeWithPostgres = postgresUrl ? describe.sequential : describe.skip;
@@ -70,6 +70,13 @@ describeWithPostgres("PostgreSQL module migration integration", () => {
     return database;
   }
 
+  const legacyHousehold = randomUUID();
+  async function confirmLegacyHousehold() {
+    await ensureCoreDatabase();
+    await pool.query("INSERT INTO monura_households (id, name) VALUES ($1, 'Confirmed legacy household') ON CONFLICT DO NOTHING", [legacyHousehold]);
+    await pool.query("INSERT INTO monura_legacy_household (singleton_id, household_id) VALUES (1, $1)", [legacyHousehold]);
+  }
+
   async function tableNames(): Promise<string[]> {
     const result = await pool.query<{ table_name: string }>(
       `SELECT table_name
@@ -106,8 +113,8 @@ describeWithPostgres("PostgreSQL module migration integration", () => {
 
   it("adopts an unledgered legacy schema without changing module data", async () => {
     const database = await resetDatabase();
-    for (const migration of PANTRY_MIGRATIONS) await migration.up(database);
-    for (const migration of PLANNING_MIGRATIONS) await migration.up(database);
+    for (const migration of PANTRY_MIGRATIONS.slice(0, 2)) await migration.up(database);
+    for (const migration of PLANNING_MIGRATIONS.slice(0, 1)) await migration.up(database);
     for (const migration of BUDGET_MIGRATIONS.slice(0, 3)) await migration.up(database);
 
     const now = "2026-07-15T12:00:00Z";
@@ -129,16 +136,19 @@ describeWithPostgres("PostgreSQL module migration integration", () => {
       [now]
     );
 
+    await confirmLegacyHousehold();
     process.env.MONURA_ENABLED_MODULES = "pantry,planning";
     await ensureDatabase();
-    expect(await fetchShoppingLists()).toEqual([
-      expect.objectContaining({ name: "Legacy planning data", notes: "preserve" })
+    expect((await pool.query("SELECT name, notes, household_id FROM shopping_lists")).rows).toEqual([
+      expect.objectContaining({ name: "Legacy planning data", notes: "preserve", household_id: legacyHousehold })
     ]);
     expect(
       (await pool.query("SELECT module_id FROM monura_module_migrations ORDER BY module_id")).rows
     ).toEqual([
       { module_id: "pantry" },
       { module_id: "pantry" },
+      { module_id: "pantry" },
+      { module_id: "planning" },
       { module_id: "planning" }
     ]);
 
@@ -197,6 +207,7 @@ describeWithPostgres("PostgreSQL module migration integration", () => {
       "standard_item_id"
     );
 
+    await confirmLegacyHousehold();
     process.env.MONURA_ENABLED_MODULES = "pantry,planning";
     await ensureDatabase();
 
@@ -206,7 +217,7 @@ describeWithPostgres("PostgreSQL module migration integration", () => {
        WHERE module_id = 'pantry'
        ORDER BY version`
     );
-    expect(enabledLedger.rows).toEqual([{ version: 1 }, { version: 2 }]);
+    expect(enabledLedger.rows).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }]);
     const migratedColumns = await database.query<{ column_name: string }>(
       `SELECT column_name
        FROM information_schema.columns
@@ -314,9 +325,10 @@ describeWithPostgres("PostgreSQL module migration integration", () => {
     await resetDatabase();
     process.env.MONURA_ENABLED_MODULES = "planning,budget";
     await ensureDatabase();
+    await confirmLegacyHousehold();
     await pool.query(
-      `INSERT INTO shopping_lists (name, notes, created_at, updated_at)
-       VALUES ('Disposable planning data', '', '2026-07-15T12:00:00Z', '2026-07-15T12:00:00Z')`
+      `INSERT INTO shopping_lists (name, notes, created_at, updated_at, household_id)
+       VALUES ('Disposable planning data', '', '2026-07-15T12:00:00Z', '2026-07-15T12:00:00Z', $1)`, [legacyHousehold]
     );
 
     process.env.MONURA_ENABLED_MODULES = "budget";
@@ -327,7 +339,7 @@ describeWithPostgres("PostgreSQL module migration integration", () => {
 
     process.env.MONURA_ENABLED_MODULES = "planning,budget";
     await ensureDatabase();
-    expect(await fetchShoppingLists()).toEqual([]);
+    expect((await pool.query("SELECT name, notes, household_id FROM shopping_lists")).rows).toEqual([]);
     expect(await tableNames()).toContain("shopping_lists");
   });
 
@@ -357,7 +369,7 @@ describeWithPostgres("PostgreSQL module migration integration", () => {
        FROM monura_module_migrations
        ORDER BY module_id, version`
     );
-    expect(ledger.rows).toEqual([{ module_id: "planning", version: 1 }]);
+    expect(ledger.rows).toEqual([{ module_id: "planning", version: 1 }, { module_id: "planning", version: 2 }]);
     expect(await tableNames()).toEqual([
       ...CORE_OWNED_TABLES,
       "shopping_list_items",

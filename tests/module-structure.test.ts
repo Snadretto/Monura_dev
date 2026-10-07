@@ -88,7 +88,7 @@ describe("top-level module structure", () => {
     expect(host).toContain('extension.id === "pantry-planning"');
     expect(host).toContain('moduleLabel="Pantry guidance"');
     expect(host.indexOf('moduleLabel="Pantry guidance"')).toBeLessThan(
-      host.indexOf("<PantryPlanningExtension />")
+      host.indexOf("<PantryPlanningExtension apiClient={apiClient} />")
     );
     expect(pantry).toMatch(/\/api\/(?:items|zones|overview|pantry-standard-items)/);
     expect(pantry).not.toMatch(/\/api\/(?:shopping|budget)/);
@@ -96,7 +96,7 @@ describe("top-level module structure", () => {
     expect(planning).not.toMatch(/\/api\/(?:items|zones|overview|budget|pantry-standard-items)/);
     expect(vehicles).toContain('"/api/vehicles"');
     expect(vehicles).not.toMatch(/\/api\/(?:items|zones|overview|shopping|budget|pantry-standard-items)/);
-    expect(extension).toContain('requestJson<{ items: PantryItem[] }>("/api/items"');
+    expect(extension).toContain('apiClient<{ items: PantryItem[] }>("/api/items"');
     expect(extension).not.toMatch(/\/api\/(?:shopping|budget)/);
   });
 

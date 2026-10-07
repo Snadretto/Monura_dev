@@ -32,7 +32,7 @@ function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-export function PantryPlanningExtension() {
+export function PantryPlanningExtension({ apiClient = requestJson }: { apiClient?: typeof requestJson }) {
   const [items, setItems] = useState<PantryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -61,7 +61,7 @@ export function PantryPlanningExtension() {
   }
 
   async function loadItems(signal?: AbortSignal): Promise<void> {
-    const payload = await requestJson<{ items: PantryItem[] }>("/api/items", { signal });
+    const payload = await apiClient<{ items: PantryItem[] }>("/api/items", { signal });
     if (!signal?.aborted) setItems(payload.items);
   }
 
@@ -104,7 +104,7 @@ export function PantryPlanningExtension() {
     const delta = quantityStep(item.unit);
     setAdjustingItemId(item.id);
     try {
-      await requestJson<{ item: PantryItem }>(`/api/items/${item.id}/adjust`, {
+      await apiClient<{ item: PantryItem }>(`/api/items/${item.id}/adjust`, {
         method: "POST",
         body: JSON.stringify({ delta }),
         signal

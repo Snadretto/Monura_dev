@@ -19,7 +19,7 @@ describe("periodic vehicle electricity (#45)", () => {
     const adapter = newDb().adapters.createPg();
     pool = new adapter.Pool() as DatabasePool;
     setDatabasePoolForTesting(pool);
-    await ensureDatabase();
+    await ensureDatabase(["vehicles"]);
   });
   afterEach(async () => {
     await pool.end?.();

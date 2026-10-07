@@ -1,6 +1,6 @@
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextResponse, NextRequest } from "next/server";
 
-import { requireModuleApiSession } from "@/lib/server/module-guard";
+import { withHouseholdApiTransaction, privateJson } from "@/lib/server/households/http";
 import { handleRouteError, parsePositiveInteger, readJsonBody } from "@/lib/server/http";
 import { loadPantryBackend } from "@/lib/server/module-backend-loader";
 
@@ -12,19 +12,16 @@ type RouteContext = {
 
 export async function PATCH(request: NextRequest, context: RouteContext): Promise<NextResponse> {
   try {
-    const authResult = await requireModuleApiSession(request, "pantry");
-    if ("response" in authResult) {
-      return authResult.response;
-    }
+    return await withHouseholdApiTransaction(request, "pantry", async household => {
+      const { updateItem } = await loadPantryBackend();
+      const { id } = await context.params;
+      const item = await updateItem(household, parsePositiveInteger(id, "Item id"), await readJsonBody(request));
+      if (!item) {
+        return privateJson({ error: "Item not found." }, 404);
+      }
 
-    const { updateItem } = await loadPantryBackend();
-    const { id } = await context.params;
-    const item = await updateItem(parsePositiveInteger(id, "Item id"), await readJsonBody(request));
-    if (!item) {
-      return NextResponse.json({ error: "Item not found." }, { status: 404 });
-    }
-
-    return NextResponse.json({ item });
+      return privateJson({ item });
+    });
   } catch (error) {
     return handleRouteError(error);
   }
@@ -34,19 +31,16 @@ export { PATCH as PUT };
 
 export async function DELETE(request: NextRequest, context: RouteContext): Promise<NextResponse> {
   try {
-    const authResult = await requireModuleApiSession(request, "pantry");
-    if ("response" in authResult) {
-      return authResult.response;
-    }
+    return await withHouseholdApiTransaction(request, "pantry", async household => {
+      const { deleteItem } = await loadPantryBackend();
+      const { id } = await context.params;
+      const deleted = await deleteItem(household, parsePositiveInteger(id, "Item id"));
+      if (!deleted) {
+        return privateJson({ error: "Item not found." }, 404);
+      }
 
-    const { deleteItem } = await loadPantryBackend();
-    const { id } = await context.params;
-    const deleted = await deleteItem(parsePositiveInteger(id, "Item id"));
-    if (!deleted) {
-      return NextResponse.json({ error: "Item not found." }, { status: 404 });
-    }
-
-    return NextResponse.json({ deleted: true });
+      return privateJson({ deleted: true });
+    });
   } catch (error) {
     return handleRouteError(error);
   }

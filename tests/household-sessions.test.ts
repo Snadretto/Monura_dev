@@ -7,6 +7,7 @@ import { GET as getSession } from "@/app/api/session/route";
 import { GET as getHouseholds } from "@/app/api/households/route";
 import { POST as selectHousehold } from "@/app/api/households/select/route";
 import { GET as getModules } from "@/app/api/modules/route";
+import { GET as getBudgetCategories } from "@/app/api/budget/categories/route";
 import { GET as getItems } from "@/app/api/items/route";
 import { captureHouseholdSession, createSession, getActiveSession, handleLogout, householdDestination,
   removeSession, selectSessionHousehold, sessionPayload } from "@/lib/server/auth";
@@ -156,7 +157,7 @@ describe("authoritative household sessions", () => {
     expect((await getSession(request(id, "/api/session"))).status).toBe(401);
   });
 
-  it("rechecks assignments/global availability and refuses the unconverted legacy domain route", async () => {
+  it("rechecks assignments/global availability and keeps unconverted Budget closed", async () => {
     vi.stubEnv("MONURA_ENABLED_MODULES", "pantry,planning,budget,vehicles");
     const id = await fixture.login();
     await selectSessionHousehold(id, fixture.a, (await current(id)).revision);
@@ -168,7 +169,7 @@ describe("authoritative household sessions", () => {
     expect((await getModules(request(id, "/api/modules", { headers })).then(response => response.json())).enabledModuleIds).toEqual(["budget"]);
     vi.stubEnv("MONURA_ENABLED_MODULES", "pantry,planning,budget,vehicles");
     await fixture.pool.query("UPDATE monura_household_modules SET is_enabled = TRUE WHERE household_id = $1", [fixture.a]);
-    expect((await getItems(request(id, "/api/items", { headers }))).status).toBe(404);
+    expect((await getBudgetCategories(request(id, "/api/budget/categories", { headers }))).status).toBe(404);
     // The page must not mount any unconverted domain client, even from a saved hash URL.
     expect(readFileSync("app/page.tsx", "utf8")).not.toContain("<MonuraApp");
     expect(readFileSync("components/household-access.tsx", "utf8")).not.toMatch(/\/api\/(items|vehicles|budget|shopping)/);

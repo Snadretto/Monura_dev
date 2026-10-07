@@ -7,8 +7,8 @@ const suites = {
   unit: ["--exclude=tests/postgres-*"],
   postgres: ["tests/postgres-"],
   budget: ["tests/budget-"],
-  pantry: ["tests/pantry-", "tests/monura-service.test.ts"],
-  planning: ["tests/planning-", "tests/monura-service.test.ts", "tests/pantry-planning-extension.test.tsx"],
+  pantry: ["tests/pantry-"],
+  planning: ["tests/planning-", "tests/pantry-planning-extension.test.tsx"],
   vehicles: ["tests/vehicles-"],
   core: ["tests/core-", "tests/household-", "tests/oidc-", "tests/auth-", "tests/keycloak-",
     "tests/instance-admin-cli.test.ts", "tests/api-client.test.ts", "tests/modules-route.test.ts"]

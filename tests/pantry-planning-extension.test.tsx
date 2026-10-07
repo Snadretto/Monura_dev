@@ -7,9 +7,11 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { PantryApp } from "@/components/modules/pantry/pantry-app";
 import { PantryPlanningExtension } from "@/components/modules/pantry/pantry-planning-extension";
 import { PlanningApp } from "@/components/modules/planning/planning-app";
 import { ModuleErrorBoundary } from "@/components/shell/module-error-boundary";
+import { createHouseholdApiClient } from "@/lib/client/api-client";
 import { quantityStep } from "@/lib/client/pantry-helpers";
 import type { PantryItem, ShoppingList } from "@/lib/types";
 
@@ -134,12 +136,32 @@ async function recordRequest(
 }
 
 describe("Pantry-owned Planning extension", () => {
+  it("binds every Pantry workspace read to the supplied household client", async () => {
+    const paths: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input); paths.push(path);
+      expect(new Headers(init?.headers).get("X-Monura-Context")).toBe("synthetic-a-revision");
+      if (path === "/api/items" || path === "/api/pantry-standard-items") return jsonResponse({ items: [] });
+      if (path === "/api/zones") return jsonResponse({ zones: [] });
+      if (path === "/api/overview") return jsonResponse({ stats: { totalItems: 0, expiredItems: 0, expiringSoon: 0,
+        lowStockItems: 0, urgentItems: 0, storageZonesUsed: 0 }, categories: [], storageZones: [], alerts: [] });
+      throw new Error(`Unexpected request: ${path}`);
+    }));
+    render(<PantryApp section="inventory" onSectionChange={() => undefined} openItemRequest={null}
+      onOpenItemRequestHandled={() => undefined}
+      apiClient={createHouseholdApiClient({ contextRevision: "synthetic-a-revision", csrfToken: "synthetic-csrf" })} />);
+    expect(await screen.findByText(/Create your first storage zone\.|Your pantry is ready for its first item\./)).toBeInTheDocument();
+    expect(paths.sort()).toEqual(["/api/items", "/api/overview", "/api/pantry-standard-items", "/api/zones"]);
+  });
+
   it("loads Pantry guidance and restocks directly without any Shopping or Budget request", async () => {
     const requests: RecordedRequest[] = [];
     let pantryItems = [{ ...RESTOCK_ITEM }, { ...EXPIRING_ITEM }];
     const fetchMock = vi.fn(
       async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
         const request = await recordRequest(requests, input, init);
+        expect(new Headers(init?.headers).get("X-Monura-Context")).toBe("synthetic-a-revision");
+        if (request.method !== "GET") expect(new Headers(init?.headers).get("X-Monura-CSRF")).toBe("synthetic-csrf");
 
         if (request.path === "/api/items" && request.method === "GET") {
           return jsonResponse({ items: pantryItems.map((item) => ({ ...item })) });
@@ -167,7 +189,7 @@ describe("Pantry-owned Planning extension", () => {
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
 
-    render(<PantryPlanningExtension />);
+    render(<PantryPlanningExtension apiClient={createHouseholdApiClient({ contextRevision: "synthetic-a-revision", csrfToken: "synthetic-csrf" })} />);
 
     expect(await screen.findByRole("heading", { name: "Reserve pressure" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Expiry timeline" })).toBeInTheDocument();
@@ -206,6 +228,8 @@ describe("Pantry-owned Planning extension", () => {
     const fetchMock = vi.fn(
       async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
         const request = await recordRequest(requests, input, init);
+        expect(new Headers(init?.headers).get("X-Monura-Context")).toBe("synthetic-a-revision");
+        if (request.method !== "GET") expect(new Headers(init?.headers).get("X-Monura-CSRF")).toBe("synthetic-csrf");
 
         if (request.path === "/api/shopping-lists" && request.method === "GET") {
           return jsonResponse({
@@ -229,7 +253,8 @@ describe("Pantry-owned Planning extension", () => {
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
 
-    render(<PlanningApp extension={<PantryPlanningExtension />} />);
+    const apiClient = createHouseholdApiClient({ contextRevision: "synthetic-a-revision", csrfToken: "synthetic-csrf" });
+    render(<PlanningApp apiClient={apiClient} extension={<PantryPlanningExtension apiClient={apiClient} />} />);
 
     expect(await screen.findByRole("button", { name: /Weekly run/ })).toBeInTheDocument();
     expect(await screen.findByText("Could not load Pantry guidance.")).toBeInTheDocument();

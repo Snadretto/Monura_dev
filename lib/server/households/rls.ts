@@ -1,36 +1,17 @@
 import { MODULE_IDS, isKnownModuleId, type ModuleId } from "@/lib/modules";
 import type { DatabaseExecutor } from "@/lib/server/db";
 import { getModuleOwnedTables } from "@/lib/server/module-data";
+import { householdBoundaryExpression as boundaryExpression, householdPolicyStatements } from "@/lib/server/households/policy-sql";
+export { quoteDatabaseIdentifier } from "@/lib/server/households/policy-sql";
 
 // These helpers are for trusted migration SQL, never request-provided identifiers.
-export function quoteDatabaseIdentifier(value: string): string {
-  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(value)) {
-    throw new Error("Invalid household database identifier.");
-  }
-  return `"${value}"`;
-}
-
-function boundaryExpression(moduleId: ModuleId): string {
-  if (!isKnownModuleId(moduleId)) throw new Error("Unknown household module.");
-  return `household_id = NULLIF(current_setting('monura.household_id', true), '')::uuid
-    AND current_setting('monura.module_id', true) = '${moduleId}'`;
-}
-
 // Append these statements to a NEW module migration after adding household_id,
 // household-scoped unique keys and composite domain foreign keys. Not a runtime DDL path.
 export function householdRowSecurityStatements(moduleId: ModuleId, table: string): string[] {
   if (!isKnownModuleId(moduleId) || !getModuleOwnedTables(moduleId).includes(table)) {
     throw new Error("Household policy must target a table owned by its module.");
   }
-  const target = quoteDatabaseIdentifier(table);
-  const expression = boundaryExpression(moduleId);
-  return [
-    `ALTER TABLE ${target} ENABLE ROW LEVEL SECURITY`,
-    `ALTER TABLE ${target} FORCE ROW LEVEL SECURITY`,
-    `CREATE POLICY monura_household_access ON ${target} FOR ALL TO PUBLIC USING (true) WITH CHECK (true)`,
-    `CREATE POLICY monura_household_boundary ON ${target} AS RESTRICTIVE FOR ALL TO PUBLIC
-       USING (${expression}) WITH CHECK (${expression})`
-  ];
+  return householdPolicyStatements(moduleId, table);
 }
 
 function normalizedExpression(value: string | null): string {

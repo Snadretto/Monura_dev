@@ -338,8 +338,8 @@ function validateAppliedMigrations(
   }
 }
 
-async function readAppliedMigrations(moduleId: ModuleId): Promise<AppliedModuleMigration[]> {
-  const result = await getDatabasePool().query<AppliedModuleMigration>(
+async function readAppliedMigrations(moduleId: ModuleId, database: DatabaseExecutor = getDatabasePool()): Promise<AppliedModuleMigration[]> {
+  const result = await database.query<AppliedModuleMigration>(
     `SELECT version, name, checksum
      FROM monura_module_migrations
      WHERE module_id = $1
@@ -381,7 +381,13 @@ async function applyModuleMigration(
           `Database migration ${moduleId}@${migration.version} differs from the immutable application migration.`
         );
       }
-      await migration.verify?.(connection, migrationVerificationOptions());
+      // Another initializer may already have applied a superseding migration.
+      // Validate the immutable history, then verify its current schema contract.
+      const current = (await connection.query<AppliedModuleMigration>(
+        "SELECT version, name, checksum FROM monura_module_migrations WHERE module_id = $1 ORDER BY version ASC", [moduleId]
+      )).rows;
+      validateAppliedMigrations(moduleId, MODULE_MIGRATIONS[moduleId], current);
+      await MODULE_MIGRATIONS[moduleId][current.length - 1]?.verify?.(connection, migrationVerificationOptions());
       await connection.query("COMMIT");
       transactionStarted = false;
       return;
@@ -427,11 +433,17 @@ async function initializeModuleDatabase(moduleId: ModuleId): Promise<void> {
   const migrations = MODULE_MIGRATIONS[moduleId];
   validateMigrationChain(moduleId, migrations);
 
-  const applied = await readAppliedMigrations(moduleId);
-  validateAppliedMigrations(moduleId, migrations, applied);
-  for (const migration of migrations.slice(0, applied.length)) {
-    await migration.verify?.(getDatabasePool(), migrationVerificationOptions());
-  }
+  const applied = await executeTransaction(async connection => {
+    // Read the ledger and verify its schema under the same lock as migration
+    // writers; another initializer must not change the contract between them.
+    await acquireMigrationLock(connection, `monura:module-migrations:${moduleId}`);
+    const current = await readAppliedMigrations(moduleId, connection);
+    validateAppliedMigrations(moduleId, migrations, current);
+    // Earlier contracts describe earlier schemas. Validate all immutable ledger
+    // rows, then verify the last applied contract against the current schema.
+    await migrations[current.length - 1]?.verify?.(connection, migrationVerificationOptions());
+    return current;
+  });
 
   for (const migration of migrations.slice(applied.length)) {
     await applyModuleMigration(moduleId, migration);

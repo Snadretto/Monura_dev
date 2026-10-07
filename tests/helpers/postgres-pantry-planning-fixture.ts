@@ -1,0 +1,55 @@
+import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
+import { ensureCoreDatabase, ensureDatabase, setDatabasePoolForTesting, type DatabasePool } from "@/lib/server/db";
+import { withHouseholdTransaction, type HouseholdContext } from "@/lib/server/households/context";
+import { KEYCLOAK_REALM, KEYCLOAK_URL } from "@/lib/server/config";
+import type { ModuleId } from "@/lib/modules";
+
+// Actual PostgreSQL role/RLS; no mocked context or application database fallback.
+export async function postgresPantryPlanningFixture() {
+  const url = process.env.MONURA_TEST_DATABASE_URL;
+  if (!url) throw new Error("A disposable MONURA_TEST_DATABASE_URL is required.");
+  const suffix = randomUUID().replaceAll("-", ""), schema = `monura_pantry_${suffix}`, role = `monura_pantry_role_${suffix}`;
+  const admin = new Pool({ connectionString: url, ssl: false, max: 2 });
+  const pool = new Pool({ connectionString: url, ssl: false, max: 8, options: `-c search_path=${schema}` });
+  const a = randomUUID(), b = randomUUID(), c = randomUUID();
+  const identities = Object.fromEntries(["a-only", "b-only", "both", "planning-only", "admin"].map(subject => [subject, randomUUID()]));
+  const issuer = `${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}`;
+  const savedRole = process.env.MONURA_HOUSEHOLD_DB_ROLE, savedModules = process.env.MONURA_ENABLED_MODULES;
+  await admin.query(`CREATE ROLE ${role} NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION`);
+  async function reset() {
+    setDatabasePoolForTesting(null);
+    await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+    await admin.query(`CREATE SCHEMA ${schema}`);
+    process.env.MONURA_HOUSEHOLD_DB_ROLE = role; process.env.MONURA_ENABLED_MODULES = "pantry,planning";
+    setDatabasePoolForTesting(pool as unknown as DatabasePool, { advisoryLocks: true, schemaValidation: true });
+    await ensureCoreDatabase();
+    await pool.query("INSERT INTO monura_households (id, name) VALUES ($1, 'A'), ($2, 'B'), ($3, 'Planning only')", [a, b, c]);
+    for (const [subject, id] of Object.entries(identities)) await pool.query(
+      "INSERT INTO monura_identities (id, issuer, subject, is_instance_admin) VALUES ($1, $2, $3, $4)", [id, issuer, subject, subject === "admin"]
+    );
+    for (const [subject, households] of [["a-only", [a]], ["b-only", [b]], ["both", [a, b]], ["planning-only", [c]]] as const) {
+      for (const household of households) await pool.query("INSERT INTO monura_household_memberships (household_id, identity_id) VALUES ($1, $2)", [household, identities[subject]]);
+    }
+    for (const household of [a, b]) await pool.query("INSERT INTO monura_household_modules (household_id, module_id) VALUES ($1, 'pantry'), ($1, 'planning')", [household]);
+    await pool.query("INSERT INTO monura_household_modules (household_id, module_id) VALUES ($1, 'planning')", [c]);
+    await ensureDatabase(["pantry", "planning"]);
+    await grant();
+  }
+  async function grant() {
+    await admin.query(`GRANT USAGE ON SCHEMA ${schema} TO ${role}`);
+    await pool.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON items, zones, pantry_standard_items, shopping_lists, shopping_list_items TO ${role}`);
+    await pool.query(`GRANT USAGE ON SEQUENCE items_id_seq, zones_id_seq, pantry_standard_items_id_seq, shopping_lists_id_seq, shopping_list_items_id_seq TO ${role}`);
+  }
+  async function run<T>(householdId: string, moduleId: ModuleId, callback: (context: HouseholdContext) => Promise<T>, subject = "both") {
+    const revision = `synthetic-${householdId}`;
+    return withHouseholdTransaction({ identity: { issuer, subject }, householdId, revision }, moduleId, revision, callback);
+  }
+  async function close() {
+    setDatabasePoolForTesting(null); await pool.end();
+    await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`); await admin.query(`DROP ROLE IF EXISTS ${role}`); await admin.end();
+    if (savedRole === undefined) delete process.env.MONURA_HOUSEHOLD_DB_ROLE; else process.env.MONURA_HOUSEHOLD_DB_ROLE = savedRole;
+    if (savedModules === undefined) delete process.env.MONURA_ENABLED_MODULES; else process.env.MONURA_ENABLED_MODULES = savedModules;
+  }
+  return { admin, pool, schema, role, a, b, c, identities, issuer, reset, grant, run, close };
+}

@@ -12,7 +12,8 @@ Pantry, Planning, Budget and Vehicles. Android is a WebView client; `backend/` a
 
 Read the [household feature checkpoint](docs/feature-checkpoint.md) before continuing
 household/module integration or deployment. The retained module shell is currently
-disconnected; Home and administration are Core-only and global domain APIs are denied.
+disconnected; Home and administration are Core-only. Pantry/Planning APIs are household-bound;
+unconverted Budget/Vehicles APIs remain denied.
 
 ## Read the relevant contract
 

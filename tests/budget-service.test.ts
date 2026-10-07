@@ -46,7 +46,7 @@ describe("budget service", () => {
     const adapter = memoryDb.adapters.createPg();
     pool = new adapter.Pool() as DatabasePool & { end?: () => Promise<void> };
     setDatabasePoolForTesting(pool);
-    await ensureDatabase();
+    await ensureDatabase(["budget"]);
   });
 
   afterEach(async () => {
@@ -85,7 +85,7 @@ describe("budget service", () => {
       "DELETE FROM monura_module_migrations WHERE module_id = 'budget' AND version = 4"
     );
     resetModuleDatabaseReadinessForTesting("budget");
-    await ensureDatabase();
+    await ensureDatabase(["budget"]);
   }
 
   it("starts with an empty budget instead of seeded demo data", async () => {

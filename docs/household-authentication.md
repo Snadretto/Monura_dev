@@ -3,7 +3,7 @@
 Status: 2026-09-29. Implements verified OIDC identity, login/selection, session revisions and the
 authenticated handoff to #56's database boundary. **This branch is not a deployable multi-household
 release.** Its home page deliberately renders a Core-only selection/status screen, and the old
-globally querying module routes are denied. Existing domain data is neither migrated nor deleted.
+globally querying module routes are denied. The [Pantry/Planning conversion](pantry-planning-households.md) now adds explicit ownership migrations.
 Reconnect the module shell only after #59–#62, operator rollout #63 and integrated acceptance #64.
 **Noch nicht durch einen Benutzer getestet.**
 
@@ -107,7 +107,7 @@ distributed sessions. Production restart loses them; old cookies receive 401 and
 Development hot-reload retains versioned state in `globalThis`; incompatible older state is ignored.
 Do not horizontally scale this session implementation or claim a shared session store.
 
-Existing module services still use global schemas. Therefore `requireModuleApiSession`, used by their
+Budget/Vehicles services still use global schemas. Therefore `requireModuleApiSession`, used by their
 old HTTP routes, authenticates/checks context but always denies the unconverted route before loading
 its backend. Merely adding a household filter or removing that final denial is not a conversion.
 Replace each route **and** service/file access with `withHouseholdApiTransaction` and the #56 RLS/context

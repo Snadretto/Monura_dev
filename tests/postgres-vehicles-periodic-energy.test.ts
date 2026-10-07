@@ -43,13 +43,13 @@ const CHARGE = { occurred_on: "2024-01-31", odometer_km: 1100, energy_type: "ele
       VALUES (1,'2024-01-31',1100000,'electric',12345,'kwh',550,TRUE,'now','now')`);
     const before = (await pool.query("SELECT * FROM vehicle_energy_entries")).rows;
     bindPool();
-    await ensureDatabase();
+    await ensureDatabase(["vehicles"]);
     expect((await pool.query("SELECT * FROM vehicle_energy_entries")).rows).toEqual(before.map(row => ({ ...row, period_start: null, period_end: null })));
     const ledger = (await pool.query("SELECT version,checksum FROM monura_module_migrations WHERE module_id='vehicles' ORDER BY version")).rows;
     expect(ledger.map(row => row.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     setDatabasePoolForTesting(null);
     bindPool();
-    await ensureDatabase();
+    await ensureDatabase(["vehicles"]);
     expect((await pool.query("SELECT version,checksum FROM monura_module_migrations WHERE module_id='vehicles' ORDER BY version")).rows).toEqual(ledger);
     // Enforce the paired, electricity-only, no-odometer shape even outside the service.
     await expect(pool.query("UPDATE vehicle_energy_entries SET period_start='2024-01-01' WHERE id=1")).rejects.toThrow("vehicle_energy_period_valid");

@@ -11,16 +11,22 @@ tenant-isolated release. Update this page when an issue changes the connected en
   explicit membership assignment/revocation and zero-module household Home are implemented.
   Household deactivation/reactivation and later module editing were explicitly approved on
   2026-10-07 and are implemented with audit, revision checks and data preservation.
-- Next is #59. #59–#61 convert the domain services, routes and private files;
+- #59: Pantry/Planning services and all owning routes are context-bound, with household
+  ownership, forced RLS, composite references and explicit legacy backfill migrations.
+  Their retained components accept a shared household API client; see
+  [the conversion contract](pantry-planning-households.md).
+- Next is #60. #60–#61 convert Budget and Vehicles services, routes and private files;
   #62 reconnects the module shell and safe household switching; #63–#64 cover upgrade
   operations and acceptance. Follow each issue's dependency/history before implementing it.
 
 `app/page.tsx` currently renders `HouseholdAccess`, not `MonuraApp`.
-`lib/server/module-guard.ts` deliberately denies global module APIs before backend loading.
+`lib/server/module-guard.ts` deliberately denies unconverted Budget/Vehicles APIs before backend loading.
+Pantry/Planning routes use `withHouseholdApiTransaction` and require migrated schemas and
+an explicitly provisioned restricted database role; no privileged fallback exists.
 The retained module UIs/services are conversion inputs, not dead code. A household may
 have no modules and its members see the corresponding Home hint.
 
-Do not reconnect the module shell or remove the denial before context-bound DB/files and
+Do not reconnect the module shell or remove remaining denials before context-bound DB/files and
 request lifetimes are implemented. Automated foundation tests do not establish module
 tenant isolation or user acceptance. The branch is not ready for deployment.
 

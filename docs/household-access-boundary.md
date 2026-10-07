@@ -3,8 +3,8 @@
 Status: 2026-09-29. The Core execution boundary, administrative services, operator bootstrap and
 [authentication/session handoff (#57)](household-authentication.md) are implemented and tested.
 The [administrative web checkpoint (#58)](household-administration-ui.md) now adds creation/rename,
-directory lookup and explicit membership management; further product approvals remain open.
-Module conversions (#59–#61) and operational provisioning (#63) are outstanding. This is **not** an enabled multi-household
+directory lookup, explicit membership management and approved activation/module editing.
+[Pantry/Planning (#59)](pantry-planning-households.md) are converted. Budget/Vehicles (#60–#61) and operational provisioning (#63) are outstanding. This is **not** an enabled multi-household
 release. See [the foundation checkpoint](household-tenancy-foundation.md) for schema ownership and
 the overall handover. **Noch nicht durch einen Benutzer getestet.**
 
@@ -88,10 +88,9 @@ owners and `BYPASSRLS` roles.
 
 The boundary checks every accessible relation in the selected schema, not just the requested
 module: an overbroad grant to Core, an unconverted table or a view is rejected before domain code
-runs. Required tables for the requested module must all exist and be protected. The current
-production module tables do not yet meet this contract, so this new access path refuses them until
-their respective conversions. #57 now blocks the existing global module routes and does not mount
-their clients; replacing that temporary denial requires a complete context-bound service conversion.
+runs. Required tables for the requested module must all exist and be protected. Pantry/Planning now meet this schema/service contract. Budget/Vehicles remain unconverted and
+their global routes stay blocked. Home does not mount module clients until #62; production role
+provisioning and the confirmed legacy ownership workflow remain #63 work.
 
 ## Revocation, switching and errors
 
@@ -156,5 +155,5 @@ there are no stored passwords or real household/test-account records.
 The Core administration/bootstrap completion and its additional tests are described in
 [instance administration](instance-administration.md). The authenticated session contract now follows in
 [#57's handover](household-authentication.md); #58's administration now includes approved activation
-and module editing, and next is #59. Existing data ownership still requires the explicit legacy anchor from #63. Completion of
+and module editing, and #59 converts Pantry/Planning. Next is #60. Existing data ownership still requires the explicit legacy anchor from #63. Completion of
 Core does not activate multi-household operation or replace the integrated acceptance in #64.

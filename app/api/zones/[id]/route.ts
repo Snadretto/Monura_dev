@@ -1,6 +1,6 @@
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextResponse, NextRequest } from "next/server";
 
-import { requireModuleApiSession } from "@/lib/server/module-guard";
+import { withHouseholdApiTransaction, privateJson } from "@/lib/server/households/http";
 import { handleRouteError, parsePositiveInteger, readJsonBody } from "@/lib/server/http";
 import { loadPantryBackend } from "@/lib/server/module-backend-loader";
 
@@ -12,19 +12,16 @@ type RouteContext = {
 
 export async function PATCH(request: NextRequest, context: RouteContext): Promise<NextResponse> {
   try {
-    const authResult = await requireModuleApiSession(request, "pantry");
-    if ("response" in authResult) {
-      return authResult.response;
-    }
+    return await withHouseholdApiTransaction(request, "pantry", async household => {
+      const { updateZone } = await loadPantryBackend();
+      const { id } = await context.params;
+      const zone = await updateZone(household, parsePositiveInteger(id, "Zone id"), await readJsonBody(request));
+      if (!zone) {
+        return privateJson({ error: "Zone not found." }, 404);
+      }
 
-    const { updateZone } = await loadPantryBackend();
-    const { id } = await context.params;
-    const zone = await updateZone(parsePositiveInteger(id, "Zone id"), await readJsonBody(request));
-    if (!zone) {
-      return NextResponse.json({ error: "Zone not found." }, { status: 404 });
-    }
-
-    return NextResponse.json({ zone });
+      return privateJson({ zone });
+    });
   } catch (error) {
     return handleRouteError(error);
   }
@@ -34,19 +31,16 @@ export { PATCH as PUT };
 
 export async function DELETE(request: NextRequest, context: RouteContext): Promise<NextResponse> {
   try {
-    const authResult = await requireModuleApiSession(request, "pantry");
-    if ("response" in authResult) {
-      return authResult.response;
-    }
+    return await withHouseholdApiTransaction(request, "pantry", async household => {
+      const { deleteZone } = await loadPantryBackend();
+      const { id } = await context.params;
+      const deleted = await deleteZone(household, parsePositiveInteger(id, "Zone id"));
+      if (!deleted) {
+        return privateJson({ error: "Zone not found." }, 404);
+      }
 
-    const { deleteZone } = await loadPantryBackend();
-    const { id } = await context.params;
-    const deleted = await deleteZone(parsePositiveInteger(id, "Zone id"));
-    if (!deleted) {
-      return NextResponse.json({ error: "Zone not found." }, { status: 404 });
-    }
-
-    return NextResponse.json({ deleted: true });
+      return privateJson({ deleted: true });
+    });
   } catch (error) {
     return handleRouteError(error);
   }

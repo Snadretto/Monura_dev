@@ -1,4 +1,5 @@
 import { defineSqlMigration } from "@/lib/server/module-migration";
+import { PLANNING_HOUSEHOLD_MIGRATION } from "@/lib/server/modules/planning/household-migration";
 import { withSchemaVerification } from "@/lib/server/migration-schema";
 import { PLANNING_SCHEMA_V1 } from "@/lib/server/modules/planning/schema-contracts";
 
@@ -45,5 +46,6 @@ export const PLANNING_MIGRATIONS = [
     }),
     "planning@1",
     PLANNING_SCHEMA_V1
-  )
+  ),
+  PLANNING_HOUSEHOLD_MIGRATION
 ] as const;

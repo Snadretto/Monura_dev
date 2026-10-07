@@ -13,8 +13,8 @@ are in [README](../README.md); deployment readiness is in [the checkpoint](featu
 | `npm run check` | TypeScript plus the full non-PostgreSQL suite |
 | `npm run test:postgres` | Only real PostgreSQL suites; an explicit disposable DB URL is required |
 | `npm run test:budget` | Budget service, filters, language and request-lifecycle tests |
-| `npm run test:pantry` | Pantry/UI/units/extension tests plus the existing mixed Pantry/Planning/Auth service suite |
-| `npm run test:planning` | Planning UI, Pantry extension and the existing mixed service suite |
+| `npm run test:pantry` | Pantry/UI/units/extension tests; household service rules run on PostgreSQL separately |
+| `npm run test:planning` | Planning UI and Pantry extension; household service rules run on PostgreSQL separately |
 | `npm run test:vehicles` | Vehicle service and UI tests; PostgreSQL tests run separately |
 | `npm run test:core` | Core/household/OIDC/session/directory/operator/API-client tests |
 | `npm run check:installer` | Syntax-check every installation shell script, then ShellCheck (requires Bash and ShellCheck) |
@@ -51,7 +51,9 @@ Different schemas share database-wide advisory locks, so the runner serializes f
 individual concurrency tests still exercise simultaneous transactions intentionally.
 
 CI provisions PostgreSQL 16 and uses the same `check`, `test:postgres`, `check:installer`
-and `build` commands. The fast suite must not substitute for real DB tests when changing
+and `build` commands. Pantry/Planning service rules and household isolation require the `postgres-pantry-planning-*`
+suites; the former mixed service suite now contains only authentication helpers.
+The fast suite must not substitute for real DB tests when changing
 SQL, migrations, audit rollback, locks, catalogs, role grants or RLS.
 
 ## Task-to-test routing

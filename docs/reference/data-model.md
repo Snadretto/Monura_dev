@@ -2,7 +2,8 @@
 
 Read only the reference needed for the task. Paths are repository-relative.
 The [household feature checkpoint](../feature-checkpoint.md) describes the connected
-runtime; retained domain APIs/UI below are blocked pending household conversion.
+runtime. Pantry/Planning ownership is converted; Budget/Vehicles and module Home integration
+remain pending. See [Pantry/Planning households](../pantry-planning-households.md).
 
 
 Core and enabled-module schemas are migrated at runtime by `ensureDatabase()` in `lib/server/db.ts`. Table ownership, lifecycle, purge, and recovery details are documented in `docs/module-backend-boundaries.md`.
@@ -17,11 +18,11 @@ Core and enabled-module schemas are migrated at runtime by `ensureDatabase()` in
 | `monura_household_modules` | `household_id`, `module_id`, enabled flag | Independent assignments intersect installed/global enablement in authenticated metadata and transaction checks. Legacy domain APIs remain rollout-blocked. |
 | `monura_household_audit` | UUID `id`, optional household/actor references, action, JSON details, time | Core admin services and operator CLI write rights changes and audit atomically. Operator actor is null with explicit source; reasons must not contain credentials. |
 | `monura_legacy_household` | singleton key `1`, `household_id`, confirmation time | Empty until an explicit privileged upgrade confirms legacy ownership; disabled modules must later use the same owner. |
-| `items` | `id`, `name`, `category`, optional `standard_item_id`, `storage_zone`, `quantity`, `unit`, `minimum_quantity`, `best_before`, `notes`, timestamps | `storage_zone` is text, not a DB foreign key. Service validates it against `zones`; standardized rows inherit name/category/unit from their catalog definition. |
-| `zones` | `id`, `name`, `floor`, `room`, `details`, `acceptance_mode`, timestamps | Unique index on `LOWER(name)`. Modes are `standardized_only`, `universal`, and `freeform_only`; existing zones migrate to `universal`. |
-| `pantry_standard_items` | `id`, `name`, `category`, `unit`, timestamps | Reusable case-insensitively unique definitions that may be linked from inventory records in multiple compatible zones. |
-| `shopping_lists` | `id`, `name`, `notes`, `created_at`, `updated_at` | Ordered by recent update/create/name. |
-| `shopping_list_items` | `id`, `shopping_list_id`, `name`, `amount`, `unit`, `details`, `notes`, `is_checked`, `created_at`, `updated_at` | FK cascades on list delete. |
+| `items` | `household_id`, `id`, `name`, `category`, optional `standard_item_id`, `storage_zone`, `quantity`, `unit`, `minimum_quantity`, `best_before`, `notes`, timestamps | `storage_zone` is text, not a DB foreign key. Service validates it against the household's `zones`; standardized rows inherit name/category/unit from their catalog definition. |
+| `zones` | `household_id`, `id`, `name`, `floor`, `room`, `details`, `acceptance_mode`, timestamps | Unique index on `(household_id, LOWER(name))`. Modes are `standardized_only`, `universal`, and `freeform_only`; existing zones migrate to `universal`. |
+| `pantry_standard_items` | `household_id`, `id`, `name`, `category`, `unit`, timestamps | Reusable case-insensitively unique definitions within a household that may be linked from inventory records in multiple compatible zones. |
+| `shopping_lists` | `household_id`, `id`, `name`, `notes`, `created_at`, `updated_at` | Ordered by recent update/create/name. |
+| `shopping_list_items` | `household_id`, `id`, `shopping_list_id`, `name`, `amount`, `unit`, `details`, `notes`, `is_checked`, `created_at`, `updated_at` | Composite `(household_id, shopping_list_id)` FK cascades on list delete. |
 | `budget_settings` | `key`, `value`, timestamps | `budget_overview_start_month` stores the application-wide annual overview start. Version markers cover removal of legacy demo data, automatic-rule and period-label migrations, recommended-category defaults, category rollups, and reserve-account directions. |
 | `budget_categories` | hierarchy, kind, entered budget amount/frequency, normalized monthly/yearly budget, active/order fields | Kinds: `income`, `expense`, `saving`, `liability`. Parent-child hierarchy is self-referencing, but only root categories may have children and subcategories must keep the parent's kind. |
 | `budget_category_plans` | `category_id`, `scenario`, entered budget amount/frequency, normalized monthly/yearly Rappen | Unique per category/scenario. Scenarios are `current` and `target`. |

@@ -19,13 +19,14 @@ database; it does not delete its schema or data.
 
 The unprefixed Pantry and Planning URLs and `/api/budget/categories/demo` remain compatibility
 contracts. Route handlers authenticate and check the effective module manifest before dynamically
-loading the owning backend. Each service also uses a module-bound database executor, so a direct
-call to a disabled service fails before its schema is created or queried.
+loading the owning backend. Pantry/Planning services require a live `HouseholdContext` and reuse its restricted transaction.
+Budget/Vehicles retain their module-bound maintenance executors until conversion; their HTTP
+routes remain denied. Direct disabled legacy services fail before schema initialization.
 
 The Core household tables and [authentication handoff](household-authentication.md) are checkpoints for
 #55, not a finished tenant-isolated release. Migrations seed no households, identities, admins or legacy
-ownership; verified login may create an ordinary identity reference without grants. Existing services
-and files remain single-household and #57 blocks their legacy HTTP routes before backend loading.
+ownership; verified login may create an ordinary identity reference without grants. Pantry/Planning services and routes are [household-bound](pantry-planning-households.md).
+Budget/Vehicles and files remain single-household and their legacy routes stay blocked.
 See [Household tenancy foundation](household-tenancy-foundation.md) for the
 current implementation boundary and remaining work before tenant-aware module services are enabled.
 The subsequent [household execution boundary](household-access-boundary.md) provides transaction-local
@@ -49,7 +50,7 @@ enabled and composes their public APIs without giving Planning access to Pantry 
 Core creates the existing module ledger and runs its separate checksummed chain tracked in
 `monura_core_migrations`. Core version 1 adds the six household/identity data tables listed above,
 without changing existing domain rows or assigning access. Enabled modules then run their own contiguous,
-forward-only chain in deterministic manifest order. The current heads are Pantry 2, Planning 1,
+forward-only chain in deterministic manifest order. The current heads are Pantry 3, Planning 2,
 Budget 4, and Vehicles 9. Vehicles version 2 adds mileage and fuel/charging history; version 3 adds
 service, repair, cleaning, modification events, and their cost items without changing existing records.
 Vehicles version 4 adds tire sets and mounting intervals.
@@ -81,7 +82,11 @@ while PostgreSQL creates the same catalog objects. Each module migration then:
 6. records its immutable name and checksum in that same transaction, and
 7. rolls back both the change and ledger row on failure.
 
-Startup awaits all enabled chains. A service reached independently also verifies its own chain.
+Startup awaits all enabled chains. A legacy service reached independently also verifies its own chain.
+Converted services use the admitted transaction and never initialize through a privileged executor.
+The initializer validates every immutable ledger row, then verifies the latest applied schema contract
+under the module migration lock. Superseded schema snapshots do not describe the current shape.
+Pantry v3 and Planning v2 add explicit household backfill, scoped names, composite references and RLS.
 Unknown future versions, ledger gaps, changed payloads/checksums, or incompatible legacy object
 shapes stop initialization instead of attempting a downgrade or recording a false success. Existing
 compatible schema-without-ledger installations are adopted through idempotent migrations; table

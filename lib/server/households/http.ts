@@ -4,7 +4,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { ModuleId } from "@/lib/modules";
 import { captureHouseholdSession, requireApiSession, type ServerSession } from "@/lib/server/auth";
 import { KEYCLOAK_REDIRECT_URI } from "@/lib/server/config";
-import { AuthorizationError } from "@/lib/server/errors";
+import { AuthorizationError, ModuleUnavailableError } from "@/lib/server/errors";
+import { isModuleEnabled } from "@/lib/server/module-config";
 import { withHouseholdTransaction, type HouseholdContext } from "@/lib/server/households/context";
 
 export const HOUSEHOLD_REVISION_HEADER = "X-Monura-Context";
@@ -31,6 +32,7 @@ export async function withHouseholdApiTransaction<T>(
 ): Promise<T | NextResponse> {
   const auth = await requireApiSession(request);
   if ("response" in auth) return auth.response;
+  if (!isModuleEnabled(moduleId)) throw new ModuleUnavailableError();
   if (!["GET", "HEAD"].includes(request.method)) assertSessionMutation(request, auth.session);
   const revision = request.headers.get(HOUSEHOLD_REVISION_HEADER);
   const snapshot = captureHouseholdSession(auth.sessionId, revision);

@@ -6,6 +6,7 @@ import React from "react";
 import { ModuleErrorBoundary } from "@/components/shell/module-error-boundary";
 import type { PantrySection } from "@/components/modules/pantry/pantry-app";
 import type { EffectiveModuleManifest, ModuleId } from "@/lib/modules";
+import type { requestJson } from "@/lib/client/api-client";
 import type { UserProfile } from "@/lib/types";
 
 const PantryApp = dynamic(
@@ -64,6 +65,7 @@ function ExtensionLoading() {
 }
 
 type ModuleHostProps = {
+  apiClient?: typeof requestJson;
   activeModule: ModuleId;
   initialUser: UserProfile;
   manifest: EffectiveModuleManifest;
@@ -74,6 +76,7 @@ type ModuleHostProps = {
 };
 
 export function ModuleHost({
+  apiClient,
   activeModule,
   initialUser,
   manifest,
@@ -93,6 +96,7 @@ export function ModuleHost({
     case "pantry":
       entry = (
         <PantryApp
+          apiClient={apiClient}
           openItemRequest={pantryOpenItemRequest}
           onOpenItemRequestHandled={onPantryOpenItemRequestHandled}
           section={pantrySection}
@@ -106,13 +110,14 @@ export function ModuleHost({
       );
       entry = (
         <PlanningApp
+          apiClient={apiClient}
           extension={
             extensionEnabled ? (
               <ModuleErrorBoundary
                 moduleLabel="Pantry guidance"
                 resetKey={`pantry-planning:${manifest.schemaVersion}`}
               >
-                <PantryPlanningExtension />
+                <PantryPlanningExtension apiClient={apiClient} />
               </ModuleErrorBoundary>
             ) : undefined
           }

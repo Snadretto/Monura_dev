@@ -47,7 +47,7 @@ describe("vehicles service", () => {
     const adapter = memoryDb.adapters.createPg();
     pool = new adapter.Pool() as DatabasePool & { end?: () => Promise<void> };
     setDatabasePoolForTesting(pool);
-    await ensureDatabase();
+    await ensureDatabase(["vehicles"]);
   });
 
   afterEach(async () => {

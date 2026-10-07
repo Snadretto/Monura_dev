@@ -2,8 +2,12 @@
 
 Read only the reference needed for the task. Paths are repository-relative.
 The [household feature checkpoint](../feature-checkpoint.md) describes the connected
-runtime; retained domain APIs/UI below are blocked pending household conversion.
+runtime. Pantry/Planning routes use the [household contract](../pantry-planning-households.md);
+Budget/Vehicles routes and the module Home UI remain blocked pending conversion/integration.
 
+
+Pantry/Planning requests require `X-Monura-Context` matching the selected session. Writes
+require `X-Monura-CSRF` and the configured external Origin. Household IDs are not domain DTO fields.
 
 All data APIs except `/api/health` and `/api/auth-config` require `requireApiSession(request)`.
 

@@ -1,6 +1,6 @@
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextResponse, NextRequest } from "next/server";
 
-import { requireModuleApiSession } from "@/lib/server/module-guard";
+import { withHouseholdApiTransaction, privateJson } from "@/lib/server/households/http";
 import { handleRouteError, readJsonBody } from "@/lib/server/http";
 import { loadPantryBackend } from "@/lib/server/module-backend-loader";
 
@@ -8,13 +8,10 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
-    const authResult = await requireModuleApiSession(request, "pantry");
-    if ("response" in authResult) {
-      return authResult.response;
-    }
-
-    const { fetchZones } = await loadPantryBackend();
-    return NextResponse.json({ zones: await fetchZones() });
+    return await withHouseholdApiTransaction(request, "pantry", async household => {
+      const { fetchZones } = await loadPantryBackend();
+      return privateJson({ zones: await fetchZones(household) });
+    });
   } catch (error) {
     return handleRouteError(error);
   }
@@ -22,14 +19,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
-    const authResult = await requireModuleApiSession(request, "pantry");
-    if ("response" in authResult) {
-      return authResult.response;
-    }
-
-    const { createZone } = await loadPantryBackend();
-    const zone = await createZone(await readJsonBody(request));
-    return NextResponse.json({ zone }, { status: 201 });
+    return await withHouseholdApiTransaction(request, "pantry", async household => {
+      const { createZone } = await loadPantryBackend();
+      const zone = await createZone(household, await readJsonBody(request));
+      return privateJson({ zone }, 201);
+    });
   } catch (error) {
     return handleRouteError(error);
   }

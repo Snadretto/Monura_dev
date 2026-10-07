@@ -8,13 +8,11 @@ import {
   MAX_ZONE_ROOM_LENGTH
 } from "@/lib/server/config";
 import {
-  type DatabaseConnection,
   type DatabaseExecutor,
   type DatabaseQueryResult,
   type DatabaseRow,
-  queryModuleDatabase,
-  withModuleTransaction
 } from "@/lib/server/db";
+import { queryHouseholdDatabase, type HouseholdContext } from "@/lib/server/households/context";
 import { ValidationError } from "@/lib/server/errors";
 import type {
   OverviewPayload,
@@ -65,16 +63,17 @@ const ZONE_ACCEPTANCE_MODES = new Set<ZoneAcceptanceMode>([
 ]);
 
 function queryDatabase<T extends DatabaseRow = DatabaseRow>(
-  text: string,
+  context: HouseholdContext, text: string,
   params: readonly unknown[] = []
 ): Promise<DatabaseQueryResult<T>> {
-  return queryModuleDatabase<T>("pantry", text, params);
+  return queryHouseholdDatabase<T>(context, "pantry", text, params);
 }
 
-function withTransaction<T>(
-  callback: (connection: DatabaseConnection) => Promise<T>
+// Reuse the admitted connection; the household callback owns COMMIT/ROLLBACK.
+function withPantryDatabase<T>(
+  context: HouseholdContext, callback: (connection: DatabaseExecutor) => Promise<T>
 ): Promise<T> {
-  return withModuleTransaction("pantry", callback);
+  return callback({ query: (text, params) => queryDatabase(context, text, params) });
 }
 
 function currentTimestamp(): string {
@@ -448,36 +447,36 @@ function buildAssignments(columns: string[], startIndex = 1): string {
   return columns.map((column, index) => `${column} = $${startIndex + index}`).join(", ");
 }
 
-export async function getZone(zoneId: number): Promise<Zone | null> {
-  const rows = await queryDatabase("SELECT * FROM zones WHERE id = $1", [zoneId]);
+export async function getZone(context: HouseholdContext, zoneId: number): Promise<Zone | null> {
+  const rows = await queryDatabase(context, "SELECT * FROM zones WHERE id = $1", [zoneId]);
   return rows.rows[0] ? rowToZone(rows.rows[0]) : null;
 }
 
-export async function fetchZones(): Promise<Zone[]> {
-  const rows = await queryDatabase("SELECT * FROM zones ORDER BY LOWER(name) ASC");
+export async function fetchZones(context: HouseholdContext): Promise<Zone[]> {
+  const rows = await queryDatabase(context, "SELECT * FROM zones ORDER BY LOWER(name) ASC");
   return rows.rows.map(rowToZone);
 }
 
-export async function getStandardItem(standardItemId: number): Promise<PantryStandardItem | null> {
-  const rows = await queryDatabase("SELECT * FROM pantry_standard_items WHERE id = $1", [
+export async function getStandardItem(context: HouseholdContext, standardItemId: number): Promise<PantryStandardItem | null> {
+  const rows = await queryDatabase(context, "SELECT * FROM pantry_standard_items WHERE id = $1", [
     standardItemId
   ]);
   return rows.rows[0] ? rowToStandardItem(rows.rows[0]) : null;
 }
 
-export async function fetchStandardItems(): Promise<PantryStandardItem[]> {
-  const rows = await queryDatabase(
+export async function fetchStandardItems(context: HouseholdContext): Promise<PantryStandardItem[]> {
+  const rows = await queryDatabase(context,
     "SELECT * FROM pantry_standard_items ORDER BY LOWER(name) ASC"
   );
   return rows.rows.map(rowToStandardItem);
 }
 
-export async function getItem(itemId: number): Promise<PantryItem | null> {
-  const rows = await queryDatabase("SELECT * FROM items WHERE id = $1", [itemId]);
+export async function getItem(context: HouseholdContext, itemId: number): Promise<PantryItem | null> {
+  const rows = await queryDatabase(context, "SELECT * FROM items WHERE id = $1", [itemId]);
   return rows.rows[0] ? rowToItem(rows.rows[0]) : null;
 }
 
-export async function fetchItems(filters: ItemFilters = {}): Promise<PantryItem[]> {
+export async function fetchItems(context: HouseholdContext, filters: ItemFilters = {}): Promise<PantryItem[]> {
   const search = (filters.search || "").trim().toLowerCase();
   const category = (filters.category || "all").trim().toLowerCase();
   const location = (filters.location || "all").trim().toLowerCase();
@@ -524,7 +523,7 @@ export async function fetchItems(filters: ItemFilters = {}): Promise<PantryItem[
   }
 
   const whereClause = clauses.length ? ` WHERE ${clauses.join(" AND ")}` : "";
-  const rows = await queryDatabase(
+  const rows = await queryDatabase(context,
     `
       SELECT *
       FROM items
@@ -537,11 +536,11 @@ export async function fetchItems(filters: ItemFilters = {}): Promise<PantryItem[
   return rows.rows.map(rowToItem).filter((item) => matchesStatus(item, status));
 }
 
-export async function createItem(payload: unknown): Promise<PantryItem> {
+export async function createItem(context: HouseholdContext, payload: unknown): Promise<PantryItem> {
   const item = normalizePayload(requireObjectPayload(payload)) as ItemPayload;
   const now = currentTimestamp();
 
-  return withTransaction(async (connection) => {
+  return withPantryDatabase(context, async (connection) => {
     const zone = await resolveStorageZone(connection, item.storage_zone);
     const standardItem = await resolveStandardItem(connection, item.standard_item_id);
     validateZoneItemPolicy(zone.acceptanceMode, standardItem);
@@ -564,9 +563,10 @@ export async function createItem(payload: unknown): Promise<PantryItem> {
           best_before,
           notes,
           created_at,
-          updated_at
+          updated_at,
+          household_id
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
         RETURNING *
       `,
       [
@@ -580,7 +580,8 @@ export async function createItem(payload: unknown): Promise<PantryItem> {
         item.best_before,
         item.notes,
         now,
-        now
+        now,
+        context.householdId
       ]
     );
 
@@ -592,14 +593,14 @@ export async function createItem(payload: unknown): Promise<PantryItem> {
   });
 }
 
-export async function updateItem(itemId: number, payload: unknown): Promise<PantryItem | null> {
+export async function updateItem(context: HouseholdContext, itemId: number, payload: unknown): Promise<PantryItem | null> {
   const updates = normalizePayload(requireObjectPayload(payload), true);
   const columns = Object.keys(updates);
   if (!columns.length) {
     throw new ValidationError("Provide at least one field to update.");
   }
 
-  return withTransaction(async (connection) => {
+  return withPantryDatabase(context, async (connection) => {
     const currentResult = await connection.query("SELECT * FROM items WHERE id = $1", [itemId]);
     const current = currentResult.rows[0];
     if (!current) {
@@ -638,15 +639,15 @@ export async function updateItem(itemId: number, payload: unknown): Promise<Pant
   });
 }
 
-export async function deleteItem(itemId: number): Promise<boolean> {
-  const result = await queryDatabase("DELETE FROM items WHERE id = $1", [itemId]);
+export async function deleteItem(context: HouseholdContext, itemId: number): Promise<boolean> {
+  const result = await queryDatabase(context, "DELETE FROM items WHERE id = $1", [itemId]);
   return (result.rowCount || 0) > 0;
 }
 
-export async function adjustQuantity(itemId: number, delta: number): Promise<PantryItem | null> {
-  return withTransaction(async (connection) => {
+export async function adjustQuantity(context: HouseholdContext, itemId: number, delta: number): Promise<PantryItem | null> {
+  return withPantryDatabase(context, async (connection) => {
     const current = await connection.query<{ quantity: number }>(
-      "SELECT quantity FROM items WHERE id = $1",
+      "SELECT quantity FROM items WHERE id = $1 FOR UPDATE",
       [itemId]
     );
     if (!current.rows[0]) {
@@ -665,13 +666,13 @@ export async function adjustQuantity(itemId: number, delta: number): Promise<Pan
   });
 }
 
-export async function createStandardItem(payload: unknown): Promise<PantryStandardItem> {
+export async function createStandardItem(context: HouseholdContext, payload: unknown): Promise<PantryStandardItem> {
   const item = normalizeStandardItemPayload(
     requireObjectPayload(payload)
   ) as StandardItemPayload;
   const now = currentTimestamp();
 
-  return withTransaction(async (connection) => {
+  return withPantryDatabase(context, async (connection) => {
     const existing = await connection.query(
       "SELECT id FROM pantry_standard_items WHERE LOWER(name) = LOWER($1)",
       [item.name]
@@ -681,18 +682,17 @@ export async function createStandardItem(payload: unknown): Promise<PantryStanda
     }
     const created = await connection.query(
       `
-        INSERT INTO pantry_standard_items (name, category, unit, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5)
+        INSERT INTO pantry_standard_items (name, category, unit, created_at, updated_at, household_id)
+        VALUES ($1, $2, $3, $4, $5, $6)
         RETURNING *
       `,
-      [item.name, item.category, item.unit, now, now]
+      [item.name, item.category, item.unit, now, now, context.householdId]
     );
     return rowToStandardItem(created.rows[0]);
   });
 }
 
-export async function updateStandardItem(
-  standardItemId: number,
+export async function updateStandardItem(context: HouseholdContext, standardItemId: number,
   payload: unknown
 ): Promise<PantryStandardItem | null> {
   const updates = normalizeStandardItemPayload(requireObjectPayload(payload), true);
@@ -701,7 +701,7 @@ export async function updateStandardItem(
     throw new ValidationError("Provide at least one field to update.");
   }
 
-  return withTransaction(async (connection) => {
+  return withPantryDatabase(context, async (connection) => {
     const current = await connection.query(
       "SELECT * FROM pantry_standard_items WHERE id = $1",
       [standardItemId]
@@ -738,8 +738,8 @@ export async function updateStandardItem(
   });
 }
 
-export async function deleteStandardItem(standardItemId: number): Promise<boolean> {
-  return withTransaction(async (connection) => {
+export async function deleteStandardItem(context: HouseholdContext, standardItemId: number): Promise<boolean> {
+  return withPantryDatabase(context, async (connection) => {
     const assigned = await connection.query<{ total: number }>(
       "SELECT COUNT(*)::int AS total FROM items WHERE standard_item_id = $1",
       [standardItemId]
@@ -756,11 +756,11 @@ export async function deleteStandardItem(standardItemId: number): Promise<boolea
   });
 }
 
-export async function createZone(payload: unknown): Promise<Zone> {
+export async function createZone(context: HouseholdContext, payload: unknown): Promise<Zone> {
   const zone = normalizeZonePayload(requireObjectPayload(payload)) as ZonePayload;
   const now = currentTimestamp();
 
-  return withTransaction(async (connection) => {
+  return withPantryDatabase(context, async (connection) => {
     const existing = await connection.query("SELECT id FROM zones WHERE LOWER(name) = LOWER($1)", [
       zone.name
     ]);
@@ -770,11 +770,11 @@ export async function createZone(payload: unknown): Promise<Zone> {
 
     const created = await connection.query(
       `
-        INSERT INTO zones (name, floor, room, details, acceptance_mode, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        INSERT INTO zones (name, floor, room, details, acceptance_mode, created_at, updated_at, household_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
         RETURNING *
       `,
-      [zone.name, zone.floor, zone.room, zone.details, zone.acceptance_mode, now, now]
+      [zone.name, zone.floor, zone.room, zone.details, zone.acceptance_mode, now, now, context.householdId]
     );
 
     const row = created.rows[0];
@@ -785,14 +785,14 @@ export async function createZone(payload: unknown): Promise<Zone> {
   });
 }
 
-export async function updateZone(zoneId: number, payload: unknown): Promise<Zone | null> {
+export async function updateZone(context: HouseholdContext, zoneId: number, payload: unknown): Promise<Zone | null> {
   const updates = normalizeZonePayload(requireObjectPayload(payload), true);
   const columns = Object.keys(updates);
   if (!columns.length) {
     throw new ValidationError("Provide at least one field to update.");
   }
 
-  return withTransaction(async (connection) => {
+  return withPantryDatabase(context, async (connection) => {
     const currentZoneResult = await connection.query("SELECT * FROM zones WHERE id = $1", [zoneId]);
     const currentZone = currentZoneResult.rows[0];
     if (!currentZone) {
@@ -859,8 +859,8 @@ export async function updateZone(zoneId: number, payload: unknown): Promise<Zone
   });
 }
 
-export async function deleteZone(zoneId: number): Promise<boolean> {
-  return withTransaction(async (connection) => {
+export async function deleteZone(context: HouseholdContext, zoneId: number): Promise<boolean> {
+  return withPantryDatabase(context, async (connection) => {
     const zoneResult = await connection.query<{ name: string }>(
       "SELECT name FROM zones WHERE id = $1",
       [zoneId]
@@ -883,14 +883,14 @@ export async function deleteZone(zoneId: number): Promise<boolean> {
   });
 }
 
-export async function computeOverview(items: PantryItem[]): Promise<OverviewPayload> {
+export async function computeOverview(context: HouseholdContext, items: PantryItem[]): Promise<OverviewPayload> {
   const expiredItems = items.filter((item) => item.expiryState === "expired");
   const expiringItems = items.filter((item) => item.expiryState === "expiring");
   const lowStockItems = items.filter((item) => item.isLowStock);
   const urgentIds = new Set(
     [...expiredItems, ...expiringItems, ...lowStockItems].map((item) => item.id)
   );
-  const storageZones = (await fetchZones()).map((zone) => zone.name);
+  const storageZones = (await fetchZones(context)).map((zone) => zone.name);
   const categories = [...new Set(items.map((item) => item.category))].sort((left, right) =>
     left.localeCompare(right)
   );
