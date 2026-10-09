@@ -107,7 +107,8 @@ distributed sessions. Production restart loses them; old cookies receive 401 and
 Development hot-reload retains versioned state in `globalThis`; incompatible older state is ignored.
 Do not horizontally scale this session implementation or claim a shared session store.
 
-Budget/Vehicles services still use global schemas. Therefore `requireModuleApiSession`, used by their
+Pantry/Planning and [Budget](budget-households.md) now use household transactions.
+Vehicles services still use global schemas. Therefore `requireModuleApiSession`, used by their
 old HTTP routes, authenticates/checks context but always denies the unconverted route before loading
 its backend. Merely adding a household filter or removing that final denial is not a conversion.
 Replace each route **and** service/file access with `withHouseholdApiTransaction` and the #56 RLS/context

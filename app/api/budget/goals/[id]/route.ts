@@ -1,6 +1,6 @@
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextResponse, NextRequest } from "next/server";
 
-import { requireModuleApiSession } from "@/lib/server/module-guard";
+import { withHouseholdApiTransaction, privateJson } from "@/lib/server/households/http";
 import { loadBudgetBackend } from "@/lib/server/module-backend-loader";
 import { handleRouteError, parsePositiveInteger, readJsonBody } from "@/lib/server/http";
 
@@ -9,12 +9,12 @@ type Context = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: NextRequest, context: Context): Promise<NextResponse> {
   try {
-    const auth = await requireModuleApiSession(request, "budget");
-    if ("response" in auth) return auth.response;
-    const { updateBudgetGoal } = await loadBudgetBackend();
-    const { id } = await context.params;
-    const goal = await updateBudgetGoal(parsePositiveInteger(id, "Goal id"), await readJsonBody(request));
-    return goal ? NextResponse.json({ goal }) : NextResponse.json({ error: "Goal not found." }, { status: 404 });
+    return await withHouseholdApiTransaction(request, "budget", async household => {
+      const { updateBudgetGoal } = await loadBudgetBackend();
+      const { id } = await context.params;
+      const goal = await updateBudgetGoal(household, parsePositiveInteger(id, "Goal id"), await readJsonBody(request));
+      return goal ? privateJson({ goal }) : privateJson({ error: "Goal not found." }, 404);
+    });
   } catch (error) {
     return handleRouteError(error);
   }

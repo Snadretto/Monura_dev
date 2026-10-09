@@ -7,7 +7,7 @@ import { GET as getSession } from "@/app/api/session/route";
 import { GET as getHouseholds } from "@/app/api/households/route";
 import { POST as selectHousehold } from "@/app/api/households/select/route";
 import { GET as getModules } from "@/app/api/modules/route";
-import { GET as getBudgetCategories } from "@/app/api/budget/categories/route";
+import { GET as getVehicles } from "@/app/api/vehicles/route";
 import { GET as getItems } from "@/app/api/items/route";
 import { captureHouseholdSession, createSession, getActiveSession, handleLogout, householdDestination,
   removeSession, selectSessionHousehold, sessionPayload } from "@/lib/server/auth";
@@ -169,7 +169,7 @@ describe("authoritative household sessions", () => {
     expect((await getModules(request(id, "/api/modules", { headers })).then(response => response.json())).enabledModuleIds).toEqual(["budget"]);
     vi.stubEnv("MONURA_ENABLED_MODULES", "pantry,planning,budget,vehicles");
     await fixture.pool.query("UPDATE monura_household_modules SET is_enabled = TRUE WHERE household_id = $1", [fixture.a]);
-    expect((await getBudgetCategories(request(id, "/api/budget/categories", { headers }))).status).toBe(404);
+    expect((await getVehicles(request(id, "/api/vehicles", { headers }))).status).toBe(404);
     // The page must not mount any unconverted domain client, even from a saved hash URL.
     expect(readFileSync("app/page.tsx", "utf8")).not.toContain("<MonuraApp");
     expect(readFileSync("components/household-access.tsx", "utf8")).not.toMatch(/\/api\/(items|vehicles|budget|shopping)/);

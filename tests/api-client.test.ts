@@ -7,6 +7,28 @@ afterEach(() => {
 });
 
 describe("household-bound client", () => {
+  it("downloads raw CSV with its captured revision, cancellation and private fetch options", async () => {
+    const fetchMock = vi.fn(async () => new Response("date,amount\n2026-07-10,500", { headers: { "Content-Type": "text/csv" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const controller = new AbortController();
+    const client = createHouseholdApiClient({ contextRevision: "revision-a", csrfToken: "csrf-a" });
+    const blob = await client.download("/api/budget/export?format=csv", { signal: controller.signal });
+    expect(blob.type).toBe("text/csv");
+    expect(await blob.text()).toContain("2026-07-10,500");
+    const options = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect(new Headers(options.headers).get("X-Monura-Context")).toBe("revision-a");
+    expect(options).toMatchObject({ cache: "no-store", credentials: "same-origin", redirect: "error", signal: controller.signal });
+    await expect(client.download("https://attacker.invalid/api/budget/export")).rejects.toThrow("local API");
+  });
+
+  it("surfaces rejected downloads without returning the error body as an export", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ error: "Household context changed." }, { status: 409 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const client = createHouseholdApiClient({ contextRevision: "stale", csrfToken: "synthetic" });
+    await expect(client.download("/api/budget/export")).rejects.toMatchObject({ status: 409, message: "Household context changed." });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it("keeps old forms bound to their rendered revision instead of a new global selection", async () => {
     const fetchMock = vi.fn().mockImplementation(async () => Response.json({ ok: true }));
     vi.stubGlobal("fetch", fetchMock);

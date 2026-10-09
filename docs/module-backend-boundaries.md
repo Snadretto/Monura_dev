@@ -19,14 +19,14 @@ database; it does not delete its schema or data.
 
 The unprefixed Pantry and Planning URLs and `/api/budget/categories/demo` remain compatibility
 contracts. Route handlers authenticate and check the effective module manifest before dynamically
-loading the owning backend. Pantry/Planning services require a live `HouseholdContext` and reuse its restricted transaction.
-Budget/Vehicles retain their module-bound maintenance executors until conversion; their HTTP
+loading the owning backend. Pantry/Planning/Budget services require a live `HouseholdContext` and reuse its restricted transaction.
+Vehicles retain their module-bound maintenance executors until conversion; their HTTP
 routes remain denied. Direct disabled legacy services fail before schema initialization.
 
 The Core household tables and [authentication handoff](household-authentication.md) are checkpoints for
 #55, not a finished tenant-isolated release. Migrations seed no households, identities, admins or legacy
 ownership; verified login may create an ordinary identity reference without grants. Pantry/Planning services and routes are [household-bound](pantry-planning-households.md).
-Budget/Vehicles and files remain single-household and their legacy routes stay blocked.
+Budget services and routes are [household-bound](budget-households.md). Vehicles and files remain single-household and their legacy routes stay blocked.
 See [Household tenancy foundation](household-tenancy-foundation.md) for the
 current implementation boundary and remaining work before tenant-aware module services are enabled.
 The subsequent [household execution boundary](household-access-boundary.md) provides transaction-local
@@ -51,7 +51,7 @@ Core creates the existing module ledger and runs its separate checksummed chain 
 `monura_core_migrations`. Core version 1 adds the six household/identity data tables listed above,
 without changing existing domain rows or assigning access. Enabled modules then run their own contiguous,
 forward-only chain in deterministic manifest order. The current heads are Pantry 3, Planning 2,
-Budget 4, and Vehicles 9. Vehicles version 2 adds mileage and fuel/charging history; version 3 adds
+Budget 5, and Vehicles 9. Vehicles version 2 adds mileage and fuel/charging history; version 3 adds
 service, repair, cleaning, modification events, and their cost items without changing existing records.
 Vehicles version 4 adds tire sets and mounting intervals.
 Vehicles version 5 adds private document metadata and generic vignettes/permits. Document binaries
@@ -110,7 +110,8 @@ destructive entry point and invokes the backend maintenance contract:
   tables, existence flags, row counts, applied versions, protected-file count/size/fingerprint, and a SHA-256 plan hash.
 - `purgeModuleData(moduleId, expectedPlanHash)` reacquires the migration lock, rebuilds the plan, and
   rejects stale hashes before changing anything.
-- Tables are dropped in explicit foreign-key-safe order without `CASCADE`; only the selected module's
+- The verified owned tables are dropped together without `CASCADE`, supporting internal
+  receipt/transaction cycles while external dependencies still prevent deletion; only the selected module's
   ledger rows and protected upload directory are removed.
 - A module must remain disabled throughout the transaction. Core and bulk/all-module purge are not
   valid targets.

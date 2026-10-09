@@ -15,13 +15,17 @@ tenant-isolated release. Update this page when an issue changes the connected en
   ownership, forced RLS, composite references and explicit legacy backfill migrations.
   Their retained components accept a shared household API client; see
   [the conversion contract](pantry-planning-households.md).
-- Next is #60. #60–#61 convert Budget and Vehicles services, routes and private files;
+- #60: Budget services and all owning routes are household-bound, with v5 ownership,
+  forced RLS, composite references, household-scoped recurrence/periods and private
+  exports. Financial regression tests now use PostgreSQL; see
+  [Budget households](budget-households.md).
+- Next is #61, converting Vehicles services, routes and private files;
   #62 reconnects the module shell and safe household switching; #63–#64 cover upgrade
   operations and acceptance. Follow each issue's dependency/history before implementing it.
 
 `app/page.tsx` currently renders `HouseholdAccess`, not `MonuraApp`.
-`lib/server/module-guard.ts` deliberately denies unconverted Budget/Vehicles APIs before backend loading.
-Pantry/Planning routes use `withHouseholdApiTransaction` and require migrated schemas and
+`lib/server/module-guard.ts` deliberately denies unconverted Vehicles APIs before backend loading.
+Pantry/Planning/Budget routes use `withHouseholdApiTransaction` and require migrated schemas and
 an explicitly provisioned restricted database role; no privileged fallback exists.
 The retained module UIs/services are conversion inputs, not dead code. A household may
 have no modules and its members see the corresponding Home hint.

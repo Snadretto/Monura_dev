@@ -6,7 +6,7 @@ import React from "react";
 import { ModuleErrorBoundary } from "@/components/shell/module-error-boundary";
 import type { PantrySection } from "@/components/modules/pantry/pantry-app";
 import type { EffectiveModuleManifest, ModuleId } from "@/lib/modules";
-import type { requestJson } from "@/lib/client/api-client";
+import type { ModuleApiClient } from "@/lib/client/api-client";
 import type { UserProfile } from "@/lib/types";
 
 const PantryApp = dynamic(
@@ -65,7 +65,7 @@ function ExtensionLoading() {
 }
 
 type ModuleHostProps = {
-  apiClient?: typeof requestJson;
+  apiClient?: ModuleApiClient;
   activeModule: ModuleId;
   initialUser: UserProfile;
   manifest: EffectiveModuleManifest;
@@ -126,7 +126,7 @@ export function ModuleHost({
       break;
     }
     case "budget":
-      entry = <BudgetApp initialUser={initialUser} embedded />;
+      entry = <BudgetApp initialUser={initialUser} apiClient={apiClient} embedded />;
       break;
     case "vehicles":
       entry = <VehiclesApp />;

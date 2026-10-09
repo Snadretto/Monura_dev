@@ -56,7 +56,7 @@ const OWNED_TABLES: Record<ModuleId, readonly string[]> = {
 const MIGRATION_HEADS: Record<ModuleId, number> = {
   pantry: 3,
   planning: 2,
-  budget: 4,
+  budget: 5,
   vehicles: 9
 };
 
@@ -156,7 +156,7 @@ describe("module-owned migrations", () => {
     const database = await useFreshDatabase(["planning"]);
 
     await expect(fetchItems(undefined as unknown as HouseholdContext)).rejects.toBeInstanceOf(HouseholdContextError);
-    await expect(fetchBudgetCategories()).rejects.toBeInstanceOf(ModuleUnavailableError);
+    await expect(fetchBudgetCategories(undefined as unknown as HouseholdContext)).rejects.toBeInstanceOf(HouseholdContextError);
     expect(await publicTableNames(database)).toEqual([
       ...CORE_OWNED_TABLES,
       "shopping_list_items",
@@ -250,8 +250,10 @@ describe("module-owned migrations", () => {
       [now]
     );
 
+    await database.query("INSERT INTO monura_households (id, name) VALUES ($1, 'Confirmed legacy')", [fixtureHousehold]);
+    await database.query("INSERT INTO monura_legacy_household (singleton_id, household_id) VALUES (1, $1)", [fixtureHousehold]);
     await ensureDatabase();
-    expect(await fetchBudgetCategories()).toEqual([
+    expect((await database.query("SELECT name FROM budget_categories")).rows).toEqual([
       expect.objectContaining({ name: "User category" })
     ]);
     const marker = await database.query<{ value: string }>(

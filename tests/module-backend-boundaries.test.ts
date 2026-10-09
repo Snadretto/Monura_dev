@@ -75,8 +75,8 @@ describe("module backend boundaries", () => {
       /pantry_standard_items|(?:FROM|INTO|UPDATE|DELETE FROM) items|(?:FROM|INTO|UPDATE|DELETE FROM) zones|budget_/
     );
 
-    expect(budget).toContain('queryModuleDatabase<T>("budget"');
-    expect(budget).toContain('withModuleTransaction("budget"');
+    expect(budget).toContain('queryHouseholdDatabase<T>(context, "budget"');
+    expect(budget).not.toMatch(/queryModuleDatabase|withModuleTransaction|ensureModuleDatabase/);
     expect(budget).not.toMatch(/pantry_standard_items|shopping_lists|shopping_list_items/);
 
     expect(vehicles).toContain('queryModuleDatabase<T>("vehicles"');
@@ -105,7 +105,7 @@ describe("module backend boundaries", () => {
       );
 
       for (const segment of handlerSegments(source)) {
-        const guard = owner === "pantry" || owner === "planning"
+        const guard = owner === "pantry" || owner === "planning" || owner === "budget"
           ? `withHouseholdApiTransaction(request, "${owner}"`
           : `requireModuleApiSession(request, "${owner}")`;
         const guardPosition = segment.indexOf(guard);

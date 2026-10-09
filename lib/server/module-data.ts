@@ -121,10 +121,11 @@ export async function purgeModuleData(
       throw new Error("Module data changed after the purge plan was created.");
     }
 
-    for (const table of currentPlan.tables) {
-      if (table.exists) {
-        await database.query(`DROP TABLE IF EXISTS ${table.name}`);
-      }
+    // Drop the verified allowlist together: receipt/transaction references form a
+    // cycle. Dependencies outside this module still prevent purge.
+    const existingTables = currentPlan.tables.filter(table => table.exists);
+    if (existingTables.length) {
+      await database.query(`DROP TABLE ${existingTables.map(table => table.name).join(", ")}`);
     }
     await database.query("DELETE FROM monura_module_migrations WHERE module_id = $1", [
       moduleId

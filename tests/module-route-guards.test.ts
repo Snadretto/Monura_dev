@@ -188,7 +188,7 @@ describe("module route inventory", () => {
         const source = readFileSync(path.join(process.cwd(), routeFile), "utf8");
         const handlers = directHandlerSegments(source);
         const directMethods = new Set(handlers.map(({ method }) => method));
-        const converted = moduleId === "pantry" || moduleId === "planning";
+        const converted = moduleId === "pantry" || moduleId === "planning" || moduleId === "budget";
         const expectedGuard = converted
           ? `withHouseholdApiTransaction(request, "${moduleId}"`
           : `requireModuleApiSession(request, "${moduleId}")`;

@@ -4,7 +4,7 @@ Status: 2026-09-29. The Core execution boundary, administrative services, operat
 [authentication/session handoff (#57)](household-authentication.md) are implemented and tested.
 The [administrative web checkpoint (#58)](household-administration-ui.md) now adds creation/rename,
 directory lookup, explicit membership management and approved activation/module editing.
-[Pantry/Planning (#59)](pantry-planning-households.md) are converted. Budget/Vehicles (#60–#61) and operational provisioning (#63) are outstanding. This is **not** an enabled multi-household
+[Pantry/Planning (#59)](pantry-planning-households.md) and [Budget (#60)](budget-households.md) are converted. Vehicles (#61) and operational provisioning (#63) are outstanding. This is **not** an enabled multi-household
 release. See [the foundation checkpoint](household-tenancy-foundation.md) for schema ownership and
 the overall handover. **Noch nicht durch einen Benutzer getestet.**
 
@@ -88,7 +88,7 @@ owners and `BYPASSRLS` roles.
 
 The boundary checks every accessible relation in the selected schema, not just the requested
 module: an overbroad grant to Core, an unconverted table or a view is rejected before domain code
-runs. Required tables for the requested module must all exist and be protected. Pantry/Planning now meet this schema/service contract. Budget/Vehicles remain unconverted and
+runs. Required tables for the requested module must all exist and be protected. Pantry/Planning/Budget now meet this schema/service contract. Vehicles remain unconverted and
 their global routes stay blocked. Home does not mount module clients until #62; production role
 provisioning and the confirmed legacy ownership workflow remain #63 work.
 

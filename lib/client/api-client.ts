@@ -52,10 +52,10 @@ function redirectToLogin(): void {
   window.location.assign(`/login?next=${encodeURIComponent(nextPath)}`);
 }
 
-export async function requestJson<T>(
+async function requestResponse(
   url: string,
   options: RequestInit = {}
-): Promise<T> {
+): Promise<Response> {
   const headers = new Headers(options.headers);
   if (typeof options.body === "string" && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
@@ -71,8 +71,8 @@ export async function requestJson<T>(
     redirectToLogin();
   }
 
-  const parsed = await readJsonResponse(response);
   if (!response.ok) {
+    const parsed = await readJsonResponse(response);
     const message =
       serverErrorMessage(parsed.payload) ||
       (parsed.malformed ? "The server returned an invalid JSON error response." : null) ||
@@ -80,6 +80,13 @@ export async function requestJson<T>(
       `Request failed with HTTP status ${response.status}.`;
     throw new ApiRequestError(response.status, message, parsed.payload);
   }
+
+  return response;
+}
+
+export async function requestJson<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const response = await requestResponse(url, options);
+  const parsed = await readJsonResponse(response);
 
   if (parsed.malformed) {
     throw new ApiRequestError(
@@ -91,15 +98,24 @@ export async function requestJson<T>(
   return parsed.payload as T;
 }
 
+export type ModuleApiClient = typeof requestJson & {
+  download?: (url: string, options?: RequestInit) => Promise<Blob>;
+};
+
 // Bind at page/module mount, not in a global mutable "current household" variable.
 // A new household requires a new client and discarded drafts (integration #62).
 export function createHouseholdApiClient(context: Readonly<{ contextRevision: string; csrfToken: string }>) {
   const { contextRevision, csrfToken } = context;
-  return <T>(url: string, options: RequestInit = {}): Promise<T> => {
+  function boundOptions(url: string, options: RequestInit): RequestInit {
     if (!url.startsWith("/api/") || /[\\\u0000-\u0020]/.test(url)) throw new Error("A local API URL is required.");
     const headers = new Headers(options.headers);
     headers.set("X-Monura-Context", contextRevision);
     if (!["GET", "HEAD"].includes((options.method || "GET").toUpperCase())) headers.set("X-Monura-CSRF", csrfToken);
-    return requestJson<T>(url, { ...options, headers, credentials: "same-origin", redirect: "error" });
-  };
+    return { ...options, headers, credentials: "same-origin", redirect: "error" };
+  }
+  return Object.assign(
+    <T>(url: string, options: RequestInit = {}): Promise<T> => requestJson<T>(url, boundOptions(url, options)),
+    { download: async (url: string, options: RequestInit = {}): Promise<Blob> =>
+      (await requestResponse(url, boundOptions(url, options))).blob() }
+  );
 }

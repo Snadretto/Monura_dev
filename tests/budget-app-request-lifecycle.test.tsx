@@ -7,6 +7,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BudgetApp } from "@/components/modules/budget/budget-app";
+import { createHouseholdApiClient } from "@/lib/client/api-client";
 import type {
   BudgetCategory,
   BudgetDashboard,
@@ -223,6 +224,46 @@ async function finishInitialLoad(requests: DeferredRequest[], categories?: Budge
 }
 
 describe("Budget request lifecycle", () => {
+  it("downloads JSON and CSV through the mounted household client and revokes temporary URLs", async () => {
+    const requests: DeferredRequest[] = [];
+    const deferred = createDeferredFetch(requests);
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => String(input).includes("/api/budget/export")
+      ? Promise.resolve(new Response(String(input).includes("csv") ? "date,amount\n2026-07-10,500" : '{"currency":"CHF"}'))
+      : deferred(input, init));
+    vi.stubGlobal("fetch", fetchMock);
+    const createObjectURL = vi.fn(() => "blob:synthetic-export"), revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", class extends URL { static createObjectURL = createObjectURL; static revokeObjectURL = revokeObjectURL; });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    render(<BudgetApp initialUser={TEST_USER} embedded apiClient={createHouseholdApiClient({ contextRevision: "rendered-a", csrfToken: "synthetic" })} />);
+    await finishInitialLoad(requests);
+    fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
+    for (const format of ["JSON", "CSV"]) {
+      fireEvent.click(screen.getByRole("button", { name: `${format} Export` }));
+      await waitFor(() => expect(click).toHaveBeenCalledTimes(format === "JSON" ? 1 : 2));
+    }
+    expect(revokeObjectURL).toHaveBeenCalledTimes(2);
+    for (const [, init] of fetchMock.mock.calls) expect(new Headers(init?.headers).get("X-Monura-Context")).toBe("rendered-a");
+    expect(screen.queryByRole("link", { name: "CSV Export" })).not.toBeInTheDocument();
+  });
+
+  it("aborts a pending export on unmount and ignores a late download response", async () => {
+    const requests: DeferredRequest[] = [];
+    vi.stubGlobal("fetch", createDeferredFetch(requests));
+    let complete!: (blob: Blob) => void;
+    const download = vi.fn((_url: string, _options?: RequestInit) => new Promise<Blob>(resolve => { complete = resolve; }));
+    const client = Object.assign(createHouseholdApiClient({ contextRevision: "a", csrfToken: "synthetic" }), { download });
+    const createObjectURL = vi.fn();
+    vi.stubGlobal("URL", class extends URL { static createObjectURL = createObjectURL; });
+    const { unmount } = render(<BudgetApp initialUser={TEST_USER} embedded apiClient={client} />);
+    await finishInitialLoad(requests);
+    fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "CSV Export" }));
+    const signal = download.mock.calls[0][1]!.signal!;
+    unmount(); expect(signal.aborted).toBe(true);
+    await act(async () => { complete(new Blob(["late"])); });
+    expect(createObjectURL).not.toHaveBeenCalled();
+  });
+
   it("offers optional inline setup and changes views without extra module requests", async () => {
     const requests: DeferredRequest[] = [];
     vi.stubGlobal("fetch", createDeferredFetch(requests));

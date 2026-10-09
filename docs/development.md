@@ -53,6 +53,9 @@ individual concurrency tests still exercise simultaneous transactions intentiona
 CI provisions PostgreSQL 16 and uses the same `check`, `test:postgres`, `check:installer`
 and `build` commands. Pantry/Planning service rules and household isolation require the `postgres-pantry-planning-*`
 suites; the former mixed service suite now contains only authentication helpers.
+Budget financial regression cases moved from `budget-service` to `postgres-budget-rules`;
+`postgres-budget-tenancy` and `postgres-budget-migrations` verify household SQL properties.
+The focused `test:budget` suite covers retained client rules and UI lifetimes.
 The fast suite must not substitute for real DB tests when changing
 SQL, migrations, audit rollback, locks, catalogs, role grants or RLS.
 

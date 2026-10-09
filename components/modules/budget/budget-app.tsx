@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent 
 import { EditorDrawer } from "@/components/ui/editor-drawer";
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 
-import { requestJson } from "@/lib/client/api-client";
+import { requestJson, type ModuleApiClient } from "@/lib/client/api-client";
 import {
   filterBudgetTransactions,
   getBudgetTransactionPaymentMethods,
@@ -29,7 +29,7 @@ import type {
   UserProfile
 } from "@/lib/types";
 
-export type BudgetAppProps = { initialUser: UserProfile; embedded?: boolean };
+export type BudgetAppProps = { initialUser: UserProfile; embedded?: boolean; apiClient?: ModuleApiClient };
 type EntryKind = "expense" | "income";
 const BUDGET_VIEWS = [
   { id: "overview", label: "Overview" },
@@ -301,7 +301,7 @@ function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === "AbortError";
 }
 
-export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
+export function BudgetApp({ initialUser, embedded = false, apiClient = requestJson }: BudgetAppProps) {
   const [view, setView] = useState<BudgetView>("overview");
   const [editor, setEditor] = useState<"entry" | "salary" | "receipt" | null>(null);
   const [month, setMonth] = useState(localMonth);
@@ -513,7 +513,28 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
     if (!signal || signal.aborted) {
       throw abortError();
     }
-    return requestJson<T>(url, { ...options, signal });
+    return apiClient<T>(url, { ...options, signal });
+  }
+
+  async function downloadExport(format: "json" | "csv"): Promise<void> {
+    const signal = lifecycleControllerRef.current?.signal;
+    if (!signal || signal.aborted) return;
+    try {
+      if (!apiClient.download) throw new Error("Select a household before exporting.");
+      const blob = await apiClient.download(`/api/budget/export?format=${format}`, { signal });
+      if (signal.aborted) return;
+      const objectUrl = URL.createObjectURL(blob);
+      try {
+        const link = document.createElement("a");
+        link.href = objectUrl;
+        link.download = `monura-budget.${format}`;
+        link.click();
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    } catch (error) {
+      if (!signal.aborted && !isAbortError(error)) setMessage(error instanceof Error ? error.message : "Export failed.");
+    }
   }
 
   async function refresh(options: BudgetRefreshOptions = {}): Promise<void> {
@@ -2014,7 +2035,7 @@ export function BudgetApp({ initialUser, embedded = false }: BudgetAppProps) {
           </details>
         </section>
 
-<section className="budget-panel"><h2>Export your budget</h2><div className="hero-actions"><a className="button button-outline" href="/api/budget/export">JSON Export</a><a className="button button-outline" href="/api/budget/export?format=csv">CSV Export</a></div></section>
+<section className="budget-panel"><h2>Export your budget</h2><div className="hero-actions"><button className="button button-outline" type="button" onClick={() => void downloadExport("json")}>JSON Export</button><button className="button button-outline" type="button" onClick={() => void downloadExport("csv")}>CSV Export</button></div></section>
         </div>
 
         <EditorDrawer open={editor === "entry"} label="Add transaction" onClose={() => setEditor(null)}>

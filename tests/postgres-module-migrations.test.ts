@@ -19,7 +19,6 @@ import {
 import { BUDGET_MIGRATIONS } from "@/lib/server/modules/budget/migrations";
 import { PANTRY_MIGRATIONS } from "@/lib/server/modules/pantry/migrations";
 import { PLANNING_MIGRATIONS } from "@/lib/server/modules/planning/migrations";
-import { fetchBudgetCategories } from "@/lib/server/modules/budget/service";
 
 const postgresUrl = process.env.MONURA_TEST_DATABASE_URL;
 const describeWithPostgres = postgresUrl ? describe.sequential : describe.skip;
@@ -154,7 +153,7 @@ describeWithPostgres("PostgreSQL module migration integration", () => {
 
     process.env.MONURA_ENABLED_MODULES = "pantry,planning,budget";
     await ensureDatabase();
-    expect(await fetchBudgetCategories()).toEqual([
+    expect((await pool.query("SELECT name FROM budget_categories")).rows).toEqual([
       expect.objectContaining({ name: "Legacy user budget" })
     ]);
     expect(

@@ -2,8 +2,9 @@
 
 Read only the reference needed for the task. Paths are repository-relative.
 The [household feature checkpoint](../feature-checkpoint.md) describes the connected
-runtime. Pantry/Planning ownership is converted; Budget/Vehicles and module Home integration
-remain pending. See [Pantry/Planning households](../pantry-planning-households.md).
+runtime. Pantry/Planning and Budget ownership are converted; Vehicles and module Home integration
+remain pending. See [Pantry/Planning households](../pantry-planning-households.md) and
+[Budget households](../budget-households.md).
 
 
 Core and enabled-module schemas are migrated at runtime by `ensureDatabase()` in `lib/server/db.ts`. Table ownership, lifecycle, purge, and recovery details are documented in `docs/module-backend-boundaries.md`.
@@ -13,7 +14,7 @@ Core and enabled-module schemas are migrated at runtime by `ensureDatabase()` in
 | `monura_module_migrations` | `module_id`, `version`, immutable name/checksum, timing/revision metadata | Core-owned forward-only migration ledger. It is never a module purge target; purge removes only rows for the selected disabled owner. |
 | `monura_core_migrations` | `version`, immutable name/checksum, `applied_at` | Separately locked Core chain, currently v1 household foundation. Same Core transaction as module-ledger bootstrap. |
 | `monura_identities` | UUID `id`, unique exact `issuer`/`subject`, active/admin flags | Verified login resolves/creates this reference and rechecks it on requests; admin defaults false. No credentials, implicit membership or first admin. |
-| `monura_households` | UUID `id`, `name`, active flag | Household metadata only; does not yet scope domain tables. |
+| `monura_households` | UUID `id`, `name`, active flag | Household metadata; referenced by converted domain ownership columns. |
 | `monura_household_memberships` | `household_id`, `identity_id`, active flag | Composite primary key; many households per identity. Core references restrict deletion. |
 | `monura_household_modules` | `household_id`, `module_id`, enabled flag | Independent assignments intersect installed/global enablement in authenticated metadata and transaction checks. Legacy domain APIs remain rollout-blocked. |
 | `monura_household_audit` | UUID `id`, optional household/actor references, action, JSON details, time | Core admin services and operator CLI write rights changes and audit atomically. Operator actor is null with explicit source; reasons must not contain credentials. |
@@ -73,3 +74,9 @@ Derived DTO fields:
 Date handling uses `YYYY-MM-DD` local dates for `best_before`. Items expiring within `EXPIRY_WARNING_DAYS = 7` are `"expiring"`; dates before today are `"expired"`; no date is `"none"`.
 
 Budget dates also use `YYYY-MM-DD`; month selectors use `YYYY-MM`. Monetary persistence uses integer Rappen. API inputs and all Budget money fields accept CHF values to CHF 0.01 precision; DTOs return fields suffixed with `Rappen`.
+
+Budget v5 adds non-null `household_id` and forced RLS to every `budget_*` table.
+Settings use the primary key `(household_id, key)`; unique periods, plans and occurrences
+include household ownership. All Budget relationships use `(household_id, id)` references,
+including both directions of the receipt/transaction association. Optional deletion
+clears only the referenced ID; required ownership remains.

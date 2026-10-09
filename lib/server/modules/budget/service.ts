@@ -1,13 +1,10 @@
 import { ValidationError } from "@/lib/server/errors";
 import {
-  type DatabaseConnection,
   type DatabaseExecutor,
   type DatabaseQueryResult,
   type DatabaseRow,
-  ensureModuleDatabase,
-  queryModuleDatabase,
-  withModuleTransaction
 } from "@/lib/server/db";
+import { queryHouseholdDatabase, type HouseholdContext } from "@/lib/server/households/context";
 import type {
   BudgetCategory,
   BudgetCategoryFrequency,
@@ -31,17 +28,17 @@ import type {
   BudgetYearOverview
 } from "@/lib/types";
 
-function queryDatabase<T extends DatabaseRow = DatabaseRow>(
+function queryDatabase<T extends DatabaseRow = DatabaseRow>(context: HouseholdContext,
   text: string,
   params: readonly unknown[] = []
 ): Promise<DatabaseQueryResult<T>> {
-  return queryModuleDatabase<T>("budget", text, params);
+  return queryHouseholdDatabase<T>(context, "budget", text, params);
 }
 
-function withTransaction<T>(
-  callback: (connection: DatabaseConnection) => Promise<T>
+function withTransaction<T>(context: HouseholdContext,
+  callback: (connection: DatabaseExecutor) => Promise<T>
 ): Promise<T> {
-  return withModuleTransaction("budget", callback);
+  return callback({ query: (text, params) => queryDatabase(context, text, params) });
 }
 
 const CURRENCY = "CHF" as const;
@@ -711,12 +708,12 @@ function rowToReceiptLine(row: DatabaseRow): BudgetReceiptLineItem {
   };
 }
 
-async function categoryExists(connection: DatabaseExecutor, categoryId: number): Promise<void> {
+async function categoryExists(context: HouseholdContext, connection: DatabaseExecutor, categoryId: number): Promise<void> {
   const result = await connection.query("SELECT id FROM budget_categories WHERE id = $1", [categoryId]);
   if (!result.rows[0]) throw new ValidationError("category_id must reference an existing category.");
 }
 
-async function validateAccountLink(
+async function validateAccountLink(context: HouseholdContext,
   connection: DatabaseExecutor,
   accountId: number | null,
   entryType: BudgetAccountEntryType | null
@@ -729,15 +726,15 @@ async function validateAccountLink(
   if (!account.rows[0]) throw new ValidationError("Budget account not found.");
 }
 
-async function accountEntryTypeForCategory(
+async function accountEntryTypeForCategory(context: HouseholdContext,
   connection: DatabaseExecutor,
   categoryId: number,
   accountId: number | null,
   entryType: BudgetAccountEntryType | null
 ): Promise<BudgetAccountEntryType | null> {
-  await validateAccountLink(connection, accountId, entryType);
+  await validateAccountLink(context, connection, accountId, entryType);
   if (accountId === null) return null;
-  const category = await getCategoryMeta(connection, categoryId);
+  const category = await getCategoryMeta(context, connection, categoryId);
   return category?.kind === "saving" ? "credit" : entryType;
 }
 
@@ -747,7 +744,7 @@ type CategoryMeta = {
   kind: BudgetCategoryKind;
 };
 
-async function getCategoryMeta(connection: DatabaseExecutor, categoryId: number): Promise<CategoryMeta | null> {
+async function getCategoryMeta(context: HouseholdContext, connection: DatabaseExecutor, categoryId: number): Promise<CategoryMeta | null> {
   const result = await connection.query<{ id: number; parent_id: number | null; kind: string }>(
     "SELECT id, parent_id, kind FROM budget_categories WHERE id = $1",
     [categoryId]
@@ -761,13 +758,13 @@ async function getCategoryMeta(connection: DatabaseExecutor, categoryId: number)
   };
 }
 
-async function validateCategoryParent(
+async function validateCategoryParent(context: HouseholdContext,
   connection: DatabaseExecutor,
   parentId: number,
   kind: BudgetCategoryKind,
   currentCategoryId?: number
 ): Promise<void> {
-  const parent = await getCategoryMeta(connection, parentId);
+  const parent = await getCategoryMeta(context, connection, parentId);
   if (!parent) {
     throw new ValidationError("parent_id must reference an existing category.");
   }
@@ -782,7 +779,7 @@ async function validateCategoryParent(
   }
 }
 
-async function synchronizeParentCategoryBudgets(
+async function synchronizeParentCategoryBudgets(context: HouseholdContext,
   connection: DatabaseExecutor,
   parentIds: Array<number | null | undefined>,
   now = timestamp()
@@ -878,9 +875,9 @@ async function synchronizeParentCategoryBudgets(
     for (const scenario of ["current", "target"] as const) {
       await connection.query(
         `INSERT INTO budget_category_plans
-           (category_id, scenario, budget_amount_rappen, budget_frequency, monthly_budget_rappen, yearly_budget_rappen, created_at, updated_at)
-         VALUES ($1, $2, $3, 'monthly', $3, 0, $4, $4)
-         ON CONFLICT (category_id, scenario)
+           (category_id, scenario, budget_amount_rappen, budget_frequency, monthly_budget_rappen, yearly_budget_rappen, created_at, updated_at, household_id)
+         VALUES ($1, $2, $3, 'monthly', $3, 0, $4, $4, $5)
+         ON CONFLICT (household_id, category_id, scenario)
          DO UPDATE SET
            budget_amount_rappen = $3,
            budget_frequency = 'monthly',
@@ -891,14 +888,13 @@ async function synchronizeParentCategoryBudgets(
           parentId,
           scenario,
           totals[scenario].monthlyRappen + Math.round(totals[scenario].yearlyRappen / 12),
-          now
-        ]
+          now, context.householdId]
       );
     }
   }
 }
 
-async function insertRecommendedBudgetCategory(
+async function insertRecommendedBudgetCategory(context: HouseholdContext,
   connection: DatabaseExecutor,
   values: {
     name: string;
@@ -910,25 +906,29 @@ async function insertRecommendedBudgetCategory(
   const now = timestamp();
   const created = await connection.query<{ id: number }>(
     `INSERT INTO budget_categories
-       (name, parent_id, kind, budget_amount_rappen, budget_frequency, monthly_budget_rappen, yearly_budget_rappen, active, sort_order, created_at, updated_at)
-     VALUES ($1, $2, $3, 0, 'monthly', 0, 0, TRUE, $4, $5, $5)
+       (name, parent_id, kind, budget_amount_rappen, budget_frequency, monthly_budget_rappen, yearly_budget_rappen, active, sort_order, created_at, updated_at, household_id)
+     VALUES ($1, $2, $3, 0, 'monthly', 0, 0, TRUE, $4, $5, $5, $6)
      RETURNING id`,
-    [values.name, values.parentId, values.kind, values.sortOrder, now]
+    [values.name, values.parentId, values.kind, values.sortOrder, now, context.householdId]
   );
   const categoryId = asNumber(created.rows[0]!.id);
   await connection.query(
     `INSERT INTO budget_category_plans
-       (category_id, scenario, budget_amount_rappen, budget_frequency, monthly_budget_rappen, yearly_budget_rappen, created_at, updated_at)
+       (category_id, scenario, budget_amount_rappen, budget_frequency, monthly_budget_rappen, yearly_budget_rappen, created_at, updated_at, household_id)
      VALUES
-       ($1, 'current', 0, 'monthly', 0, 0, $2, $2),
-       ($1, 'target', 0, 'monthly', 0, 0, $2, $2)`,
-    [categoryId, now]
+       ($1, 'current', 0, 'monthly', 0, 0, $2, $2, $3),
+       ($1, 'target', 0, 'monthly', 0, 0, $2, $2, $3)`,
+    [categoryId, now, context.householdId]
   );
   return categoryId;
 }
 
-async function ensureBudgetReady(): Promise<void> {
-  await ensureModuleDatabase("budget");
+async function lockBudgetHousehold(context: HouseholdContext): Promise<void> {
+  // Request-driven generation and compound mutations serialize per household,
+  // including separate processes. The admitted transaction owns this lock.
+  await queryDatabase(context, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+    `monura:budget-household:${context?.householdId}`
+  ]);
 }
 
 function isDueInMonth(item: BudgetItem, month: string): boolean {
@@ -950,11 +950,11 @@ function dueDate(item: BudgetItem, month: string): string {
   return `${month}-${String(day).padStart(2, "0")}`;
 }
 
-export async function getBudgetPeriod(monthValue?: string | null): Promise<BudgetPeriod> {
-  await ensureBudgetReady();
+export async function getBudgetPeriod(context: HouseholdContext, monthValue?: string | null): Promise<BudgetPeriod> {
+  await lockBudgetHousehold(context);
   const month = parseMonth(monthValue);
   const nextMonth = shiftMonth(month, 1);
-  const result = await queryDatabase<{ month_key: string; start_date: string }>(
+  const result = await queryDatabase<{ month_key: string; start_date: string }>(context,
     "SELECT month_key, start_date FROM budget_periods WHERE month_key IN ($1, $2)",
     [month, nextMonth]
   );
@@ -970,11 +970,11 @@ export async function getBudgetPeriod(monthValue?: string | null): Promise<Budge
   };
 }
 
-export async function getCurrentBudgetPeriod(dateValue?: string | null): Promise<BudgetPeriod> {
-  await ensureBudgetReady();
+export async function getCurrentBudgetPeriod(context: HouseholdContext, dateValue?: string | null): Promise<BudgetPeriod> {
+  await lockBudgetHousehold(context);
   const date = parseDate(dateValue ?? today(), "date")!;
   const calendarMonth = date.slice(0, 7);
-  const configuredPeriods = await queryDatabase<{ month_key: string; start_date: string }>(
+  const configuredPeriods = await queryDatabase<{ month_key: string; start_date: string }>(context,
     "SELECT month_key, start_date FROM budget_periods"
   );
   const configuredStarts = new Map(
@@ -1001,18 +1001,18 @@ export async function getCurrentBudgetPeriod(dateValue?: string | null): Promise
   };
 }
 
-export async function updateBudgetPeriod(
+export async function updateBudgetPeriod(context: HouseholdContext,
   monthValue: string | null | undefined,
   payload: unknown
 ): Promise<BudgetPeriod> {
-  await ensureBudgetReady();
+  await lockBudgetHousehold(context);
   const month = parseMonth(monthValue);
   const input = requireObject(payload);
   rejectUnexpected(input, ["start_date"]);
   const startDate = parseDate(input.start_date, "start_date")!;
   const previousMonth = shiftMonth(month, -1);
   const nextMonth = shiftMonth(month, 1);
-  const adjacentPeriods = await queryDatabase<{ month_key: string; start_date: string }>(
+  const adjacentPeriods = await queryDatabase<{ month_key: string; start_date: string }>(context,
     "SELECT month_key, start_date FROM budget_periods WHERE month_key IN ($1, $2)",
     [previousMonth, nextMonth]
   );
@@ -1027,19 +1027,19 @@ export async function updateBudgetPeriod(
     );
   }
   const now = timestamp();
-  await queryDatabase(
-    `INSERT INTO budget_periods (month_key, start_date, created_at, updated_at)
-     VALUES ($1, $2, $3, $3)
-     ON CONFLICT (month_key)
+  await queryDatabase(context,
+    `INSERT INTO budget_periods (month_key, start_date, created_at, updated_at, household_id)
+     VALUES ($1, $2, $3, $3, $4)
+     ON CONFLICT (household_id, month_key)
      DO UPDATE SET start_date = $2, updated_at = $3`,
-    [month, startDate, now]
+    [month, startDate, now, context.householdId]
   );
-  return getBudgetPeriod(month);
+  return getBudgetPeriod(context, month);
 }
 
-export async function getBudgetOverviewStartMonth(): Promise<number> {
-  await ensureBudgetReady();
-  const result = await queryDatabase<{ value: string }>(
+export async function getBudgetOverviewStartMonth(context: HouseholdContext): Promise<number> {
+  await lockBudgetHousehold(context);
+  const result = await queryDatabase<{ value: string }>(context,
     "SELECT value FROM budget_settings WHERE key = $1",
     [BUDGET_OVERVIEW_START_MONTH_KEY]
   );
@@ -1049,8 +1049,8 @@ export async function getBudgetOverviewStartMonth(): Promise<number> {
     : 1;
 }
 
-export async function updateBudgetOverviewStartMonth(payload: unknown): Promise<number> {
-  await ensureBudgetReady();
+export async function updateBudgetOverviewStartMonth(context: HouseholdContext, payload: unknown): Promise<number> {
+  await lockBudgetHousehold(context);
   const input = requireObject(payload);
   rejectUnexpected(input, ["start_month"]);
   if (!("start_month" in input)) {
@@ -1058,35 +1058,35 @@ export async function updateBudgetOverviewStartMonth(payload: unknown): Promise<
   }
   const startMonth = parseYearStartMonth(String(input.start_month));
   const now = timestamp();
-  await queryDatabase(
-    `INSERT INTO budget_settings (key, value, created_at, updated_at)
-     VALUES ($1, $2, $3, $3)
-     ON CONFLICT (key)
+  await queryDatabase(context,
+    `INSERT INTO budget_settings (key, value, created_at, updated_at, household_id)
+     VALUES ($1, $2, $3, $3, $4)
+     ON CONFLICT (household_id, key)
      DO UPDATE SET value = $2, updated_at = $3`,
-    [BUDGET_OVERVIEW_START_MONTH_KEY, String(startMonth), now]
+    [BUDGET_OVERVIEW_START_MONTH_KEY, String(startMonth), now, context.householdId]
   );
   return startMonth;
 }
 
-async function ensureBudgetPeriodTransactions(period: BudgetPeriod): Promise<void> {
+async function ensureBudgetPeriodTransactions(context: HouseholdContext, period: BudgetPeriod): Promise<void> {
   const calendarMonths = new Set([
     period.startDate.slice(0, 7),
     period.endDate.slice(0, 7)
   ]);
   for (const calendarMonth of calendarMonths) {
-    await ensureBudgetMonth(calendarMonth);
+    await ensureBudgetMonth(context, calendarMonth);
   }
 }
 
-export async function fetchBudgetCategories(): Promise<BudgetCategory[]> {
-  await ensureBudgetReady();
-  const result = await queryDatabase("SELECT * FROM budget_categories ORDER BY parent_id NULLS FIRST, sort_order ASC, LOWER(name) ASC");
+export async function fetchBudgetCategories(context: HouseholdContext): Promise<BudgetCategory[]> {
+  await lockBudgetHousehold(context);
+  const result = await queryDatabase(context, "SELECT * FROM budget_categories ORDER BY parent_id NULLS FIRST, sort_order ASC, LOWER(name) ASC");
   return result.rows.map(rowToCategory);
 }
 
-export async function addRecommendedBudgetCategories(): Promise<{ createdCount: number; skippedCount: number }> {
-  await ensureBudgetReady();
-  return withTransaction(async (connection) => {
+export async function addRecommendedBudgetCategories(context: HouseholdContext): Promise<{ createdCount: number; skippedCount: number }> {
+  await lockBudgetHousehold(context);
+  return withTransaction(context, async (connection) => {
     const result = await connection.query<{
       id: number;
       name: string;
@@ -1119,7 +1119,7 @@ export async function addRecommendedBudgetCategories(): Promise<{ createdCount: 
       if (root) {
         skippedCount += 1;
       } else {
-        const rootId = await insertRecommendedBudgetCategory(connection, {
+        const rootId = await insertRecommendedBudgetCategory(context, connection, {
           name: definition.name,
           parentId: null,
           kind: definition.kind,
@@ -1153,7 +1153,7 @@ export async function addRecommendedBudgetCategories(): Promise<{ createdCount: 
           continue;
         }
 
-        const childId = await insertRecommendedBudgetCategory(connection, {
+        const childId = await insertRecommendedBudgetCategory(context, connection, {
           name: childName,
           parentId: root.id,
           kind: definition.kind,
@@ -1169,13 +1169,13 @@ export async function addRecommendedBudgetCategories(): Promise<{ createdCount: 
       }
     }
 
-    await synchronizeParentCategoryBudgets(connection, [...rootIds]);
+    await synchronizeParentCategoryBudgets(context, connection, [...rootIds]);
     return { createdCount, skippedCount };
   });
 }
 
-export async function createBudgetCategory(payload: unknown): Promise<BudgetCategory> {
-  await ensureBudgetReady();
+export async function createBudgetCategory(context: HouseholdContext, payload: unknown): Promise<BudgetCategory> {
+  await lockBudgetHousehold(context);
   const category = normalizeCategory(payload) as CategoryPayload;
   const currentPlan = normalizeCategoryPlanInput({
     budgetAmountRappen: category.budget_amount,
@@ -1190,14 +1190,14 @@ export async function createBudgetCategory(payload: unknown): Promise<BudgetCate
     yearlyBudgetRappen: category.target_yearly_budget
   }, currentPlan);
   const now = timestamp();
-  return withTransaction(async (connection) => {
+  return withTransaction(context, async (connection) => {
     if (category.parent_id !== null) {
-      await validateCategoryParent(connection, category.parent_id, category.kind);
+      await validateCategoryParent(context, connection, category.parent_id, category.kind);
     }
     const created = await connection.query(
       `INSERT INTO budget_categories
-         (name, parent_id, kind, budget_amount_rappen, budget_frequency, monthly_budget_rappen, yearly_budget_rappen, active, sort_order, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+         (name, parent_id, kind, budget_amount_rappen, budget_frequency, monthly_budget_rappen, yearly_budget_rappen, active, sort_order, created_at, updated_at, household_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11)
        RETURNING *`,
       [
         category.name,
@@ -1209,16 +1209,15 @@ export async function createBudgetCategory(payload: unknown): Promise<BudgetCate
         currentPlan.yearlyBudgetRappen,
         category.active,
         category.sort_order,
-        now
-      ]
+        now, context.householdId]
     );
     const row = created.rows[0]!;
     await connection.query(
       `INSERT INTO budget_category_plans
-         (category_id, scenario, budget_amount_rappen, budget_frequency, monthly_budget_rappen, yearly_budget_rappen, created_at, updated_at)
+         (category_id, scenario, budget_amount_rappen, budget_frequency, monthly_budget_rappen, yearly_budget_rappen, created_at, updated_at, household_id)
        VALUES
-         ($1, 'current', $2, $3, $4, $5, $10, $10),
-         ($1, 'target', $6, $7, $8, $9, $10, $10)`,
+         ($1, 'current', $2, $3, $4, $5, $10, $10, $11),
+         ($1, 'target', $6, $7, $8, $9, $10, $10, $11)`,
       [
         row.id,
         currentPlan.budgetAmountRappen,
@@ -1229,16 +1228,15 @@ export async function createBudgetCategory(payload: unknown): Promise<BudgetCate
         targetPlan.budgetFrequency,
         targetPlan.monthlyBudgetRappen,
         targetPlan.yearlyBudgetRappen,
-        now
-      ]
+        now, context.householdId]
     );
-    await synchronizeParentCategoryBudgets(connection, [category.parent_id], now);
+    await synchronizeParentCategoryBudgets(context, connection, [category.parent_id], now);
     return rowToCategory(row);
   });
 }
 
-export async function updateBudgetCategory(categoryId: number, payload: unknown): Promise<BudgetCategory | null> {
-  await ensureBudgetReady();
+export async function updateBudgetCategory(context: HouseholdContext, categoryId: number, payload: unknown): Promise<BudgetCategory | null> {
+  await lockBudgetHousehold(context);
   const updates = normalizeCategory(payload, true);
   const planFields = new Set([
     "budget_amount",
@@ -1252,7 +1250,7 @@ export async function updateBudgetCategory(categoryId: number, payload: unknown)
   ]);
   const fields = Object.keys(updates).filter((key) => !planFields.has(key));
   if (!Object.keys(updates).length) throw new ValidationError("Provide at least one field to update.");
-  return withTransaction(async (connection) => {
+  return withTransaction(context, async (connection) => {
     const currentResult = await connection.query("SELECT * FROM budget_categories WHERE id = $1 FOR UPDATE", [categoryId]);
     const currentRow = currentResult.rows[0];
     if (!currentRow) {
@@ -1289,7 +1287,7 @@ export async function updateBudgetCategory(categoryId: number, payload: unknown)
     const nextKind = updates.kind ?? current.kind;
     const nextParentId = updates.parent_id === undefined ? current.parentId : updates.parent_id;
     if (nextParentId !== null) {
-      await validateCategoryParent(connection, nextParentId, nextKind, categoryId);
+      await validateCategoryParent(context, connection, nextParentId, nextKind, categoryId);
     }
     const now = timestamp();
     if (fields.length) {
@@ -1324,9 +1322,9 @@ export async function updateBudgetCategory(categoryId: number, payload: unknown)
       );
       await connection.query(
         `INSERT INTO budget_category_plans
-           (category_id, scenario, budget_amount_rappen, budget_frequency, monthly_budget_rappen, yearly_budget_rappen, created_at, updated_at)
-         VALUES ($1, 'current', $2, $3, $4, $5, $6, $6)
-         ON CONFLICT (category_id, scenario)
+           (category_id, scenario, budget_amount_rappen, budget_frequency, monthly_budget_rappen, yearly_budget_rappen, created_at, updated_at, household_id)
+         VALUES ($1, 'current', $2, $3, $4, $5, $6, $6, $7)
+         ON CONFLICT (household_id, category_id, scenario)
          DO UPDATE SET
            budget_amount_rappen = $2,
            budget_frequency = $3,
@@ -1339,8 +1337,7 @@ export async function updateBudgetCategory(categoryId: number, payload: unknown)
           nextCurrentPlan.budgetFrequency,
           nextCurrentPlan.monthlyBudgetRappen,
           nextCurrentPlan.yearlyBudgetRappen,
-          now
-        ]
+          now, context.householdId]
       );
     }
     if (updatesTargetBudget) {
@@ -1356,9 +1353,9 @@ export async function updateBudgetCategory(categoryId: number, payload: unknown)
       }, targetResult.rows[0] ? rowToCategoryPlan(targetResult.rows[0]) : rowToCategoryPlan(currentRow));
       await connection.query(
         `INSERT INTO budget_category_plans
-           (category_id, scenario, budget_amount_rappen, budget_frequency, monthly_budget_rappen, yearly_budget_rappen, created_at, updated_at)
-         VALUES ($1, 'target', $2, $3, $4, $5, $6, $6)
-         ON CONFLICT (category_id, scenario)
+           (category_id, scenario, budget_amount_rappen, budget_frequency, monthly_budget_rappen, yearly_budget_rappen, created_at, updated_at, household_id)
+         VALUES ($1, 'target', $2, $3, $4, $5, $6, $6, $7)
+         ON CONFLICT (household_id, category_id, scenario)
          DO UPDATE SET
            budget_amount_rappen = $2,
            budget_frequency = $3,
@@ -1371,35 +1368,34 @@ export async function updateBudgetCategory(categoryId: number, payload: unknown)
           nextTargetPlan.budgetFrequency,
           nextTargetPlan.monthlyBudgetRappen,
           nextTargetPlan.yearlyBudgetRappen,
-          now
-        ]
+          now, context.householdId]
       );
     }
-    await synchronizeParentCategoryBudgets(connection, [current.parentId, nextParentId], now);
+    await synchronizeParentCategoryBudgets(context, connection, [current.parentId, nextParentId], now);
     const result = await connection.query("SELECT * FROM budget_categories WHERE id = $1", [categoryId]);
     return result.rows[0] ? rowToCategory(result.rows[0]) : null;
   });
 }
 
-export async function deleteBudgetCategory(categoryId: number): Promise<boolean> {
-  await ensureBudgetReady();
-  return withTransaction(async (connection) => {
-    const current = await getCategoryMeta(connection, categoryId);
+export async function deleteBudgetCategory(context: HouseholdContext, categoryId: number): Promise<boolean> {
+  await lockBudgetHousehold(context);
+  return withTransaction(context, async (connection) => {
+    const current = await getCategoryMeta(context, connection, categoryId);
     const children = await connection.query("SELECT id FROM budget_categories WHERE parent_id = $1 LIMIT 1", [categoryId]);
     const transactions = await connection.query("SELECT id FROM budget_transactions WHERE category_id = $1 LIMIT 1", [categoryId]);
     const items = await connection.query("SELECT id FROM budget_items WHERE category_id = $1 LIMIT 1", [categoryId]);
     if (children.rows[0] || transactions.rows[0] || items.rows[0]) throw new ValidationError("Category is in use and cannot be deleted.");
     const deleted = await connection.query("DELETE FROM budget_categories WHERE id = $1", [categoryId]);
     if ((deleted.rowCount || 0) > 0) {
-      await synchronizeParentCategoryBudgets(connection, [current?.parentId]);
+      await synchronizeParentCategoryBudgets(context, connection, [current?.parentId]);
     }
     return (deleted.rowCount || 0) > 0;
   });
 }
 
-export async function fetchBudgetItems(): Promise<BudgetItem[]> {
-  await ensureBudgetReady();
-  const result = await queryDatabase(
+export async function fetchBudgetItems(context: HouseholdContext): Promise<BudgetItem[]> {
+  await lockBudgetHousehold(context);
+  const result = await queryDatabase(context,
     `SELECT i.*, c.name AS category_name, c.kind AS category_kind
      FROM budget_items i
      JOIN budget_categories c ON c.id = i.category_id
@@ -1408,20 +1404,20 @@ export async function fetchBudgetItems(): Promise<BudgetItem[]> {
   return result.rows.map(rowToBudgetItem);
 }
 
-export async function createBudgetItem(payload: unknown): Promise<BudgetItem> {
-  await ensureBudgetReady();
+export async function createBudgetItem(context: HouseholdContext, payload: unknown): Promise<BudgetItem> {
+  await lockBudgetHousehold(context);
   const item = normalizeBudgetItem(payload) as BudgetItemPayload;
   if (item.end_date && item.end_date < item.start_date) throw new ValidationError("end_date must be on or after start_date.");
   const now = timestamp();
-  return withTransaction(async (connection) => {
-    await categoryExists(connection, item.category_id);
-    const accountEntryType = await accountEntryTypeForCategory(
+  return withTransaction(context, async (connection) => {
+    await categoryExists(context, connection, item.category_id);
+    const accountEntryType = await accountEntryTypeForCategory(context,
       connection, item.category_id, item.account_id, item.account_entry_type
     );
     const created = await connection.query(
-      `INSERT INTO budget_items (name, category_id, account_id, account_entry_type, amount_rappen, frequency, due_day, due_month, start_date, end_date, payment_method, auto_book, is_active, notes, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15) RETURNING *`,
-      [item.name, item.category_id, item.account_id, accountEntryType, item.amount, item.frequency, item.due_day, item.due_month, item.start_date, item.end_date, item.payment_method, item.auto_book, item.is_active, item.notes, now]
+      `INSERT INTO budget_items (name, category_id, account_id, account_entry_type, amount_rappen, frequency, due_day, due_month, start_date, end_date, payment_method, auto_book, is_active, notes, created_at, updated_at, household_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15, $16) RETURNING *`,
+      [item.name, item.category_id, item.account_id, accountEntryType, item.amount, item.frequency, item.due_day, item.due_month, item.start_date, item.end_date, item.payment_method, item.auto_book, item.is_active, item.notes, now, context.householdId]
     );
     const row = created.rows[0]!;
     const category = await connection.query("SELECT name, kind FROM budget_categories WHERE id = $1", [item.category_id]);
@@ -1433,19 +1429,19 @@ export async function createBudgetItem(payload: unknown): Promise<BudgetItem> {
   });
 }
 
-export async function updateBudgetItem(itemId: number, payload: unknown): Promise<BudgetItem | null> {
-  await ensureBudgetReady();
+export async function updateBudgetItem(context: HouseholdContext, itemId: number, payload: unknown): Promise<BudgetItem | null> {
+  await lockBudgetHousehold(context);
   const updates = normalizeBudgetItem(payload, true);
   if (!Object.keys(updates).length) throw new ValidationError("Provide at least one field to update.");
-  return withTransaction(async (connection) => {
-    if (updates.category_id) await categoryExists(connection, updates.category_id);
+  return withTransaction(context, async (connection) => {
+    if (updates.category_id) await categoryExists(context, connection, updates.category_id);
     const existing = await connection.query("SELECT * FROM budget_items WHERE id = $1", [itemId]);
     if (!existing.rows[0]) return null;
     const mergedAccountId =
       updates.account_id === undefined ? (existing.rows[0].account_id == null ? null : asNumber(existing.rows[0].account_id)) : updates.account_id;
     const mergedAccountEntryType =
       updates.account_entry_type === undefined ? (existing.rows[0].account_entry_type == null ? null : String(existing.rows[0].account_entry_type) as BudgetAccountEntryType) : updates.account_entry_type;
-    const accountEntryType = await accountEntryTypeForCategory(
+    const accountEntryType = await accountEntryTypeForCategory(context,
       connection,
       updates.category_id ?? asNumber(existing.rows[0].category_id), mergedAccountId, mergedAccountEntryType
     );
@@ -1470,17 +1466,17 @@ export async function updateBudgetItem(itemId: number, payload: unknown): Promis
   });
 }
 
-export async function deleteBudgetItem(itemId: number): Promise<boolean> {
-  await ensureBudgetReady();
-  const result = await queryDatabase("DELETE FROM budget_items WHERE id = $1", [itemId]);
+export async function deleteBudgetItem(context: HouseholdContext, itemId: number): Promise<boolean> {
+  await lockBudgetHousehold(context);
+  const result = await queryDatabase(context, "DELETE FROM budget_items WHERE id = $1", [itemId]);
   return (result.rowCount || 0) > 0;
 }
 
-export async function ensureBudgetMonth(monthValue?: string | null): Promise<void> {
-  await ensureBudgetReady();
+export async function ensureBudgetMonth(context: HouseholdContext, monthValue?: string | null): Promise<void> {
+  await lockBudgetHousehold(context);
   const month = parseMonth(monthValue);
-  const items = await fetchBudgetItems();
-  await withTransaction(async (connection) => {
+  const items = await fetchBudgetItems(context);
+  await withTransaction(context, async (connection) => {
     for (const item of items.filter((entry) => isDueInMonth(entry, month))) {
       const occurrenceDate = dueDate(item, month);
       const generatedStatus: BudgetTransactionStatus =
@@ -1525,8 +1521,8 @@ export async function ensureBudgetMonth(monthValue?: string | null): Promise<voi
       }
 
       await connection.query(
-        `INSERT INTO budget_transactions (occurred_on, amount_rappen, category_id, account_id, account_entry_type, budget_item_id, merchant, payment_method, source, description, notes, status, is_budget_relevant, is_tax_relevant, receipt_id, occurrence_key, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'recurring', $7, '', $9, TRUE, FALSE, NULL, $10, $11, $11)`,
+        `INSERT INTO budget_transactions (occurred_on, amount_rappen, category_id, account_id, account_entry_type, budget_item_id, merchant, payment_method, source, description, notes, status, is_budget_relevant, is_tax_relevant, receipt_id, occurrence_key, created_at, updated_at, household_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'recurring', $7, '', $9, TRUE, FALSE, NULL, $10, $11, $11, $12)`,
         [
           occurrenceDate,
           item.amountRappen,
@@ -1538,18 +1534,17 @@ export async function ensureBudgetMonth(monthValue?: string | null): Promise<voi
           item.paymentMethod,
           generatedStatus,
           occurrenceKey,
-          now
-        ]
+          now, context.householdId]
       );
     }
   });
 }
 
-export async function fetchBudgetTransactions(options: { month?: string | null; status?: BudgetTransactionStatus | null } = {}): Promise<BudgetTransaction[]> {
-  await ensureBudgetReady();
+export async function fetchBudgetTransactions(context: HouseholdContext, options: { month?: string | null; status?: BudgetTransactionStatus | null } = {}): Promise<BudgetTransaction[]> {
+  await lockBudgetHousehold(context);
   const month = options.month ? parseMonth(options.month) : null;
-  const period = month ? await getBudgetPeriod(month) : null;
-  if (period) await ensureBudgetPeriodTransactions(period);
+  const period = month ? await getBudgetPeriod(context, month) : null;
+  if (period) await ensureBudgetPeriodTransactions(context, period);
   const clauses: string[] = [];
   const parameters: unknown[] = [];
   if (period) {
@@ -1561,45 +1556,45 @@ export async function fetchBudgetTransactions(options: { month?: string | null; 
     parameters.push(options.status);
   }
   const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
-  const result = await queryDatabase(
+  const result = await queryDatabase(context,
     `SELECT t.*, c.name AS category_name, c.kind AS category_kind FROM budget_transactions t JOIN budget_categories c ON c.id = t.category_id ${where} ORDER BY t.occurred_on DESC, t.id DESC`,
     parameters
   );
   return result.rows.map(rowToTransaction);
 }
 
-export async function createBudgetTransaction(payload: unknown): Promise<BudgetTransaction> {
-  await ensureBudgetReady();
+export async function createBudgetTransaction(context: HouseholdContext, payload: unknown): Promise<BudgetTransaction> {
+  await lockBudgetHousehold(context);
   const transaction = normalizeTransaction(payload) as TransactionPayload;
   const now = timestamp();
-  return withTransaction(async (connection) => {
-    await categoryExists(connection, transaction.category_id);
-    const accountEntryType = await accountEntryTypeForCategory(
+  return withTransaction(context, async (connection) => {
+    await categoryExists(context, connection, transaction.category_id);
+    const accountEntryType = await accountEntryTypeForCategory(context,
       connection, transaction.category_id, transaction.account_id, transaction.account_entry_type
     );
     const created = await connection.query(
-      `INSERT INTO budget_transactions (occurred_on, amount_rappen, category_id, account_id, account_entry_type, budget_item_id, merchant, payment_method, source, description, notes, status, is_budget_relevant, is_tax_relevant, receipt_id, occurrence_key, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, NULL, $6, $7, $8, $9, $10, $11, $12, $13, NULL, NULL, $14, $14) RETURNING *`,
-      [transaction.date, transaction.amount, transaction.category_id, transaction.account_id, accountEntryType, transaction.merchant, transaction.payment_method, transaction.source, transaction.description, transaction.notes, transaction.status, transaction.is_budget_relevant, transaction.is_tax_relevant, now]
+      `INSERT INTO budget_transactions (occurred_on, amount_rappen, category_id, account_id, account_entry_type, budget_item_id, merchant, payment_method, source, description, notes, status, is_budget_relevant, is_tax_relevant, receipt_id, occurrence_key, created_at, updated_at, household_id)
+       VALUES ($1, $2, $3, $4, $5, NULL, $6, $7, $8, $9, $10, $11, $12, $13, NULL, NULL, $14, $14, $15) RETURNING *`,
+      [transaction.date, transaction.amount, transaction.category_id, transaction.account_id, accountEntryType, transaction.merchant, transaction.payment_method, transaction.source, transaction.description, transaction.notes, transaction.status, transaction.is_budget_relevant, transaction.is_tax_relevant, now, context.householdId]
     );
     const category = await connection.query("SELECT name, kind FROM budget_categories WHERE id = $1", [transaction.category_id]);
     return rowToTransaction({ ...created.rows[0]!, category_name: category.rows[0]!.name, category_kind: category.rows[0]!.kind });
   });
 }
 
-export async function updateBudgetTransaction(transactionId: number, payload: unknown): Promise<BudgetTransaction | null> {
-  await ensureBudgetReady();
+export async function updateBudgetTransaction(context: HouseholdContext, transactionId: number, payload: unknown): Promise<BudgetTransaction | null> {
+  await lockBudgetHousehold(context);
   const updates = normalizeTransaction(payload, true);
   if (!Object.keys(updates).length) throw new ValidationError("Provide at least one field to update.");
-  return withTransaction(async (connection) => {
-    if (updates.category_id) await categoryExists(connection, updates.category_id);
+  return withTransaction(context, async (connection) => {
+    if (updates.category_id) await categoryExists(context, connection, updates.category_id);
     const existing = await connection.query("SELECT * FROM budget_transactions WHERE id = $1", [transactionId]);
     if (!existing.rows[0]) return null;
     const mergedAccountId =
       updates.account_id === undefined ? (existing.rows[0].account_id == null ? null : asNumber(existing.rows[0].account_id)) : updates.account_id;
     const mergedAccountEntryType =
       updates.account_entry_type === undefined ? (existing.rows[0].account_entry_type == null ? null : String(existing.rows[0].account_entry_type) as BudgetAccountEntryType) : updates.account_entry_type;
-    const accountEntryType = await accountEntryTypeForCategory(
+    const accountEntryType = await accountEntryTypeForCategory(context,
       connection,
       updates.category_id ?? asNumber(existing.rows[0].category_id), mergedAccountId, mergedAccountEntryType
     );
@@ -1615,9 +1610,9 @@ export async function updateBudgetTransaction(transactionId: number, payload: un
   });
 }
 
-export async function deleteBudgetTransaction(transactionId: number): Promise<boolean> {
-  await ensureBudgetReady();
-  return withTransaction(async (connection) => {
+export async function deleteBudgetTransaction(context: HouseholdContext, transactionId: number): Promise<boolean> {
+  await lockBudgetHousehold(context);
+  return withTransaction(context, async (connection) => {
     const transactionResult = await connection.query(
       "SELECT id, receipt_id FROM budget_transactions WHERE id = $1",
       [transactionId]
@@ -1667,12 +1662,10 @@ export async function deleteBudgetTransaction(transactionId: number): Promise<bo
   });
 }
 
-export async function fetchBudgetAccounts(): Promise<BudgetAccount[]> {
-  await ensureBudgetReady();
-  const [accounts, transactions] = await Promise.all([
-    queryDatabase("SELECT * FROM budget_accounts ORDER BY LOWER(name) ASC"),
-    queryDatabase("SELECT account_id, account_entry_type, amount_rappen FROM budget_transactions WHERE status = 'paid' AND account_id IS NOT NULL")
-  ]);
+export async function fetchBudgetAccounts(context: HouseholdContext): Promise<BudgetAccount[]> {
+  await lockBudgetHousehold(context);
+  const accounts = await queryDatabase(context, "SELECT * FROM budget_accounts ORDER BY LOWER(name) ASC");
+  const transactions = await queryDatabase(context, "SELECT account_id, account_entry_type, amount_rappen FROM budget_transactions WHERE status = 'paid' AND account_id IS NOT NULL");
   const movements = new Map<number, number>();
   for (const transaction of transactions.rows) {
     const accountId = asNumber(transaction.account_id);
@@ -1686,26 +1679,26 @@ export async function fetchBudgetAccounts(): Promise<BudgetAccount[]> {
   }));
 }
 
-export async function createBudgetAccount(payload: unknown): Promise<BudgetAccount> {
-  await ensureBudgetReady();
+export async function createBudgetAccount(context: HouseholdContext, payload: unknown): Promise<BudgetAccount> {
+  await lockBudgetHousehold(context);
   const account = normalizeAccount(payload) as AccountPayload;
   const now = timestamp();
-  const result = await queryDatabase(
-    `INSERT INTO budget_accounts (name, initial_rappen, notes, created_at, updated_at)
-     VALUES ($1, $2, $3, $4, $4) RETURNING *`,
-    [account.name, account.initial_amount, account.notes, now]
+  const result = await queryDatabase(context,
+    `INSERT INTO budget_accounts (name, initial_rappen, notes, created_at, updated_at, household_id)
+     VALUES ($1, $2, $3, $4, $4, $5) RETURNING *`,
+    [account.name, account.initial_amount, account.notes, now, context.householdId]
   );
   return rowToAccount(result.rows[0]!);
 }
 
-export async function updateBudgetAccount(accountId: number, payload: unknown): Promise<BudgetAccount | null> {
-  await ensureBudgetReady();
+export async function updateBudgetAccount(context: HouseholdContext, accountId: number, payload: unknown): Promise<BudgetAccount | null> {
+  await lockBudgetHousehold(context);
   const updates = normalizeAccount(payload, true);
   if (!Object.keys(updates).length) throw new ValidationError("Provide at least one field to update.");
   const columnMap: Record<string, string> = { initial_amount: "initial_rappen" };
   const columns = Object.keys(updates).map((key) => columnMap[key] || key);
   const values = Object.keys(updates).map((key) => updates[key as keyof typeof updates]);
-  const updated = await queryDatabase(
+  const updated = await queryDatabase(context,
     `UPDATE budget_accounts
      SET ${columns.map((column, index) => `${column} = $${index + 1}`).join(", ")}, updated_at = $${values.length + 1}
      WHERE id = $${values.length + 2}
@@ -1713,12 +1706,12 @@ export async function updateBudgetAccount(accountId: number, payload: unknown): 
     [...values, timestamp(), accountId]
   );
   if (!updated.rows[0]) return null;
-  return (await fetchBudgetAccounts()).find((account) => account.id === accountId) || null;
+  return (await fetchBudgetAccounts(context)).find((account) => account.id === accountId) || null;
 }
 
-export async function deleteBudgetAccount(accountId: number): Promise<boolean> {
-  await ensureBudgetReady();
-  return withTransaction(async (connection) => {
+export async function deleteBudgetAccount(context: HouseholdContext, accountId: number): Promise<boolean> {
+  await lockBudgetHousehold(context);
+  return withTransaction(context, async (connection) => {
     const linkedRule = await connection.query("SELECT id FROM budget_items WHERE account_id = $1 LIMIT 1", [accountId]);
     const linkedTransaction = await connection.query("SELECT id FROM budget_transactions WHERE account_id = $1 LIMIT 1", [accountId]);
     if (linkedRule.rows[0] || linkedTransaction.rows[0]) {
@@ -1729,12 +1722,10 @@ export async function deleteBudgetAccount(accountId: number): Promise<boolean> {
   });
 }
 
-export async function fetchBudgetGoals(): Promise<BudgetGoal[]> {
-  await ensureBudgetReady();
-  const [goals, contributions] = await Promise.all([
-    queryDatabase("SELECT * FROM budget_goals ORDER BY priority ASC, LOWER(name) ASC"),
-    queryDatabase("SELECT goal_id, amount_rappen FROM budget_goal_contributions")
-  ]);
+export async function fetchBudgetGoals(context: HouseholdContext): Promise<BudgetGoal[]> {
+  await lockBudgetHousehold(context);
+  const goals = await queryDatabase(context, "SELECT * FROM budget_goals ORDER BY priority ASC, LOWER(name) ASC");
+  const contributions = await queryDatabase(context, "SELECT goal_id, amount_rappen FROM budget_goal_contributions");
   const contributionTotals = new Map<number, number>();
   for (const contribution of contributions.rows) {
     const goalId = asNumber(contribution.goal_id);
@@ -1746,101 +1737,101 @@ export async function fetchBudgetGoals(): Promise<BudgetGoal[]> {
   }));
 }
 
-export async function createBudgetGoal(payload: unknown): Promise<BudgetGoal> {
-  await ensureBudgetReady();
+export async function createBudgetGoal(context: HouseholdContext, payload: unknown): Promise<BudgetGoal> {
+  await lockBudgetHousehold(context);
   const goal = normalizeGoal(payload) as GoalPayload;
   const now = timestamp();
-  const result = await queryDatabase(
-    `INSERT INTO budget_goals (name, target_rappen, initial_rappen, target_date, priority, funding_source, status, notes, created_at, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9) RETURNING *`,
-    [goal.name, goal.target_amount, goal.initial_amount, goal.target_date, goal.priority, goal.funding_source, goal.status, goal.notes, now]
+  const result = await queryDatabase(context,
+    `INSERT INTO budget_goals (name, target_rappen, initial_rappen, target_date, priority, funding_source, status, notes, created_at, updated_at, household_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9, $10) RETURNING *`,
+    [goal.name, goal.target_amount, goal.initial_amount, goal.target_date, goal.priority, goal.funding_source, goal.status, goal.notes, now, context.householdId]
   );
   return rowToGoal({ ...result.rows[0]!, current_rappen: result.rows[0]!.initial_rappen });
 }
 
-export async function updateBudgetGoal(goalId: number, payload: unknown): Promise<BudgetGoal | null> {
-  await ensureBudgetReady();
+export async function updateBudgetGoal(context: HouseholdContext, goalId: number, payload: unknown): Promise<BudgetGoal | null> {
+  await lockBudgetHousehold(context);
   const updates = normalizeGoal(payload, true);
   if (!Object.keys(updates).length) throw new ValidationError("Provide at least one field to update.");
   const columnMap: Record<string, string> = { target_amount: "target_rappen", initial_amount: "initial_rappen" };
   const columns = Object.keys(updates).map((key) => columnMap[key] || key);
   const values = Object.keys(updates).map((key) => updates[key as keyof typeof updates]);
-  await queryDatabase(`UPDATE budget_goals SET ${columns.map((column, index) => `${column} = $${index + 1}`).join(", ")}, updated_at = $${values.length + 1} WHERE id = $${values.length + 2}`, [...values, timestamp(), goalId]);
-  return (await fetchBudgetGoals()).find((goal) => goal.id === goalId) || null;
+  await queryDatabase(context, `UPDATE budget_goals SET ${columns.map((column, index) => `${column} = $${index + 1}`).join(", ")}, updated_at = $${values.length + 1} WHERE id = $${values.length + 2}`, [...values, timestamp(), goalId]);
+  return (await fetchBudgetGoals(context)).find((goal) => goal.id === goalId) || null;
 }
 
-export async function contributeToBudgetGoal(goalId: number, payload: unknown): Promise<BudgetGoal | null> {
-  await ensureBudgetReady();
+export async function contributeToBudgetGoal(context: HouseholdContext, goalId: number, payload: unknown): Promise<BudgetGoal | null> {
+  await lockBudgetHousehold(context);
   const input = requireObject(payload);
   rejectUnexpected(input, ["amount", "date", "notes"]);
   const amount = toRappen(input.amount, "amount");
   const date = parseDate(input.date ?? today(), "date")!;
   const notes = cleanText(input.notes || "", "notes", { maxLength: 800 });
-  const contributed = await withTransaction(async (connection) => {
+  const contributed = await withTransaction(context, async (connection) => {
     const goal = await connection.query("SELECT id FROM budget_goals WHERE id = $1", [goalId]);
     if (!goal.rows[0]) return null;
     await connection.query(
-      "INSERT INTO budget_goal_contributions (goal_id, transaction_id, amount_rappen, contributed_on, notes, created_at) VALUES ($1, NULL, $2, $3, $4, $5)",
-      [goalId, amount, date, notes, timestamp()]
+      "INSERT INTO budget_goal_contributions (goal_id, transaction_id, amount_rappen, contributed_on, notes, created_at, household_id) VALUES ($1, NULL, $2, $3, $4, $5, $6)",
+      [goalId, amount, date, notes, timestamp(), context.householdId]
     );
     return goalId;
   });
   if (!contributed) return null;
-  return (await fetchBudgetGoals()).find((goal) => goal.id === goalId) || null;
+  return (await fetchBudgetGoals(context)).find((goal) => goal.id === goalId) || null;
 }
 
-export async function fetchBudgetCreditors(): Promise<BudgetCreditor[]> {
-  await ensureBudgetReady();
-  const result = await queryDatabase("SELECT * FROM budget_creditors ORDER BY status ASC, LOWER(name) ASC");
+export async function fetchBudgetCreditors(context: HouseholdContext): Promise<BudgetCreditor[]> {
+  await lockBudgetHousehold(context);
+  const result = await queryDatabase(context, "SELECT * FROM budget_creditors ORDER BY status ASC, LOWER(name) ASC");
   return result.rows.map(rowToCreditor);
 }
 
-export async function createBudgetCreditor(payload: unknown): Promise<BudgetCreditor> {
-  await ensureBudgetReady();
+export async function createBudgetCreditor(context: HouseholdContext, payload: unknown): Promise<BudgetCreditor> {
+  await lockBudgetHousehold(context);
   const creditor = normalizeCreditor(payload) as CreditorPayload;
   const now = timestamp();
-  const result = await queryDatabase(
-    `INSERT INTO budget_creditors (name, creditor_name, original_rappen, open_rappen, monthly_payment_rappen, is_budgeted, start_date, status, notes, created_at, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10) RETURNING *`,
-    [creditor.name, creditor.creditor_name, creditor.original_amount, creditor.open_amount, creditor.monthly_payment, creditor.is_budgeted, creditor.start_date, creditor.status, creditor.notes, now]
+  const result = await queryDatabase(context,
+    `INSERT INTO budget_creditors (name, creditor_name, original_rappen, open_rappen, monthly_payment_rappen, is_budgeted, start_date, status, notes, created_at, updated_at, household_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11) RETURNING *`,
+    [creditor.name, creditor.creditor_name, creditor.original_amount, creditor.open_amount, creditor.monthly_payment, creditor.is_budgeted, creditor.start_date, creditor.status, creditor.notes, now, context.householdId]
   );
   return rowToCreditor(result.rows[0]!);
 }
 
-export async function updateBudgetCreditor(creditorId: number, payload: unknown): Promise<BudgetCreditor | null> {
-  await ensureBudgetReady();
+export async function updateBudgetCreditor(context: HouseholdContext, creditorId: number, payload: unknown): Promise<BudgetCreditor | null> {
+  await lockBudgetHousehold(context);
   const updates = normalizeCreditor(payload, true);
   if (!Object.keys(updates).length) throw new ValidationError("Provide at least one field to update.");
   const columnMap: Record<string, string> = { original_amount: "original_rappen", open_amount: "open_rappen", monthly_payment: "monthly_payment_rappen" };
   const columns = Object.keys(updates).map((key) => columnMap[key] || key);
   const values = Object.keys(updates).map((key) => updates[key as keyof typeof updates]);
-  const result = await queryDatabase(`UPDATE budget_creditors SET ${columns.map((column, index) => `${column} = $${index + 1}`).join(", ")}, updated_at = $${values.length + 1} WHERE id = $${values.length + 2} RETURNING *`, [...values, timestamp(), creditorId]);
+  const result = await queryDatabase(context, `UPDATE budget_creditors SET ${columns.map((column, index) => `${column} = $${index + 1}`).join(", ")}, updated_at = $${values.length + 1} WHERE id = $${values.length + 2} RETURNING *`, [...values, timestamp(), creditorId]);
   return result.rows[0] ? rowToCreditor(result.rows[0]) : null;
 }
 
-export async function recordBudgetCreditorPayment(creditorId: number, payload: unknown): Promise<BudgetCreditor | null> {
-  await ensureBudgetReady();
+export async function recordBudgetCreditorPayment(context: HouseholdContext, creditorId: number, payload: unknown): Promise<BudgetCreditor | null> {
+  await lockBudgetHousehold(context);
   const input = requireObject(payload);
   rejectUnexpected(input, ["amount", "date", "category_id", "notes"]);
   const amount = toRappen(input.amount, "amount");
   const date = parseDate(input.date ?? today(), "date")!;
   const categoryId = parsePositiveInteger(input.category_id, "category_id");
   const notes = cleanText(input.notes || "", "notes", { maxLength: 800 });
-  return withTransaction(async (connection) => {
+  return withTransaction(context, async (connection) => {
     const current = await connection.query("SELECT * FROM budget_creditors WHERE id = $1", [creditorId]);
     const creditor = current.rows[0];
     if (!creditor) return null;
     if (amount > asNumber(creditor.open_rappen)) throw new ValidationError("Payment cannot exceed the outstanding amount.");
-    await categoryExists(connection, categoryId);
+    await categoryExists(context, connection, categoryId);
     const now = timestamp();
     const transaction = await connection.query(
-      `INSERT INTO budget_transactions (occurred_on, amount_rappen, category_id, merchant, payment_method, source, description, notes, status, is_budget_relevant, is_tax_relevant, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, '', 'manual', $4, $5, 'paid', TRUE, FALSE, $6, $6) RETURNING id`,
-      [date, amount, categoryId, creditor.name, notes, now]
+      `INSERT INTO budget_transactions (occurred_on, amount_rappen, category_id, merchant, payment_method, source, description, notes, status, is_budget_relevant, is_tax_relevant, created_at, updated_at, household_id)
+       VALUES ($1, $2, $3, $4, '', 'manual', $4, $5, 'paid', TRUE, FALSE, $6, $6, $7) RETURNING id`,
+      [date, amount, categoryId, creditor.name, notes, now, context.householdId]
     );
     await connection.query(
-      "INSERT INTO budget_creditor_payments (creditor_id, transaction_id, amount_rappen, paid_on, notes, created_at) VALUES ($1, $2, $3, $4, $5, $6)",
-      [creditorId, transaction.rows[0]!.id, amount, date, notes, now]
+      "INSERT INTO budget_creditor_payments (creditor_id, transaction_id, amount_rappen, paid_on, notes, created_at, household_id) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+      [creditorId, transaction.rows[0]!.id, amount, date, notes, now, context.householdId]
     );
     const open = asNumber(creditor.open_rappen) - amount;
     const status = open === 0 ? "settled" : open < asNumber(creditor.original_rappen) ? "partial" : "open";
@@ -1867,34 +1858,34 @@ function parseReceiptText(rawText: string): { merchant: string; receiptDate: str
   return { merchant: lines[0] || "", receiptDate, totalRappen, lines: parsedLines };
 }
 
-async function suggestionCategory(connection: DatabaseExecutor, group: ParsedReceiptLine["group"]): Promise<number | null> {
+async function suggestionCategory(context: HouseholdContext, connection: DatabaseExecutor, group: ParsedReceiptLine["group"]): Promise<number | null> {
   const target = group === "health" ? "Medicine" : group === "household" ? "Cleaning supplies / household" : group === "food" ? "Supermarket" : "Groceries & Household";
   const result = await connection.query("SELECT id FROM budget_categories WHERE LOWER(name) = LOWER($1) LIMIT 1", [target]);
   return result.rows[0] ? asNumber(result.rows[0].id) : null;
 }
 
-export async function createBudgetReceiptDraft(payload: unknown): Promise<BudgetReceipt> {
-  await ensureBudgetReady();
+export async function createBudgetReceiptDraft(context: HouseholdContext, payload: unknown): Promise<BudgetReceipt> {
+  await lockBudgetHousehold(context);
   const input = requireObject(payload);
   rejectUnexpected(input, ["raw_text", "file_name"]);
   const rawText = cleanText(input.raw_text, "raw_text", { required: true, maxLength: 20_000 });
   const fileName = cleanText(input.file_name || "", "file_name", { maxLength: 180 });
   const parsed = parseReceiptText(rawText);
   const now = timestamp();
-  return withTransaction(async (connection) => {
+  return withTransaction(context, async (connection) => {
     const created = await connection.query(
-      `INSERT INTO budget_receipts (merchant, receipt_date, total_rappen, payment_method, raw_text, file_name, ocr_confidence, status, transaction_id, created_at, updated_at)
-       VALUES ($1, $2, $3, '', $4, $5, $6, 'parsed', NULL, $7, $7) RETURNING *`,
-      [parsed.merchant, parsed.receiptDate, parsed.totalRappen, rawText, fileName, parsed.lines.length ? 0.65 : 0.2, now]
+      `INSERT INTO budget_receipts (merchant, receipt_date, total_rappen, payment_method, raw_text, file_name, ocr_confidence, status, transaction_id, created_at, updated_at, household_id)
+       VALUES ($1, $2, $3, '', $4, $5, $6, 'parsed', NULL, $7, $7, $8) RETURNING *`,
+      [parsed.merchant, parsed.receiptDate, parsed.totalRappen, rawText, fileName, parsed.lines.length ? 0.65 : 0.2, now, context.householdId]
     );
     const receipt = created.rows[0]!;
     const receiptLines: BudgetReceiptLineItem[] = [];
     for (const line of parsed.lines) {
-      const categoryId = await suggestionCategory(connection, line.group);
+      const categoryId = await suggestionCategory(context, connection, line.group);
       const inserted = await connection.query(
-        `INSERT INTO budget_receipt_line_items (receipt_id, raw_text, name, quantity, unit_price_rappen, total_price_rappen, suggested_category_id, confirmed_category_id, confidence, is_food, is_household, is_health, notes)
-         VALUES ($1, $2, $3, NULL, NULL, $4, $5, NULL, $6, $7, $8, $9, '') RETURNING *`,
-        [receipt.id, line.rawText, line.name, line.totalRappen, categoryId, line.confidence, line.group === "food", line.group === "household", line.group === "health"]
+        `INSERT INTO budget_receipt_line_items (receipt_id, raw_text, name, quantity, unit_price_rappen, total_price_rappen, suggested_category_id, confirmed_category_id, confidence, is_food, is_household, is_health, notes, household_id)
+         VALUES ($1, $2, $3, NULL, NULL, $4, $5, NULL, $6, $7, $8, $9, '', $10) RETURNING *`,
+        [receipt.id, line.rawText, line.name, line.totalRappen, categoryId, line.confidence, line.group === "food", line.group === "household", line.group === "health", context.householdId]
       );
       receiptLines.push(rowToReceiptLine(inserted.rows[0]!));
     }
@@ -1902,17 +1893,17 @@ export async function createBudgetReceiptDraft(payload: unknown): Promise<Budget
   });
 }
 
-export async function getBudgetReceipt(receiptId: number): Promise<BudgetReceipt | null> {
-  await ensureBudgetReady();
-  const receipt = await queryDatabase("SELECT * FROM budget_receipts WHERE id = $1", [receiptId]);
+export async function getBudgetReceipt(context: HouseholdContext, receiptId: number): Promise<BudgetReceipt | null> {
+  await lockBudgetHousehold(context);
+  const receipt = await queryDatabase(context, "SELECT * FROM budget_receipts WHERE id = $1", [receiptId]);
   const row = receipt.rows[0];
   if (!row) return null;
-  const lines = await queryDatabase("SELECT * FROM budget_receipt_line_items WHERE receipt_id = $1 ORDER BY id ASC", [receiptId]);
+  const lines = await queryDatabase(context, "SELECT * FROM budget_receipt_line_items WHERE receipt_id = $1 ORDER BY id ASC", [receiptId]);
   return { id: asNumber(row.id), merchant: String(row.merchant), receiptDate: row.receipt_date == null ? null : String(row.receipt_date), totalRappen: row.total_rappen == null ? null : asNumber(row.total_rappen), paymentMethod: String(row.payment_method), rawText: String(row.raw_text), fileName: String(row.file_name), ocrConfidence: asNumber(row.ocr_confidence), status: String(row.status) as BudgetReceipt["status"], transactionId: row.transaction_id == null ? null : asNumber(row.transaction_id), createdAt: String(row.created_at), lines: lines.rows.map(rowToReceiptLine) };
 }
 
-export async function confirmBudgetReceipt(receiptId: number, payload: unknown): Promise<BudgetTransaction | null> {
-  await ensureBudgetReady();
+export async function confirmBudgetReceipt(context: HouseholdContext, receiptId: number, payload: unknown): Promise<BudgetTransaction | null> {
+  await lockBudgetHousehold(context);
   const input = requireObject(payload);
   rejectUnexpected(input, ["date", "amount", "category_id", "merchant", "payment_method", "notes"]);
   const date = parseDate(input.date ?? today(), "date")!;
@@ -1921,16 +1912,16 @@ export async function confirmBudgetReceipt(receiptId: number, payload: unknown):
   const merchant = cleanText(input.merchant || "", "merchant");
   const paymentMethod = cleanText(input.payment_method || "", "payment_method", { maxLength: 50 });
   const notes = cleanText(input.notes || "", "notes", { maxLength: 1_000 });
-  return withTransaction(async (connection) => {
-    const receiptResult = await connection.query("SELECT * FROM budget_receipts WHERE id = $1", [receiptId]);
+  return withTransaction(context, async (connection) => {
+    const receiptResult = await connection.query("SELECT * FROM budget_receipts WHERE id = $1 FOR UPDATE", [receiptId]);
     const receipt = receiptResult.rows[0];
     if (!receipt || receipt.status === "confirmed") return null;
-    await categoryExists(connection, categoryId);
+    await categoryExists(context, connection, categoryId);
     const now = timestamp();
     const transaction = await connection.query(
-      `INSERT INTO budget_transactions (occurred_on, amount_rappen, category_id, merchant, payment_method, source, description, notes, status, is_budget_relevant, is_tax_relevant, receipt_id, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, 'receipt_ocr', 'Receipt', $6, 'paid', TRUE, FALSE, $7, $8, $8) RETURNING *`,
-      [date, amount, categoryId, merchant || receipt.merchant, paymentMethod, notes, receiptId, now]
+      `INSERT INTO budget_transactions (occurred_on, amount_rappen, category_id, merchant, payment_method, source, description, notes, status, is_budget_relevant, is_tax_relevant, receipt_id, created_at, updated_at, household_id)
+       VALUES ($1, $2, $3, $4, $5, 'receipt_ocr', 'Receipt', $6, 'paid', TRUE, FALSE, $7, $8, $8, $9) RETURNING *`,
+      [date, amount, categoryId, merchant || receipt.merchant, paymentMethod, notes, receiptId, now, context.householdId]
     );
     await connection.query("UPDATE budget_receipts SET merchant = $1, receipt_date = $2, total_rappen = $3, payment_method = $4, status = 'confirmed', transaction_id = $5, updated_at = $6 WHERE id = $7", [merchant || receipt.merchant, date, amount, paymentMethod, transaction.rows[0]!.id, now, receiptId]);
     const category = await connection.query("SELECT name, kind FROM budget_categories WHERE id = $1", [categoryId]);
@@ -1938,19 +1929,18 @@ export async function confirmBudgetReceipt(receiptId: number, payload: unknown):
   });
 }
 
-export async function getBudgetDashboard(monthValue?: string | null, scenario: BudgetScenario = "current"): Promise<BudgetDashboard> {
-  await ensureBudgetReady();
+export async function getBudgetDashboard(context: HouseholdContext, monthValue?: string | null, scenario: BudgetScenario = "current"): Promise<BudgetDashboard> {
+  await lockBudgetHousehold(context);
   const month = parseMonth(monthValue);
   if (!["current", "target"].includes(scenario)) throw new ValidationError("scenario must be current or target.");
-  const period = await getBudgetPeriod(month);
-  await ensureBudgetPeriodTransactions(period);
-  const [categoriesResult, planResult, transactionResult, goals, accounts, creditors] = await Promise.all([
-    queryDatabase("SELECT * FROM budget_categories WHERE active = TRUE ORDER BY sort_order ASC, LOWER(name) ASC"),
-    queryDatabase(
+  const period = await getBudgetPeriod(context, month);
+  await ensureBudgetPeriodTransactions(context, period);
+  const categoriesResult = await queryDatabase(context, "SELECT * FROM budget_categories WHERE active = TRUE ORDER BY sort_order ASC, LOWER(name) ASC");
+  const planResult = await queryDatabase(context,
       `SELECT c.id, c.monthly_budget_rappen, c.yearly_budget_rappen, COALESCE(p.budget_frequency, c.budget_frequency) AS plan_budget_frequency, COALESCE(p.monthly_budget_rappen, c.monthly_budget_rappen) AS plan_monthly_rappen, COALESCE(p.yearly_budget_rappen, c.yearly_budget_rappen) AS plan_yearly_rappen FROM budget_categories c LEFT JOIN budget_category_plans p ON p.category_id = c.id AND p.scenario = $1`,
       [scenario]
-    ),
-    queryDatabase(
+    );
+  const transactionResult = await queryDatabase(context,
       `SELECT t.*, c.name AS category_name, c.kind AS category_kind, i.frequency AS budget_item_frequency
        FROM budget_transactions t
        JOIN budget_categories c ON c.id = t.category_id
@@ -1958,11 +1948,10 @@ export async function getBudgetDashboard(monthValue?: string | null, scenario: B
        WHERE t.occurred_on >= $1 AND t.occurred_on <= $2 AND t.status <> 'cancelled'
        ORDER BY t.occurred_on DESC, t.id DESC`,
       [period.startDate, period.endDate]
-    ),
-    fetchBudgetGoals(),
-    fetchBudgetAccounts(),
-    fetchBudgetCreditors()
-  ]);
+    );
+  const goals = await fetchBudgetGoals(context);
+  const accounts = await fetchBudgetAccounts(context);
+  const creditors = await fetchBudgetCreditors(context);
   const categories = categoriesResult.rows.map(rowToCategory);
   const plans = new Map(planResult.rows.map((row) => [asNumber(row.id), asNumber(row.plan_monthly_rappen) + Math.round(asNumber(row.plan_yearly_rappen) / 12)]));
   const yearlyCategoryIds = new Set(
@@ -2164,22 +2153,23 @@ function findCategorySummary(
   return null;
 }
 
-export async function getBudgetYearOverview(
+export async function getBudgetYearOverview(context: HouseholdContext,
   yearValue?: string | null,
   scenario: BudgetScenario = "current",
   startMonthValue?: string | null
 ): Promise<BudgetYearOverview> {
-  await ensureBudgetReady();
+  await lockBudgetHousehold(context);
   const year = parseYear(yearValue);
   const startMonth = startMonthValue == null || startMonthValue === ""
-    ? await getBudgetOverviewStartMonth()
+    ? await getBudgetOverviewStartMonth(context)
     : parseYearStartMonth(startMonthValue);
   if (!["current", "target"].includes(scenario)) throw new ValidationError("scenario must be current or target.");
-  const dashboards = await Promise.all(
-    Array.from({ length: 13 - startMonth }, (_, index) =>
-      getBudgetDashboard(`${year}-${String(startMonth + index).padStart(2, "0")}`, scenario)
-    )
-  );
+  // One admitted connection: finish each month's lazy generation before the
+  // next one can inspect overlapping salary-cycle months.
+  const dashboards: BudgetDashboard[] = [];
+  for (let monthIndex = startMonth; monthIndex <= 12; monthIndex += 1) {
+    dashboards.push(await getBudgetDashboard(context, `${year}-${String(monthIndex).padStart(2, "0")}`, scenario));
+  }
   const months = dashboards.map(summarizeYearMonth);
   const categorySummaries: BudgetCategorySummary[] = [];
   const categoriesById = new Map<number, BudgetCategorySummary>();
@@ -2198,7 +2188,7 @@ export async function getBudgetYearOverview(
     id: number;
     plan_budget_amount_rappen: number;
     plan_budget_frequency: string;
-  }>(
+  }>(context,
     `SELECT c.id,
             COALESCE(p.budget_amount_rappen, c.budget_amount_rappen) AS plan_budget_amount_rappen,
             COALESCE(p.budget_frequency, c.budget_frequency) AS plan_budget_frequency
@@ -2221,7 +2211,7 @@ export async function getBudgetYearOverview(
   }
   const periodStart = dashboards[0]?.periodStart || `${year}-01-01`;
   const periodEnd = dashboards[dashboards.length - 1]?.periodEnd || `${year}-12-31`;
-  const reserveCreditResult = await queryDatabase(
+  const reserveCreditResult = await queryDatabase(context,
     `SELECT t.amount_rappen, t.category_id
      FROM budget_transactions t
      JOIN budget_categories c ON c.id = t.category_id
@@ -2244,7 +2234,7 @@ export async function getBudgetYearOverview(
       if (summary.category !== summary.root) summary.root.actualRappen -= amount;
     }
   }
-  const annualSettlementResult = await queryDatabase(
+  const annualSettlementResult = await queryDatabase(context,
     `SELECT t.amount_rappen, t.category_id
      FROM budget_transactions t
      JOIN budget_categories c ON c.id = t.category_id
@@ -2307,16 +2297,14 @@ export async function getBudgetYearOverview(
   };
 }
 
-export async function buildBudgetExport(): Promise<Record<string, unknown>> {
-  await ensureBudgetReady();
-  const [categories, items, transactions, goals, creditors, periods] = await Promise.all([
-    fetchBudgetCategories(),
-    fetchBudgetItems(),
-    fetchBudgetTransactions(),
-    fetchBudgetGoals(),
-    fetchBudgetCreditors(),
-    queryDatabase("SELECT month_key, start_date FROM budget_periods ORDER BY month_key ASC")
-  ]);
+export async function buildBudgetExport(context: HouseholdContext): Promise<Record<string, unknown>> {
+  await lockBudgetHousehold(context);
+  const categories = await fetchBudgetCategories(context);
+  const items = await fetchBudgetItems(context);
+  const transactions = await fetchBudgetTransactions(context);
+  const goals = await fetchBudgetGoals(context);
+  const creditors = await fetchBudgetCreditors(context);
+  const periods = await queryDatabase(context, "SELECT month_key, start_date FROM budget_periods ORDER BY month_key ASC");
   return {
     exportedAt: timestamp(),
     currency: CURRENCY,
