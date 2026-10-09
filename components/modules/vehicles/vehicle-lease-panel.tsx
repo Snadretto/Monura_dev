@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, type FormEvent } from "react";
 
-import { requestJson } from "@/lib/client/api-client";
+import { useVehicleApi } from "@/components/modules/vehicles/vehicle-api";
 import type { Vehicle, VehicleDocumentsSummary, VehicleLeaseSummary } from "@/lib/types";
 
 const CHF = new Intl.NumberFormat("en-CH", { style: "currency", currency: "CHF" });
@@ -43,6 +43,7 @@ function formFromLease(lease: VehicleLeaseSummary) {
 }
 
 export function VehicleLeasePanel({ vehicle, onCostsChanged }: Props) {
+  const requestJson = useVehicleApi();
   const [lease, setLease] = useState<VehicleLeaseSummary | null>(null);
   const [documents, setDocuments] = useState<VehicleDocumentsSummary["documents"]>([]);
   const [form, setForm] = useState(() => emptyForm(vehicle));

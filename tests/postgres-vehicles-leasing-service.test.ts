@@ -1,41 +1,35 @@
-import { newDb } from "pg-mem";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { rm } from "node:fs/promises";
 
-import { ensureDatabase, type DatabasePool, setDatabasePoolForTesting } from "@/lib/server/db";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
 import { ValidationError } from "@/lib/server/errors";
 import { calculateVehicleLease } from "@/lib/server/modules/vehicles/lease-service";
-import {
-  createVehicle,
-  createVehicleDocument,
-  createVehicleEnergyEntry,
-  createVehicleMileageEntry,
-  deleteVehicleLease,
-  getVehicleCostSummary,
-  getVehicleLease,
-  updateVehicle,
-  upsertVehicleLease
-} from "@/lib/server/modules/vehicles/service";
+import * as vehicles from "@/lib/server/modules/vehicles/service";
+import type { HouseholdContext } from "@/lib/server/households/context";
+import { postgresPantryPlanningFixture } from "./helpers/postgres-pantry-planning-fixture";
 
-const originalEnabledModules = process.env.MONURA_ENABLED_MODULES;
+const uploadEnvironment = vi.hoisted(() => { const previous = process.env.MONURA_UPLOAD_ROOT; const root = `/tmp/monura-vehicles-leasing-${process.pid}-${Date.now()}`; process.env.MONURA_UPLOAD_ROOT = root; return { root, previous }; });
 
-describe("vehicle leasing", () => {
-  let pool: DatabasePool & { end?: () => Promise<void> };
 
-  beforeEach(async () => {
-    process.env.MONURA_ENABLED_MODULES = "vehicles";
-    const memoryDb = newDb();
-    const adapter = memoryDb.adapters.createPg();
-    pool = new adapter.Pool() as DatabasePool & { end?: () => Promise<void> };
-    setDatabasePoolForTesting(pool);
-    await ensureDatabase(["vehicles"]);
-  });
+const TEST_UPLOAD_ROOT = uploadEnvironment.root;
 
-  afterEach(async () => {
-    if (pool.end) await pool.end();
-    setDatabasePoolForTesting(null);
-    if (originalEnabledModules === undefined) delete process.env.MONURA_ENABLED_MODULES;
-    else process.env.MONURA_ENABLED_MODULES = originalEnabledModules;
-  });
+(process.env.MONURA_TEST_DATABASE_URL ? describe.sequential : describe.skip)("vehicle leasing", () => {
+  let fixture: Awaited<ReturnType<typeof postgresPantryPlanningFixture>>;
+  beforeAll(async () => { fixture = await postgresPantryPlanningFixture(["vehicles"]); });
+  beforeEach(async () => { await fixture.reset(); });
+  afterAll(async () => { await fixture?.close(); await rm(TEST_UPLOAD_ROOT, { recursive: true, force: true }); if (uploadEnvironment.previous === undefined) delete process.env.MONURA_UPLOAD_ROOT; else process.env.MONURA_UPLOAD_ROOT = uploadEnvironment.previous; });
+  function bind<Args extends unknown[], Result>(service: (context: HouseholdContext, ...args: Args) => Promise<Result>) {
+    return (...args: Args) => fixture.run(fixture.a, "vehicles", context => service(context, ...args));
+  }
+  const createVehicle = bind(vehicles.createVehicle);
+  const createVehicleDocument = bind(vehicles.createVehicleDocument);
+  const createVehicleEnergyEntry = bind(vehicles.createVehicleEnergyEntry);
+  const createVehicleMileageEntry = bind(vehicles.createVehicleMileageEntry);
+  const deleteVehicleLease = bind(vehicles.deleteVehicleLease);
+  const getVehicleCostSummary = bind(vehicles.getVehicleCostSummary);
+  const getVehicleLease = bind(vehicles.getVehicleLease);
+  const updateVehicle = bind(vehicles.updateVehicle);
+  const upsertVehicleLease = bind(vehicles.upsertVehicleLease);
 
   it("calculates allowance, projection, and due payments at a fixed date", () => {
     const result = calculateVehicleLease({

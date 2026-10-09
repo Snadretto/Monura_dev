@@ -129,7 +129,7 @@ export function ModuleHost({
       entry = <BudgetApp initialUser={initialUser} apiClient={apiClient} embedded />;
       break;
     case "vehicles":
-      entry = <VehiclesApp />;
+      entry = <VehiclesApp apiClient={apiClient} />;
       break;
   }
 

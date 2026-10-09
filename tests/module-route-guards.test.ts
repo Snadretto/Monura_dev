@@ -188,15 +188,10 @@ describe("module route inventory", () => {
         const source = readFileSync(path.join(process.cwd(), routeFile), "utf8");
         const handlers = directHandlerSegments(source);
         const directMethods = new Set(handlers.map(({ method }) => method));
-        const converted = moduleId === "pantry" || moduleId === "planning" || moduleId === "budget";
-        const expectedGuard = converted
-          ? `withHouseholdApiTransaction(request, "${moduleId}"`
-          : `requireModuleApiSession(request, "${moduleId}")`;
+        const expectedGuard = `withHouseholdApiTransaction(request, "${moduleId}"`;
 
         expect(handlers.length, `${routeFile} must export at least one direct handler`).toBeGreaterThan(0);
-        expect(source).toContain(converted
-          ? 'from "@/lib/server/households/http"'
-          : 'import { requireModuleApiSession } from "@/lib/server/module-guard";');
+        expect(source).toContain('from "@/lib/server/households/http"');
 
         for (const { method, segment } of handlers) {
           const guardPosition = segment.indexOf(expectedGuard);

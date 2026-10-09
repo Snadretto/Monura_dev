@@ -31,9 +31,48 @@ type ContextState = {
   accepting: boolean;
   pending: Set<Promise<unknown>>;
   failure?: { error: unknown };
+  effects: Array<{ commit?: () => Promise<void>; rollback?: () => Promise<void> }>;
 };
 const contexts = new WeakMap<HouseholdContext, ContextState>();
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function contextState(context: HouseholdContext, moduleId: ModuleId): ContextState {
+  const state = context && contexts.get(context);
+  if (!state?.accepting || context.moduleId !== moduleId) throw new HouseholdContextError();
+  return state;
+}
+
+// Files and provider work must finish before this transaction releases its role,
+// membership locks and captured household. Escaped/forged contexts fail closed.
+export function withHouseholdOperation<T>(context: HouseholdContext, moduleId: ModuleId, work: () => Promise<T>): Promise<T> {
+  let state: ContextState;
+  try { state = contextState(context, moduleId); }
+  catch (error) { return Promise.reject(error); }
+  const promise = Promise.resolve().then(work);
+  state.pending.add(promise);
+  void promise.then(() => state.pending.delete(promise), error => {
+    state.failure ??= { error }; state.pending.delete(promise);
+  });
+  return promise;
+}
+
+// Register exact, already-authorized file effects. Uploads are removed on SQL
+// rollback; deletion waits for COMMIT so rollback never destroys a live attachment.
+export function registerHouseholdEffects(context: HouseholdContext, moduleId: ModuleId,
+  effects: { commit?: () => Promise<void>; rollback?: () => Promise<void> }): void {
+  contextState(context, moduleId).effects.push(effects);
+}
+
+async function finishEffects(state: ContextState | undefined, outcome: "commit" | "rollback"): Promise<void> {
+  // Cleanup is still domain work. It must not reopen the privileged pool after
+  // the main callback's AsyncLocalStorage scope has ended.
+  await runHouseholdWork(async () => {
+    for (const effect of state?.effects ?? []) {
+      try { await effect[outcome]?.(); }
+      catch (error) { console.error(`Household file cleanup after ${outcome} failed:`, error); }
+    }
+  });
+}
 
 // A forged/deserialized context, another module's context or an escaped context
 // cannot open a query. All domain parameters must be bound, never concatenated.
@@ -118,7 +157,7 @@ export async function withHouseholdTransaction<T>(
     context = Object.freeze({
       identityId: access.rows[0].identity_id, householdId: householdId.toLowerCase(), moduleId, revision
     }) as HouseholdContext;
-    state = { database: connection, accepting: true, pending: new Set() };
+    state = { database: connection, accepting: true, pending: new Set(), effects: [] };
     contexts.set(context, state);
     const result = await runHouseholdWork(() => callback(context!));
     state.accepting = false;
@@ -127,6 +166,7 @@ export async function withHouseholdTransaction<T>(
     if (state.failure) throw state.failure.error;
     await connection.query("COMMIT");
     transaction = false;
+    await finishEffects(state, "commit");
     return result;
   } catch (error) {
     if (state) {
@@ -137,6 +177,7 @@ export async function withHouseholdTransaction<T>(
       try { await connection.query("ROLLBACK"); }
       catch { discardConnection = true; }
     }
+    if (transaction && !discardConnection) await finishEffects(state, "rollback");
     throw error;
   } finally {
     if (state) state.accepting = false;

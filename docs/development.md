@@ -1,6 +1,7 @@
 # Development and verification
 
 Use Node 24 (`nvm use`, `.nvmrc`), matching Docker and CI, and install with `npm ci`.
+TypeScript excludes the ignored runtime `data/` directory, which may contain local operator notes or probes.
 `npm run dev` starts Next on port 3000. PostgreSQL/Keycloak settings and Docker setup
 are in [README](../README.md); deployment readiness is in [the checkpoint](feature-checkpoint.md).
 
@@ -15,7 +16,7 @@ are in [README](../README.md); deployment readiness is in [the checkpoint](featu
 | `npm run test:budget` | Budget service, filters, language and request-lifecycle tests |
 | `npm run test:pantry` | Pantry/UI/units/extension tests; household service rules run on PostgreSQL separately |
 | `npm run test:planning` | Planning UI and Pantry extension; household service rules run on PostgreSQL separately |
-| `npm run test:vehicles` | Vehicle service and UI tests; PostgreSQL tests run separately |
+| `npm run test:vehicles` | Vehicle UI/request-lifetime tests; household service rules run on PostgreSQL separately |
 | `npm run test:core` | Core/household/OIDC/session/directory/operator/API-client tests |
 | `npm run check:installer` | Syntax-check every installation shell script, then ShellCheck (requires Bash and ShellCheck) |
 | `npm run build` | Next production build and bundled maintenance/operator CLIs |
@@ -55,7 +56,10 @@ and `build` commands. Pantry/Planning service rules and household isolation requ
 suites; the former mixed service suite now contains only authentication helpers.
 Budget financial regression cases moved from `budget-service` to `postgres-budget-rules`;
 `postgres-budget-tenancy` and `postgres-budget-migrations` verify household SQL properties.
-The focused `test:budget` suite covers retained client rules and UI lifetimes.
+Vehicles business rules moved to `postgres-vehicles-service`, `postgres-vehicles-documents-service`,
+`postgres-vehicles-leasing-service`, `postgres-vehicles-mileage-baseline` and `postgres-vehicles-periodic-rules`;
+`postgres-vehicles-tenancy`/`postgres-vehicles-migrations` add household/file/OCR checks.
+The focused owner suites cover retained client rules and UI lifetimes.
 The fast suite must not substitute for real DB tests when changing
 SQL, migrations, audit rollback, locks, catalogs, role grants or RLS.
 

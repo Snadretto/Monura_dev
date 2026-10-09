@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, type FormEvent } from "react";
 
-import { requestJson } from "@/lib/client/api-client";
+import { useVehicleApi } from "@/components/modules/vehicles/vehicle-api";
 import type {
   Vehicle,
   VehicleDocumentsSummary,
@@ -31,6 +31,7 @@ function ReviewCard({
   onConfirmed: () => void;
   onNotice: (notice: string) => void;
 }) {
+  const requestJson = useVehicleApi();
   const [provider, setProvider] = useState(draft.provider);
   const [occurredOn, setOccurredOn] = useState(draft.occurredOn || "");
   const [odometerKm, setOdometerKm] = useState(draft.odometerKm?.toString() || "");
@@ -133,6 +134,7 @@ function ReviewCard({
 }
 
 export function VehicleOcrPanel({ vehicle, onConfirmed }: { vehicle: Vehicle; onConfirmed: () => void }) {
+  const requestJson = useVehicleApi();
   const [summary, setSummary] = useState<VehicleOcrSummary | null>(null);
   const [documents, setDocuments] = useState<VehicleDocumentsSummary["documents"]>([]);
   const [pending, setPending] = useState(false);

@@ -79,8 +79,8 @@ describe("module backend boundaries", () => {
     expect(budget).not.toMatch(/queryModuleDatabase|withModuleTransaction|ensureModuleDatabase/);
     expect(budget).not.toMatch(/pantry_standard_items|shopping_lists|shopping_list_items/);
 
-    expect(vehicles).toContain('queryModuleDatabase<T>("vehicles"');
-    expect(vehicles).toContain('withModuleTransaction("vehicles"');
+    expect(readProjectFile("lib/server/modules/vehicles/database.ts")).toContain('queryHouseholdDatabase<T>(context, "vehicles"');
+    expect(vehicles).not.toMatch(/queryModuleDatabase|withModuleTransaction|ensureModuleDatabase/);
     expect(vehicles).not.toMatch(/pantry_standard_items|shopping_lists|shopping_list_items|budget_/);
   });
 
@@ -105,9 +105,7 @@ describe("module backend boundaries", () => {
       );
 
       for (const segment of handlerSegments(source)) {
-        const guard = owner === "pantry" || owner === "planning" || owner === "budget"
-          ? `withHouseholdApiTransaction(request, "${owner}"`
-          : `requireModuleApiSession(request, "${owner}")`;
+        const guard = `withHouseholdApiTransaction(request, "${owner}"`;
         const guardPosition = segment.indexOf(guard);
         const loaderPosition = segment.indexOf(`await ${loaderName}()`);
         expect(guardPosition, `${routeFile} must guard the handler`).toBeGreaterThan(-1);

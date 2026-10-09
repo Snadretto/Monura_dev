@@ -4,7 +4,7 @@ Status: 2026-09-29. The Core execution boundary, administrative services, operat
 [authentication/session handoff (#57)](household-authentication.md) are implemented and tested.
 The [administrative web checkpoint (#58)](household-administration-ui.md) now adds creation/rename,
 directory lookup, explicit membership management and approved activation/module editing.
-[Pantry/Planning (#59)](pantry-planning-households.md) and [Budget (#60)](budget-households.md) are converted. Vehicles (#61) and operational provisioning (#63) are outstanding. This is **not** an enabled multi-household
+[Pantry/Planning (#59)](pantry-planning-households.md) and [Budget (#60)](budget-households.md) are converted. [Vehicles (#61)](vehicles-households.md) is converted; shell integration (#62), operational provisioning (#63) and acceptance (#64) remain outstanding. This is **not** an enabled multi-household
 release. See [the foundation checkpoint](household-tenancy-foundation.md) for schema ownership and
 the overall handover. **Noch nicht durch einen Benutzer getestet.**
 
@@ -33,7 +33,7 @@ Before its first await, the entry point captures the values it will use. It then
 7. Creates a frozen transaction-bound `HouseholdContext`. Domain services call
    `queryHouseholdDatabase(context, theirModuleId, sql, boundParameters)`; they never receive the raw
    connection, commit/release methods or a maintenance executor.
-8. Invalidates the context, drains submitted SQL, and commits or rolls back. A caught SQL error still
+8. Invalidates the context, drains submitted SQL and admitted file/provider work, and commits or rolls back. A caught SQL or file/provider error still
    causes rollback. After rollback failure the connection is discarded rather than returned for reuse.
 
 The context is registered by object identity in a private WeakMap. A copied/deserialized object,

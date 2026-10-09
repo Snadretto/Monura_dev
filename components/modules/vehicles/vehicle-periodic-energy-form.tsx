@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, type FormEvent } from "react";
-import { requestJson } from "@/lib/client/api-client";
+import { useVehicleApi } from "@/components/modules/vehicles/vehicle-api";
 import type { VehicleEnergyEntry, VehicleEnergySummary } from "@/lib/types";
 
 type PeriodPreset = "month" | "half_year" | "year" | "custom";
@@ -25,6 +25,7 @@ type Props = {
 };
 
 export function VehiclePeriodicEnergyForm({ vehicleId, entry, onSaved, onCancel }: Props) {
+  const requestJson = useVehicleApi();
   const [preset, setPreset] = useState<PeriodPreset>(entry ? "custom" : "month");
   const [form, setForm] = useState(() => ({
     ...(entry

@@ -157,7 +157,7 @@ describe("authoritative household sessions", () => {
     expect((await getSession(request(id, "/api/session"))).status).toBe(401);
   });
 
-  it("rechecks assignments/global availability and keeps unconverted Budget closed", async () => {
+  it("rechecks assignments/global availability and keeps globally disabled Vehicles closed", async () => {
     vi.stubEnv("MONURA_ENABLED_MODULES", "pantry,planning,budget,vehicles");
     const id = await fixture.login();
     await selectSessionHousehold(id, fixture.a, (await current(id)).revision);
@@ -167,7 +167,7 @@ describe("authoritative household sessions", () => {
     expect((await getModules(request(id, "/api/modules", { headers })).then(response => response.json())).enabledModuleIds).not.toContain("pantry");
     vi.stubEnv("MONURA_ENABLED_MODULES", "budget");
     expect((await getModules(request(id, "/api/modules", { headers })).then(response => response.json())).enabledModuleIds).toEqual(["budget"]);
-    vi.stubEnv("MONURA_ENABLED_MODULES", "pantry,planning,budget,vehicles");
+    vi.stubEnv("MONURA_ENABLED_MODULES", "pantry,planning,budget");
     await fixture.pool.query("UPDATE monura_household_modules SET is_enabled = TRUE WHERE household_id = $1", [fixture.a]);
     expect((await getVehicles(request(id, "/api/vehicles", { headers }))).status).toBe(404);
     // The page must not mount any unconverted domain client, even from a saved hash URL.

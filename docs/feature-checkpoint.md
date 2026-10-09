@@ -19,19 +19,20 @@ tenant-isolated release. Update this page when an issue changes the connected en
   forced RLS, composite references, household-scoped recurrence/periods and private
   exports. Financial regression tests now use PostgreSQL; see
   [Budget households](budget-households.md).
-- Next is #61, converting Vehicles services, routes and private files;
-  #62 reconnects the module shell and safe household switching; #63–#64 cover upgrade
+- #61: Vehicles services, all owning routes, private files and OCR are household-bound,
+  with v10 ownership, forced RLS, composite references and lossless legacy file assignment;
+  see [Vehicles households](vehicles-households.md).
+- Next is #62, which reconnects the module shell and safe household switching; #63–#64 cover upgrade
   operations and acceptance. Follow each issue's dependency/history before implementing it.
 
 `app/page.tsx` currently renders `HouseholdAccess`, not `MonuraApp`.
-`lib/server/module-guard.ts` deliberately denies unconverted Vehicles APIs before backend loading.
-Pantry/Planning/Budget routes use `withHouseholdApiTransaction` and require migrated schemas and
+The retired preliminary module guard remains fail-closed.
+All domain routes use `withHouseholdApiTransaction` and require migrated schemas and
 an explicitly provisioned restricted database role; no privileged fallback exists.
 The retained module UIs/services are conversion inputs, not dead code. A household may
 have no modules and its members see the corresponding Home hint.
 
-Do not reconnect the module shell or remove remaining denials before context-bound DB/files and
-request lifetimes are implemented. Automated foundation tests do not establish module
+Reconnect the module shell only through #62's captured context and household-switch lifetimes. Automated foundation tests do not establish module
 tenant isolation or user acceptance. The branch is not ready for deployment.
 
 Read the relevant contract:

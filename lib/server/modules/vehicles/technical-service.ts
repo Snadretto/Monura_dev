@@ -1,4 +1,6 @@
-import { queryModuleDatabase, withModuleTransaction, type DatabaseExecutor, type DatabaseRow } from "@/lib/server/db";
+import type { HouseholdContext } from "@/lib/server/households/context";
+import { queryVehiclesDatabase, withVehiclesTransaction, lockVehiclesHousehold } from "@/lib/server/modules/vehicles/database";
+import { type DatabaseExecutor, type DatabaseRow } from "@/lib/server/db";
 import { ValidationError } from "@/lib/server/errors";
 import type { VehicleTechnicalAttribute, VehicleTechnicalProfile } from "@/lib/types";
 
@@ -81,13 +83,11 @@ function emptyProfile(vehicleId: number): VehicleTechnicalProfile {
     attributes: [], createdAt: null, updatedAt: null };
 }
 
-async function load(database: DatabaseExecutor, vehicleId: number): Promise<VehicleTechnicalProfile | null> {
+async function load(context: HouseholdContext, database: DatabaseExecutor, vehicleId: number): Promise<VehicleTechnicalProfile | null> {
   const vehicle = await database.query("SELECT id FROM vehicles WHERE id=$1", [vehicleId]);
   if (!vehicle.rows[0]) return null;
-  const [profileResult, attributeResult] = await Promise.all([
-    database.query("SELECT * FROM vehicle_technical_profiles WHERE vehicle_id=$1", [vehicleId]),
-    database.query("SELECT * FROM vehicle_technical_attributes WHERE vehicle_id=$1 ORDER BY LOWER(name), id", [vehicleId])
-  ]);
+  const [profileResult, attributeResult] = [await database.query("SELECT * FROM vehicle_technical_profiles WHERE vehicle_id=$1", [vehicleId]),
+    await database.query("SELECT * FROM vehicle_technical_attributes WHERE vehicle_id=$1 ORDER BY LOWER(name), id", [vehicleId])] as const;
   const row = profileResult.rows[0];
   if (!row) return emptyProfile(vehicleId);
   const attributes: VehicleTechnicalAttribute[] = attributeResult.rows.map((attribute: DatabaseRow) => ({
@@ -106,33 +106,37 @@ async function load(database: DatabaseExecutor, vehicleId: number): Promise<Vehi
   };
 }
 
-export async function getVehicleTechnicalProfile(vehicleId: number): Promise<VehicleTechnicalProfile | null> {
-  return load({ query: (statement, params) => queryModuleDatabase("vehicles", statement, params) }, vehicleId);
+export async function getVehicleTechnicalProfile(context: HouseholdContext, vehicleId: number): Promise<VehicleTechnicalProfile | null> {
+  await lockVehiclesHousehold(context);
+
+  return load(context, { query: (statement, params) => queryVehiclesDatabase(context, statement, params) }, vehicleId);
 }
 
-export async function updateVehicleTechnicalProfile(vehicleId: number, payload: unknown): Promise<VehicleTechnicalProfile | null> {
+export async function updateVehicleTechnicalProfile(context: HouseholdContext, vehicleId: number, payload: unknown): Promise<VehicleTechnicalProfile | null> {
+  await lockVehiclesHousehold(context);
+
   const input = normalize(payload);
-  return withModuleTransaction("vehicles", async (database) => {
+  return withVehiclesTransaction(context, async (database) => {
     const vehicle = await database.query("SELECT id FROM vehicles WHERE id=$1", [vehicleId]);
     if (!vehicle.rows[0]) return null;
     const now = timestamp();
     await database.query(`INSERT INTO vehicle_technical_profiles
-      (vehicle_id,type_approval_number,power_watts,displacement_cc,curb_weight_grams,gross_weight_grams,payload_grams,towing_capacity_grams,seats,notes,created_at,updated_at)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11)
-      ON CONFLICT (vehicle_id) DO UPDATE SET type_approval_number=EXCLUDED.type_approval_number,
+      (vehicle_id,type_approval_number,power_watts,displacement_cc,curb_weight_grams,gross_weight_grams,payload_grams,towing_capacity_grams,seats,notes,created_at,updated_at, household_id)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11, $12)
+      ON CONFLICT (household_id, vehicle_id) DO UPDATE SET type_approval_number=EXCLUDED.type_approval_number,
       power_watts=EXCLUDED.power_watts,displacement_cc=EXCLUDED.displacement_cc,
       curb_weight_grams=EXCLUDED.curb_weight_grams,gross_weight_grams=EXCLUDED.gross_weight_grams,
       payload_grams=EXCLUDED.payload_grams,towing_capacity_grams=EXCLUDED.towing_capacity_grams,
       seats=EXCLUDED.seats,notes=EXCLUDED.notes,updated_at=EXCLUDED.updated_at`, [
       vehicleId, input.typeApprovalNumber, input.powerWatts, input.displacementCc, input.curbWeightGrams,
-      input.grossWeightGrams, input.payloadGrams, input.towingCapacityGrams, input.seats, input.notes, now
+      input.grossWeightGrams, input.payloadGrams, input.towingCapacityGrams, input.seats, input.notes, now, context.householdId
     ]);
     await database.query("DELETE FROM vehicle_technical_attributes WHERE vehicle_id=$1", [vehicleId]);
     for (const attribute of input.attributes) await database.query(
-      "INSERT INTO vehicle_technical_attributes (vehicle_id,name,value,unit,created_at,updated_at) VALUES ($1,$2,$3,$4,$5,$5)",
-      [vehicleId, attribute.name, attribute.value, attribute.unit, now]
+      "INSERT INTO vehicle_technical_attributes (vehicle_id,name,value,unit,created_at,updated_at, household_id) VALUES ($1,$2,$3,$4,$5,$5, $6)",
+      [vehicleId, attribute.name, attribute.value, attribute.unit, now, context.householdId]
     );
     await database.query("UPDATE vehicles SET updated_at=$1 WHERE id=$2", [now, vehicleId]);
-    return load(database, vehicleId);
+    return load(context, database, vehicleId);
   });
 }

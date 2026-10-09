@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, type FormEvent } from "react";
 
-import { requestJson } from "@/lib/client/api-client";
+import { useVehicleApi } from "@/components/modules/vehicles/vehicle-api";
 import type { Vehicle, VehicleTireSet, VehicleTireSummary, VehicleTireType } from "@/lib/types";
 
 const CHF = new Intl.NumberFormat("en-CH", { style: "currency", currency: "CHF" });
@@ -29,6 +29,7 @@ type VehicleTiresPanelProps = {
 };
 
 export function VehicleTiresPanel({ vehicle, onCostsChanged }: VehicleTiresPanelProps) {
+  const requestJson = useVehicleApi();
   const [summary, setSummary] = useState<VehicleTireSummary | null>(null);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, type FormEvent } from "react";
-import { requestJson } from "@/lib/client/api-client";
+import { useVehicleApi } from "@/components/modules/vehicles/vehicle-api";
 import type { Vehicle, VehicleTechnicalProfile } from "@/lib/types";
 
 type AttributeForm = { name: string; value: string; unit: string };
@@ -27,6 +27,7 @@ function fromProfile(profile: VehicleTechnicalProfile): Form {
 }
 
 export function VehicleTechnicalPanel({ vehicle }: { vehicle: Vehicle }) {
+  const requestJson = useVehicleApi();
   const [profile, setProfile] = useState<VehicleTechnicalProfile | null>(null);
   const [form, setForm] = useState<Form>(emptyForm);
   const [pending, setPending] = useState(false);

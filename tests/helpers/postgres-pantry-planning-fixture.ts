@@ -12,7 +12,7 @@ export async function postgresPantryPlanningFixture(enabledModuleIds: ModuleId[]
   if (!url) throw new Error("A disposable MONURA_TEST_DATABASE_URL is required.");
   const suffix = randomUUID().replaceAll("-", ""), schema = `monura_pantry_${suffix}`, role = `monura_pantry_role_${suffix}`;
   const admin = new Pool({ connectionString: url, ssl: false, max: 2 });
-  const pool = new Pool({ connectionString: url, ssl: false, max: 8, options: `-c search_path=${schema}` });
+  const pool = new Pool({ connectionString: url, ssl: false, max: 8, application_name: schema, options: `-c search_path=${schema} -c jit=off` });
   const a = randomUUID(), b = randomUUID(), c = randomUUID();
   const identities = Object.fromEntries(["a-only", "b-only", "both", "planning-only", "admin"].map(subject => [subject, randomUUID()]));
   const issuer = `${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}`;
@@ -41,7 +41,7 @@ export async function postgresPantryPlanningFixture(enabledModuleIds: ModuleId[]
     await admin.query(`GRANT USAGE ON SCHEMA ${schema} TO ${role}`);
     const tables = enabledModuleIds.flatMap(getModuleOwnedTables);
     await pool.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${tables.join(", ")} TO ${role}`);
-    const sequences = tables.filter(table => table !== "budget_settings").map(table => `${table}_id_seq`);
+    const sequences = tables.filter(table => !["budget_settings", "vehicle_technical_profiles", "vehicle_service_schedules", "vehicle_event_documents"].includes(table)).map(table => `${table}_id_seq`);
     await pool.query(`GRANT USAGE ON SEQUENCE ${sequences.join(", ")} TO ${role}`);
   }
   async function run<T>(householdId: string, moduleId: ModuleId, callback: (context: HouseholdContext) => Promise<T>, subject = "both") {

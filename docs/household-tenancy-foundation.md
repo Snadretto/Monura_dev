@@ -4,7 +4,7 @@ Status: 2026-09-28, Core foundation, transaction boundary and administration for
 under [#55](https://github.com/Snadretto/Monura_dev/issues/55).
 
 **This is not a tenant-isolated release.** Pantry/Planning are now [converted](pantry-planning-households.md);
-Budget is [converted](budget-households.md) by #60; Vehicles and private files still use the single-household model. The subsequent [#57 authentication checkpoint](household-authentication.md)
+Budget is [converted](budget-households.md) by #60; Vehicles and private files are [converted](vehicles-households.md) by #61. The subsequent [#57 authentication checkpoint](household-authentication.md)
 connects household-aware sessions but blocks legacy domain routes and client mounting. Core completion
 does not complete the parent issue. Do not enable or advertise production
 multi-household operation until the Core boundary and the dependent module/lifecycle work are done.
@@ -25,7 +25,7 @@ No user acceptance test has been performed: **Noch nicht durch einen Benutzer ge
 - Subsequent checkpoint: authorized transaction-local contexts, current membership/module checks,
   restricted effective database roles, verified forced RLS and composite-reference checks. The
   [household access boundary](household-access-boundary.md) is implemented and wired
-  into Pantry/Planning by #59 and Budget by #60; Vehicles remain blocked until their conversion work.
+  into Pantry/Planning by #59, Budget by #60 and Vehicles by #61; module Home integration remains pending #62.
 - Confirmed admin/domain separation with explicit audited self-enrolment, serialized Core permission
   changes, last-admin protection and an operator-only plan/apply bootstrap/recovery CLI. See
   [instance administration](instance-administration.md); no real admin grant was performed.

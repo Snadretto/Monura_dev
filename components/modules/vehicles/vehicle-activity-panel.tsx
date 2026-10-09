@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, type FormEvent } from "react";
 
-import { requestJson } from "@/lib/client/api-client";
+import { useVehicleApi } from "@/components/modules/vehicles/vehicle-api";
 import { VehicleEventsPanel } from "@/components/modules/vehicles/vehicle-events-panel";
 import { VehicleTiresPanel } from "@/components/modules/vehicles/vehicle-tires-panel";
 import { VehicleDocumentsPanel } from "@/components/modules/vehicles/vehicle-documents-panel";
@@ -63,6 +63,7 @@ type VehicleActivityPanelProps = {
 };
 
 export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelProps) {
+  const requestJson = useVehicleApi();
   const initialEnergy = defaultEnergy(vehicle);
   const [mileage, setMileage] = useState<VehicleMileageSummary | null>(null);
   const [energy, setEnergy] = useState<VehicleEnergySummary | null>(null);

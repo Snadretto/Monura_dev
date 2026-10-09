@@ -4,10 +4,11 @@ Read only the reference needed for the task. Paths are repository-relative.
 The [household feature checkpoint](../feature-checkpoint.md) describes the connected
 runtime. Pantry/Planning routes use the [household contract](../pantry-planning-households.md);
 Budget routes use the [Budget household contract](../budget-households.md).
-Vehicles routes and the module Home UI remain blocked pending conversion/integration.
+Vehicles routes use the [Vehicles household contract](../vehicles-households.md).
+Module Home integration remains pending #62.
 
 
-Pantry/Planning/Budget requests require `X-Monura-Context` matching the selected session. Writes
+All domain requests require `X-Monura-Context` matching the selected session. Writes
 require `X-Monura-CSRF` and the configured external Origin. Household IDs are not domain DTO fields.
 
 All data APIs except `/api/health` and `/api/auth-config` require `requireApiSession(request)`.
@@ -74,7 +75,7 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/vehicles/[id]/tires/[tireSetId]` | `PATCH`, `PUT`, `DELETE` | Fully update a tire set or delete it together with its mounting history. |
 | `/api/vehicles/[id]/tires/[tireSetId]/mount` | `POST` | Mount a tire set with date and odometer; only one set can be active per vehicle. |
 | `/api/vehicles/[id]/tires/[tireSetId]/remove` | `POST` | End the active mounting with a date and odometer that do not precede its mounting values. |
-| `/api/vehicles/[id]/documents` | `GET`, `POST` | List vehicle documents or upload authenticated multipart data. PDFs and JPEG/PNG/WebP images are limited to 10 MB, signature checked, hashed, and privately stored under a random name. |
+| `/api/vehicles/[id]/documents` | `GET`, `POST` | List vehicle documents or upload authenticated multipart data. PDFs and JPEG/PNG/WebP images are limited to 10 MB, signature checked, hashed, and privately stored under a household directory and random name. |
 | `/api/vehicles/[id]/documents/[documentId]` | `PATCH`, `PUT`, `DELETE` | Update document metadata or delete its database row and private file. |
 | `/api/vehicles/[id]/documents/[documentId]/file` | `GET` | Integrity-check and download a protected document with private/no-store and `nosniff` headers. |
 | `/api/vehicles/[id]/vignettes` | `GET`, `POST` | List the document/vignette summary or create a generic country/region permit with validity, reminder, cost, and optional same-vehicle document. |
@@ -88,4 +89,4 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/auth/callback` | `GET` | `handleCallback`. |
 | `/auth/logout` | `GET` | `handleLogout`. |
 
-Route handlers are intentionally thin. Put rules in the owning `lib/server/modules/<module>/service.ts`, not in `app/api/**/route.ts`. At this checkpoint the legacy module route guard always denies before backend loading. Converted routes must run all domain work inside `withHouseholdApiTransaction` and use context-bound services/files; do not merely remove the denial.
+Route handlers are intentionally thin. Put rules in the owning `lib/server/modules/<module>/service.ts`, not in `app/api/**/route.ts`. The retired preliminary module guard remains fail-closed. All domain routes run their work inside `withHouseholdApiTransaction` and use context-bound services/files; do not merely remove the denial.

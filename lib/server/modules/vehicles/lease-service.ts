@@ -1,4 +1,6 @@
-import { queryModuleDatabase } from "@/lib/server/db";
+import type { HouseholdContext } from "@/lib/server/households/context";
+import { queryVehiclesDatabase, lockVehiclesHousehold } from "@/lib/server/modules/vehicles/database";
+
 import { ValidationError } from "@/lib/server/errors";
 import { getVehicleMileage } from "@/lib/server/modules/vehicles/activity-service";
 import type {
@@ -148,8 +150,8 @@ export function calculateVehicleLease(
   };
 }
 
-async function loadLeaseRow(vehicleId: number): Promise<LeaseRow | null> {
-  const result = await queryModuleDatabase<LeaseRow>("vehicles", `
+async function loadLeaseRow(context: HouseholdContext, vehicleId: number): Promise<LeaseRow | null> {
+  const result = await queryVehiclesDatabase<LeaseRow>(context, `
     SELECT l.*, d.title AS document_title
     FROM vehicle_leases l
     LEFT JOIN vehicle_documents d ON d.id=l.document_id
@@ -157,8 +159,8 @@ async function loadLeaseRow(vehicleId: number): Promise<LeaseRow | null> {
   return result.rows[0] || null;
 }
 
-async function rowToSummary(row: LeaseRow, asOf: string): Promise<VehicleLeaseSummary> {
-  const mileage = await getVehicleMileage(asNumber(row.vehicle_id));
+async function rowToSummary(context: HouseholdContext, row: LeaseRow, asOf: string): Promise<VehicleLeaseSummary> {
+  const mileage = await getVehicleMileage(context, asNumber(row.vehicle_id));
   const contractStart = String(row.contract_start);
   const contractEnd = String(row.contract_end);
   const cutoff = asOf < contractEnd ? asOf : contractEnd;
@@ -186,12 +188,16 @@ async function rowToSummary(row: LeaseRow, asOf: string): Promise<VehicleLeaseSu
   };
 }
 
-export async function getVehicleLease(vehicleId: number, asOf = new Date().toISOString().slice(0, 10)): Promise<VehicleLeaseSummary | null> {
-  const row = await loadLeaseRow(vehicleId);
-  return row ? rowToSummary(row, parseDate(asOf, "as_of")) : null;
+export async function getVehicleLease(context: HouseholdContext, vehicleId: number, asOf = new Date().toISOString().slice(0, 10)): Promise<VehicleLeaseSummary | null> {
+  await lockVehiclesHousehold(context);
+
+  const row = await loadLeaseRow(context, vehicleId);
+  return row ? rowToSummary(context, row, parseDate(asOf, "as_of")) : null;
 }
 
-export async function upsertVehicleLease(vehicleId: number, payload: unknown, asOf = new Date().toISOString().slice(0, 10)): Promise<VehicleLeaseSummary | null> {
+export async function upsertVehicleLease(context: HouseholdContext, vehicleId: number, payload: unknown, asOf = new Date().toISOString().slice(0, 10)): Promise<VehicleLeaseSummary | null> {
+  await lockVehiclesHousehold(context);
+
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new ValidationError("Request body must be a JSON object.");
   const body = payload as Record<string, unknown>;
   const allowed = new Set(["contract_start", "contract_end", "rate", "payment_interval", "distance_limit_type", "distance_limit_km", "start_odometer_km", "document_id", "notes"]);
@@ -207,28 +213,30 @@ export async function upsertVehicleLease(vehicleId: number, payload: unknown, as
   const startOdometerMeters = parseKmToMeters(body.start_odometer_km, "start_odometer_km");
   const documentId = parseDocumentId(body.document_id);
   const notes = cleanNotes(body.notes);
-  const vehicle = await queryModuleDatabase<{ ownership_type: string }>("vehicles", "SELECT ownership_type FROM vehicles WHERE id=$1", [vehicleId]);
+  const vehicle = await queryVehiclesDatabase<{ ownership_type: string }>(context, "SELECT ownership_type FROM vehicles WHERE id=$1", [vehicleId]);
   if (!vehicle.rows[0]) return null;
   if (vehicle.rows[0].ownership_type !== "leased") throw new ValidationError("Leasing data is only valid for leased vehicles.");
   if (documentId != null) {
-    const document = await queryModuleDatabase<{ id: number }>("vehicles", "SELECT id FROM vehicle_documents WHERE id=$1 AND vehicle_id=$2", [documentId, vehicleId]);
+    const document = await queryVehiclesDatabase<{ id: number }>(context, "SELECT id FROM vehicle_documents WHERE id=$1 AND vehicle_id=$2", [documentId, vehicleId]);
     if (!document.rows[0]) throw new ValidationError("document_id must reference a document belonging to this vehicle.");
   }
   const now = timestamp();
-  await queryModuleDatabase("vehicles", `INSERT INTO vehicle_leases
+  await queryVehiclesDatabase(context, `INSERT INTO vehicle_leases
     (vehicle_id, contract_start, contract_end, rate_rappen, payment_interval, distance_limit_type,
-     distance_limit_meters, start_odometer_meters, document_id, notes, created_at, updated_at)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11)
-    ON CONFLICT (vehicle_id) DO UPDATE SET contract_start=EXCLUDED.contract_start,
+     distance_limit_meters, start_odometer_meters, document_id, notes, created_at, updated_at, household_id)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11,$12)
+    ON CONFLICT (household_id, vehicle_id) DO UPDATE SET contract_start=EXCLUDED.contract_start,
       contract_end=EXCLUDED.contract_end, rate_rappen=EXCLUDED.rate_rappen,
       payment_interval=EXCLUDED.payment_interval, distance_limit_type=EXCLUDED.distance_limit_type,
       distance_limit_meters=EXCLUDED.distance_limit_meters, start_odometer_meters=EXCLUDED.start_odometer_meters,
       document_id=EXCLUDED.document_id, notes=EXCLUDED.notes, updated_at=EXCLUDED.updated_at`,
-    [vehicleId, contractStart, contractEnd, rateRappen, paymentInterval, distanceLimitType, distanceLimitMeters, startOdometerMeters, documentId, notes, now]);
-  return getVehicleLease(vehicleId, asOf);
+    [vehicleId, contractStart, contractEnd, rateRappen, paymentInterval, distanceLimitType, distanceLimitMeters, startOdometerMeters, documentId, notes, now, context.householdId]);
+  return getVehicleLease(context, vehicleId, asOf);
 }
 
-export async function deleteVehicleLease(vehicleId: number): Promise<boolean> {
-  const result = await queryModuleDatabase("vehicles", "DELETE FROM vehicle_leases WHERE vehicle_id=$1", [vehicleId]);
+export async function deleteVehicleLease(context: HouseholdContext, vehicleId: number): Promise<boolean> {
+  await lockVehiclesHousehold(context);
+
+  const result = await queryVehiclesDatabase(context, "DELETE FROM vehicle_leases WHERE vehicle_id=$1", [vehicleId]);
   return (result.rowCount || 0) > 0;
 }

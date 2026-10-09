@@ -20,8 +20,8 @@ export async function requireModuleApiSession(request: NextRequest, moduleId: Mo
   const manifest = await getAuthorizedHouseholdManifest(snapshot.identity, snapshot.householdId);
   if (!manifest.enabledModuleIds.includes(moduleId)) throw new ModuleUnavailableError();
 
-  // These routes still invoke global single-household services. Never admit a
-  // tenant request to them. #59–#61 replace this guard AND their services with
-  // withHouseholdApiTransaction and context-bound database/file access.
+  // Retired preliminary guard: all domain routes now use the transaction entry.
+  // Keep this fail-closed for any forgotten or future caller; checking membership
+  // alone never authorizes global SQL or file access.
   throw new ModuleUnavailableError();
 }

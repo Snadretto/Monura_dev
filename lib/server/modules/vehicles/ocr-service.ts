@@ -1,4 +1,6 @@
-import { queryModuleDatabase, withModuleTransaction, type DatabaseExecutor, type DatabaseRow } from "@/lib/server/db";
+import type { HouseholdContext } from "@/lib/server/households/context";
+import { vehiclesDatabase, queryVehiclesDatabase, withVehiclesTransaction, lockVehiclesHousehold } from "@/lib/server/modules/vehicles/database";
+import { type DatabaseExecutor, type DatabaseRow } from "@/lib/server/db";
 import { ValidationError } from "@/lib/server/errors";
 import { getVehicleDocumentFile } from "@/lib/server/modules/vehicles/document-service";
 import { createVehicleEventInTransaction } from "@/lib/server/modules/vehicles/event-service";
@@ -114,7 +116,7 @@ export function parseVehicleInvoiceText(rawText: string, sourceConfidence = 0.5)
   return { provider, occurredOn, odometerKm, description: "OCR invoice review", items };
 }
 
-async function loadSummary(database: DatabaseExecutor, vehicleId: number): Promise<VehicleOcrSummary | null> {
+async function loadSummary(context: HouseholdContext, database: DatabaseExecutor, vehicleId: number): Promise<VehicleOcrSummary | null> {
   const vehicle = await database.query("SELECT id FROM vehicles WHERE id=$1", [vehicleId]); if (!vehicle.rows[0]) return null;
   const result = await database.query(`SELECT d.*,vd.title AS document_title,i.id AS item_id,i.raw_text AS item_raw_text,
     i.description AS item_description,i.cost_rappen,i.confidence_milli AS item_confidence_milli
@@ -142,29 +144,32 @@ async function loadSummary(database: DatabaseExecutor, vehicleId: number): Promi
   return { vehicleId, adapterConfigured: isVehicleOcrAdapterConfigured(), drafts };
 }
 
-const moduleDatabase: DatabaseExecutor = { query: (statement, params) => queryModuleDatabase("vehicles", statement, params) };
-export function getVehicleOcrDrafts(vehicleId: number): Promise<VehicleOcrSummary | null> { return loadSummary(moduleDatabase, vehicleId); }
+export async function getVehicleOcrDrafts(context: HouseholdContext, vehicleId: number): Promise<VehicleOcrSummary | null> {
+  await lockVehiclesHousehold(context);
+ return loadSummary(context, vehiclesDatabase(context), vehicleId); }
 
-export async function createVehicleOcrDraft(vehicleId: number, payload: unknown): Promise<VehicleOcrSummary | null> {
+export async function createVehicleOcrDraft(context: HouseholdContext, vehicleId: number, payload: unknown): Promise<VehicleOcrSummary | null> {
+  await lockVehiclesHousehold(context);
+
   const body = object(payload); onlyFields(body, ["document_id", "target_event_type", "raw_text"]);
   const documentId = positiveId(body.document_id, "document_id"); const eventType = targetType(body.target_event_type);
   let rawText = text(body.raw_text, "raw_text", MAX_OCR_TEXT_LENGTH);
-  const file = await getVehicleDocumentFile(vehicleId, documentId); if (!file) return null;
+  const file = await getVehicleDocumentFile(context, vehicleId, documentId); if (!file) return null;
   let confidence = 0.5;
-  if (!rawText) { const extracted = await extractVehicleOcrText(file.document, file.bytes); rawText = extracted.text; confidence = extracted.confidence; }
+  if (!rawText) { const extracted = await extractVehicleOcrText(context, file.document, file.bytes); rawText = extracted.text; confidence = extracted.confidence; }
   const parsed = parseVehicleInvoiceText(rawText, confidence); const now = timestamp();
-  return withModuleTransaction("vehicles", async (database) => {
+  return withVehiclesTransaction(context, async (database) => {
     const existing = await database.query("SELECT id FROM vehicle_ocr_drafts WHERE vehicle_id=$1 AND document_id=$2 AND status='draft'", [vehicleId, documentId]);
     if (existing.rows[0]) throw new ValidationError("This document already has an unconfirmed OCR draft.");
     const inserted = await database.query<{ id: number }>(`INSERT INTO vehicle_ocr_drafts
-      (vehicle_id,document_id,target_event_type,raw_text,provider,occurred_on,odometer_meters,description,confidence_milli,status,created_at,updated_at)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'draft',$10,$10) RETURNING id`,
-      [vehicleId,documentId,eventType,rawText,parsed.provider,parsed.occurredOn,parsed.odometerKm == null ? null : parsed.odometerKm * 1000,parsed.description,Math.round(confidence * 1000),now]);
+      (vehicle_id,document_id,target_event_type,raw_text,provider,occurred_on,odometer_meters,description,confidence_milli,status,created_at,updated_at, household_id)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'draft',$10,$10, $11) RETURNING id`,
+      [vehicleId,documentId,eventType,rawText,parsed.provider,parsed.occurredOn,parsed.odometerKm == null ? null : parsed.odometerKm * 1000,parsed.description,Math.round(confidence * 1000),now, context.householdId]);
     const draftId = asNumber(inserted.rows[0]!.id);
     for (const item of parsed.items) await database.query(`INSERT INTO vehicle_ocr_draft_items
-      (draft_id,raw_text,description,cost_rappen,confidence_milli) VALUES ($1,$2,$3,$4,$5)`,
-      [draftId,item.rawText,item.description,item.costRappen,Math.round(item.confidence * 1000)]);
-    return loadSummary(database, vehicleId);
+      (draft_id,raw_text,description,cost_rappen,confidence_milli, household_id) VALUES ($1,$2,$3,$4,$5, $6)`,
+      [draftId,item.rawText,item.description,item.costRappen,Math.round(item.confidence * 1000), context.householdId]);
+    return loadSummary(context, database, vehicleId);
   });
 }
 
@@ -175,23 +180,27 @@ function normalizedReview(payload: unknown) {
   return { provider: text(body.provider, "provider", 2000), occurredOn: optionalDate(body.occurred_on), odometerMeters: optionalKmToMeters(body.odometer_km), description: text(body.description, "description", 2000, true), items };
 }
 
-async function replaceReview(database: DatabaseExecutor, vehicleId: number, draftId: number, review: ReturnType<typeof normalizedReview>): Promise<boolean> {
+async function replaceReview(context: HouseholdContext, database: DatabaseExecutor, vehicleId: number, draftId: number, review: ReturnType<typeof normalizedReview>): Promise<boolean> {
   const updated = await database.query(`UPDATE vehicle_ocr_drafts SET provider=$1,occurred_on=$2,odometer_meters=$3,description=$4,updated_at=$5
     WHERE id=$6 AND vehicle_id=$7 AND status='draft'`, [review.provider,review.occurredOn,review.odometerMeters,review.description,timestamp(),draftId,vehicleId]);
   if (!updated.rowCount) return false;
   await database.query("DELETE FROM vehicle_ocr_draft_items WHERE draft_id=$1", [draftId]);
   for (const item of review.items) await database.query(`INSERT INTO vehicle_ocr_draft_items
-    (draft_id,raw_text,description,cost_rappen,confidence_milli) VALUES ($1,$2,$2,$3,1000)`, [draftId,item.description,item.costRappen]);
+    (draft_id,raw_text,description,cost_rappen,confidence_milli, household_id) VALUES ($1,$2,$2,$3,1000, $4)`, [draftId,item.description,item.costRappen, context.householdId]);
   return true;
 }
 
-export async function updateVehicleOcrDraft(vehicleId: number, draftId: number, payload: unknown): Promise<VehicleOcrSummary | null> {
+export async function updateVehicleOcrDraft(context: HouseholdContext, vehicleId: number, draftId: number, payload: unknown): Promise<VehicleOcrSummary | null> {
+  await lockVehiclesHousehold(context);
+
   const review = normalizedReview(payload);
-  return withModuleTransaction("vehicles", async (database) => (await replaceReview(database, vehicleId, draftId, review)) ? loadSummary(database, vehicleId) : null);
+  return withVehiclesTransaction(context, async (database) => (await replaceReview(context, database, vehicleId, draftId, review)) ? loadSummary(context, database, vehicleId) : null);
 }
 
-export async function confirmVehicleOcrDraft(vehicleId: number, draftId: number): Promise<VehicleOcrSummary | null> {
-  return withModuleTransaction("vehicles", async (database) => {
+export async function confirmVehicleOcrDraft(context: HouseholdContext, vehicleId: number, draftId: number): Promise<VehicleOcrSummary | null> {
+  await lockVehiclesHousehold(context);
+
+  return withVehiclesTransaction(context, async (database) => {
     const draft = await database.query(`SELECT * FROM vehicle_ocr_drafts WHERE id=$1 AND vehicle_id=$2 AND status='draft'`, [draftId, vehicleId]);
     const row = draft.rows[0]; if (!row) return null;
     if (row.occurred_on == null) throw new ValidationError("Review and save occurred_on before confirming the OCR draft.");
@@ -199,7 +208,7 @@ export async function confirmVehicleOcrDraft(vehicleId: number, draftId: number)
     if (!items.rows.length) throw new ValidationError("Review and save at least one cost item before confirming the OCR draft.");
     const claimed = await database.query("UPDATE vehicle_ocr_drafts SET status='confirmed',updated_at=$1 WHERE id=$2 AND status='draft'", [timestamp(), draftId]);
     if (!claimed.rowCount) return null;
-    const eventId = await createVehicleEventInTransaction(database, vehicleId, {
+    const eventId = await createVehicleEventInTransaction(context, database, vehicleId, {
       event_type: row.target_event_type, occurred_on: row.occurred_on,
       odometer_km: row.odometer_meters == null ? "" : asNumber(row.odometer_meters) / 1000,
       provider: row.provider, description: row.description, document_id: row.document_id,
@@ -208,11 +217,13 @@ export async function confirmVehicleOcrDraft(vehicleId: number, draftId: number)
     });
     if (eventId == null) return null;
     await database.query("UPDATE vehicle_ocr_drafts SET confirmed_event_id=$1 WHERE id=$2", [eventId, draftId]);
-    return loadSummary(database, vehicleId);
+    return loadSummary(context, database, vehicleId);
   });
 }
 
-export async function deleteVehicleOcrDraft(vehicleId: number, draftId: number): Promise<boolean> {
-  const result = await queryModuleDatabase("vehicles", "DELETE FROM vehicle_ocr_drafts WHERE id=$1 AND vehicle_id=$2 AND status='draft'", [draftId, vehicleId]);
+export async function deleteVehicleOcrDraft(context: HouseholdContext, vehicleId: number, draftId: number): Promise<boolean> {
+  await lockVehiclesHousehold(context);
+
+  const result = await queryVehiclesDatabase(context, "DELETE FROM vehicle_ocr_drafts WHERE id=$1 AND vehicle_id=$2 AND status='draft'", [draftId, vehicleId]);
   return Boolean(result.rowCount);
 }

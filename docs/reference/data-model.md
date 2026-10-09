@@ -2,9 +2,8 @@
 
 Read only the reference needed for the task. Paths are repository-relative.
 The [household feature checkpoint](../feature-checkpoint.md) describes the connected
-runtime. Pantry/Planning and Budget ownership are converted; Vehicles and module Home integration
-remain pending. See [Pantry/Planning households](../pantry-planning-households.md) and
-[Budget households](../budget-households.md).
+runtime. All domain ownership is converted; module Home integration remains pending #62. See [Pantry/Planning households](../pantry-planning-households.md) and
+[Budget households](../budget-households.md) and [Vehicles households](../vehicles-households.md).
 
 
 Core and enabled-module schemas are migrated at runtime by `ensureDatabase()` in `lib/server/db.ts`. Table ownership, lifecycle, purge, and recovery details are documented in `docs/module-backend-boundaries.md`.
@@ -16,7 +15,7 @@ Core and enabled-module schemas are migrated at runtime by `ensureDatabase()` in
 | `monura_identities` | UUID `id`, unique exact `issuer`/`subject`, active/admin flags | Verified login resolves/creates this reference and rechecks it on requests; admin defaults false. No credentials, implicit membership or first admin. |
 | `monura_households` | UUID `id`, `name`, active flag | Household metadata; referenced by converted domain ownership columns. |
 | `monura_household_memberships` | `household_id`, `identity_id`, active flag | Composite primary key; many households per identity. Core references restrict deletion. |
-| `monura_household_modules` | `household_id`, `module_id`, enabled flag | Independent assignments intersect installed/global enablement in authenticated metadata and transaction checks. Legacy domain APIs remain rollout-blocked. |
+| `monura_household_modules` | `household_id`, `module_id`, enabled flag | Independent assignments intersect installed/global enablement in authenticated metadata and transaction checks. Domain requests verify this assignment inside the restricted transaction. |
 | `monura_household_audit` | UUID `id`, optional household/actor references, action, JSON details, time | Core admin services and operator CLI write rights changes and audit atomically. Operator actor is null with explicit source; reasons must not contain credentials. |
 | `monura_legacy_household` | singleton key `1`, `household_id`, confirmation time | Empty until an explicit privileged upgrade confirms legacy ownership; disabled modules must later use the same owner. |
 | `items` | `household_id`, `id`, `name`, `category`, optional `standard_item_id`, `storage_zone`, `quantity`, `unit`, `minimum_quantity`, `best_before`, `notes`, timestamps | `storage_zone` is text, not a DB foreign key. Service validates it against the household's `zones`; standardized rows inherit name/category/unit from their catalog definition. |
@@ -41,7 +40,7 @@ Core and enabled-module schemas are migrated at runtime by `ensureDatabase()` in
 | `vehicle_event_items` | event, description, cost in Rappen | Itemized labour, parts, material, or cleaning costs; event deletion cascades and totals are derived. |
 | `vehicle_tire_sets` | identity/type, manufacturer/model/dimension, production date, expected distance, purchase cost, storage, notes | Vehicles-owned tire inventory; purchase costs contribute to cost/km. |
 | `vehicle_tire_mounts` | tire set, mount/removal dates and odometers | Mounted distance is derived only from active/completed intervals; set deletion cascades. |
-| `vehicle_documents` | type/title, original and random storage names, MIME type, byte size, SHA-256, notes | Metadata for files stored outside the public tree under the private Vehicles upload directory. Vehicle deletion cascades and removes the corresponding files. |
+| `vehicle_documents` | `household_id`, internal `storage_layout`, type/title, original and random storage names, MIME type, byte size, SHA-256, notes | Metadata for files stored outside the public tree under the private Vehicles upload directory. Vehicle deletion cascades and removes the corresponding files. |
 | `vehicle_vignettes` | country/region/type/reference, validity, cost, reminder, optional document, notes | Generic motorway vignettes, low-emission permits, and similar authorizations; document deletion clears only the optional link. |
 | `vehicle_leases` | vehicle, contract dates, rate/interval, total-or-annual distance limit, start odometer, optional document, notes | One contract per leased vehicle. Deleting its protected document clears only the link; deleting the vehicle cascades. |
 | `vehicle_technical_profiles` | vehicle, type approval, power, displacement, weights, towing capacity, seats, notes | One optional typed technical profile per vehicle; decimal kW/kg values use scaled integers. |
@@ -80,3 +79,8 @@ Settings use the primary key `(household_id, key)`; unique periods, plans and oc
 include household ownership. All Budget relationships use `(household_id, id)` references,
 including both directions of the receipt/transaction association. Optional deletion
 clears only the referenced ID; required ownership remains.
+
+Vehicles v10 adds non-null `household_id` and forced RLS to all sixteen tables. Domain
+references pair household IDs, and vehicle/event primary keys in the three singleton/link
+tables also include the owner. Legacy document metadata retains flat storage (`storage_layout=legacy`);
+new documents use private household directories (`household`). See [the file/migration contract](../vehicles-households.md).

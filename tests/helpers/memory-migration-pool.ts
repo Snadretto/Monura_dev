@@ -17,10 +17,10 @@ export function memoryMigrationPool(): DatabasePool {
       // PostgreSQL's names so the new migration drops the same old constraint.
       sql = sql.replace("REFERENCES pantry_standard_items(id) ON DELETE RESTRICT", "CONSTRAINT items_standard_item_id_fkey REFERENCES pantry_standard_items(id) ON DELETE RESTRICT")
         .replace("REFERENCES shopping_lists(id) ON DELETE CASCADE", "CONSTRAINT shopping_list_items_shopping_list_id_fkey REFERENCES shopping_lists(id) ON DELETE CASCADE");
-      const budgetTable = sql.match(/(?:CREATE TABLE IF NOT EXISTS|ALTER TABLE) (budget_\w+)/i)?.[1];
-      if (budgetTable && !sql.includes("ADD CONSTRAINT")) {
-        sql = sql.replace(/(\w+) (INTEGER(?: NOT NULL)?) REFERENCES (budget_\w+)\(id\)/g,
-          (_, column, type, parent) => `${column} ${type} CONSTRAINT ${budgetTable}_${column}_fkey REFERENCES ${parent}(id)`);
+      const ownerTable = sql.match(/(?:CREATE TABLE IF NOT EXISTS|ALTER TABLE) ((?:budget_|vehicle)\w+)/i)?.[1];
+      if (ownerTable && !sql.includes("ADD CONSTRAINT")) {
+        sql = sql.replace(/(\w+) (INTEGER(?: NOT NULL| PRIMARY KEY| UNIQUE)*) REFERENCES ((?:budget_|vehicle)\w*)\(id\)/g,
+          (_, column, type, parent) => `${column} ${type} CONSTRAINT ${ownerTable}_${column}_fkey REFERENCES ${parent}(id)`);
       }
       // Column-selective SET NULL is PostgreSQL syntax unsupported by pg-mem.
       sql = sql.replace(/ON DELETE SET NULL \(\w+\)/g, "ON DELETE SET NULL");

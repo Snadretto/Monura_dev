@@ -23,6 +23,11 @@ mutate Pantry, Planning, Budget, or Vehicles data.
 modules are not mounted, and Home mounts no module entry. Changing the active hash unmounts the old
 entry, so its loading, error, form, and mutation state cannot leak into another module.
 
+Each retained module accepts the same captured household API client. Vehicles provides it
+to all subpanels and uses its binary method for document/event downloads; panel unmount aborts
+requests and prevents late results from being published. #62 owns household switching and remounts.
+See [Vehicles households](vehicles-households.md).
+
 The shell initially receives the authoritative manifest from the authenticated server page and
 revalidates it through `/api/modules`. The static catalog is never treated as the enabled set. An
 unknown or disabled hash resolves to `#home`; the historic `#alerts` and `#zones` aliases resolve to

@@ -1,16 +1,11 @@
-import { createHash, randomBytes } from "node:crypto";
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
-import path from "node:path";
+import type { HouseholdContext } from "@/lib/server/households/context";
+import { vehiclesDatabase, queryVehiclesDatabase, withVehiclesTransaction, lockVehiclesHousehold } from "@/lib/server/modules/vehicles/database";
+import { createHash } from "node:crypto";
 
 import { MAX_VEHICLE_DOCUMENT_BYTES } from "@/lib/server/config";
-import {
-  queryModuleDatabase,
-  withModuleTransaction,
-  type DatabaseExecutor,
-  type DatabaseRow
-} from "@/lib/server/db";
+import { type DatabaseExecutor, type DatabaseRow } from "@/lib/server/db";
 import { ValidationError } from "@/lib/server/errors";
-import { getModuleUploadDirectory } from "@/lib/server/module-files";
+import { storeVehicleFile, readVehicleFile, deleteVehicleFilesAfterCommit, type VehicleStoredFile } from "@/lib/server/modules/vehicles/document-storage";
 import type {
   VehicleDocument,
   VehicleDocumentsSummary,
@@ -155,20 +150,6 @@ function cleanFileName(value: string): string {
   return (cleaned || "document").slice(0, 240);
 }
 
-function storageDirectory(): string {
-  return getModuleUploadDirectory("vehicles");
-}
-
-function storagePath(storageName: string): string {
-  if (!/^[a-f0-9]{48}\.(pdf|jpg|png|webp)$/.test(storageName)) {
-    throw new Error("Stored vehicle document name is invalid.");
-  }
-  const root = storageDirectory();
-  const resolved = path.resolve(root, storageName);
-  if (path.dirname(resolved) !== root) throw new Error("Stored vehicle document path is invalid.");
-  return resolved;
-}
-
 function rowToDocument(row: DatabaseRow): VehicleDocument {
   return {
     id: asNumber(row.id),
@@ -216,23 +197,21 @@ function rowToVignette(row: DatabaseRow, today: string): VehicleVignette {
   };
 }
 
-async function vehicleExists(database: DatabaseExecutor, vehicleId: number): Promise<boolean> {
+async function vehicleExists(context: HouseholdContext, database: DatabaseExecutor, vehicleId: number): Promise<boolean> {
   return Boolean((await database.query("SELECT 1 FROM vehicles WHERE id=$1", [vehicleId])).rows[0]);
 }
 
-async function documentBelongsToVehicle(database: DatabaseExecutor, vehicleId: number, documentId: number | null): Promise<boolean> {
+async function documentBelongsToVehicle(context: HouseholdContext, database: DatabaseExecutor, vehicleId: number, documentId: number | null): Promise<boolean> {
   if (documentId == null) return true;
   return Boolean((await database.query("SELECT 1 FROM vehicle_documents WHERE id=$1 AND vehicle_id=$2", [documentId, vehicleId])).rows[0]);
 }
 
-async function summary(database: DatabaseExecutor, vehicleId: number): Promise<VehicleDocumentsSummary | null> {
-  if (!(await vehicleExists(database, vehicleId))) return null;
-  const [documents, vignettes] = await Promise.all([
-    database.query("SELECT * FROM vehicle_documents WHERE vehicle_id=$1 ORDER BY created_at DESC,id DESC", [vehicleId]),
-    database.query(`SELECT v.*,d.title AS document_title FROM vehicle_vignettes v
+async function summary(context: HouseholdContext, database: DatabaseExecutor, vehicleId: number): Promise<VehicleDocumentsSummary | null> {
+  if (!(await vehicleExists(context, database, vehicleId))) return null;
+  const [documents, vignettes] = [await database.query("SELECT * FROM vehicle_documents WHERE vehicle_id=$1 ORDER BY created_at DESC,id DESC", [vehicleId]),
+    await database.query(`SELECT v.*,d.title AS document_title FROM vehicle_vignettes v
       LEFT JOIN vehicle_documents d ON d.id=v.document_id
-      WHERE v.vehicle_id=$1 ORDER BY v.valid_from DESC,v.id DESC`, [vehicleId])
-  ]);
+      WHERE v.vehicle_id=$1 ORDER BY v.valid_from DESC,v.id DESC`, [vehicleId])] as const;
   const today = new Date().toISOString().slice(0, 10);
   const vignetteEntries = vignettes.rows.map((row) => rowToVignette(row, today));
   return {
@@ -243,15 +222,15 @@ async function summary(database: DatabaseExecutor, vehicleId: number): Promise<V
   };
 }
 
-const moduleDatabase: DatabaseExecutor = {
-  query: (query, parameters) => queryModuleDatabase("vehicles", query, parameters)
-};
+export async function getVehicleDocuments(context: HouseholdContext, vehicleId: number): Promise<VehicleDocumentsSummary | null> {
+  await lockVehiclesHousehold(context);
 
-export function getVehicleDocuments(vehicleId: number): Promise<VehicleDocumentsSummary | null> {
-  return summary(moduleDatabase, vehicleId);
+  return summary(context, vehiclesDatabase(context), vehicleId);
 }
 
-export async function createVehicleDocument(vehicleId: number, payload: unknown, file: File): Promise<VehicleDocumentsSummary | null> {
+export async function createVehicleDocument(context: HouseholdContext, vehicleId: number, payload: unknown, file: File): Promise<VehicleDocumentsSummary | null> {
+  await lockVehiclesHousehold(context);
+
   const input = normalizeDocument(payload);
   if (!(file instanceof File) || file.size <= 0) throw new ValidationError("file is required.");
   if (file.size > MAX_VEHICLE_DOCUMENT_BYTES) {
@@ -263,79 +242,56 @@ export async function createVehicleDocument(vehicleId: number, payload: unknown,
   const bytes = Buffer.from(await file.arrayBuffer());
   if (!fileType.valid(bytes)) throw new ValidationError("file content does not match its declared MIME type.");
 
-  const storageName = `${randomBytes(24).toString("hex")}.${fileType.extension}`;
-  await mkdir(storageDirectory(), { recursive: true, mode: 0o700 });
-  await writeFile(storagePath(storageName), bytes, { flag: "wx", mode: 0o600 });
-  try {
-    const result = await withModuleTransaction("vehicles", async (database) => {
-      if (!(await vehicleExists(database, vehicleId))) return null;
-      const now = timestamp();
-      await database.query(`INSERT INTO vehicle_documents
-        (vehicle_id,document_type,title,file_name,storage_name,mime_type,size_bytes,sha256,notes,created_at,updated_at)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$10)`, [
-        vehicleId,
-        input.documentType,
-        input.title,
-        cleanFileName(file.name),
-        storageName,
-        mimeType,
-        bytes.length,
-        createHash("sha256").update(bytes).digest("hex"),
-        input.notes,
-        now
-      ]);
-      return summary(database, vehicleId);
-    });
-    if (!result) await unlink(storagePath(storageName)).catch(() => undefined);
-    return result;
-  } catch (error) {
-    await unlink(storagePath(storageName)).catch(() => undefined);
-    throw error;
-  }
+  if (!(await vehicleExists(context, vehiclesDatabase(context), vehicleId))) return null;
+  const stored = await storeVehicleFile(context, fileType.extension, bytes);
+  const now = timestamp();
+  await queryVehiclesDatabase(context, `INSERT INTO vehicle_documents
+    (vehicle_id, document_type, title, file_name, storage_name, storage_layout, mime_type, size_bytes, sha256, notes, created_at, updated_at, household_id)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11,$12)`, [
+    vehicleId, input.documentType, input.title, cleanFileName(file.name), stored.storage_name,
+    stored.storage_layout, mimeType, bytes.length, createHash("sha256").update(bytes).digest("hex"), input.notes, now, context.householdId
+  ]);
+  return summary(context, vehiclesDatabase(context), vehicleId);
 }
 
-export async function updateVehicleDocument(vehicleId: number, documentId: number, payload: unknown): Promise<VehicleDocumentsSummary | null> {
+export async function updateVehicleDocument(context: HouseholdContext, vehicleId: number, documentId: number, payload: unknown): Promise<VehicleDocumentsSummary | null> {
+  await lockVehiclesHousehold(context);
+
   const input = normalizeDocument(payload);
-  return withModuleTransaction("vehicles", async (database) => {
+  return withVehiclesTransaction(context, async (database) => {
     const updated = await database.query(`UPDATE vehicle_documents SET document_type=$1,title=$2,notes=$3,updated_at=$4
       WHERE id=$5 AND vehicle_id=$6`, [input.documentType, input.title, input.notes, timestamp(), documentId, vehicleId]);
-    return updated.rowCount ? summary(database, vehicleId) : null;
+    return updated.rowCount ? summary(context, database, vehicleId) : null;
   });
 }
 
-export async function deleteVehicleDocument(vehicleId: number, documentId: number): Promise<boolean> {
-  const existing = await queryModuleDatabase<{ storage_name: string }>("vehicles", "SELECT storage_name FROM vehicle_documents WHERE id=$1 AND vehicle_id=$2", [documentId, vehicleId]);
-  const row = existing.rows[0];
-  if (!row) return false;
-  const deleted = await queryModuleDatabase("vehicles", "DELETE FROM vehicle_documents WHERE id=$1 AND vehicle_id=$2", [documentId, vehicleId]);
-  if (deleted.rowCount) await unlink(storagePath(String(row.storage_name))).catch((error: NodeJS.ErrnoException) => {
-    if (error.code !== "ENOENT") console.error("Could not delete vehicle document file:", error);
-  });
+export async function deleteVehicleDocument(context: HouseholdContext, vehicleId: number, documentId: number): Promise<boolean> {
+  await lockVehiclesHousehold(context);
+  const existing = await queryVehiclesDatabase<VehicleStoredFile>(context,
+    "SELECT household_id, storage_name, storage_layout FROM vehicle_documents WHERE id=$1 AND vehicle_id=$2", [documentId, vehicleId]);
+  if (!existing.rows[0]) return false;
+  await deleteVehicleFilesAfterCommit(context, existing.rows);
+  const deleted = await queryVehiclesDatabase(context, "DELETE FROM vehicle_documents WHERE id=$1 AND vehicle_id=$2", [documentId, vehicleId]);
   return Boolean(deleted.rowCount);
 }
 
-export async function getVehicleDocumentStorageNames(vehicleId: number): Promise<string[]> {
-  const result = await queryModuleDatabase<{ storage_name: string }>(
-    "vehicles",
-    "SELECT storage_name FROM vehicle_documents WHERE vehicle_id=$1",
-    [vehicleId]
-  );
-  return result.rows.map((row) => String(row.storage_name));
+export async function getVehicleDocumentStorageNames(context: HouseholdContext, vehicleId: number): Promise<VehicleStoredFile[]> {
+  await lockVehiclesHousehold(context);
+  return (await queryVehiclesDatabase<VehicleStoredFile>(context,
+    "SELECT household_id, storage_name, storage_layout FROM vehicle_documents WHERE vehicle_id=$1", [vehicleId])).rows;
 }
 
-export async function deleteStoredVehicleDocumentFiles(storageNames: readonly string[]): Promise<void> {
-  for (const storageName of storageNames) {
-    await unlink(storagePath(storageName)).catch((error: NodeJS.ErrnoException) => {
-      if (error.code !== "ENOENT") console.error("Could not delete vehicle document file:", error);
-    });
-  }
+export async function deleteStoredVehicleDocumentFiles(context: HouseholdContext, files: readonly VehicleStoredFile[]): Promise<void> {
+  await deleteVehicleFilesAfterCommit(context, files);
 }
 
-export async function getVehicleDocumentFile(vehicleId: number, documentId: number): Promise<VehicleDocumentFile | null> {
-  const result = await queryModuleDatabase("vehicles", "SELECT * FROM vehicle_documents WHERE id=$1 AND vehicle_id=$2", [documentId, vehicleId]);
+export async function getVehicleDocumentFile(context: HouseholdContext, vehicleId: number, documentId: number): Promise<VehicleDocumentFile | null> {
+  await lockVehiclesHousehold(context);
+
+  const result = await queryVehiclesDatabase(context, "SELECT * FROM vehicle_documents WHERE id=$1 AND vehicle_id=$2", [documentId, vehicleId]);
   const row = result.rows[0];
   if (!row) return null;
-  const bytes = await readFile(storagePath(String(row.storage_name)));
+  const bytes = await readVehicleFile(context, { household_id: String(row.household_id), storage_name: String(row.storage_name), storage_layout: String(row.storage_layout) });
   const checksum = createHash("sha256").update(bytes).digest("hex");
   if (checksum !== String(row.sha256) || bytes.length !== asNumber(row.size_bytes)) {
     throw new Error("Stored vehicle document failed integrity verification.");
@@ -343,28 +299,32 @@ export async function getVehicleDocumentFile(vehicleId: number, documentId: numb
   return { document: rowToDocument(row), bytes };
 }
 
-export async function createVehicleVignette(vehicleId: number, payload: unknown): Promise<VehicleDocumentsSummary | null> {
+export async function createVehicleVignette(context: HouseholdContext, vehicleId: number, payload: unknown): Promise<VehicleDocumentsSummary | null> {
+  await lockVehiclesHousehold(context);
+
   const input = normalizeVignette(payload);
-  return withModuleTransaction("vehicles", async (database) => {
-    if (!(await vehicleExists(database, vehicleId))) return null;
-    if (!(await documentBelongsToVehicle(database, vehicleId, input.documentId))) {
+  return withVehiclesTransaction(context, async (database) => {
+    if (!(await vehicleExists(context, database, vehicleId))) return null;
+    if (!(await documentBelongsToVehicle(context, database, vehicleId, input.documentId))) {
       throw new ValidationError("document_id must reference a document belonging to this vehicle.");
     }
     const now = timestamp();
     await database.query(`INSERT INTO vehicle_vignettes
-      (vehicle_id,country,region,vignette_type,registration_reference,valid_from,valid_until,cost_rappen,remind_on,document_id,notes,created_at,updated_at)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12)`, [
+      (vehicle_id,country,region,vignette_type,registration_reference,valid_from,valid_until,cost_rappen,remind_on,document_id,notes,created_at,updated_at, household_id)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$12, $13)`, [
       vehicleId, input.country, input.region, input.vignetteType, input.registrationReference,
-      input.validFrom, input.validUntil, input.costRappen, input.remindOn, input.documentId, input.notes, now
+      input.validFrom, input.validUntil, input.costRappen, input.remindOn, input.documentId, input.notes, now, context.householdId
     ]);
-    return summary(database, vehicleId);
+    return summary(context, database, vehicleId);
   });
 }
 
-export async function updateVehicleVignette(vehicleId: number, vignetteId: number, payload: unknown): Promise<VehicleDocumentsSummary | null> {
+export async function updateVehicleVignette(context: HouseholdContext, vehicleId: number, vignetteId: number, payload: unknown): Promise<VehicleDocumentsSummary | null> {
+  await lockVehiclesHousehold(context);
+
   const input = normalizeVignette(payload);
-  return withModuleTransaction("vehicles", async (database) => {
-    if (!(await documentBelongsToVehicle(database, vehicleId, input.documentId))) {
+  return withVehiclesTransaction(context, async (database) => {
+    if (!(await documentBelongsToVehicle(context, database, vehicleId, input.documentId))) {
       throw new ValidationError("document_id must reference a document belonging to this vehicle.");
     }
     const updated = await database.query(`UPDATE vehicle_vignettes SET
@@ -374,11 +334,13 @@ export async function updateVehicleVignette(vehicleId: number, vignetteId: numbe
       input.validUntil, input.costRappen, input.remindOn, input.documentId, input.notes,
       timestamp(), vignetteId, vehicleId
     ]);
-    return updated.rowCount ? summary(database, vehicleId) : null;
+    return updated.rowCount ? summary(context, database, vehicleId) : null;
   });
 }
 
-export async function deleteVehicleVignette(vehicleId: number, vignetteId: number): Promise<boolean> {
-  const deleted = await queryModuleDatabase("vehicles", "DELETE FROM vehicle_vignettes WHERE id=$1 AND vehicle_id=$2", [vignetteId, vehicleId]);
+export async function deleteVehicleVignette(context: HouseholdContext, vehicleId: number, vignetteId: number): Promise<boolean> {
+  await lockVehiclesHousehold(context);
+
+  const deleted = await queryVehiclesDatabase(context, "DELETE FROM vehicle_vignettes WHERE id=$1 AND vehicle_id=$2", [vignetteId, vehicleId]);
   return Boolean(deleted.rowCount);
 }
