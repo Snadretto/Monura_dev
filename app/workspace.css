@@ -311,3 +311,14 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-text
 .admin-record-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; overflow-wrap: anywhere; }
 .admin-record-list small { display: block; overflow-wrap: anywhere; }
 @media (max-width: 800px) { .admin-layout { grid-template-columns: minmax(0, 1fr); } }
+
+/* The confirmed household remains visible on narrow navigation bars too. */
+.household-switcher { display: grid; gap: 2px; min-width: 0; max-width: 220px; font-size: 0.75rem; }
+.household-switcher select { width: 100%; min-width: 0; min-height: 40px; font: inherit; font-size: 0.875rem; }
+.household-name { max-width: 220px; overflow-wrap: anywhere; }
+.household-saving { font-size: 0.75rem; }
+@media (max-width: 760px) {
+  .topbar-actions { min-width: 0; }
+  .household-switcher, .household-name { max-width: min(32vw, 180px); }
+  .shell-pantry-action { display: none; }
+}

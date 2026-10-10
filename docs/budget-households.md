@@ -56,8 +56,8 @@ they preserve cancellation and discard late responses after unmount. A temporary
 object URL is revoked after downloading. A client without household download support
 cannot initiate an unscoped export.
 
-Home remains Core-only until #62 reconnects the module shell and resets client/draft
-lifetimes during household switching. Vehicles conversion follows in #61. This issue
+#62 connects the module shell through the [household navigation controller](household-navigation.md)
+and resets client/draft lifetimes during switching. Vehicles conversion is implemented in #61. This issue
 does not deploy the branch or establish user acceptance.
 
 ## Verification

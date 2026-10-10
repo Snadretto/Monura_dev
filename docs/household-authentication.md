@@ -1,10 +1,10 @@
 # Household authentication and session contract (#57)
 
-Status: 2026-09-29. Implements verified OIDC identity, login/selection, session revisions and the
-authenticated handoff to #56's database boundary. **This branch is not a deployable multi-household
-release.** Its home page deliberately renders a Core-only selection/status screen, and the old
-globally querying module routes are denied. The [Pantry/Planning conversion](pantry-planning-households.md) now adds explicit ownership migrations.
-Reconnect the module shell only after #59–#62, operator rollout #63 and integrated acceptance #64.
+Authentication foundation: 2026-09-29; navigation integration: #62. Verified OIDC identity,
+login/selection, revisions and the authenticated database boundary remain in force.
+The Home now connects the converted modules through the
+[household navigation controller](household-navigation.md). **This branch is not a deployable
+multi-household release:** operator rollout #63 and integrated acceptance #64 remain outstanding.
 **Noch nicht durch einen Benutzer getestet.**
 
 ## Authentication, not JWT decoding
@@ -76,9 +76,9 @@ retry with a new revision.
 `createHouseholdApiClient` captures revision/CSRF values when the page/module is mounted. It has no
 mutable global “current household”; old forms continue to submit their original revision. It only
 accepts local API URLs, disallows redirects and preserves the 401 login behavior. #59–#62 must use it
-when reconnecting module clients. #62 still owns navigation dropdowns, cross-tab notifications,
-discarding old responses and drafts, and unmount/remount behavior. The current selection performs a
-full navigation and loads no module data.
+for all connected module clients. #62 implements navigation dropdowns, cross-tab notifications,
+discarding old responses/drafts and unmount/remount behavior. The standalone selection page
+still performs a full navigation and loads no module data.
 
 ## Concurrent operations and authorization points
 
@@ -107,13 +107,12 @@ distributed sessions. Production restart loses them; old cookies receive 401 and
 Development hot-reload retains versioned state in `globalThis`; incompatible older state is ignored.
 Do not horizontally scale this session implementation or claim a shared session store.
 
-Pantry/Planning and [Budget](budget-households.md) now use household transactions.
-Vehicles services still use global schemas. Therefore `requireModuleApiSession`, used by their
-old HTTP routes, authenticates/checks context but always denies the unconverted route before loading
-its backend. Merely adding a household filter or removing that final denial is not a conversion.
-Replace each route **and** service/file access with `withHouseholdApiTransaction` and the #56 RLS/context
-contract in #59–#61. `app/page.tsx` does not mount `MonuraApp`; saved hashes and `/budget` cannot bypass
-selection. No environment flag enables this partially isolated implementation.
+Pantry/Planning, [Budget](budget-households.md) and [Vehicles](vehicles-households.md)
+now use household transactions for all owning routes, including binary files and OCR.
+The retired preliminary `requireModuleApiSession` guard remains fail-closed; no new route
+may use it as a substitute for a household transaction. `app/page.tsx` mounts the
+revision-bound workspace; saved hashes and `/budget` cannot bypass selection or manifest
+validation. There is no global module-client fallback.
 
 No real account, household, operator role or legacy ownership was assigned for these tests. No schema
 migration was changed. Deployment to existing installations must wait for the explicit ownership

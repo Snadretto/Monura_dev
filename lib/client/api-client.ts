@@ -104,7 +104,14 @@ export type ModuleApiClient = typeof requestJson & {
 
 // Bind at page/module mount, not in a global mutable "current household" variable.
 // A new household requires a new client and discarded drafts (integration #62).
-export function createHouseholdApiClient(context: Readonly<{ contextRevision: string; csrfToken: string }>) {
+export function createHouseholdApiClient(
+  context: Readonly<{ contextRevision: string; csrfToken: string }>,
+  lifetime?: {
+    signal: AbortSignal;
+    onContextError?: (error: ApiRequestError) => void;
+    onMutationChange?: (delta: number) => void;
+  }
+) {
   const { contextRevision, csrfToken } = context;
   function boundOptions(url: string, options: RequestInit): RequestInit {
     if (!url.startsWith("/api/") || /[\\\u0000-\u0020]/.test(url)) throw new Error("A local API URL is required.");
@@ -113,9 +120,37 @@ export function createHouseholdApiClient(context: Readonly<{ contextRevision: st
     if (!["GET", "HEAD"].includes((options.method || "GET").toUpperCase())) headers.set("X-Monura-CSRF", csrfToken);
     return { ...options, headers, credentials: "same-origin", redirect: "error" };
   }
+  async function run<T>(options: RequestInit, read: (options: RequestInit) => Promise<T>): Promise<T> {
+    const controller = new AbortController();
+    const signals = [lifetime?.signal, options.signal].filter((signal): signal is AbortSignal => Boolean(signal));
+    const abort = () => controller.abort();
+    for (const signal of signals) {
+      signal.addEventListener("abort", abort, { once: true });
+      if (signal.aborted) controller.abort();
+    }
+    const mutation = !["GET", "HEAD"].includes((options.method || "GET").toUpperCase());
+    let started = false;
+    try {
+      controller.signal.throwIfAborted();
+      const bound = { ...options, signal: controller.signal };
+      if (mutation) { started = true; lifetime?.onMutationChange?.(1); }
+      const result = await read(bound);
+      // Some adapters ignore cancellation. Never expose a late old-context result.
+      controller.signal.throwIfAborted();
+      return result;
+    } catch (error) {
+      if (!controller.signal.aborted && error instanceof ApiRequestError && [403, 404, 409].includes(error.status)) {
+        lifetime?.onContextError?.(error);
+      }
+      throw error;
+    } finally {
+      if (started) lifetime?.onMutationChange?.(-1);
+      for (const signal of signals) signal.removeEventListener("abort", abort);
+    }
+  }
   return Object.assign(
-    <T>(url: string, options: RequestInit = {}): Promise<T> => requestJson<T>(url, boundOptions(url, options)),
+    <T>(url: string, options: RequestInit = {}): Promise<T> => run(boundOptions(url, options), bound => requestJson<T>(url, bound)),
     { download: async (url: string, options: RequestInit = {}): Promise<Blob> =>
-      (await requestResponse(url, boundOptions(url, options))).blob() }
+      run(boundOptions(url, options), async bound => (await requestResponse(url, bound)).blob()) }
   );
 }

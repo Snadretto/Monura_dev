@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { HouseholdAccess } from "@/components/household-access";
 import type { HouseholdSessionPayload } from "@/lib/types";
 
@@ -10,6 +10,7 @@ const initial: HouseholdSessionPayload = {
   logoutUrl: "/auth/logout", households: [{ id: "a", name: "Household A" }, { id: "b", name: "Household B" }],
   activeHousehold: null, contextRevision: "revision-a", csrfToken: "synthetic-csrf", isInstanceAdmin: false
 };
+beforeEach(() => { vi.stubGlobal("BroadcastChannel", undefined); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it("shows a no-household state and logout without loading domain data", () => {
@@ -37,21 +38,12 @@ it("lists explicit choices and posts the rendered revision and CSRF token withou
   expect(new Headers(calls[0][1].headers).get("X-Monura-CSRF")).toBe("synthetic-csrf");
 });
 
-it("shows the selected household without mounting unconverted module clients", () => {
+it("shows the current selection among explicit household choices without loading domain data", () => {
   const fetchMock = vi.fn(); vi.stubGlobal("fetch", fetchMock);
-  render(<HouseholdAccess initialSession={{ ...initial, activeHousehold: initial.households[0] }} workspace />);
-  expect(screen.getByRole("heading", { name: "Household A" })).toBeTruthy();
-  expect(screen.getByText(/Module access is not enabled/)).toBeTruthy();
-  expect(fetchMock).not.toHaveBeenCalled();
-});
-
-it("keeps a household with no available modules on Home, distinct from having no household", () => {
-  const fetchMock = vi.fn(); vi.stubGlobal("fetch", fetchMock);
-  render(<HouseholdAccess initialSession={{ ...initial, activeHousehold: initial.households[0] }} workspace noModules />);
-  expect(screen.getByText("Home")).toBeTruthy();
-  expect(screen.getByRole("heading", { name: "No modules available" })).toBeTruthy();
-  expect(screen.queryByText("No household assigned")).toBeNull();
-  expect(screen.queryByRole("link", { name: "Administration" })).toBeNull();
+  render(<HouseholdAccess initialSession={{ ...initial, activeHousehold: initial.households[0] }} />);
+  expect(screen.getByRole("heading", { name: "Choose your household" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Household A (current)" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Household B" })).toBeTruthy();
   expect(fetchMock).not.toHaveBeenCalled();
 });
 

@@ -4,18 +4,21 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 
 import { ModuleHost } from "@/components/modules/module-host";
 import type { PantrySection } from "@/components/modules/pantry/pantry-app";
-import { requestJson } from "@/lib/client/api-client";
+import type { ModuleApiClient } from "@/lib/client/api-client";
 import {
   getModuleSummaries,
   normalizeModuleId,
   type ShellModuleId
 } from "@/lib/client/shell-navigation";
 import type { EffectiveModuleManifest, ModuleId } from "@/lib/modules";
-import type { SessionPayload, UserProfile } from "@/lib/types";
+import type { HouseholdSessionPayload } from "@/lib/types";
 
 type MonuraAppProps = {
-  initialUser: UserProfile;
-  initialManifest: EffectiveModuleManifest;
+  session: HouseholdSessionPayload;
+  manifest: EffectiveModuleManifest;
+  apiClient: ModuleApiClient;
+  saving: boolean;
+  onSelectHousehold: (householdId: string) => void;
 };
 
 function readStoredTheme(): "light" | "dark" | null {
@@ -43,25 +46,13 @@ function storeTheme(theme: "light" | "dark"): void {
   }
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Core metadata could not be refreshed.";
-}
-
-export function MonuraApp({ initialUser, initialManifest }: MonuraAppProps) {
-  const [manifest, setManifest] = useState(initialManifest);
-  const [session, setSession] = useState<SessionPayload>({
-    authenticated: true,
-    user: initialUser,
-    logoutUrl: "/auth/logout"
-  });
+export function MonuraApp({ session, manifest, apiClient, saving, onSelectHousehold }: MonuraAppProps) {
   const [activeModule, setActiveModuleState] = useState<ShellModuleId | null>(null);
-  const [manifestReady, setManifestReady] = useState(false);
   const [navigationReady, setNavigationReady] = useState(false);
   const [pantrySection, setPantrySection] = useState<PantrySection>("inventory");
   const [pantryOpenItemRequest, setPantryOpenItemRequest] = useState<number | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [launcherOpen, setLauncherOpen] = useState(false);
-  const [coreError, setCoreError] = useState<string | null>(null);
 
   const launcherButtonRef = useRef<HTMLButtonElement | null>(null);
   const launcherPanelRef = useRef<HTMLElement | null>(null);
@@ -132,10 +123,6 @@ export function MonuraApp({ initialUser, initialManifest }: MonuraAppProps) {
   }, [theme]);
 
   useEffect(() => {
-    if (!manifestReady) {
-      return;
-    }
-
     const synchronizeHash = () => {
       const requestedModuleId = window.location.hash.slice(1) || "home";
       const normalizedModuleId = normalizeModuleId(
@@ -156,55 +143,7 @@ export function MonuraApp({ initialUser, initialManifest }: MonuraAppProps) {
     synchronizeHash();
     window.addEventListener("hashchange", synchronizeHash);
     return () => window.removeEventListener("hashchange", synchronizeHash);
-  }, [manifestKey, manifestReady]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function refreshSession(): Promise<string | null> {
-      try {
-        const payload = await requestJson<SessionPayload>("/api/session", {
-          signal: controller.signal
-        });
-        if (!controller.signal.aborted) {
-          setSession(payload);
-        }
-        return null;
-      } catch (error) {
-        return controller.signal.aborted ? null : errorMessage(error);
-      }
-    }
-
-    async function refreshManifest(): Promise<string | null> {
-      try {
-        const payload = await requestJson<EffectiveModuleManifest>("/api/modules", {
-          signal: controller.signal
-        });
-        if (!controller.signal.aborted) {
-          setManifest(payload);
-        }
-        return null;
-      } catch (error) {
-        return controller.signal.aborted ? null : errorMessage(error);
-      } finally {
-        if (!controller.signal.aborted) {
-          setManifestReady(true);
-        }
-      }
-    }
-
-    async function refreshCoreMetadata(): Promise<void> {
-      const failures = (await Promise.all([refreshSession(), refreshManifest()])).filter(
-        (message): message is string => Boolean(message)
-      );
-      if (!controller.signal.aborted) {
-        setCoreError(failures.length ? failures.join(" ") : null);
-      }
-    }
-
-    void refreshCoreMetadata();
-    return () => controller.abort();
-  }, []);
+  }, [manifestKey]);
 
   useEffect(() => {
     const handleDocumentClick = (event: MouseEvent) => {
@@ -310,6 +249,16 @@ export function MonuraApp({ initialUser, initialManifest }: MonuraAppProps) {
           </nav>
 
           <div className="topbar-actions">
+            {session.households.length > 1 ? (
+              <label className="household-switcher">
+                <span>Household</span>
+                <select aria-label="Household" value={session.activeHousehold?.id || ""}
+                  disabled={saving} onChange={event => onSelectHousehold(event.target.value)}>
+                  {session.households.map(household => <option key={household.id} value={household.id}>{household.name}</option>)}
+                </select>
+              </label>
+            ) : <span className="household-name">{session.activeHousehold?.name}</span>}
+            {saving ? <span className="household-saving" role="status">Saving…</span> : null}
             {pantryEnabled && activeModule === "pantry" ? (
               <button className="button button-outline shell-pantry-action" type="button" onClick={requestPantryItemEditor}>Add pantry item</button>
             ) : null}
@@ -320,6 +269,7 @@ export function MonuraApp({ initialUser, initialManifest }: MonuraAppProps) {
               <span>Signed in</span>
               <strong>{session.user.displayName || session.user.username}</strong>
             </div>
+            {session.isInstanceAdmin ? <a className="button button-outline" href="/admin">Administration</a> : null}
             <a className="button button-outline" href={session.logoutUrl}>
               Sign out
             </a>
@@ -337,13 +287,6 @@ export function MonuraApp({ initialUser, initialManifest }: MonuraAppProps) {
             </details>
           </div>
         </header>
-
-        {coreError ? (
-          <article className="empty-state shell-status" role="status">
-            <strong>Core metadata refresh failed.</strong>
-            <p>{coreError} The secure server-rendered module manifest remains active.</p>
-          </article>
-        ) : null}
 
         <section
           ref={launcherPanelRef}
@@ -407,7 +350,7 @@ export function MonuraApp({ initialUser, initialManifest }: MonuraAppProps) {
             <header className="workspace-welcome">
               <p className="eyebrow">Your household, organised</p>
               <h1>Welcome to Monura</h1>
-              <p>Choose a workspace to get started.</p>
+              {manifest.enabledModuleIds.length ? <p>Choose a workspace to get started.</p> : <p role="status">No modules available. Ask your administrator to enable a module for this household.</p>}
             </header>
             <section className="module-card-grid" aria-label="Available modules">
               {modules
@@ -435,6 +378,7 @@ export function MonuraApp({ initialUser, initialManifest }: MonuraAppProps) {
           </section>
         ) : activeModule ? (
           <ModuleHost
+            apiClient={apiClient}
             activeModule={activeModule as ModuleId}
             initialUser={session.user}
             manifest={manifest}

@@ -2,7 +2,7 @@
 
 Read only the reference needed for the task. Paths are repository-relative.
 The [household feature checkpoint](../feature-checkpoint.md) describes the connected
-runtime. All domain ownership is converted; module Home integration remains pending #62. See [Pantry/Planning households](../pantry-planning-households.md) and
+runtime. All domain ownership and module Home integration are connected; operational rollout and acceptance remain pending #63–#64. See [Pantry/Planning households](../pantry-planning-households.md) and
 [Budget households](../budget-households.md) and [Vehicles households](../vehicles-households.md).
 
 

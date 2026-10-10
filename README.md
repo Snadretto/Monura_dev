@@ -12,8 +12,9 @@ The application now runs as a single `Next.js` + `TypeScript` codebase:
 
 For repository work, start with [AGENTS.md](AGENTS.md) and the focused commands in
 [Development and verification](docs/development.md). The household feature branch is
-currently a Core-only checkpoint; see [implementation status](docs/feature-checkpoint.md)
-before expecting the retained modules to be reachable or deploying this branch.
+connects the household-bound modules and safe household switching; see
+[implementation status](docs/feature-checkpoint.md). Operator upgrade and integrated
+acceptance remain outstanding; this branch is not ready for deployment.
 
 ## Features
 

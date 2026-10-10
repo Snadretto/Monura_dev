@@ -58,6 +58,36 @@ describe("household-bound client", () => {
     await expect(oldForm("/api/items", { method: "POST", body: "{}" })).rejects.toMatchObject({ status: 409 });
     expect(fetchMock).toHaveBeenCalledOnce();
   });
+  it("rejects late JSON and binary results after workspace disposal, even if fetch ignores abort", async () => {
+    for (const binary of [false, true]) {
+      let finish!: (response: Response) => void;
+      vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(resolve => { finish = resolve; })));
+      const controller = new AbortController();
+      const client = createHouseholdApiClient({ contextRevision: "old", csrfToken: "synthetic" }, { signal: controller.signal });
+      const result = binary ? client.download("/api/vehicles/1/documents/1/download") : client("/api/items");
+      const rejected = expect(result).rejects.toMatchObject({ name: "AbortError" });
+      controller.abort(); finish(Response.json({ private: "old household" }));
+      await rejected;
+      await expect(client("/api/items", { method: "POST", body: "{}" })).rejects.toMatchObject({ name: "AbortError" });
+      expect(fetch).toHaveBeenCalledOnce();
+    }
+  });
+
+  it("counts in-flight writes and reports lost access without replaying requests", async () => {
+    let finish!: (response: Response) => void;
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(resolve => { finish = resolve; })));
+    const mutations = vi.fn(); const invalidated = vi.fn();
+    const client = createHouseholdApiClient({ contextRevision: "old", csrfToken: "synthetic" }, {
+      signal: new AbortController().signal, onMutationChange: mutations, onContextError: invalidated
+    });
+    const request = client("/api/items", { method: "POST", body: "{}" });
+    expect(mutations.mock.calls).toEqual([[1]]);
+    finish(Response.json({ error: "Context changed" }, { status: 409 }));
+    await expect(request).rejects.toMatchObject({ status: 409 });
+    expect(mutations.mock.calls).toEqual([[1], [-1]]);
+    expect(invalidated).toHaveBeenCalledOnce(); expect(fetch).toHaveBeenCalledOnce();
+  });
+
 });
 
 describe("requestJson", () => {

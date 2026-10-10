@@ -2,8 +2,8 @@
 
 Vehicles services, all 25 owning route files, documents and OCR now use the authenticated
 household transaction. The retained UI accepts the mount-bound `ModuleApiClient`, including
-multipart uploads and binary downloads. Home remains Core-only until #62 connects the shell
-and discards old drafts on household switching. Operator provisioning/upgrade is #63 and
+multipart uploads and binary downloads. #62 connects the shell through the
+[household navigation controller](household-navigation.md), discarding old drafts on household switching. Operator provisioning/upgrade is #63 and
 integrated acceptance is #64. **Noch nicht durch einen Benutzer getestet.**
 
 ## Database and request boundary

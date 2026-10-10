@@ -25,7 +25,7 @@ No user acceptance test has been performed: **Noch nicht durch einen Benutzer ge
 - Subsequent checkpoint: authorized transaction-local contexts, current membership/module checks,
   restricted effective database roles, verified forced RLS and composite-reference checks. The
   [household access boundary](household-access-boundary.md) is implemented and wired
-  into Pantry/Planning by #59, Budget by #60 and Vehicles by #61; module Home integration remains pending #62.
+  into Pantry/Planning by #59, Budget by #60 and Vehicles by #61; module Home and safe switching are connected through #62.
 - Confirmed admin/domain separation with explicit audited self-enrolment, serialized Core permission
   changes, last-admin protection and an operator-only plan/apply bootstrap/recovery CLI. See
   [instance administration](instance-administration.md); no real admin grant was performed.

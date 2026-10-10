@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useState } from "react";
+import { notifyHouseholdChange } from "@/lib/client/household-notifications";
 import { ApiRequestError, requestJson } from "@/lib/client/api-client";
 import { sanitizeNextPath } from "@/lib/auth-navigation";
 import type { HouseholdSessionPayload } from "@/lib/types";
 
-export function HouseholdAccess({ initialSession, nextPath = "/", workspace = false, noModules = false }: {
-  initialSession: HouseholdSessionPayload; nextPath?: string; workspace?: boolean; noModules?: boolean;
+export function HouseholdAccess({ initialSession, nextPath = "/" }: {
+  initialSession: HouseholdSessionPayload; nextPath?: string;
 }) {
   const [session, setSession] = useState(initialSession);
   const [pending, setPending] = useState(false);
@@ -23,8 +24,10 @@ export function HouseholdAccess({ initialSession, nextPath = "/", workspace = fa
       });
       // Full navigation discards the previous page's state. Never retry old forms
       // with a newly obtained revision or carry drafts to the selected household.
+      notifyHouseholdChange();
       window.location.assign(sanitizeNextPath(nextPath));
     } catch (caught) {
+      notifyHouseholdChange();
       setError(caught instanceof ApiRequestError && caught.status === 409
         ? "Your household context changed. Review the current selection and choose again."
         : "This household could not be opened. Check your access and try again.");
@@ -39,18 +42,10 @@ export function HouseholdAccess({ initialSession, nextPath = "/", workspace = fa
   return <main className="auth-shell auth-compact">
     <section className="auth-form-panel" aria-labelledby="household-heading">
       <p className="eyebrow">Monura</p>
-      <h1 id="household-heading">{empty ? "No household assigned" : workspace && active ? active.name : "Choose your household"}</h1>
+      <h1 id="household-heading">{empty ? "No household assigned" : "Choose your household"}</h1>
       <p className="auth-intro">Signed in as {session.user.displayName || session.user.username}.</p>
       {empty ? <p>Ask an instance administrator to assign you to a household. No household data is available.</p> :
-        workspace && active ? <>
-          <div className="auth-login-status" role="status">
-            <p className="eyebrow">Home</p>
-            <h2>{noModules ? "No modules available" : "Household selected"}</h2>
-            <p>{noModules ? "No modules have been made available for this household yet. You can stay on Home or contact an instance administrator."
-              : "Module access is not enabled in this development checkpoint. Household migrations and module conversion must be completed first."}</p>
-          </div>
-          <a className="button" href="/households">Household selection</a>
-        </> : <>
+        <>
           <p>Only households with an active membership are shown. Your selection applies to this browser session.</p>
           <ul className="household-choice-list">
             {session.households.map(household => <li key={household.id}>

@@ -1,7 +1,8 @@
 # Component boundaries
 
-- `app/page.tsx` currently mounts the Core household status UI. Read
-  `docs/feature-checkpoint.md` before reconnecting the retained `MonuraApp` shell.
+- `app/page.tsx` mounts `HouseholdWorkspace`, which validates session/manifest and
+  supplies a captured client to `MonuraApp`. Read `docs/feature-checkpoint.md` and
+  `docs/household-navigation.md` before changing household/module lifetimes.
 - Module entries own their data, forms, mutation refreshes and loading/error state.
   The shell owns navigation, theme and Core metadata. Optional Pantry guidance belongs
   to the gated `pantry-planning` extension, not Planning's standalone data path.

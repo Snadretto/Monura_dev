@@ -146,11 +146,11 @@ export function VehicleEventsPanel({ vehicle, onCostsChanged }: { vehicle: Vehic
               {invalid ? <p className="vehicle-cost-item-error" id={errorId} role="alert">Cost item {index + 1}: Enter a description for the amount.</p> : null}
             </div>
             <label><span>Cost (CHF)</span><input type="number" min="0" step="0.01" value={item.cost} onChange={(event) => updateCostItem(index, "cost", event.target.value)} /></label>
-            {form.items.length > 1 ? <button className="action-chip" type="button" onClick={() => setForm((current) => ({ ...current, items: current.items.filter((_, position) => position !== index) }))}>Remove cost item</button> : null}
+            {form.items.length > 1 ? <button className="action-chip" type="button" data-household-edit onClick={() => setForm((current) => ({ ...current, items: current.items.filter((_, position) => position !== index) }))}>Remove cost item</button> : null}
           </div>;
         })}
       </div>
-      <button className="button button-secondary" type="button" onClick={() => setForm((current) => ({ ...current, items: [...current.items, emptyCostItem()] }))}>Add cost item</button>
+      <button className="button button-secondary" type="button" data-household-edit onClick={() => setForm((current) => ({ ...current, items: [...current.items, emptyCostItem()] }))}>Add cost item</button>
       <div className="vehicle-actions">
         <button className="button button-primary" disabled={pending}>{editingId == null ? "Add event" : "Save event"}</button>
         {editingId != null ? <button className="action-chip" type="button" onClick={() => { setEditingId(null); setForm(emptyForm()); setShowCostItemErrors(false); }}>Cancel edit</button> : null}

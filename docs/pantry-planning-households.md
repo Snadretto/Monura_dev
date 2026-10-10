@@ -1,8 +1,8 @@
 # Pantry and Planning household conversion (#59)
 
 Pantry and Planning services and API routes now run inside the authenticated household
-transaction. Home remains Core-only; #62 reconnects the shell and handles draft disposal,
-response lifetimes and household switching. This checkpoint does not complete #55 or
+transaction. #62 connects Home through the [household navigation controller](household-navigation.md),
+including draft disposal, response lifetimes and household switching. This checkpoint does not complete #55 or
 provide the operator upgrade/provisioning workflow from #63. **Noch nicht durch einen Benutzer getestet.**
 
 All service entry points require a live `HouseholdContext`. Their database executors use
@@ -23,7 +23,7 @@ existing behavior; no new uniqueness rule is introduced.
 
 The retained Pantry, Planning and Pantry guidance components accept an `apiClient`.
 `ModuleHost` supplies the same client to Planning and its optional Pantry extension;
-#62 must supply a mount-bound `createHouseholdApiClient` and remount on context change.
+#62 supplies a mount-bound `createHouseholdApiClient` and remounts on context change.
 No mutable global household client is introduced. The retained default requester has no
 context capability and cannot admit a converted API request. The extension's manifest
 requires both modules effective in the selected household. Planning-only displays no

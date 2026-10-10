@@ -170,8 +170,8 @@ describe("authoritative household sessions", () => {
     vi.stubEnv("MONURA_ENABLED_MODULES", "pantry,planning,budget");
     await fixture.pool.query("UPDATE monura_household_modules SET is_enabled = TRUE WHERE household_id = $1", [fixture.a]);
     expect((await getVehicles(request(id, "/api/vehicles", { headers }))).status).toBe(404);
-    // The page must not mount any unconverted domain client, even from a saved hash URL.
-    expect(readFileSync("app/page.tsx", "utf8")).not.toContain("<MonuraApp");
+    // The page connects only the household-bound workspace; selection stays Core-only.
+    expect(readFileSync("app/page.tsx", "utf8")).toContain("<HouseholdWorkspace");
     expect(readFileSync("components/household-access.tsx", "utf8")).not.toMatch(/\/api\/(items|vehicles|budget|shopping)/);
   });
 

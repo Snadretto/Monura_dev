@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { HouseholdAccess } from "@/components/household-access";
+import { HouseholdWorkspace } from "@/components/household-workspace";
 import { getServerSession, sessionPayload } from "@/lib/server/auth";
 import { getAuthorizedHouseholdManifest } from "@/lib/server/households/session-access";
 import { HouseholdUnavailableError } from "@/lib/server/errors";
@@ -14,11 +14,10 @@ export default async function HomePage() {
   }
 
   if (!session.householdId) redirect("/households");
-  // #59–#62 reconnect the module shell only after its services and client request
-  // lifetimes are household-bound. Never render global module clients here.
+  const payload = sessionPayload(session);
   try {
-    const manifest = await getAuthorizedHouseholdManifest(session.identity, session.householdId);
-    return <HouseholdAccess initialSession={sessionPayload(session)} workspace noModules={manifest.enabledModuleIds.length === 0} />;
+    await getAuthorizedHouseholdManifest(session.identity, session.householdId);
+    return <HouseholdWorkspace initialSession={payload} />;
   } catch (error) {
     if (error instanceof HouseholdUnavailableError) redirect("/households");
     throw error;

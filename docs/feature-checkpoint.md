@@ -22,18 +22,25 @@ tenant-isolated release. Update this page when an issue changes the connected en
 - #61: Vehicles services, all owning routes, private files and OCR are household-bound,
   with v10 ownership, forced RLS, composite references and lossless legacy file assignment;
   see [Vehicles households](vehicles-households.md).
-- Next is #62, which reconnects the module shell and safe household switching; #63–#64 cover upgrade
-  operations and acceptance. Follow each issue's dependency/history before implementing it.
+- #62: The household-bound module shell, named household selector, confirmed draft disposal,
+  cancelled request lifetimes and cross-tab invalidation are connected. See
+  [Household navigation and switching](household-navigation.md).
+- #63–#64 remain upgrade operations and integrated acceptance. Follow each issue's
+  dependency/history before implementing it.
 
-`app/page.tsx` currently renders `HouseholdAccess`, not `MonuraApp`.
+`app/page.tsx` mounts `HouseholdWorkspace` for the selected household. The controller
+revalidates the session and its revision-bound manifest before mounting `MonuraApp`;
+selection/zero-membership screens remain Core-only.
 The retired preliminary module guard remains fail-closed.
 All domain routes use `withHouseholdApiTransaction` and require migrated schemas and
 an explicitly provisioned restricted database role; no privileged fallback exists.
 The retained module UIs/services are conversion inputs, not dead code. A household may
 have no modules and its members see the corresponding Home hint.
 
-Reconnect the module shell only through #62's captured context and household-switch lifetimes. Automated foundation tests do not establish module
-tenant isolation or user acceptance. The branch is not ready for deployment.
+Module clients are captured per mounted household revision. Switching discards the old
+workspace; failed metadata refresh never falls back to a stale/global manifest.
+Automated checks do not establish user acceptance. Operator upgrade #63 and acceptance
+#64 remain outstanding; the branch is not ready for deployment.
 
 Read the relevant contract:
 

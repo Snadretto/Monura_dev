@@ -107,7 +107,7 @@ function ReviewCard({
     setItems((current) => current.map((item, position) => position === index ? { ...item, [field]: value } : item));
   }
 
-  return <article className="vehicle-activity-form">
+  return <article className="vehicle-activity-form" data-household-draft>
     <h3>Review invoice: {draft.documentTitle}</h3>
     <p>Recognition confidence: {Math.round(draft.confidence * 100)}%. Check every value before confirmation.</p>
     <div className="form-grid">
@@ -121,9 +121,9 @@ function ReviewCard({
       {items.map((item, index) => <div className="form-grid" key={index}>
         <label><span>Cost item {index + 1}</span><input required value={item.description} onChange={(event) => updateItem(index, "description", event.target.value)} /></label>
         <label><span>Cost (CHF)</span><input required type="number" min="0" step="0.01" value={item.cost} onChange={(event) => updateItem(index, "cost", event.target.value)} /></label>
-        <button className="action-chip" type="button" disabled={pending} onClick={() => setItems((current) => current.filter((_, position) => position !== index))}>Remove item</button>
+        <button className="action-chip" type="button" disabled={pending} data-household-edit onClick={() => setItems((current) => current.filter((_, position) => position !== index))}>Remove item</button>
       </div>)}
-      <button className="button button-secondary" type="button" disabled={pending || items.length >= 100} onClick={() => setItems((current) => [...current, { description: "", cost: "" }])}>Add cost item</button>
+      <button className="button button-secondary" type="button" disabled={pending || items.length >= 100} data-household-edit onClick={() => setItems((current) => [...current, { description: "", cost: "" }])}>Add cost item</button>
     </div>
     <div className="vehicle-actions">
       <button className="button button-secondary" type="button" disabled={pending} onClick={() => void save()}>Save draft</button>

@@ -1,8 +1,8 @@
 # Module frontend boundaries
 
-This describes the retained module shell. The [household feature checkpoint](feature-checkpoint.md)
-currently connects `HouseholdAccess` instead; module mounting resumes only after household-bound
-services and client lifetimes are integrated. The ownership rules below remain the conversion contract.
+The [household feature checkpoint](feature-checkpoint.md) connects the shell through
+`HouseholdWorkspace`. Its validated household context owns the lifetime of every module;
+see [household navigation](household-navigation.md).
 
 Monura's authenticated page is a core shell. It owns the session summary, effective module
 manifest, theme, launcher, top navigation, Home cards, and hash normalization. It does not load or
@@ -12,7 +12,8 @@ mutate Pantry, Planning, Budget, or Vehicles data.
 
 | Owner | Entry point | Browser requests |
 | --- | --- | --- |
-| Core | `components/monura-app.tsx` | `/api/session`, `/api/modules` |
+| Core context | `components/household-workspace.tsx` | `/api/session`, revision-bound `/api/modules`, `/api/households/select` |
+| Core presentation | `components/monura-app.tsx` | None; receives the validated session, manifest and client |
 | Pantry | `components/modules/pantry/pantry-app.tsx` | `/api/overview`, `/api/zones`, `/api/pantry-standard-items`, `/api/items/**` |
 | Planning | `components/modules/planning/planning-app.tsx` | `/api/shopping-lists/**`, `/api/shopping-items/**` |
 | Budget | `components/modules/budget/budget-app.tsx` | `/api/budget/**` |
@@ -25,11 +26,14 @@ entry, so its loading, error, form, and mutation state cannot leak into another 
 
 Each retained module accepts the same captured household API client. Vehicles provides it
 to all subpanels and uses its binary method for document/event downloads; panel unmount aborts
-requests and prevents late results from being published. #62 owns household switching and remounts.
+requests and prevents late results from being published. Household switching unmounts the
+whole shell, including all panels, drafts, extension state and error boundaries.
 See [Vehicles households](vehicles-households.md).
 
-The shell initially receives the authoritative manifest from the authenticated server page and
-revalidates it through `/api/modules`. The static catalog is never treated as the enabled set. An
+The authenticated server page preflights household availability. Before mounting domain
+components, the controller reads `/api/session` then `/api/modules` with that exact revision.
+Both results are installed together; a failure keeps the workspace closed. Each selection
+repeats this handoff using the server-confirmed new session. The static catalog is never treated as the enabled set. An
 unknown or disabled hash resolves to `#home`; the historic `#alerts` and `#zones` aliases resolve to
 Pantry only when Pantry is enabled.
 

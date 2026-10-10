@@ -5,7 +5,7 @@ The [household feature checkpoint](../feature-checkpoint.md) describes the conne
 runtime. Pantry/Planning routes use the [household contract](../pantry-planning-households.md);
 Budget routes use the [Budget household contract](../budget-households.md).
 Vehicles routes use the [Vehicles household contract](../vehicles-households.md).
-Module Home integration remains pending #62.
+Module Home and switching use the [household navigation controller](../household-navigation.md).
 
 
 All domain requests require `X-Monura-Context` matching the selected session. Writes

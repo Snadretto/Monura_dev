@@ -73,7 +73,7 @@ describe("top-level module structure", () => {
   });
 
   it("keeps core and module request ownership in separate component entries", () => {
-    const shell = readProjectFile("components/monura-app.tsx");
+    const shell = readProjectFile("components/household-workspace.tsx");
     const host = readProjectFile("components/modules/module-host.tsx");
     const pantry = readProjectFile("components/modules/pantry/pantry-app.tsx");
     const planning = readProjectFile("components/modules/planning/planning-app.tsx");
@@ -82,8 +82,8 @@ describe("top-level module structure", () => {
       "components/modules/pantry/pantry-planning-extension.tsx"
     );
 
-    expect(shell).toContain('requestJson<SessionPayload>("/api/session"');
-    expect(shell).toContain('requestJson<EffectiveModuleManifest>("/api/modules"');
+    expect(shell).toContain('requestJson<HouseholdSessionPayload>("/api/session"');
+    expect(shell).toContain('<EffectiveModuleManifest>("/api/modules")');
     expect(shell).not.toMatch(/\/api\/(?:items|zones|overview|shopping|budget|pantry-standard-items)/);
     expect(host).toContain('extension.id === "pantry-planning"');
     expect(host).toContain('moduleLabel="Pantry guidance"');
