@@ -21,6 +21,8 @@ are in [README](../README.md); deployment readiness is in [the checkpoint](featu
 | `npm run test:core` | Core/household/OIDC/session/directory/operator/API-client tests |
 | `npm run check:installer` | Syntax-check every installation shell script, then ShellCheck (requires Bash and ShellCheck) |
 | `npm run build` | Next production build and bundled maintenance/operator CLIs |
+| `npm audit --omit=dev --audit-level=low` | Registry findings in production dependencies; CI gate |
+| `npm audit --audit-level=low` | Registry findings in all dependencies, including test/build tools; CI gate |
 
 Extra arguments are forwarded, for example `npm run test:budget -- -t "annual"` or
 `npm test -- tests/module-ui-network.test.tsx`. Owner commands are iteration shortcuts;
@@ -30,6 +32,10 @@ Browser acceptance is separate from Vitest discovery. See
 [integrated household acceptance](household-acceptance.md) for setup, synthetic fixture
 isolation, private artifacts, coverage limits and remaining human acceptance. Never
 point this runner at application data or reuse real login accounts.
+
+The dependency remediation and verification boundaries for #65 are documented in
+[dependency security](dependency-security.md). CI requires both npm audits to succeed;
+green behavior tests do not waive registry findings.
 
 `npm test` retains full-suite discovery. Without a DB URL, real PostgreSQL suites skip;
 with one, all files run serially with 30-second test/hook timeouts. `test:unit` excludes

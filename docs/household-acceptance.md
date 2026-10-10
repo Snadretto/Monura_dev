@@ -97,15 +97,18 @@ its authorized push. These local results do not claim that new remote CI has run
 - The new interactive runner also received interruption hardening: repeated terminal/
   npm signals no longer terminate asynchronous cleanup before its owned resources are
   removed. This changes acceptance tooling, not application authorization.
-- Dependency audit is a separate, still unresolved release gate. The 2026-10-10
+- Dependency audit is a separate release gate. The 2026-10-10
   `npm audit --omit=dev --json` reported five affected production packages (one critical,
   four high): Next.js, nanoid, PostCSS, sharp and source-map-js. The complete audit also
   reports development-tool dependencies, including critical Vitest/tinypool findings.
   These are registry audit findings, not a demonstrated tenant-boundary exploit.
-  This acceptance change adds Playwright; it does not silently migrate the framework
-  or test-tool majors. Reassess current advisories, apply compatible fixes or an
-  explicitly reviewed upgrade, rerun the checks and document any justified disposition
-  before release. A green test run does not clear these findings.
+  The subsequent #65 remediation updates Next 15 and the affected libraries, migrates
+  Vitest to corrected version 4.1.11, and removes tinypool/vite-node. Both audits report
+  zero findings on the recorded 2026-10-11 local verification. See
+  [dependency security](dependency-security.md) for versions, exposure limits and
+  verification; repeat the audits on the actual release commit. CI now fails on findings
+  of any severity. This clears the recorded dependency findings, not the remaining
+  integrated acceptance or a future changed registry result.
 - Human browser/device acceptance and the integrated production-like operational
   rehearsal remain open. No production data, real account or application deployment
   is used by these checks.

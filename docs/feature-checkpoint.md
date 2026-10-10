@@ -30,8 +30,11 @@ tenant-isolated release. Update this page when an issue changes the connected en
   See [Household operations](household-operations.md).
 - #64 adds a reproducible isolated Keycloak/PostgreSQL browser and HTTP acceptance
   runner, integrated evidence and an early-click selection fix. Human/device and
-  production-like operational acceptance plus dependency-security disposition remain open.
+  production-like operational acceptance remain open.
   See [integrated acceptance](household-acceptance.md); #64 is not complete.
+- #65 corrects the recorded npm dependency findings and adds production/full-audit CI
+  gates. See [dependency security](dependency-security.md) for versions and verification.
+  Audits must be repeated on the actual release commit; #64/#55 acceptance remains open.
 
 `app/page.tsx` mounts `HouseholdWorkspace` for the selected household. The controller
 revalidates the session and its revision-bound manifest before mounting `MonuraApp`;
