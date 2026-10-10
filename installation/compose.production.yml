@@ -33,6 +33,7 @@ services:
       MONURA_DB_USER: monura
       MONURA_DB_PASSWORD: ${MONURA_DB_PASSWORD:?Run installation/install.sh first}
       MONURA_DB_SSLMODE: disable
+      MONURA_HOUSEHOLD_DB_ROLE: ${MONURA_HOUSEHOLD_DB_ROLE-monura_household}
       MONURA_UPLOAD_ROOT: /var/lib/monura/uploads
       MONURA_VEHICLE_OCR_URL: ${MONURA_VEHICLE_OCR_URL-}
       MONURA_VEHICLE_OCR_TOKEN: ${MONURA_VEHICLE_OCR_TOKEN-}

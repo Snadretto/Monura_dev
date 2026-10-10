@@ -1,10 +1,10 @@
 # Household access boundary (#56)
 
-Status: 2026-09-29. The Core execution boundary, administrative services, operator bootstrap and
+Status: 2026-10-10. The Core execution boundary, administrative services, operator bootstrap and
 [authentication/session handoff (#57)](household-authentication.md) are implemented and tested.
 The [administrative web checkpoint (#58)](household-administration-ui.md) now adds creation/rename,
 directory lookup, explicit membership management and approved activation/module editing.
-[Pantry/Planning (#59)](pantry-planning-households.md) and [Budget (#60)](budget-households.md) are converted. [Vehicles (#61)](vehicles-households.md) is converted; shell integration (#62), operational provisioning (#63) and acceptance (#64) remain outstanding. This is **not** an enabled multi-household
+[Pantry/Planning (#59)](pantry-planning-households.md) and [Budget (#60)](budget-households.md) are converted. [Vehicles (#61)](vehicles-households.md) is converted; shell integration (#62) and [operator upgrades (#63)](household-operations.md) are implemented. Integrated acceptance (#64) remains outstanding. This is **not** an enabled multi-household
 release. See [the foundation checkpoint](household-tenancy-foundation.md) for schema ownership and
 the overall handover. **Noch nicht durch einen Benutzer getestet.**
 
@@ -53,14 +53,17 @@ operator, arbitrary SQL injection or compromised server code. Do not expose any 
 
 `MONURA_HOUSEHOLD_DB_ROLE` names an operator-provisioned role; it is not a password. An absent value
 causes the new transaction path to fail closed. Setting the variable alone does **not** enable
-multi-household operation. No role is created or granted automatically by this checkpoint.
+multi-household operation. The operator-only maintenance verification provisions the role
+before installer/update/restore startup; request handlers never create or grant it. See
+[Household operations](household-operations.md).
 
 The effective domain role must be `NOLOGIN`, `NOSUPERUSER`, `NOBYPASSRLS`, `NOCREATEDB`,
 `NOCREATEROLE`, and `NOREPLICATION`. It needs schema `USAGE` but no schema `CREATE`, table ownership
 (including inherited ownership), Core-table access, `TRUNCATE`, `REFERENCES` or `TRIGGER` rights.
 Column-level grants are checked too. Grant only required domain DML and sequence usage, not blanket
-rights to every table, view, schema or function. #63 must provision/recover these grants and the
-maintenance login's ability to assume the role. PostgreSQL
+rights to every table, view, schema or function. Inherited roles are rejected. #63's explicit
+operator verification provisions/rechecks grants and the maintenance login's ability to
+assume the role; production startup independently verifies them. PostgreSQL
 [SET ROLE](https://www.postgresql.org/docs/16/sql-set-role.html) separates the effective permissions
 within the transaction; it is not a separate database or a new credential exposed to a module.
 
@@ -88,9 +91,10 @@ owners and `BYPASSRLS` roles.
 
 The boundary checks every accessible relation in the selected schema, not just the requested
 module: an overbroad grant to Core, an unconverted table or a view is rejected before domain code
-runs. Required tables for the requested module must all exist and be protected. Pantry/Planning/Budget now meet this schema/service contract. Vehicles remain unconverted and
-their global routes stay blocked. Home does not mount module clients until #62; production role
-provisioning and the confirmed legacy ownership workflow remain #63 work.
+runs. Required tables for the requested module must all exist and be protected. All four modules
+meet this contract. Home mounts revision-bound module clients through #62. The operator workflow
+in #63 confirms legacy ownership, provisions grants and verifies startup; see
+[Household operations](household-operations.md).
 
 ## Revocation, switching and errors
 
@@ -155,5 +159,6 @@ there are no stored passwords or real household/test-account records.
 The Core administration/bootstrap completion and its additional tests are described in
 [instance administration](instance-administration.md). The authenticated session contract now follows in
 [#57's handover](household-authentication.md); #58's administration now includes approved activation
-and module editing, and #59 converts Pantry/Planning. Next is #60. Existing data ownership still requires the explicit legacy anchor from #63. Completion of
+and module editing. #59–#63 convert all modules, connect navigation and implement operations.
+Existing data ownership requires the explicit legacy anchor; integrated acceptance remains #64. Completion of
 Core does not activate multi-household operation or replace the integrated acceptance in #64.

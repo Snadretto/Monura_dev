@@ -11,10 +11,11 @@ The application now runs as a single `Next.js` + `TypeScript` codebase:
 - Docker Compose stack for Monura, PostgreSQL, Keycloak, and the Keycloak database
 
 For repository work, start with [AGENTS.md](AGENTS.md) and the focused commands in
-[Development and verification](docs/development.md). The household feature branch is
+[Development and verification](docs/development.md). The household feature branch
 connects the household-bound modules and safe household switching; see
-[implementation status](docs/feature-checkpoint.md). Operator upgrade and integrated
-acceptance remain outstanding; this branch is not ready for deployment.
+[implementation status](docs/feature-checkpoint.md). Explicit operator upgrades and recovery
+are described in [Household operations](docs/household-operations.md). Integrated acceptance
+remains outstanding; this branch is not ready for deployment.
 
 ## Features
 
@@ -182,7 +183,8 @@ bash installation/install.sh --modules planning,budget
 Existing deployments use `installation/modules.sh` to list, enable, disable, re-enable, or explicitly
 purge one disabled module. Ordinary disablement preserves all module tables and data; purge requires
 an owned-data plan, a fresh verified backup, and exact target confirmation, and is irreversible
-except through a full restore. Updates preserve the configured module set, and restores reinstate
+except through a full restore. Purge affects the selected module in **all households**.
+Updates preserve the configured module set, and restores reinstate
 the set recorded in the backup manifest.
 
 There is no separate `remove` operation: operational removal means the reversible `disable` command.

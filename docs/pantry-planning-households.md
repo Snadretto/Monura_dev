@@ -3,7 +3,7 @@
 Pantry and Planning services and API routes now run inside the authenticated household
 transaction. #62 connects Home through the [household navigation controller](household-navigation.md),
 including draft disposal, response lifetimes and household switching. This checkpoint does not complete #55 or
-provide the operator upgrade/provisioning workflow from #63. **Noch nicht durch einen Benutzer getestet.**
+replace the [operator upgrade/provisioning workflow from #63](household-operations.md). **Noch nicht durch einen Benutzer getestet.**
 
 All service entry points require a live `HouseholdContext`. Their database executors use
 `queryHouseholdDatabase` on the admitted transaction's restricted role, never a global

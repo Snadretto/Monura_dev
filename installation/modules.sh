@@ -363,6 +363,7 @@ purge_module() {
   preliminary_plan="$(run_purge_plan "${module_id}")" || \
     fail_with_code 1 "Could not plan the ${module_id} purge. Is the current image up to date?"
   printf '%s\n' "${preliminary_plan}"
+  printf 'DESTRUCTIVE SCOPE: %s data and documents in ALL HOUSEHOLDS. Core and other modules are retained.\n' "${module_id}"
   plan_empty="$(printf '%s\n' "${preliminary_plan}" | awk -F= '$1 == "MONURA_PURGE_PLAN_EMPTY" { print $2; exit }')"
   if [[ "${plan_empty}" == "true" ]]; then
     printf 'No %s schema or migration records exist; purge is already complete.\n' "${module_id}"
@@ -414,7 +415,7 @@ purge_module() {
   [[ "${plan_hash}" =~ ^[a-f0-9]{64}$ ]] || fail_with_code 1 "Purge plan did not return a valid hash."
 
   if [[ -z "${automation_confirmation}" ]]; then
-    read -r -p "Type PURGE ${module_id} to permanently delete the reported data: " confirmation
+    read -r -p "Type PURGE ${module_id} to permanently delete this module in ALL HOUSEHOLDS: " confirmation
     if [[ "${confirmation}" != "PURGE ${module_id}" ]]; then
       PURGE_CLEAR_JOURNAL_ON_RECOVERY=1
       fail_with_code "${EXIT_SAFETY}" "Purge cancelled; verified backup retained at ${backup_dir}."

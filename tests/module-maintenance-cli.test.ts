@@ -38,6 +38,7 @@ describe("module maintenance CLI", () => {
   it("treats only a missing schema and empty ledger as an idempotent purge", () => {
     expect(
       planIsEmpty({
+        scope: "all-households",
         moduleId: "planning",
         tables: [
           { name: "shopping_list_items", exists: false, rowCount: 0 },
@@ -50,6 +51,7 @@ describe("module maintenance CLI", () => {
     ).toBe(true);
     expect(
       planIsEmpty({
+        scope: "all-households",
         moduleId: "planning",
         tables: [
           { name: "shopping_list_items", exists: false, rowCount: 0 },

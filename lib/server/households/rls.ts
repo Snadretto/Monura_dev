@@ -47,7 +47,8 @@ export async function assertHouseholdDatabaseBoundary(
     role: string; unsafe: boolean; schema_create: boolean; schema_usage: boolean;
   }>(
     `SELECT current_user AS role,
-       (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication OR rolcanlogin) AS unsafe,
+       (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication OR rolcanlogin
+         OR EXISTS (SELECT 1 FROM pg_auth_members WHERE member = pg_roles.oid)) AS unsafe,
        has_schema_privilege(current_user, $1, 'CREATE') AS schema_create,
        has_schema_privilege(current_user, $1, 'USAGE') AS schema_usage
      FROM pg_roles WHERE rolname = current_user`, [schema]

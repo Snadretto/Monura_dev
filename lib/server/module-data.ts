@@ -29,6 +29,7 @@ export type ModuleDataTable = {
 };
 
 export type ModuleDataPurgePlan = {
+  scope: "all-households";
   moduleId: ModuleId;
   tables: ModuleDataTable[];
   appliedMigrationVersions: number[];
@@ -53,7 +54,7 @@ function buildPlanHash(
   fileStore: ModuleFileStoreSummary
 ): string {
   return createHash("sha256")
-    .update(JSON.stringify({ moduleId, tables, appliedMigrationVersions, fileStore }))
+    .update(JSON.stringify({ scope: "all-households", moduleId, tables, appliedMigrationVersions, fileStore }))
     .digest("hex");
 }
 
@@ -91,6 +92,7 @@ async function buildModuleDataPurgePlan(
   const fileStore = await inspectModuleFiles(moduleId);
 
   return {
+    scope: "all-households",
     moduleId,
     tables,
     appliedMigrationVersions,

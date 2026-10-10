@@ -28,8 +28,9 @@ describe("operator-only instance administration CLI", () => {
         return entry.isDirectory() ? scan(file) : /\.tsx?$/.test(file) ? [file] : [];
       });
     }
-    for (const file of [...scan("app"), ...scan("components"), ...scan("lib")].filter(file => file !== "lib/server/core/operator-admin.ts")) {
-      expect(readFileSync(file, "utf8"), file).not.toMatch(/operator-admin|scripts\/instance-admin|applyOperatorAdmin|planOperatorAdmin/);
+    const operatorFiles = new Set(["lib/server/core/operator-admin.ts", "lib/server/core/operator-household-upgrade.ts"]);
+    for (const file of [...scan("app"), ...scan("components"), ...scan("lib")].filter(file => !operatorFiles.has(file))) {
+      expect(readFileSync(file, "utf8"), file).not.toMatch(/operator-admin|operator-household-upgrade|scripts\/(instance-admin|household-upgrade)|applyOperatorAdmin|planOperatorAdmin|applyHouseholdUpgrade|planHouseholdUpgrade/);
     }
   });
 });

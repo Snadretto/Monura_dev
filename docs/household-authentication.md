@@ -4,7 +4,7 @@ Authentication foundation: 2026-09-29; navigation integration: #62. Verified OID
 login/selection, revisions and the authenticated database boundary remain in force.
 The Home now connects the converted modules through the
 [household navigation controller](household-navigation.md). **This branch is not a deployable
-multi-household release:** operator rollout #63 and integrated acceptance #64 remain outstanding.
+multi-household release:** [operator rollout #63](household-operations.md) is implemented; integrated acceptance #64 remains outstanding.
 **Noch nicht durch einen Benutzer getestet.**
 
 ## Authentication, not JWT decoding
@@ -115,8 +115,8 @@ revision-bound workspace; saved hashes and `/budget` cannot bypass selection or 
 validation. There is no global module-client fallback.
 
 No real account, household, operator role or legacy ownership was assigned for these tests. No schema
-migration was changed. Deployment to existing installations must wait for the explicit ownership
-migration and operational work in #63; do not replace the working installation with this checkpoint.
+migration was changed by #57. Existing installations require the explicit ownership/operational
+procedure in [#63](household-operations.md), plus integrated acceptance before release.
 
 ## Verification and next work
 

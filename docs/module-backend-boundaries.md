@@ -111,7 +111,7 @@ Ordinary disablement never purges. `installation/modules.sh purge <module>` is t
 destructive entry point and invokes the backend maintenance contract:
 
 - `planModuleDataPurge(moduleId)` requires the module to be disabled and returns the exact allowlisted
-  tables, existence flags, row counts, applied versions, protected-file count/size/fingerprint, and a SHA-256 plan hash.
+  tables, existence flags, row counts, applied versions, protected-file count/size/content fingerprint, `scope: "all-households"`, and a SHA-256 plan hash.
 - `purgeModuleData(moduleId, expectedPlanHash)` reacquires the migration lock, rebuilds the plan, and
   rejects stale hashes before changing anything.
 - The verified owned tables are dropped together without `CASCADE`, supporting internal
@@ -121,8 +121,9 @@ destructive entry point and invokes the backend maintenance contract:
   valid targets.
 
 The shell command prints the allowlisted owned tables, existence and row counts, applied migration
-versions, and plan hash before doing destructive work. It stops only the Monura app container,
-creates and verifies a fresh full Monura/Keycloak backup, rebuilds the plan, and then requires either
+versions, **all-households** scope, and plan hash before doing destructive work. Monura stays stopped
+for purge; the fresh full backup temporarily pauses Keycloak too and restores its prior running
+state. The operation rebuilds the plan, and then requires either
 exact `PURGE <module>` input or the exact target-bound automation flag
 `--confirm-purge-module-data=<module>`. The final hash is passed to `purgeModuleData`, which rejects a
 plan changed since confirmation. The target's tables and ledger rows are the only deleted database
@@ -133,7 +134,8 @@ upload directories remain outside the purge boundary.
 ## Deployment, recovery, and rollback
 
 No data migration requires a volume replacement. Deploy the new image and recreate only the Monura
-application container; startup migrates enabled modules before it accepts traffic. Backups continue
+application container; operator verification migrates enabled modules and provisions the restricted
+role before start. Production startup rechecks legacy ownership and role boundaries. Backups continue
 to include disabled module tables. Installer module changes persist the canonical non-empty module
 set atomically, validate Compose, and restore the prior set/application container if the target does
 not become healthy. This selection rollback is not a schema rollback: any safely committed module
@@ -145,7 +147,8 @@ Rerunning an interrupted module mutation resumes the target or restores the prio
 rerunning an interrupted purge first restores the app's previous running/stopped state and then
 creates a new plan and fresh backup. Current-format backups are published only after database/upload
 archive and checksum verification and contain a manifest, canonical module selection, protected
-upload archive, and `COMPLETE` marker.
+upload archive, and `COMPLETE` marker. Both writers remain stopped throughout the database/file
+snapshot; private recovery state preserves their prior running states.
 Restore validates checksums and archives plus current-format metadata before stopping traffic and
 persists that backed-up selection; legacy backups or deployments without a module setting default to
 the pre-Vehicles Pantry/Planning/Budget set.
@@ -156,3 +159,6 @@ unknown newer ledger versions. Rolling back to a pre-boundary image is not a saf
 reduced schema because the old global bootstrap recreates every module; use the pre-deployment
 database backup when such a rollback is unavoidable. Full operational commands, exit codes, and
 failure recovery steps are documented in [`installation/README.md`](../installation/README.md).
+
+First-household confirmation, disabled-module ownership, explicit job/cache contexts and the local
+Portfolio #48–#54 handover are in [Household operations](household-operations.md).

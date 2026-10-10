@@ -11,9 +11,10 @@ Pantry, Planning, Budget and Vehicles. Android is a WebView client; `backend/` a
 `frontend/` are retained legacy implementations.
 
 Read the [household feature checkpoint](docs/feature-checkpoint.md) before continuing
-household/module integration or deployment. The retained module shell is currently
-disconnected; Home and administration are Core-only. Pantry/Planning/Budget APIs are household-bound;
-unconverted Vehicles APIs remain denied. See `docs/budget-households.md` for #60.
+household/module integration or deployment. All four modules and the shell use validated
+household contexts, revision-bound clients and confirmed workspace switching. #63 adds
+explicit legacy ownership, restricted-role provisioning, consistent backups and recoverable
+operator upgrades. Integrated acceptance #64 and the production release decision remain open.
 
 ## Read the relevant contract
 
@@ -33,6 +34,7 @@ unconverted Vehicles APIs remain denied. See `docs/budget-households.md` for #60
 | Retained module UI details | [UI reference](docs/reference/ui.md) |
 | Environment defaults/Keycloak/Docker | [Runtime configuration](docs/reference/runtime-configuration.md) |
 | Installation, backups and recovery | [Installer guide](installation/README.md) |
+| First-household upgrade, role provisioning, lifecycle and Portfolio handover | [Household operations](docs/household-operations.md) |
 | Native client | [Android guide](android-app/README.md) |
 
 The detailed references were extracted from the previous project context. Read only

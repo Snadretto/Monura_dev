@@ -48,6 +48,7 @@ Database config in `lib/server/config.ts`:
 | `MONURA_DB_SSLMODE` | `verify-full` by default, `disable` in isolated Compose networks |
 | `MONURA_DB_CONNECT_TIMEOUT` | `10` |
 | `MONURA_DB_DSN` | Empty; if set, overrides host/port/name/user/password |
+| `MONURA_HOUSEHOLD_DB_ROLE` | Required for household data; Compose supplies `monura_household`. Explicit operator verification provisions the restricted NOLOGIN role; runtime never falls back. |
 | `MONURA_VEHICLE_OCR_URL` | Empty; optional self-hosted invoice OCR endpoint |
 | `MONURA_VEHICLE_OCR_TOKEN` | Empty; optional Bearer token for the OCR endpoint |
 | `MONURA_VEHICLE_OCR_TIMEOUT_MS` | `20000` |
@@ -89,7 +90,8 @@ ledger entries, and rows. The Pantry/Planning extension is recomputed from the e
 present only when both owners are enabled. Core and Keycloak are never lifecycle targets.
 
 Purge requires a disabled target, prints the allowlisted owned-table/existence/row-count/migration
-plan, stops only the app, creates a fresh verified full backup, replans, and requires either exact
+plan with **all-households** scope, keeps Monura stopped and temporarily pauses Keycloak for a
+consistent full backup, replans, and requires either exact
 `PURGE <module>` input or the exact automation flag
 `--confirm-purge-module-data=<same-module>`. The hashed backend plan prevents stale execution and
 drops no Core/Keycloak data. Maintenance scripts share an atomic-directory PID/token lock and an
@@ -98,8 +100,9 @@ atomic stage journal; `status.sh` reports the journal and configured/running mod
 Current-format backups are atomically published only after custom-archive checks and strict SHA-256
 verification; they contain a manifest with the canonical module selection and a `COMPLETE` marker.
 Restore validates checksums and both archives plus current-format metadata before stopping app
-services, then persists the backed-up selection before startup. Legacy backups default to all
-modules. Update holds the same lock, creates a verified backup, and preserves the configured
+services, then persists the backed-up selection and reprovisions/verifies restricted role grants
+before startup. Legacy backups default to Pantry/Planning/Budget. Update holds the same lock,
+creates a verified backup, and preserves the configured
 selection across `git pull` and rebuild. See `installation/README.md` for exit codes, interruption
 recovery, rollback, and the required Planning-only through all-modules acceptance sequence.
 

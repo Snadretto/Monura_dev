@@ -25,8 +25,11 @@ tenant-isolated release. Update this page when an issue changes the connected en
 - #62: The household-bound module shell, named household selector, confirmed draft disposal,
   cancelled request lifetimes and cross-tab invalidation are connected. See
   [Household navigation and switching](household-navigation.md).
-- #63–#64 remain upgrade operations and integrated acceptance. Follow each issue's
-  dependency/history before implementing it.
+- #63: Reviewed first-household plan/apply, disabled-data ownership preflight, restricted
+  role provisioning, consistent backups and recoverable lifecycle operations are implemented.
+  See [Household operations](household-operations.md).
+- #64 remains integrated security and human acceptance. Follow the issue's dependency/history
+  before implementing it.
 
 `app/page.tsx` mounts `HouseholdWorkspace` for the selected household. The controller
 revalidates the session and its revision-bound manifest before mounting `MonuraApp`;
@@ -39,8 +42,8 @@ have no modules and its members see the corresponding Home hint.
 
 Module clients are captured per mounted household revision. Switching discards the old
 workspace; failed metadata refresh never falls back to a stale/global manifest.
-Automated checks do not establish user acceptance. Operator upgrade #63 and acceptance
-#64 remain outstanding; the branch is not ready for deployment.
+Automated checks do not establish user acceptance. Integrated acceptance #64 and the
+release decision in #55 remain outstanding; the branch is not ready for deployment.
 
 Read the relevant contract:
 
@@ -49,3 +52,4 @@ Read the relevant contract:
 - [Foundation and upgrade constraints](household-tenancy-foundation.md)
 - [Instance administration/operator recovery](instance-administration.md)
 - [Household admin UI and remaining decisions](household-administration-ui.md)
+- [Upgrade and operational ownership](household-operations.md)

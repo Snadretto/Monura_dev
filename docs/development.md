@@ -45,6 +45,13 @@ schemas and restricted test roles used by the suites. Supply its URL through you
 environment as `MONURA_TEST_DATABASE_URL`, then run `npm run test:postgres`.
 No test database credential is stored in repository configuration.
 
+For the real archive round-trip in `postgres-household-upgrade`, also set
+`MONURA_TEST_POSTGRES_TOOLS_CONTAINER` to that disposable PostgreSQL service's Docker container
+ID/name. The test uses its PostgreSQL 16 `pg_dump`/`pg_restore` tools against only the generated
+fixture schema and a temporary tar document archive. CI supplies its service container ID.
+Without this optional setting, that archive case skips explicitly; the other PostgreSQL
+upgrade/isolation tests still execute. Docker and host `tar` must be available for this case.
+
 The suites create/drop their own random schemas/roles and do not reset `public`. The
 database still must be disposable: tests exercise privileged migration and role operations.
 Use a separate temporary `MONURA_UPLOAD_ROOT` for any protected-file integration fixtures.

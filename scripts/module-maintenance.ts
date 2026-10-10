@@ -9,6 +9,8 @@ import {
 } from "@/lib/server/module-data";
 import { isKnownModuleId, type ModuleId } from "@/lib/modules";
 import { getEnabledModuleIds } from "@/lib/server/module-config";
+import { provisionHouseholdDatabaseRole } from "@/lib/server/households/database-role";
+import { assertLegacyOwnershipConfirmed } from "@/lib/server/households/legacy-ownership";
 
 export type ModuleMaintenanceCommand =
   | { kind: "verify" }
@@ -74,7 +76,9 @@ async function main(command = parseMaintenanceCommand(process.argv.slice(2))): P
   switch (command.kind) {
     case "verify": {
       const enabledModuleIds = getEnabledModuleIds();
+      await assertLegacyOwnershipConfirmed();
       await ensureDatabase(enabledModuleIds);
+      await provisionHouseholdDatabaseRole(enabledModuleIds);
       process.stdout.write(
         `${JSON.stringify({ verified: true, enabledModuleIds })}\n`
       );

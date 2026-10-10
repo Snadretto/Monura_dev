@@ -13,6 +13,11 @@ published to the host or proxy network.
 
 ## Before starting
 
+Read [the feature checkpoint](../docs/feature-checkpoint.md) before deployment. The #63 tooling
+is implemented; integrated acceptance #64 and the release decision remain open. Existing data
+requires [explicit original-household confirmation](../docs/household-operations.md), including
+legacy data in globally disabled modules.
+
 You need:
 
 1. SSH access to a Linux server.
@@ -198,6 +203,11 @@ Re-enabling the module makes that data available again after applying any newer 
 one top-level module must remain enabled. Core authentication/health/session behavior and Keycloak
 are not module targets and cannot be disabled.
 
+These commands change global availability and never add household assignments. Effective access
+also requires installation and an explicit household assignment. Reactivation preserves previous
+assignments and uses the durable original owner for legacy backfills. Household administration
+changes only that household and never drops shared tables.
+
 `modules.sh` uses these exit codes:
 
 | Code | Meaning |
@@ -210,7 +220,9 @@ are not module targets and cannot be disabled.
 ## Permanently purge one disabled module
 
 Purge is a separate destructive operation. It is irreversible except by restoring a verified full
-backup. Disable exactly the intended module first, verify that its normal data-preserving disabled
+backup. Purge removes the selected module and its documents in **all households**, retaining
+Core households, memberships, assignments, audit and other modules. It provides no household
+deletion feature. Disable exactly the intended module first, verify that its normal data-preserving disabled
 state is correct, and then run, for example:
 
 ```bash
@@ -223,7 +235,8 @@ count, the module's applied migration versions, and a hash of that plan. If ther
 remove, it then:
 
 1. records the prior Monura app state and stops only the `monura` application container,
-2. creates and verifies a fresh backup of both Monura and Keycloak databases,
+2. creates and verifies a fresh backup of both databases and protected uploads, temporarily
+   pausing Keycloak and then restoring its prior state,
 3. rebuilds and prints the final owned-data plan after that backup,
 4. requires typing exactly `PURGE planning`,
 5. rejects a changed/stale plan hash, then drops only Planning-owned tables in safe order and removes
@@ -231,8 +244,8 @@ remove, it then:
 6. restores the previous Monura app running/stopped state.
 
 Pantry and Budget work the same way. Purge accepts exactly one disabled top-level module; it cannot
-target Core, Keycloak, all modules, or an enabled module. It never uses `CASCADE`. The Keycloak app,
-Keycloak database, Monura database service, and Docker volumes are not stopped or deleted by purge.
+target Core, Keycloak, all modules, or an enabled module. It never uses `CASCADE`. The Keycloak app is paused only for the consistent backup. Keycloak data, the Monura database
+service and Docker volumes are not deleted; neither database service is stopped by purge.
 
 For deliberate non-interactive automation, the target-bound safety flag must name the exact same
 module:
@@ -352,8 +365,11 @@ Then open the health URL shown in the generated `deployment-info.txt`. It must d
 {"status":"ok"}
 ```
 
-Open the Monura URL and sign in with the initial application user from
-`initial-credentials.txt`. The administrator account is only for the Keycloak administration URL.
+The initial user in `initial-credentials.txt` is a Keycloak account with no implicit Monura
+admin or household access. Explicitly bootstrap the selected stable issuer/subject with the
+[instance-admin operator CLI](../docs/instance-administration.md), then create households and
+assign members. Keycloak administration credentials grant no Monura domain access. The installer
+provisions the restricted `MONURA_HOUSEHOLD_DB_ROLE` before starting Monura.
 
 ## Update Monura
 
@@ -365,8 +381,11 @@ bash installation/update.sh
 The update script creates a database backup, fast-forwards the checked-out upstream branch, rebuilds the
 application, and verifies Monura, Keycloak, and the enabled module databases. It holds the deployment
 maintenance lock throughout the operation and preserves the exact canonical module selection across
-the source pull and rebuild. A legacy deployment without a stored selection is persisted as all
-modules before updating. If an update is interrupted, fix the error shown in the maintenance journal
+the source pull and rebuild. Missing legacy configuration retains Pantry/Planning/Budget.
+Legacy ownership (including disabled-only data/files) and restricted role grants must verify
+before traffic starts. If ownership confirmation is missing, keep Monura stopped, follow
+[upgrade-households.sh plan/apply](../docs/household-operations.md), then rerun update.
+If an update is interrupted, fix the error shown in the maintenance journal
 and run `installation/update.sh` again.
 
 ## Back up
@@ -379,6 +398,11 @@ bash installation/backup.sh
 
 Backups are stored under `/srv/docker/compose/monura/backups/<UTC timestamp>/`. They contain private
 household and authentication data. Copy them to encrypted storage on another machine.
+
+Backup pauses Monura and Keycloak for the whole database/file snapshot and restores only
+previously running services. Private `backup-services.env` preserves their states across
+uncatchable interruptions; rerun backup to recover them. Inherited maintenance locks and
+parent journals are preserved. Restrict backup and deployment directories to operators.
 
 A completed backup contains `monura.dump`, `keycloak.dump`, `monura-uploads.tar.gz`, `deployment-info.txt`,
 `backup-manifest.env`, `SHA256SUMS`, and a `COMPLETE` marker. The manifest records the UTC creation
@@ -510,7 +534,8 @@ restores both databases, the backed-up module set, disabled-module data, and nor
 
 - Monura currently stores web sessions in application memory. A restart signs everyone out.
 - Run one Monura application container only; multiple replicas do not share sessions.
-- Pantry and Budget data are household-wide. Every authenticated Monura user sees the same data.
+- Domain data belongs to a household. Only its explicit active members with effective module
+  access may read it; instance administration alone grants no domain access.
 - Changing either public domain after the first Keycloak import requires updating the Keycloak
   client configuration. Choose the final domains before installation.
 - Only SSH (`22`) and Nginx (`80`/`443`) should be publicly reachable through the server firewall.

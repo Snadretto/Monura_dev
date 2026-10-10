@@ -142,23 +142,24 @@ is transaction-local, but setting it alone does not authenticate a household or 
 PostgreSQL tests cover pool reuse, concurrent A/B work, absent/forged context, cross-household
 references and revocation. Actual role provisioning and module migrations remain required before
 rollout. This is not a sandbox for arbitrary SQL or compromised server code; see the boundary's
-explicit trust model and the remaining administrative UI, module and role-provisioning work.
+explicit trust model and the remaining integrated acceptance. Operator role provisioning and
+first-household confirmation are documented in [Household operations](household-operations.md).
 
 ## Existing installations and handover
 
-Plan #63 now: legacy data from every module, including disabled modules, must ultimately map to one
-explicitly confirmed original household. Do not infer its owner from whoever logs in first or from
-the active household when a disabled module is re-enabled. The empty singleton anchor prepares this
-handover without moving existing rows. Operator admin recovery is implemented separately; initial
-legacy household/membership selection, backup/restore, files, pending module migrations and upgrade
-recovery remain part of the dependent rollout work.
+#63 implements the [operator upgrade contract](household-operations.md): explicit first-household,
+administrator and member subjects; initial inheritance of the previous global module selection;
+atomic anchor/audit confirmation and repeatable backfills. Disabled legacy data/files require an
+anchor before application start without being initialized. Later activation always uses that
+persisted original owner. Backup/restore and restricted-role provisioning are verified before
+traffic release; a retry never replays revoked access or retargets legacy data.
 
 Continue in the agreed issue order: #56 Core, #57 login/session, #58 administration, #59
 Pantry/Planning, #60 Budget, #61 Vehicles/files/OCR, #62 navigation/switching, #63 operational rollout,
 #64 integrated security and acceptance. Keep #55 as the parent tracker. The Core scope now includes
 the confirmed admin rule and operator recovery in addition to schema, RLS and authorization services.
 The subsequent #57 implementation provides verified sessions and blocks unsafe legacy domain routes;
-The #58 administration and #59 Pantry/Planning conversion are implemented; next is #60.
+The #58–#63 implementations are retained; next is the separately requested #64 acceptance.
 No partially isolated multi-household operation may be released.
 Empty-module household creation is explicitly confirmed and implemented in #58, not inferred
 silently from the Core policy. Later module editing and household activation were explicitly approved

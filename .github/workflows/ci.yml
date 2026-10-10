@@ -51,6 +51,7 @@ jobs:
       - name: Run PostgreSQL integration tests
         env:
           MONURA_TEST_DATABASE_URL: postgresql://monura:monura-test-password@localhost:5432/monura_test?sslmode=disable
+          MONURA_TEST_POSTGRES_TOOLS_CONTAINER: ${{ job.services.postgres.id }}
         run: npm run test:postgres
 
       - name: Check installer shell scripts
@@ -72,10 +73,18 @@ jobs:
             pantry \
             planning \
             budget \
+            vehicles \
             pantry,planning \
             pantry,budget \
             planning,budget \
-            pantry,planning,budget
+            pantry,vehicles \
+            planning,vehicles \
+            budget,vehicles \
+            pantry,planning,budget \
+            pantry,planning,vehicles \
+            pantry,budget,vehicles \
+            planning,budget,vehicles \
+            pantry,planning,budget,vehicles
           do
             MONURA_ENABLED_MODULES="${modules}" docker compose \
               -f installation/compose.production.yml \

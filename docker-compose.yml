@@ -35,6 +35,7 @@ services:
       MONURA_DB_USER: monura
       MONURA_DB_PASSWORD: ${MONURA_DB_PASSWORD:?Set MONURA_DB_PASSWORD in .env}
       MONURA_DB_SSLMODE: disable
+      MONURA_HOUSEHOLD_DB_ROLE: ${MONURA_HOUSEHOLD_DB_ROLE-monura_household}
       MONURA_ENABLED_MODULES: ${MONURA_ENABLED_MODULES-pantry,planning,budget}
       MONURA_KEYCLOAK_URL: https://keycloak.snadro.ddns.net
       MONURA_KEYCLOAK_INTERNAL_URL: http://keycloak:8080
