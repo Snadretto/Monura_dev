@@ -35,6 +35,7 @@ operator upgrades. Integrated acceptance #64 and the production release decision
 | Environment defaults/Keycloak/Docker | [Runtime configuration](docs/reference/runtime-configuration.md) |
 | Installation, backups and recovery | [Installer guide](installation/README.md) |
 | First-household upgrade, role provisioning, lifecycle and Portfolio handover | [Household operations](docs/household-operations.md) |
+| Integrated PostgreSQL/Keycloak/browser acceptance and remaining release gates | [Household acceptance](docs/household-acceptance.md) |
 | Native client | [Android guide](android-app/README.md) |
 
 The detailed references were extracted from the previous project context. Read only

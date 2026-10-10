@@ -12,6 +12,8 @@
     "test": "node scripts/run-tests.mjs",
     "test:unit": "node scripts/run-tests.mjs --suite=unit",
     "test:postgres": "node scripts/run-tests.mjs --suite=postgres",
+    "test:e2e": "node scripts/run-household-e2e.mjs",
+    "acceptance:serve": "node scripts/run-household-e2e.mjs --serve",
     "test:budget": "node scripts/run-tests.mjs --suite=budget",
     "test:pantry": "node scripts/run-tests.mjs --suite=pantry",
     "test:planning": "node scripts/run-tests.mjs --suite=planning",
@@ -29,6 +31,7 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.64.0",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",

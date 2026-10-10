@@ -28,8 +28,10 @@ tenant-isolated release. Update this page when an issue changes the connected en
 - #63: Reviewed first-household plan/apply, disabled-data ownership preflight, restricted
   role provisioning, consistent backups and recoverable lifecycle operations are implemented.
   See [Household operations](household-operations.md).
-- #64 remains integrated security and human acceptance. Follow the issue's dependency/history
-  before implementing it.
+- #64 adds a reproducible isolated Keycloak/PostgreSQL browser and HTTP acceptance
+  runner, integrated evidence and an early-click selection fix. Human/device and
+  production-like operational acceptance plus dependency-security disposition remain open.
+  See [integrated acceptance](household-acceptance.md); #64 is not complete.
 
 `app/page.tsx` mounts `HouseholdWorkspace` for the selected household. The controller
 revalidates the session and its revision-bound manifest before mounting `MonuraApp`;

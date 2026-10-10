@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import React from "react";
+import { renderToString } from "react-dom/server";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { HouseholdAccess } from "@/components/household-access";
@@ -12,6 +13,14 @@ const initial: HouseholdSessionPayload = {
 };
 beforeEach(() => { vi.stubGlobal("BroadcastChannel", undefined); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+it("keeps server-rendered choices disabled until client handlers are ready", () => {
+  const markup = document.createElement("div");
+  markup.innerHTML = renderToString(<HouseholdAccess initialSession={initial} />);
+  expect([...markup.querySelectorAll("button")].every(button => button.disabled)).toBe(true);
+  render(<HouseholdAccess initialSession={initial} />);
+  expect((screen.getByRole("button", { name: "Household A" }) as HTMLButtonElement).disabled).toBe(false);
+});
 
 it("shows a no-household state and logout without loading domain data", () => {
   const fetchMock = vi.fn(); vi.stubGlobal("fetch", fetchMock);

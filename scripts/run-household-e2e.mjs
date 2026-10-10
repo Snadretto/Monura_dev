@@ -1,0 +1,176 @@
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { createServer } from "node:net";
+import { mkdir, mkdtemp, writeFile, open } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+
+// Discard inherited application settings; generate explicit disposable connections,
+// identities and uploads rather than selecting any existing installation.
+const root = fileURLToPath(new URL("../", import.meta.url));
+const args = process.argv.slice(2);
+const serveOnly = args[0] === "--serve";
+const environment = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+  !/^(MONURA_|KEYCLOAK_|KC_|PG|DATABASE_URL|NODE_ENV|PORT$)/.test(key)));
+const runId = randomUUID();
+const suffix = runId.slice(0, 8);
+const containers = [];
+let server;
+let browser;
+let cleaning;
+
+async function command(program, args, env = environment, options = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(program, args, { cwd: root, env, stdio: ["ignore", "pipe", "pipe"], ...options });
+    let output = "";
+    child.stdout?.on("data", chunk => { output += chunk; });
+    child.stderr?.on("data", chunk => { output += chunk; });
+    child.once("error", reject);
+    child.once("close", code => code === 0 ? resolve(output.trim()) : reject(new Error(`${program} ${args[0]} failed (${code}): ${output}`)));
+  });
+}
+
+async function freePort() {
+  const listener = createServer();
+  await new Promise((resolve, reject) => { listener.once("error", reject); listener.listen(0, "127.0.0.1", resolve); });
+  const port = listener.address().port;
+  await new Promise(resolve => listener.close(resolve));
+  return port;
+}
+
+async function waitFor(url, child, timeout = 120_000) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    if (child && child.exitCode !== null) throw new Error("Acceptance server exited; inspect its private log.");
+    try { if ((await fetch(url, { signal: AbortSignal.timeout(3000) })).ok) return; } catch { /* startup */ }
+    await new Promise(resolve => setTimeout(resolve, 500));
+  }
+  throw new Error(`Acceptance service did not become ready: ${url}`);
+}
+
+async function stop(child) {
+  if (!child || child.exitCode !== null) return;
+  const closed = new Promise(resolve => child.once("close", resolve));
+  // Next dev has a child process; terminate the dedicated process group as well.
+  try { process.kill(-child.pid, "SIGTERM"); } catch { child.kill("SIGTERM"); }
+  const timer = setTimeout(() => { try { process.kill(-child.pid, "SIGKILL"); } catch { child.kill("SIGKILL"); } }, 5000);
+  await closed;
+  clearTimeout(timer);
+}
+
+function cleanup() {
+  return cleaning ??= (async () => {
+    await stop(browser);
+    await stop(server);
+    for (const name of containers.reverse()) {
+      try {
+        const owner = await command("docker", ["inspect", "--format", '{{index .Config.Labels "monura.acceptance.run"}}', name]);
+        if (owner !== runId) throw new Error(`Refusing to remove a container not owned by this acceptance run: ${name}`);
+        await command("docker", ["rm", "--force", "--volumes", name]);
+      } catch (error) { console.error(error.message); process.exitCode = 1; }
+    }
+  })();
+}
+let stopping = false;
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => {
+  // A terminal and npm can both forward the same interruption. Keep handling
+  // duplicate signals while asynchronous container cleanup is still running.
+  if (stopping) return;
+  stopping = true;
+  void cleanup().finally(() => process.exit(signal === "SIGINT" ? 130 : 143));
+});
+
+try {
+  if (serveOnly && args.length !== 1) throw new Error("acceptance:serve does not accept browser test arguments.");
+  if (Number(process.versions.node.split(".")[0]) !== 24) throw new Error("Household acceptance requires Node 24.");
+  await command("docker", ["info", "--format", "{{.ServerVersion}}"]);
+  await mkdir(path.join(root, "data"), { recursive: true });
+  const artifacts = await mkdtemp(path.join(root, "data", "household-e2e-"));
+  console.log(`Private synthetic acceptance artifacts: ${path.relative(root, artifacts)}`);
+  const appPort = await freePort(), authPort = await freePort();
+  const baseURL = `http://127.0.0.1:${appPort}`, authURL = `http://127.0.0.1:${authPort}`;
+  const realm = `monura-e2e-${suffix}`, password = randomUUID(), directorySecret = randomUUID();
+  const users = Object.fromEntries(["a-only", "b-only", "both", "outsider", "admin", "empty"].map(name =>
+    [name, { subject: randomUUID(), username: `e2e-${name}`, password }]));
+  const households = { a: randomUUID(), b: randomUUID(), empty: randomUUID() };
+  const realmFile = path.join(artifacts, "realm.json");
+  await writeFile(realmFile, JSON.stringify({
+    realm, enabled: true, sslRequired: "none", registrationAllowed: false,
+    accessTokenLifespan: 300, ssoSessionIdleTimeout: 900,
+    clients: [
+      { clientId: "monura-web", enabled: true, publicClient: true, standardFlowEnabled: true,
+        directAccessGrantsEnabled: false, redirectUris: [`${baseURL}/auth/callback`], webOrigins: [baseURL],
+        attributes: { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": `${baseURL}/*` } },
+      { clientId: "monura-directory", enabled: true, publicClient: false, secret: directorySecret,
+        serviceAccountsEnabled: true, standardFlowEnabled: false, directAccessGrantsEnabled: false }
+    ],
+    users: [
+      ...Object.values(users).map(user => ({ id: user.subject, username: user.username, enabled: true,
+        emailVerified: true, email: `${user.username}@example.invalid`, firstName: user.username, lastName: "Synthetic",
+        credentials: [{ type: "password", value: password, temporary: false }] })),
+      { username: "service-account-monura-directory", enabled: true, serviceAccountClientId: "monura-directory",
+        clientRoles: { "realm-management": ["query-users", "view-users"] } }
+    ]
+  }), { mode: 0o644 }); // The container reads only this individual synthetic fixture file.
+  const postgres = `monura-e2e-pg-${suffix}`, keycloak = `monura-e2e-kc-${suffix}`;
+  containers.push(postgres);
+  await command("docker", ["run", "--rm", "--detach", "--name", postgres, "--publish", "127.0.0.1::5432",
+    "--label", `monura.acceptance.run=${runId}`,
+    "--env", "POSTGRES_DB=monura_e2e", "--env", "POSTGRES_USER=monura_e2e", "--env", `POSTGRES_PASSWORD=${password}`,
+    "postgres:16-alpine"]);
+  const mapping = await command("docker", ["port", postgres, "5432/tcp"]);
+  const dbPort = Number(mapping.split(":").at(-1));
+  let ready = false;
+  for (let i = 0; i < 60 && !ready; i++) {
+    try { await command("docker", ["exec", postgres, "pg_isready", "-U", "monura_e2e", "-d", "monura_e2e"]); ready = true; }
+    catch { await new Promise(resolve => setTimeout(resolve, 500)); }
+  }
+  if (!ready) throw new Error("Disposable PostgreSQL did not become ready.");
+  containers.push(keycloak);
+  await command("docker", ["run", "--rm", "--detach", "--name", keycloak, "--publish", `127.0.0.1:${authPort}:8080`,
+    "--label", `monura.acceptance.run=${runId}`,
+    "--mount", `type=bind,source=${realmFile},target=/opt/keycloak/data/import/realm.json,readonly`,
+    "quay.io/keycloak/keycloak:26.6.3", "start-dev", "--import-realm", "--hostname-strict=false"]);
+  await waitFor(`${authURL}/realms/${realm}/.well-known/openid-configuration`);
+  const fixtureFile = path.join(artifacts, "fixture.json");
+  await writeFile(fixtureFile, JSON.stringify({ users, households, baseURL, authURL, realm }), { mode: 0o600 });
+  const testEnvironment = { ...environment,
+    MONURA_DB_DSN: `postgresql://monura_e2e:${password}@127.0.0.1:${dbPort}/monura_e2e?sslmode=disable`,
+    MONURA_DB_SSLMODE: "disable", MONURA_HOUSEHOLD_DB_ROLE: `monura_e2e_${suffix}`,
+    MONURA_ENABLED_MODULES: "pantry,planning,budget,vehicles",
+    MONURA_UPLOAD_ROOT: path.join(artifacts, "uploads"), MONURA_KEYCLOAK_URL: authURL,
+    MONURA_KEYCLOAK_INTERNAL_URL: authURL, MONURA_KEYCLOAK_REALM: realm, MONURA_KEYCLOAK_CLIENT_ID: "monura-web",
+    MONURA_KEYCLOAK_REDIRECT_URI: `${baseURL}/auth/callback`,
+    MONURA_KEYCLOAK_DIRECTORY_CLIENT_ID: "monura-directory", MONURA_KEYCLOAK_DIRECTORY_CLIENT_SECRET: directorySecret,
+    MONURA_VEHICLE_OCR_URL: "", MONURA_VEHICLE_OCR_TOKEN: "",
+    MONURA_E2E_FIXTURE: fixtureFile, MONURA_E2E_BASE_URL: baseURL, MONURA_E2E_ARTIFACTS: artifacts,
+    NEXT_TELEMETRY_DISABLED: "1"
+  };
+  // The explicitly supplied environment wins over local Next dotenv files.
+  const seed = path.join(artifacts, "seed.mjs");
+  await build({ entryPoints: [path.join(root, "tests/e2e/seed.ts")], outfile: seed,
+    bundle: true, format: "esm", platform: "node", target: "node24", packages: "external", logLevel: "silent" });
+  await command(process.execPath, [seed], testEnvironment);
+  const log = await open(path.join(artifacts, "next.log"), "w", 0o600);
+  server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "--hostname", "127.0.0.1", "--port", String(appPort)],
+    { cwd: root, env: { ...testEnvironment, NODE_ENV: "development" }, detached: true, stdio: ["ignore", log.fd, log.fd] });
+  await log.close();
+  await waitFor(`${baseURL}/login`, server);
+  if (serveOnly) {
+    console.log(`Disposable manual acceptance: ${baseURL}`);
+    console.log(`Synthetic login details (private): ${path.relative(root, fixtureFile)}`);
+    console.log("Ctrl+C stops this workspace and removes only this run's test containers.");
+    await new Promise(() => {});
+  } else {
+    browser = spawn(process.execPath, ["node_modules/@playwright/test/cli.js", "test", ...args],
+      { cwd: root, env: testEnvironment, detached: true, stdio: "inherit" });
+    const code = await new Promise((resolve, reject) => { browser.once("error", reject); browser.once("close", resolve); });
+    process.exitCode = code ?? 1;
+  }
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+} finally {
+  await cleanup();
+}

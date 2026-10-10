@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { notifyHouseholdChange } from "@/lib/client/household-notifications";
 import { ApiRequestError, requestJson } from "@/lib/client/api-client";
 import { sanitizeNextPath } from "@/lib/auth-navigation";
@@ -11,7 +11,11 @@ export function HouseholdAccess({ initialSession, nextPath = "/" }: {
 }) {
   const [session, setSession] = useState(initialSession);
   const [pending, setPending] = useState(false);
+  const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Server-rendered buttons must not accept a click before their handler exists.
+  useEffect(() => { setReady(true); }, []);
 
   async function select(householdId: string) {
     if (pending) return;
@@ -49,7 +53,7 @@ export function HouseholdAccess({ initialSession, nextPath = "/" }: {
           <p>Only households with an active membership are shown. Your selection applies to this browser session.</p>
           <ul className="household-choice-list">
             {session.households.map(household => <li key={household.id}>
-              <button className="button button-primary auth-submit-link" type="button" disabled={pending} onClick={() => void select(household.id)}>
+              <button className="button button-primary auth-submit-link" type="button" disabled={!ready || pending} onClick={() => void select(household.id)}>
                 {household.name}{active?.id === household.id ? " (current)" : ""}
               </button>
             </li>)}

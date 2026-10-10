@@ -13,6 +13,7 @@ are in [README](../README.md); deployment readiness is in [the checkpoint](featu
 | `npm run test:unit` | All non-PostgreSQL Vitest tests, including jsdom, security, installer and boundary tests |
 | `npm run check` | TypeScript plus the full non-PostgreSQL suite |
 | `npm run test:postgres` | Only real PostgreSQL suites; an explicit disposable DB URL is required |
+| `npm run test:e2e` | Isolated Keycloak/PostgreSQL, Chromium desktop/mobile and all domain HTTP access boundaries; requires Docker and Playwright browser |
 | `npm run test:budget` | Budget service, filters, language and request-lifecycle tests |
 | `npm run test:pantry` | Pantry/UI/units/extension tests; household service rules run on PostgreSQL separately |
 | `npm run test:planning` | Planning UI and Pantry extension; household service rules run on PostgreSQL separately |
@@ -24,6 +25,11 @@ are in [README](../README.md); deployment readiness is in [the checkpoint](featu
 Extra arguments are forwarded, for example `npm run test:budget -- -t "annual"` or
 `npm test -- tests/module-ui-network.test.tsx`. Owner commands are iteration shortcuts;
 run the shared boundary/network tests for changes to module loading or authorization.
+
+Browser acceptance is separate from Vitest discovery. See
+[integrated household acceptance](household-acceptance.md) for setup, synthetic fixture
+isolation, private artifacts, coverage limits and remaining human acceptance. Never
+point this runner at application data or reuse real login accounts.
 
 `npm test` retains full-suite discovery. Without a DB URL, real PostgreSQL suites skip;
 with one, all files run serially with 30-second test/hook timeouts. `test:unit` excludes
