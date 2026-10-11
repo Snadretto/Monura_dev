@@ -8,6 +8,6 @@ export type AdminHousehold = AdminHouseholdSummary & {
   members: AdminMember[];
   revision: string;
 };
-export type AdminHouseholdList = { households: AdminHouseholdSummary[]; modules: AdminModule[]; next: number | null; directoryConfigured: boolean };
+export type AdminHouseholdList = { households: AdminHouseholdSummary[]; modules: AdminModule[]; next: number | null; directoryConfigured: boolean; userCreationConfigured?: boolean };
 export type DirectoryUser = { subject: string; username: string; displayName: string; email: string; enabled: boolean };
 export type DirectorySearch = { users: DirectoryUser[]; next: number | null };

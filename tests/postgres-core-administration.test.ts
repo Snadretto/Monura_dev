@@ -12,6 +12,7 @@ import { ensureCoreDatabase, setDatabasePoolForTesting, type DatabasePool } from
 import { assignDirectoryMembership, setHouseholdActive, setHouseholdMembership, setHouseholdModules, setIdentityActive, setInstanceAdmin } from "@/lib/server/core/administration";
 import { createHousehold, getHouseholdAdministration, renameHousehold } from "@/lib/server/core/household-administration";
 import { planOperatorAdmin, applyOperatorAdmin, type OperatorAdminRequest } from "@/lib/server/core/operator-admin";
+import { createUser } from "@/lib/server/core/user-provisioning";
 
 const postgresUrl = process.env.MONURA_TEST_DATABASE_URL;
 const describeWithPostgres = postgresUrl ? describe.sequential : describe.skip;
@@ -73,6 +74,49 @@ describeWithPostgres("PostgreSQL Core administrator safety", () => {
       ? { access_token: "synthetic-service-token" }
       : { id: "synthetic-pre-login", username: "synthetic", enabled: true })));
   }
+
+  const account = { username: "synthetic-new-account", firstName: "Synthetic", lastName: "User", email: "synthetic-new@example.invalid", temporaryPassword: "synthetic-temporary-password", reason: "Approved synthetic account creation" };
+  function syntheticAccountService() {
+    vi.stubEnv("MONURA_KEYCLOAK_USER_ADMIN_CLIENT_ID", "synthetic-account-client");
+    vi.stubEnv("MONURA_KEYCLOAK_USER_ADMIN_CLIENT_SECRET", "synthetic-account-secret");
+    const provider = vi.fn(async (url: string) => url.endsWith("/token") ? Response.json({ access_token: "synthetic-token" })
+      : new Response(null, { status: 201, headers: { Location: url + "/synthetic-created-account" } }));
+    vi.stubGlobal("fetch", provider);
+    return provider;
+  }
+
+  it("commits intent before external account creation and never creates Monura grants", async () => {
+    await fixture(); const provider = syntheticAccountService();
+    provider.mockImplementationOnce(async () => Response.json({ access_token: "synthetic-token" }));
+    provider.mockImplementationOnce(async (url: string) => {
+      expect((await pool.query("SELECT * FROM monura_household_audit WHERE action='identity.creation.requested'")).rowCount).toBe(1);
+      return new Response(null, { status: 201, headers: { Location: url + "/synthetic-created-account" } });
+    });
+    expect((await createUser(actor, account)).subject).toBe("synthetic-created-account");
+    expect((await pool.query("SELECT * FROM monura_household_audit WHERE action='identity.creation.finished' AND details->>'outcome'='created'")).rowCount).toBe(1);
+    expect((await pool.query("SELECT * FROM monura_identities WHERE subject='synthetic-created-account'")).rowCount).toBe(0);
+    expect((await pool.query("SELECT * FROM monura_household_memberships")).rowCount).toBe(0);
+    expect(JSON.stringify((await pool.query("SELECT details FROM monura_household_audit")).rows)).not.toContain(account.temporaryPassword);
+  });
+
+  it("refuses the external write if its intent cannot be audited", async () => {
+    await fixture(); const provider = syntheticAccountService(); await failAudit();
+    await expect(createUser(actor, account)).rejects.toThrow("synthetic audit failure");
+    expect(provider).toHaveBeenCalledTimes(1); // Token request only.
+    expect((await pool.query("SELECT * FROM monura_household_audit")).rowCount).toBe(0);
+  });
+
+  it("retains committed intent and reports uncertainty if completion auditing fails", async () => {
+    await fixture(); const provider = syntheticAccountService();
+    await pool.query(`CREATE FUNCTION fail_creation_result() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN IF NEW.action='identity.creation.finished' THEN RAISE EXCEPTION 'synthetic result failure'; END IF; RETURN NEW; END; $$`);
+    await pool.query("CREATE TRIGGER reject_creation_result BEFORE INSERT ON monura_household_audit FOR EACH ROW EXECUTE FUNCTION fail_creation_result()");
+    await expect(createUser(actor, account)).rejects.toThrow("may have been created");
+    expect(provider).toHaveBeenCalledTimes(2);
+    expect((await pool.query("SELECT * FROM monura_household_audit WHERE action='identity.creation.requested'")).rowCount).toBe(1);
+    expect((await pool.query("SELECT * FROM monura_household_audit WHERE action='identity.creation.finished'")).rowCount).toBe(0);
+    expect((await pool.query("SELECT * FROM monura_household_memberships")).rowCount).toBe(0);
+  });
 
   it("rolls back creation, module assignments and directory identity import on audit failure", async () => {
     await fixture(); syntheticDirectory();

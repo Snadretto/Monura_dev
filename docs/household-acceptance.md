@@ -1,9 +1,34 @@
 # Integrated household acceptance (#64)
 
-This is the acceptance record for #56–#63, not a production release approval.
-Automated PostgreSQL/HTTP/browser evidence and actual user acceptance are separate.
-**Noch nicht durch einen Benutzer getestet.** #64 and the overall acceptance in #55
-remain open until their outstanding criteria are satisfied.
+This is the acceptance record for #56–#63. Automated PostgreSQL/HTTP/browser
+evidence and actual user acceptance are separate. On 2026-10-11 the user reported
+that the implementation looked good and explicitly requested GitHub closure and a
+pull request. This records user approval for merge review, not production deployment
+authorization or an independently observed Android/HTTPS/operations walkthrough.
+
+## User acceptance and merge handover (2026-10-11)
+
+The user tested the local Docker installation, reported appearance, assignment and
+account-creation issues, and accepted the implementation after those corrections.
+Their final instruction was: “Es sieht alles soweit gut aus. Du kannst auf Github
+entsprechend bemerken und den Issue schliessen. Zudem kannst du den Merge Request
+starten.” #55/#64 are closed on that explicit user decision. The pull request is
+for review; merging and production deployment are separate actions.
+
+The accepted working tree adds persisted Core/admin appearance, a visible assignment
+reason and direct account creation in Monura; see [account creation](user-administration.md).
+Node 24 verification: TypeScript and 481 regular tests in 52 suites, 218 PostgreSQL
+tests in 19 disposable suites including archive restore, all 48 isolated desktop/mobile
+browser cases, production build with three CLIs, and installer Bash/ShellCheck passed.
+Local Keycloak 25 account creation/search/duplicate checks also passed and the synthetic
+account was removed. Local upgrade preserved existing row counts and six vehicle files;
+consistent backups were verified before the changes.
+
+No per-device/per-scenario user protocol was supplied. Actual Android WebView,
+production HTTPS/proxy and the complete deployed backup/restore rehearsal are not
+independently verified by this record. The individual unchecked items below preserve
+those evidence limits; closure must not be interpreted as every item being executed.
+The final pushed commit, remote CI result and PR are recorded in the GitHub handover.
 
 ## Reproduce the isolated browser checks
 
@@ -109,15 +134,17 @@ its authorized push. These local results do not claim that new remote CI has run
   verification; repeat the audits on the actual release commit. CI now fails on findings
   of any severity. This clears the recorded dependency findings, not the remaining
   integrated acceptance or a future changed registry result.
-- Human browser/device acceptance and the integrated production-like operational
-  rehearsal remain open. No production data, real account or application deployment
-  is used by these checks.
+- The user has approved the tested implementation for merge review. Individual
+  Android/HTTPS/operational evidence remains limited as stated above. The isolated
+  automated runner uses no production data or existing installation.
 
-## Remaining manual acceptance
+## Manual evidence checklist
 
 Record tester, date, tested commit, environment/device, steps and observed result for
 each item. Use only an explicitly prepared disposable acceptance installation and
 synthetic accounts/documents. Do not assign a real existing installation by inference.
+This detailed checklist is retained for production/device validation; the general
+user acceptance and explicit closure decision are recorded above.
 
 - [ ] Real user checks Login 0/1/multiple, equal-name household isolation, admin-only
   access, differing module menus and zero-module Home.

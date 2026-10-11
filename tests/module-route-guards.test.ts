@@ -22,6 +22,7 @@ import { handleRouteError } from "@/lib/server/http";
 import { requireModuleApiSession } from "@/lib/server/module-guard";
 
 const CORE_ROUTE_INVENTORY = [
+  "app/api/admin/users/route.ts",
   "app/api/admin/directory/users/route.ts",
   "app/api/admin/households/route.ts",
   "app/api/admin/households/[householdId]/route.ts",

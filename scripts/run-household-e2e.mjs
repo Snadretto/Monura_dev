@@ -90,7 +90,7 @@ try {
   console.log(`Private synthetic acceptance artifacts: ${path.relative(root, artifacts)}`);
   const appPort = await freePort(), authPort = await freePort();
   const baseURL = `http://127.0.0.1:${appPort}`, authURL = `http://127.0.0.1:${authPort}`;
-  const realm = `monura-e2e-${suffix}`, password = randomUUID(), directorySecret = randomUUID();
+  const realm = `monura-e2e-${suffix}`, password = randomUUID(), directorySecret = randomUUID(), userAdminSecret = randomUUID();
   const users = Object.fromEntries(["a-only", "b-only", "both", "outsider", "admin", "empty"].map(name =>
     [name, { subject: randomUUID(), username: `e2e-${name}`, password }]));
   const households = { a: randomUUID(), b: randomUUID(), empty: randomUUID() };
@@ -103,6 +103,8 @@ try {
         directAccessGrantsEnabled: false, redirectUris: [`${baseURL}/auth/callback`], webOrigins: [baseURL],
         attributes: { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": `${baseURL}/*` } },
       { clientId: "monura-directory", enabled: true, publicClient: false, secret: directorySecret,
+        serviceAccountsEnabled: true, standardFlowEnabled: false, directAccessGrantsEnabled: false },
+      { clientId: "monura-user-admin", enabled: true, publicClient: false, secret: userAdminSecret,
         serviceAccountsEnabled: true, standardFlowEnabled: false, directAccessGrantsEnabled: false }
     ],
     users: [
@@ -110,7 +112,9 @@ try {
         emailVerified: true, email: `${user.username}@example.invalid`, firstName: user.username, lastName: "Synthetic",
         credentials: [{ type: "password", value: password, temporary: false }] })),
       { username: "service-account-monura-directory", enabled: true, serviceAccountClientId: "monura-directory",
-        clientRoles: { "realm-management": ["query-users", "view-users"] } }
+        clientRoles: { "realm-management": ["query-users", "view-users"] } },
+      { username: "service-account-monura-user-admin", enabled: true, serviceAccountClientId: "monura-user-admin",
+        clientRoles: { "realm-management": ["manage-users"] } }
     ]
   }), { mode: 0o644 }); // The container reads only this individual synthetic fixture file.
   const postgres = `monura-e2e-pg-${suffix}`, keycloak = `monura-e2e-kc-${suffix}`;
@@ -143,6 +147,7 @@ try {
     MONURA_KEYCLOAK_INTERNAL_URL: authURL, MONURA_KEYCLOAK_REALM: realm, MONURA_KEYCLOAK_CLIENT_ID: "monura-web",
     MONURA_KEYCLOAK_REDIRECT_URI: `${baseURL}/auth/callback`,
     MONURA_KEYCLOAK_DIRECTORY_CLIENT_ID: "monura-directory", MONURA_KEYCLOAK_DIRECTORY_CLIENT_SECRET: directorySecret,
+    MONURA_KEYCLOAK_USER_ADMIN_CLIENT_ID: "monura-user-admin", MONURA_KEYCLOAK_USER_ADMIN_CLIENT_SECRET: userAdminSecret,
     MONURA_VEHICLE_OCR_URL: "", MONURA_VEHICLE_OCR_TOKEN: "",
     MONURA_E2E_FIXTURE: fixtureFile, MONURA_E2E_BASE_URL: baseURL, MONURA_E2E_ARTIFACTS: artifacts,
     NEXT_TELEMETRY_DISABLED: "1"

@@ -135,6 +135,58 @@ test("instance admin uses live directory without implicit domain membership", as
   expect((await session(page.request)).households).toEqual([]);
 });
 
+test("admin creates a user in Monura, first login changes its password, and membership is explicit", async ({ page, browser }) => {
+  const username = `created-${crypto.randomUUID()}`;
+  const temporary = `temporary-${crypto.randomUUID()}`, permanent = `chosen-${crypto.randomUUID()}`;
+  await login(page, "admin");
+  await page.goto("/admin");
+  await page.getByLabel("New username", { exact: true }).fill(username);
+  await page.getByLabel("First name", { exact: true }).fill("Synthetic");
+  await page.getByLabel("Last name", { exact: true }).fill("Created");
+  await page.getByLabel("Email address", { exact: true }).fill(`${username}@example.invalid`);
+  await page.getByLabel("Temporary password", { exact: true }).fill(temporary);
+  await page.getByLabel("Confirm temporary password", { exact: true }).fill(temporary);
+  await page.getByLabel("Reason for account creation").fill("Synthetic approved account");
+  const creation = page.waitForResponse(response => response.url().endsWith("/api/admin/users") && response.request().method() === "POST");
+  await page.getByRole("button", { name: "Create user account", exact: true }).click();
+  const created = await creation;
+  expect(created.status()).toBe(201);
+  const user = await created.json();
+  await expect(page.getByLabel("Temporary password", { exact: true })).toHaveValue("");
+
+  const context = await browser.newContext();
+  try {
+    const newcomer = await context.newPage();
+    await newcomer.goto(`${fixture.baseURL}/auth/login`);
+    await newcomer.locator("#username").fill(username);
+    await newcomer.locator("#password").fill(temporary);
+    await newcomer.locator("#kc-login").click();
+    await newcomer.locator("#password-new").fill(permanent);
+    await newcomer.locator("#password-confirm").fill(permanent);
+    await newcomer.locator('#kc-passwd-update-form [type="submit"]').click();
+    await expect(newcomer.getByRole("heading", { name: "No household assigned" })).toBeVisible();
+    expect((await session(newcomer.request)).isInstanceAdmin).toBe(false);
+
+    await page.getByRole("button", { name: "Empty household", exact: true }).click();
+    await page.getByLabel("Search users", { exact: true }).fill(username);
+    await page.getByRole("button", { name: "Search Keycloak", exact: true }).click();
+    await page.getByRole("radio").check();
+    await expect(page.getByRole("button", { name: "Assign selected user" })).toBeDisabled();
+    await page.getByLabel("Reason for assigning this user").fill("Synthetic explicit membership");
+    page.once("dialog", dialog => dialog.accept());
+    const assignment = page.waitForResponse(response => response.url().endsWith(`/households/${fixture.households.empty}/memberships`) && response.request().method() === "POST");
+    await page.getByRole("button", { name: "Assign selected user" }).click();
+    expect((await assignment).status()).toBe(200);
+    await newcomer.goto(fixture.baseURL);
+    // A grant does not silently change an already-open session's selection.
+    await expect(newcomer.getByRole("heading", { name: "Choose your household" })).toBeVisible();
+    await newcomer.getByRole("button", { name: "Empty household", exact: true }).click();
+    await workspace(newcomer);
+    expect((await session(newcomer.request)).activeHousehold?.id).toBe(fixture.households.empty);
+    expect(user.subject).toBeTruthy();
+  } finally { await context.close(); }
+});
+
 test("native selector supports keyboard A→B→A and appearance remains available", async ({ page }) => {
   await login(page, "both", "Household A");
   await workspace(page);
@@ -156,6 +208,11 @@ test("native selector supports keyboard A→B→A and appearance remains availab
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
   await page.getByLabel("Account and appearance").click();
   await expect(page.locator("body")).toHaveCSS("color", theme === "dark" ? "rgb(255, 255, 255)" : "rgb(44, 44, 44)");
+  await expect(page.locator("body")).toHaveCSS("background-color", theme === "dark" ? "rgb(25, 22, 23)" : "rgb(250, 248, 247)");
+  await page.reload();
+  await workspace(page);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+  await expect(page.locator("body")).toHaveCSS("background-color", theme === "dark" ? "rgb(25, 22, 23)" : "rgb(250, 248, 247)");
   await page.screenshot({ path: `${process.env.MONURA_E2E_ARTIFACTS}/${test.info().project.name}-home-${theme}.png`, animations: "disabled" });
 });
 

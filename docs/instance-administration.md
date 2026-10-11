@@ -24,6 +24,7 @@ household or household membership. Domain access still requires both membership 
 | --- | --- |
 | `setHouseholdMembership` | Explicit grant/revocation for one existing local identity and household; self-assignment is allowed and marked in the audit. The #58 web path requires the current administrative revision. No password/account deletion. |
 | `assignDirectoryMembership` | Admin-only exact Keycloak subject lookup outside the DB lock, followed by fresh authorization/revision validation and atomic identity reference, membership and audit. Allows pre-login assignment without name/email fallback. |
+| `createUser` | Admin-only new login account via a separate service credential, with committed audit intent/outcome and mandatory password change. No local identity, membership or administrator promotion; see [account creation](user-administration.md). |
 | `createHousehold`, `renameHousehold` | Atomic metadata/installed-module creation and revision-protected rename; no implicit membership, global activation or legacy ownership. Empty selection is allowed. |
 | `setHouseholdModules` | Validate against installed modules, preserve disabled assignment rows, and update one household without changing global module configuration or domain data. |
 | `setHouseholdActive` | Revision-protected, audited availability change for one household; preserve memberships, assignments and domain data. Wait for admitted transactions before deactivation commits. |
@@ -48,7 +49,7 @@ to remove themselves concurrently. Future administrative mutation paths must use
 guard. Reads that authorize changes also hold row locks; actual membership/identity/assignment updates
 cooperate with the domain transaction's share locks and revocation semantics.
 
-Each effective mutation and its audit event commit atomically. If auditing fails, the permission
+Each effective local authorization mutation and its audit event commit atomically. If auditing fails, the permission
 change rolls back. Audit data contains the actor (or an explicitly anonymous-to-OIDC operator), target
 IDs, before/after flags or module sets, action, timestamp and reason. Do not put passwords, tokens,
 unnecessary domain content or other secrets into audit reasons. The log is application audit history,

@@ -47,6 +47,13 @@ export class AdministrationConflictError extends Error {
   }
 }
 
+export class UserProvisioningError extends Error {
+  constructor(message: string, readonly status: 400 | 409 | 503 = 503) {
+    super(message);
+    this.name = "UserProvisioningError";
+  }
+}
+
 export class DirectoryUnavailableError extends Error {
   constructor() {
     super("The user directory is unavailable or not configured. Ask the installation operator to check its read-only access.");

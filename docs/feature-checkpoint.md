@@ -1,7 +1,8 @@
 # Household tenancy implementation checkpoint
 
-This describes the retained `feat/55-household-tenancy` implementation, not a completed
-tenant-isolated release. Update this page when an issue changes the connected entry flow.
+This describes the `feat/55-household-tenancy` implementation accepted by the user for
+merge review on 2026-10-11. Update this page when an issue changes the connected entry flow.
+Production deployment remains a separate operation; see the acceptance evidence limits.
 
 - #56: Core household/schema foundation, authenticated transaction boundary, explicit
   administration and audited operator bootstrap/recovery are implemented.
@@ -29,12 +30,18 @@ tenant-isolated release. Update this page when an issue changes the connected en
   role provisioning, consistent backups and recoverable lifecycle operations are implemented.
   See [Household operations](household-operations.md).
 - #64 adds a reproducible isolated Keycloak/PostgreSQL browser and HTTP acceptance
-  runner, integrated evidence and an early-click selection fix. Human/device and
-  production-like operational acceptance remain open.
-  See [integrated acceptance](household-acceptance.md); #64 is not complete.
+  runner, integrated evidence and an early-click selection fix. The user accepted
+  the local implementation and explicitly requested issue closure and a pull request.
+  See [integrated acceptance](household-acceptance.md) for the separate automated,
+  user and still-unverified device/production evidence.
 - #65 corrects the recorded npm dependency findings and adds production/full-audit CI
   gates. See [dependency security](dependency-security.md) for versions and verification.
-  Audits must be repeated on the actual release commit; #64/#55 acceptance remains open.
+  Audits must be repeated on the actual release commit.
+- Local feedback on 2026-10-11: saved appearance now survives reload on Core/admin pages;
+  household assignment explains its required reason. New login accounts can be created
+  directly in Monura administration through a separate optional server credential,
+  with mandatory password change and no implicit rights. See
+  [account creation](user-administration.md). The user subsequently approved merge review.
 
 `app/page.tsx` mounts `HouseholdWorkspace` for the selected household. The controller
 revalidates the session and its revision-bound manifest before mounting `MonuraApp`;
@@ -47,8 +54,9 @@ have no modules and its members see the corresponding Home hint.
 
 Module clients are captured per mounted household revision. Switching discards the old
 workspace; failed metadata refresh never falls back to a stale/global manifest.
-Automated checks do not establish user acceptance. Integrated acceptance #64 and the
-release decision in #55 remain outstanding; the branch is not ready for deployment.
+Automated checks do not establish user acceptance. The user's separate positive
+acceptance and explicit closure decision for #64/#55 are documented in the acceptance
+record. This does not authorize production deployment or claim unrecorded device tests.
 
 Read the relevant contract:
 

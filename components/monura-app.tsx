@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
 import { ModuleHost } from "@/components/modules/module-host";
+import { ThemeToggle } from "@/components/theme-provider";
 import type { PantrySection } from "@/components/modules/pantry/pantry-app";
 import type { ModuleApiClient } from "@/lib/client/api-client";
 import {
@@ -21,37 +22,11 @@ type MonuraAppProps = {
   onSelectHousehold: (householdId: string) => void;
 };
 
-function readStoredTheme(): "light" | "dark" | null {
-  try {
-    const value = window.localStorage.getItem("monura-theme");
-    return value === "light" || value === "dark" ? value : null;
-  } catch {
-    return null;
-  }
-}
-
-function getPreferredTheme(): "light" | "dark" {
-  const storedTheme = readStoredTheme();
-  if (storedTheme) {
-    return storedTheme;
-  }
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-}
-
-function storeTheme(theme: "light" | "dark"): void {
-  try {
-    window.localStorage.setItem("monura-theme", theme);
-  } catch {
-    return;
-  }
-}
-
 export function MonuraApp({ session, manifest, apiClient, saving, onSelectHousehold }: MonuraAppProps) {
   const [activeModule, setActiveModuleState] = useState<ShellModuleId | null>(null);
   const [navigationReady, setNavigationReady] = useState(false);
   const [pantrySection, setPantrySection] = useState<PantrySection>("inventory");
   const [pantryOpenItemRequest, setPantryOpenItemRequest] = useState<number | null>(null);
-  const [theme, setTheme] = useState<"light" | "dark">("light");
   const [launcherOpen, setLauncherOpen] = useState(false);
 
   const launcherButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -112,15 +87,6 @@ export function MonuraApp({ session, manifest, apiClient, saving, onSelectHouseh
   function acknowledgePantryOpenItemRequest(token: number): void {
     setPantryOpenItemRequest((current) => (current === token ? null : current));
   }
-
-  useEffect(() => {
-    setTheme(getPreferredTheme());
-  }, []);
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    storeTheme(theme);
-  }, [theme]);
 
   useEffect(() => {
     const synchronizeHash = () => {
@@ -273,16 +239,7 @@ export function MonuraApp({ session, manifest, apiClient, saving, onSelectHouseh
             <a className="button button-outline" href={session.logoutUrl}>
               Sign out
             </a>
-            <button
-              className="theme-toggle"
-              type="button"
-              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-              aria-pressed={theme === "dark"}
-              title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-              onClick={() => setTheme((current) => (current === "dark" ? "light" : "dark"))}
-            >
-              <span>{theme === "dark" ? "Dark mode" : "Light mode"}</span>
-            </button>
+            <ThemeToggle />
               </div>
             </details>
           </div>

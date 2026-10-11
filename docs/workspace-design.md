@@ -15,6 +15,9 @@ It changes presentation and navigation, not household data or budget calculation
 - Shared light/dark surfaces, quieter shadows, consistent spacing, and tabular numerals
   improve readability. Primary action backgrounds provide at least 4.5:1 calculated
   contrast for normal white text; coral remains the brand accent.
+- Appearance is initialized by the root layout for both module and Core pages.
+  Saved choices survive reloads, household remounts and React's development effect
+  replay. Initialization never writes the temporary light fallback to browser storage.
 - Visible focus states, a skip-to-workspace link, and reduced-motion styles support
   keyboard navigation and user display preferences.
 

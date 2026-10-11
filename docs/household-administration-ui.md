@@ -50,6 +50,7 @@ network I/O as well. Operator bootstrap/recovery remains local-only; see
 | `PUT /api/admin/households/:householdId/modules` | Explicit `moduleIds` (including `[]`), `revision`, `reason`; validate current inventory and update only this household's assignments with audit. |
 | `PATCH /api/admin/households/:householdId/activation` | Explicit boolean `active`, `revision`, `reason`; change availability with audit, preserving assignments, memberships and data. |
 | `GET /api/admin/directory/users?search=…&first=0` | Current read-only Keycloak search; 2–100-character query, 20 results per page, no local imports. |
+| `POST /api/admin/users` | Strict profile, temporary password and reason; separate service client, audited intent/outcome, mandatory first-login password change and no implicit rights. See [account creation](user-administration.md). |
 | `POST /api/admin/households/:householdId/memberships` | Exact Keycloak `subject`, `revision`, `reason`; fresh provider resolution followed by atomic local identity reference + grant + audit. |
 | `DELETE /api/admin/households/:householdId/memberships/:identityId` | `revision`, `reason`; deactivate that membership only. No provider write and no directory dependency for revocation. |
 
@@ -65,6 +66,20 @@ It is not an authorization credential and is distinct from #57's browser-session
 The audit count prevents A→B→A changes from accepting old forms. All application authorization writes
 must continue using the shared lock and append-only audit contract. Out-of-band SQL/audit deletion
 is not supported as an administration API.
+
+User acceptance feedback on 2026-10-11 exposed an unclear disabled assignment button:
+after selecting a directory user, the editor now displays the required change-reason
+input directly beside the assignment action, with a visible explanation while empty.
+Assignment still requires exact-subject review, confirmation, current revision and audit.
+The administration header also exposes the shared appearance control; saved light/dark
+preferences now apply to Core pages and survive a full reload.
+
+The same feedback explicitly requested new accounts without opening Keycloak administration.
+The global “Create user” form now implements this workflow through a separate optional service
+credential. Household listing includes `userCreationConfigured`; no credential is returned.
+Creation and provider errors use the external-write intent/outcome contract in
+[account creation](user-administration.md), rather than claiming a distributed transaction.
+The existing directory service remains read-only; account creation never assigns membership.
 
 The installer currently bundles all four built-in modules: installation inventory therefore differs
 from `MONURA_ENABLED_MODULES`. Creation validates the current installed inventory again within the

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import React from "react";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render as renderView, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { HouseholdAdministration } from "@/components/household-administration";
+import { ThemeProvider } from "@/components/theme-provider";
 import type { AdminHousehold, AdminHouseholdList } from "@/lib/administration-types";
 
 const a: AdminHousehold = { id: "a", name: "Household A", active: true, moduleIds: [], members: [], revision: "revision-a" };
@@ -10,10 +11,12 @@ const b: AdminHousehold = { ...a, id: "b", name: "Household B", revision: "revis
 const initial: AdminHouseholdList = { households: [a, b], modules: [
   { id: "planning", label: "Planning", globallyEnabled: true }, { id: "budget", label: "Budget", globallyEnabled: false }
 ], next: null, directoryConfigured: true };
+function render(element: React.ReactElement) { return renderView(<ThemeProvider>{element}</ThemeProvider>); }
 const fetchMock = vi.fn<typeof fetch>();
 beforeEach(() => {
   fetchMock.mockReset().mockImplementation(async url => Response.json(String(url).endsWith("/a") ? a : String(url).endsWith("/b") ? b : initial));
   vi.stubGlobal("fetch", fetchMock); vi.spyOn(window, "confirm").mockReturnValue(true);
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 async function openA() {
@@ -64,7 +67,10 @@ it("searches before granting and submits only the reviewed exact user ID", async
   fireEvent.click(screen.getByRole("button", { name: "Search Keycloak" }));
   fireEvent.click(await screen.findByRole("radio"));
   expect(mutations()).toHaveLength(0);
-  fireEvent.change(screen.getByLabelText("Reason for administrative change"), { target: { value: "Explicit assignment" } });
+  expect(screen.getByRole("button", { name: "Assign selected user" }).matches(":disabled")).toBe(true);
+  expect(screen.getByText("Enter a reason above to enable assignment.")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Reason for assigning this user"), { target: { value: "Explicit assignment" } });
+  expect(screen.getByRole("button", { name: "Assign selected user" }).matches(":disabled")).toBe(false);
   fireEvent.click(screen.getByRole("button", { name: "Assign selected user" }));
   await waitFor(() => expect(mutations()).toHaveLength(1));
   expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("exact-subject"));

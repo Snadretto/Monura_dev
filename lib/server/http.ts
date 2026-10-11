@@ -4,6 +4,7 @@ import {
   AuthenticationError,
   AdministrationConflictError,
   DirectoryUnavailableError,
+  UserProvisioningError,
   AuthorizationError,
   HouseholdContextError,
   HouseholdUnavailableError,
@@ -59,6 +60,9 @@ export function handleRouteError(error: unknown): NextResponse {
 }
 
 function routeErrorResponse(error: unknown): NextResponse {
+  if (error instanceof UserProvisioningError) {
+    return NextResponse.json({ error: error.message }, { status: error.status });
+  }
   if (error instanceof AuthorizationError) {
     return NextResponse.json({ error: "Forbidden." }, { status: 403 });
   }

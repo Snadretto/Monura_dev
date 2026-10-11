@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HouseholdWorkspace } from "@/components/household-workspace";
+import { ThemeProvider } from "@/components/theme-provider";
 import type { ModuleApiClient } from "@/lib/client/api-client";
 import { resolveEffectiveModuleManifest, type ModuleId } from "@/lib/modules";
 import type { HouseholdSessionPayload } from "@/lib/types";
@@ -49,7 +50,7 @@ function fixture(options: { modules?: Record<string, ModuleId[]>; domain?: (requ
   let session = payload("a", "a-1");
   const modules = options.modules || { a: ["pantry", "planning"], b: ["budget", "vehicles"] };
   const requests: RequestRecord[] = [];
-  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   // Exercise the storage fallback deterministically; a separate test uses BroadcastChannel.
   vi.stubGlobal("BroadcastChannel", undefined);
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
@@ -77,7 +78,7 @@ function fixture(options: { modules?: Record<string, ModuleId[]>; domain?: (requ
     throw new Error(`Unexpected request ${url}`);
   }));
   window.history.replaceState(null, "", "/#planning");
-  const view = render(<HouseholdWorkspace initialSession={session} />);
+  const view = render(<ThemeProvider><HouseholdWorkspace initialSession={session} /></ThemeProvider>);
   return { ...view, requests, setSession: (value: HouseholdSessionPayload) => { session = value; } };
 }
 afterEach(() => {

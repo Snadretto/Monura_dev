@@ -371,6 +371,12 @@ admin or household access. Explicitly bootstrap the selected stable issuer/subje
 assign members. Keycloak administration credentials grant no Monura domain access. The installer
 provisions the restricted `MONURA_HOUSEHOLD_DB_ROLE` before starting Monura.
 
+Admins can create subsequent login accounts directly in Monura after the operator
+enables the optional, dedicated account-creation service credential. See
+[account creation setup](../docs/user-administration.md). This is separate from the
+read-only directory credential; both are configured through private environment values
+and server-side service accounts, without requiring routine Keycloak administration UI use.
+
 ## Update Monura
 
 ```bash

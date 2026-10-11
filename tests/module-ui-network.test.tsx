@@ -3,11 +3,12 @@
 import "@testing-library/jest-dom/vitest";
 
 import React from "react";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render as renderView, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { HouseholdWorkspace as MonuraApp } from "@/components/household-workspace";
+import { ThemeProvider } from "@/components/theme-provider";
 import {
   MODULE_IDS,
   resolveEffectiveModuleManifest,
@@ -23,6 +24,8 @@ import type {
   ShoppingList,
   UserProfile
 } from "@/lib/types";
+
+function render(element: React.ReactElement) { return renderView(<ThemeProvider>{element}</ThemeProvider>); }
 
 type RecordedRequest = {
   method: string;

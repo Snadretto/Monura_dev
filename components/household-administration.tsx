@@ -3,6 +3,8 @@
 import React, { useRef, useState } from "react";
 import type { AdminHousehold, AdminHouseholdList, AdminModule, DirectorySearch, DirectoryUser } from "@/lib/administration-types";
 import { ApiRequestError, requestJson } from "@/lib/client/api-client";
+import { ThemeToggle } from "@/components/theme-provider";
+import { AdminUserCreation } from "@/components/admin-user-creation";
 
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : "The request could not be completed.";
 
@@ -67,7 +69,8 @@ function HouseholdEditor({ household, modules, csrfToken, directoryConfigured, r
     {stale ? <p role="status">Reload this household and review the current state before another change.</p> : null}
     <button className="button" disabled={busy} onClick={() => void reload().catch(caught => setError(errorMessage(caught)))}>Reload household (discard changes)</button>
     <fieldset disabled={busy || stale} className="admin-fields">
-      <label>Reason for administrative change<input value={reason} maxLength={400} onChange={event => setReason(event.target.value)} placeholder="Do not enter passwords or sensitive content" /></label>
+      <label>Reason for administrative change<input value={reason} maxLength={400} onChange={event => setReason(event.target.value)} placeholder="Do not enter passwords or sensitive content" aria-describedby="admin-reason-hint" /></label>
+      <p id="admin-reason-hint">A reason is required before saving an administrative change.</p>
       <form onSubmit={event => { event.preventDefault(); void mutate(target, "PATCH", { name }); }}>
         <label>Household name<input required maxLength={100} value={name} onChange={event => setName(event.target.value)} /></label>
         <button className="button" disabled={!reason.trim()} type="submit">Rename household</button>
@@ -118,6 +121,9 @@ function HouseholdEditor({ household, modules, csrfToken, directoryConfigured, r
           <small>Keycloak user ID: {user.subject}{!user.enabled ? " — disabled in Keycloak" : ""}</small></label>
       </li>)}</ul>{!results.users.length ? <p>No matching users.</p> : null}
       {results.next !== null ? <button className="button" onClick={() => void searchUsers(results.next!, searched)}>Next user results</button> : null}</> : null}
+      {selectedUser ? <label>Reason for assigning this user<input required maxLength={400} value={reason}
+        onChange={event => setReason(event.target.value)} placeholder="For example: household access requested" aria-describedby="assignment-reason-hint" /></label> : null}
+      {selectedUser && !reason.trim() ? <p id="assignment-reason-hint" role="status">Enter a reason above to enable assignment.</p> : null}
       <button className="button button-primary" disabled={!selectedUser || !household.active || !reason.trim()} onClick={() => {
         if (selectedUser && window.confirm(`Assign ${selectedUser.username} (${selectedUser.subject}) to ${household.name}? This grants household access.`)) {
           void mutate(`${target}/memberships`, "POST", { subject: selectedUser.subject });
@@ -172,10 +178,11 @@ export function HouseholdAdministration({ initial, csrfToken }: { initial: Admin
 
   return <main className="admin-shell">
     <header className="admin-heading"><div><p className="eyebrow">Monura · Core</p><h1>Household administration</h1>
-      <p>Manage households and access. Passwords and accounts remain in Keycloak.</p></div>
-      <nav aria-label="Administration navigation"><a className="button" href="/">Home</a><a className="button" href="/households">Household selection</a><a className="button" href="/auth/logout">Sign out</a></nav>
+      <p>Manage households, create user accounts, and assign access.</p></div>
+      <nav aria-label="Administration navigation"><a className="button" href="/">Home</a><a className="button" href="/households">Household selection</a><ThemeToggle /><a className="button" href="/auth/logout">Sign out</a></nav>
     </header>
     {error ? <p role="alert">{error}</p> : null}{notice ? <p role="status">{notice}</p> : null}
+    <AdminUserCreation configured={Boolean(list.userCreationConfigured)} csrfToken={csrfToken} />
     <div className="admin-layout"><section className="admin-panel" aria-labelledby="household-list-heading">
       <h2 id="household-list-heading">Households</h2>
       <button className="button" onClick={() => void refresh().catch(caught => setError(errorMessage(caught)))}>Refresh list</button>

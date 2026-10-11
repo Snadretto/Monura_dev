@@ -8,6 +8,7 @@ import { DELETE as revoke } from "@/app/api/admin/households/[householdId]/membe
 import { GET as search } from "@/app/api/admin/directory/users/route";
 import { PUT as modules } from "@/app/api/admin/households/[householdId]/modules/route";
 import { PATCH as activation } from "@/app/api/admin/households/[householdId]/activation/route";
+import { POST as createUser } from "@/app/api/admin/users/route";
 import { getActiveSession, createSession, removeSession, householdDestination } from "@/lib/server/auth";
 import { getHouseholdAdministration, createHousehold, renameHousehold } from "@/lib/server/core/household-administration";
 import { assignDirectoryMembership } from "@/lib/server/core/administration";
@@ -21,6 +22,15 @@ let fixture: Awaited<ReturnType<typeof householdAuthFixture>>;
 let sessionId: string, csrf: string;
 const provider = vi.fn<typeof fetch>();
 const target = { id: "synthetic-before-first-login", username: "synthetic-new-user", enabled: true, email: "synthetic@example.invalid" };
+const newAccount = { username: "synthetic-created-user", firstName: "Synthetic", lastName: "User", email: "created@example.invalid", temporaryPassword: "synthetic-temporary-password", reason: "Explicit account creation" };
+
+function accountProvider(status = 201) {
+  vi.stubEnv("MONURA_KEYCLOAK_USER_ADMIN_CLIENT_ID", "synthetic-account-client");
+  vi.stubEnv("MONURA_KEYCLOAK_USER_ADMIN_CLIENT_SECRET", "synthetic-account-secret");
+  provider.mockImplementation(async url => String(url).endsWith("/token") ? Response.json({ access_token: "synthetic-account-token" })
+    : new Response(status === 201 ? null : JSON.stringify({ errorMessage: "private-provider-details" }), { status,
+      headers: { Location: `${new URL(String(url)).origin}${new URL(String(url)).pathname}/synthetic-created-subject` } }));
+}
 beforeEach(async () => {
   fixture = await householdAuthFixture(0);
   await fixture.pool.query("UPDATE monura_identities SET is_instance_admin = TRUE WHERE id = $1", [fixture.identityId]);
@@ -52,6 +62,89 @@ async function grant(id: string = fixture.a, subject = target.id) {
     subject, reason: "Synthetic explicit assignment", revision: (await record(id)).revision
   }), context(id));
 }
+
+describe("user creation HTTP boundary", () => {
+  it("creates only a provider login with a temporary password and audited intent/result", async () => {
+    accountProvider();
+    const response = await createUser(request("/api/admin/users", "POST", newAccount));
+    expect(response.status).toBe(201);
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    const output = await response.json();
+    expect(output).toEqual({ subject: "synthetic-created-subject", username: newAccount.username, displayName: "Synthetic User", email: newAccount.email, enabled: true });
+    expect(provider).toHaveBeenCalledTimes(2);
+    const payload = JSON.parse(String(provider.mock.calls[1][1]?.body));
+    expect(payload).toEqual({ username: newAccount.username, firstName: newAccount.firstName, lastName: newAccount.lastName, email: newAccount.email,
+      emailVerified: false, enabled: true, requiredActions: ["UPDATE_PASSWORD"], credentials: [{ type: "password", value: newAccount.temporaryPassword, temporary: true }] });
+    expect(new URLSearchParams(String(provider.mock.calls[0][1]?.body)).get("client_id")).toBe("synthetic-account-client");
+    expect((await fixture.pool.query("SELECT * FROM monura_identities")).rows).toHaveLength(1);
+    expect((await fixture.pool.query("SELECT * FROM monura_household_memberships")).rows).toHaveLength(0);
+    const audit = (await fixture.pool.query("SELECT action, details FROM monura_household_audit ORDER BY created_at")).rows;
+    expect(audit.map(row => row.action)).toEqual(["identity.creation.requested", "identity.creation.finished"]);
+    expect(audit[0].details.attemptId).toBe(audit[1].details.attemptId);
+    expect(audit[1].details.outcome).toBe("created");
+    expect(JSON.stringify(audit)).not.toContain(newAccount.temporaryPassword);
+    expect(JSON.stringify(audit)).not.toContain(newAccount.email);
+  });
+
+  it("requires a session, current administrator rights, CSRF and Origin before provider I/O", async () => {
+    accountProvider();
+    expect((await createUser(request(undefined, "POST", newAccount, { cookie: "" }))).status).toBe(401);
+    expect((await createUser(request(undefined, "POST", newAccount, { "X-Monura-CSRF": "wrong" }))).status).toBe(403);
+    expect((await createUser(request(undefined, "POST", newAccount, { origin: "https://foreign.invalid" }))).status).toBe(403);
+    await fixture.pool.query("UPDATE monura_identities SET is_instance_admin = FALSE WHERE id = $1", [fixture.identityId]);
+    expect((await createUser(request(undefined, "POST", newAccount))).status).toBe(403);
+    expect(provider).not.toHaveBeenCalled();
+  });
+
+  it("rejects extra role/ownership fields and invalid profiles or passwords before provider I/O", async () => {
+    accountProvider();
+    for (const patch of [{ isInstanceAdmin: true }, { householdId: fixture.a }, { username: "service-account-example" }, { username: "bad/name" }, { email: "invalid" }, { temporaryPassword: "short" }, { reason: "" }]) {
+      expect((await createUser(request(undefined, "POST", { ...newAccount, ...patch }))).status).toBe(400);
+    }
+    expect(provider).not.toHaveBeenCalled();
+  });
+
+  it.each([400, 409, 403, 500])("sanitizes provider rejection %s and never retries or updates existing accounts", async status => {
+    accountProvider(status);
+    const response = await createUser(request(undefined, "POST", newAccount));
+    expect(response.status).toBe(status === 400 || status === 409 ? status : 503);
+    expect(await response.text()).not.toContain("private-provider-details");
+    expect(provider).toHaveBeenCalledTimes(2);
+    expect(provider.mock.calls[1][1]?.method).toBe("POST");
+    const audit = (await fixture.pool.query("SELECT details FROM monura_household_audit WHERE action='identity.creation.finished'")).rows[0].details;
+    expect(audit.outcome).toBe(status === 409 ? "conflict" : status === 500 ? "unknown" : "rejected");
+  });
+
+  it("rechecks authorization after token I/O and refuses a revoked administrator", async () => {
+    accountProvider();
+    provider.mockImplementationOnce(async () => {
+      await fixture.pool.query("UPDATE monura_identities SET is_instance_admin=FALSE WHERE id=$1", [fixture.identityId]);
+      return Response.json({ access_token: "synthetic-account-token" });
+    });
+    expect((await createUser(request(undefined, "POST", newAccount))).status).toBe(403);
+    expect(provider).toHaveBeenCalledTimes(1);
+    expect((await fixture.pool.query("SELECT * FROM monura_household_audit")).rows).toHaveLength(0);
+  });
+
+  it("records uncertain remote outcomes without leaking errors or retrying", async () => {
+    accountProvider();
+    provider.mockResolvedValueOnce(Response.json({ access_token: "synthetic-account-token" }));
+    provider.mockRejectedValueOnce(new Error("private-password-or-provider-error"));
+    const response = await createUser(request(undefined, "POST", newAccount));
+    expect(response.status).toBe(503);
+    const output = await response.text();
+    expect(output).toContain("uncertain"); expect(output).not.toContain("private-password");
+    expect(provider).toHaveBeenCalledTimes(2);
+    expect((await fixture.pool.query("SELECT details FROM monura_household_audit WHERE action='identity.creation.finished'")).rows[0].details.outcome).toBe("unknown");
+  });
+
+  it("fails closed when separate account credentials are absent", async () => {
+    vi.stubEnv("MONURA_KEYCLOAK_USER_ADMIN_CLIENT_ID", "");
+    vi.stubEnv("MONURA_KEYCLOAK_USER_ADMIN_CLIENT_SECRET", "");
+    expect((await createUser(request(undefined, "POST", newAccount))).status).toBe(503);
+    expect(provider).not.toHaveBeenCalled();
+  });
+});
 
 describe("household administration HTTP boundary", () => {
   it("lists Core metadata without selecting or joining a household, with private responses", async () => {

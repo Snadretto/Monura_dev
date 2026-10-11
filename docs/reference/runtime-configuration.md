@@ -20,6 +20,7 @@ Docker entry point.
 | `MONURA_KEYCLOAK_CLIENT_ID` | `monura-web` |
 | `MONURA_KEYCLOAK_REDIRECT_URI` | `https://monura.snadro.ddns.net/auth/callback` |
 | `MONURA_KEYCLOAK_DIRECTORY_CLIENT_ID`, `MONURA_KEYCLOAK_DIRECTORY_CLIENT_SECRET` | Empty; optional separate server-only read client for `/admin`. Never reuse browser credentials or commit real values. Setup: `docs/household-administration-ui.md`. |
+| `MONURA_KEYCLOAK_USER_ADMIN_CLIENT_ID`, `MONURA_KEYCLOAK_USER_ADMIN_CLIENT_SECRET` | Empty; optional separate server-only account-creation client for `/admin`. Never add write permissions to the directory client. Setup and audit contract: `docs/user-administration.md`. |
 
 Keycloak realm and theme:
 

@@ -8,6 +8,7 @@ import type { SubjectIdentity } from "@/lib/server/households/identity";
 import { getInstalledModuleIds, validateHouseholdModuleSelection } from "@/lib/server/households/module-policy";
 import { getEnabledModuleIds } from "@/lib/server/module-config";
 import { directoryConfigured } from "@/lib/server/core/keycloak-directory";
+import { userCreationConfigured } from "@/lib/server/core/user-provisioning";
 
 export function administrationOffset(value: unknown = 0): number {
   if ((typeof value !== "number" && typeof value !== "string") || !/^\d{1,6}$/.test(String(value))) {
@@ -35,7 +36,7 @@ export function listHouseholdAdministration(actor: SubjectIdentity, offset: unkn
     return {
       households: rows.slice(0, 50).map(row => ({ id: row.id, name: row.name, active: row.is_active })),
       modules: getInstalledModuleIds().map(id => ({ id, label: labels[id], globallyEnabled: enabled.includes(id) })),
-      next: rows.length > 50 ? first + 50 : null, directoryConfigured: directoryConfigured()
+      next: rows.length > 50 ? first + 50 : null, directoryConfigured: directoryConfigured(), userCreationConfigured: userCreationConfigured()
     };
   });
 }
