@@ -184,6 +184,7 @@ handle_ps() {
 handle_up() {
   local argument
   local -a services=()
+  if [[ -f "__D__{state}/fail-up" ]]; then return 84; fi
 
   for argument in "__D__@"; do
     [[ "__D__{argument}" == -* ]] || services+=("__D__{argument}")
@@ -221,6 +222,11 @@ handle_run() {
   event "RUN|__D__{service}|__D__{command_line}|modules=__D__{MONURA_ENABLED_MODULES:-}"
   if [[ "__D__{command_line}" == *"scripts/module-maintenance.mjs verify"* ]]; then
     verify_modules
+  elif [[ "__D__{command_line}" == *"scripts/household-upgrade.mjs "* ]]; then
+    cat >/dev/null
+    if [[ -f "__D__{state}/fail-household-upgrade" ]]; then return 1; fi
+    event "HOUSEHOLD_UPGRADE|__D__{command_line}"
+    printf '{"confirmed":true,"planHash":"%s"}\n' "__D__(purge_hash)"
   elif [[ "__D__{command_line}" == *"scripts/module-maintenance.mjs plan "* ]]; then
     module_id="__D__{!#}"
     plan_module "__D__{module_id}"
@@ -261,6 +267,11 @@ handle_exec() {
 
   case "__D__{executable}" in
     pg_dump)
+      if is_running monura || is_running keycloak; then
+        printf 'Synthetic backup attempted with active writers.\n' >&2
+        return 82
+      fi
+      if [[ -f "__D__{state}/fail-dump-__D__{service}" ]]; then return 83; fi
       event "PG_DUMP|__D__{service}"
       if [[ "__D__{service}" == "monura-db" ]]; then
         cat "__D__{database}"
@@ -522,6 +533,65 @@ afterEach(() => {
 });
 
 describe.sequential("installer operational workflows", () => {
+  it("recovers a failed or interrupted backup and preserves both services' previous states", () => {
+    const fixture=createFixture("planning");
+    fs.rmSync(path.join(fixture.state,"running-keycloak"));
+    fs.writeFileSync(path.join(fixture.state,"fail-dump-monura-db"),"");
+    const failed=runInstaller(fixture,"backup.sh");
+    expect(failed.status).toBe(83);
+    expect(completedBackups(fixture)).toEqual([]);
+    expect(fs.existsSync(path.join(fixture.state,"running-monura"))).toBe(true);
+    expect(fs.existsSync(path.join(fixture.state,"running-keycloak"))).toBe(false);
+    expect(fs.existsSync(path.join(fixture.runtime,"backup-services.env"))).toBe(false);
+    fs.rmSync(path.join(fixture.state,"fail-dump-monura-db"));
+    fs.rmSync(path.join(fixture.state,"running-monura"));
+    fs.writeFileSync(path.join(fixture.runtime,"backup-services.env"),"MONURA_WAS_RUNNING=0\nKEYCLOAK_WAS_RUNNING=1\n",{mode:0o600});
+    expectSuccess(runInstaller(fixture,"backup.sh"));
+    expect(fs.existsSync(path.join(fixture.state,"running-monura"))).toBe(false);
+    expect(fs.existsSync(path.join(fixture.state,"running-keycloak"))).toBe(true);
+    expect(fs.existsSync(path.join(fixture.runtime,"backup-services.env"))).toBe(false);
+    fs.writeFileSync(path.join(fixture.state,"fail-up"),"");
+    const restartFailed=runInstaller(fixture,"backup.sh");
+    expect(restartFailed.status).toBe(1);
+    expect(fs.existsSync(path.join(fixture.runtime,"backup-services.env"))).toBe(true);
+    expect(fs.existsSync(path.join(fixture.state,"running-keycloak"))).toBe(false);
+    fs.rmSync(path.join(fixture.state,"fail-up"));
+    expectSuccess(runInstaller(fixture,"backup.sh"));
+    expect(fs.existsSync(path.join(fixture.state,"running-monura"))).toBe(false);
+    expect(fs.existsSync(path.join(fixture.state,"running-keycloak"))).toBe(true);
+  });
+
+  it("requires a private explicit upgrade plan, backs up before apply and leaves failed migrations stopped", () => {
+    const fixture=createFixture("planning");
+    const configuration=path.join(fixture.root,"synthetic-upgrade.json");
+    fs.writeFileSync(configuration,JSON.stringify({householdId:"11111111-1111-4111-8111-111111111111",householdName:"Synthetic A",
+      issuer:"https://auth.example.test/realms/monura",adminSubject:"synthetic-admin",memberSubjects:[],reason:"Synthetic reviewed setup"}),{mode:0o600});
+    const args=["plan",bashPath(configuration)];
+    expect(runInstaller(fixture,"upgrade-households.sh",args).status).toBe(1);
+    expect(events(fixture).some(e=>e.startsWith("HOUSEHOLD_UPGRADE"))).toBe(false);
+    fs.rmSync(path.join(fixture.state,"running-monura"));
+    expectSuccess(runInstaller(fixture,"upgrade-households.sh",args));
+    expect(completedBackups(fixture)).toEqual([]);
+    fs.writeFileSync(path.join(fixture.state,"fail-verify"),"planning");
+    const applyArgs=["apply",bashPath(configuration),"0".repeat(64)];
+    expect(runInstaller(fixture,"upgrade-households.sh",applyArgs).status).toBe(1);
+    expect(completedBackups(fixture)).toHaveLength(1);
+    expect(fs.existsSync(path.join(fixture.state,"running-monura"))).toBe(false);
+    expect(fs.readFileSync(path.join(fixture.runtime,"maintenance-journal.env"),"utf8")).toContain("OPERATION=household-upgrade");
+    fs.rmSync(path.join(fixture.state,"fail-verify"));
+    expectSuccess(runInstaller(fixture,"upgrade-households.sh",args));
+    expectSuccess(runInstaller(fixture,"upgrade-households.sh",applyArgs));
+    expect(fs.existsSync(path.join(fixture.state,"running-monura"))).toBe(false);
+    expect(fs.existsSync(path.join(fixture.runtime,"maintenance-journal.env"))).toBe(false);
+    const log=events(fixture);
+    const apply=log.findIndex(e=>e.includes("HOUSEHOLD_UPGRADE|")&&e.includes(" apply "));
+    expect(apply).toBeGreaterThan(log.indexOf("PG_DUMP|monura-db"));
+    const journal="OPERATION=update\nSTAGE=verifying\nPREVIOUS_MODULES=planning\n";
+    fs.writeFileSync(path.join(fixture.runtime,"maintenance-journal.env"),journal,{mode:0o600});
+    expectSuccess(runInstaller(fixture,"upgrade-households.sh",applyArgs));
+    expect(fs.readFileSync(path.join(fixture.runtime,"maintenance-journal.env"),"utf8")).toBe(journal);
+  });
+
   it("executes the required Planning-to-all lifecycle and preserves Planning data", () => {
     const fixture = createFixture("planning", [
       "CORE|DATA|core-state",
@@ -662,6 +732,11 @@ describe.sequential("installer operational workflows", () => {
     ]);
     const backup = runInstaller(fixture, "backup.sh");
     expectSuccess(backup);
+    const backupEvents=events(fixture);
+    const paused=backupEvents.indexOf("STOP|monura keycloak");
+    expect(paused).toBeGreaterThanOrEqual(0);
+    expect(backupEvents.indexOf("PG_DUMP|monura-db")).toBeGreaterThan(paused);
+    expect(backupEvents.findIndex(e=>e.startsWith("UP|monura keycloak|"))).toBeGreaterThan(backupEvents.indexOf("UPLOAD_BACKUP"));
     const [backupDirectory] = completedBackups(fixture);
     expect(backupDirectory).toBeDefined();
     expect(
@@ -780,7 +855,8 @@ describe.sequential("installer operational workflows", () => {
     expect(secondPlan).toBeGreaterThan(keycloakDump);
     expect(apply).toBeGreaterThan(secondPlan);
     expect(restart).toBeGreaterThan(apply);
-    expect(operationEvents.some((entry) => entry.includes("STOP|keycloak"))).toBe(false);
+    expect(operationEvents).toContain("STOP|monura keycloak");
+    expect(operationEvents.some(entry=>entry.startsWith("UP|keycloak|"))).toBe(true);
     expect(fs.existsSync(path.join(fixture.runtime, "maintenance-journal.env"))).toBe(false);
   }, 60_000);
 });

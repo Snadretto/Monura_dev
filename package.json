@@ -9,15 +9,29 @@
     "postbuild": "node scripts/build-module-maintenance.mjs",
     "prestart": "node scripts/validate-runtime-config.mjs",
     "start": "next start",
-    "test": "vitest run"
+    "test": "node scripts/run-tests.mjs",
+    "test:unit": "node scripts/run-tests.mjs --suite=unit",
+    "test:postgres": "node scripts/run-tests.mjs --suite=postgres",
+    "test:e2e": "node scripts/run-household-e2e.mjs",
+    "acceptance:serve": "node scripts/run-household-e2e.mjs --serve",
+    "test:budget": "node scripts/run-tests.mjs --suite=budget",
+    "test:pantry": "node scripts/run-tests.mjs --suite=pantry",
+    "test:planning": "node scripts/run-tests.mjs --suite=planning",
+    "test:vehicles": "node scripts/run-tests.mjs --suite=vehicles",
+    "test:core": "node scripts/run-tests.mjs --suite=core",
+    "typecheck": "tsc --noEmit --incremental false",
+    "check": "npm run typecheck && npm run test:unit",
+    "check:installer": "bash scripts/check-installer.sh"
   },
   "dependencies": {
-    "next": "^15.5.20",
+    "jose": "^6.2.12",
+    "next": "^15.5.27",
     "pg": "^8.13.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.64.0",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
@@ -29,10 +43,10 @@
     "jsdom": "^29.1.1",
     "pg-mem": "^3.0.5",
     "typescript": "^5.7.2",
-    "vitest": "^3.2.7"
+    "vitest": "^4.1.11"
   },
   "overrides": {
-    "postcss": "8.5.10",
+    "postcss": "8.5.29",
     "vite": "7.3.6",
     "esbuild": "0.28.1"
   }

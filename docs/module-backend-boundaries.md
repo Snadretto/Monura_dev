@@ -1,5 +1,8 @@
 # Module backend boundaries
 
+Read the [household feature checkpoint](feature-checkpoint.md) for the connected entry flow
+and rollout blocks, and [development commands](development.md) for focused verification.
+
 Monura keeps one PostgreSQL database while assigning every application table, route, service, and
 migration to exactly one owner. Disabling a module prevents its backend from loading or querying the
 database; it does not delete its schema or data.
@@ -8,7 +11,7 @@ database; it does not delete its schema or data.
 
 | Owner | Routes | Tables |
 | --- | --- | --- |
-| Core | `/api/auth-config`, `/api/health`, `/api/modules`, `/api/session`, `/auth/**` | `monura_module_migrations` |
+| Core | `/api/auth-config`, `/api/health`, `/api/modules`, `/api/session`, `/api/households/**`, `/api/admin/**`, `/auth/**`, `/households`, `/admin` | `monura_module_migrations`, `monura_core_migrations`, `monura_identities`, `monura_households`, `monura_household_memberships`, `monura_household_modules`, `monura_household_audit`, `monura_legacy_household` |
 | Pantry | `/api/items/**`, `/api/zones/**`, `/api/pantry-standard-items/**`, `/api/overview` | `items`, `zones`, `pantry_standard_items` |
 | Planning | `/api/shopping-lists/**`, `/api/shopping-items/**` | `shopping_lists`, `shopping_list_items` |
 | Budget | `/api/budget/**` and the `/budget` page compatibility entry | all 13 `budget_*` tables |
@@ -16,8 +19,26 @@ database; it does not delete its schema or data.
 
 The unprefixed Pantry and Planning URLs and `/api/budget/categories/demo` remain compatibility
 contracts. Route handlers authenticate and check the effective module manifest before dynamically
-loading the owning backend. Each service also uses a module-bound database executor, so a direct
-call to a disabled service fails before its schema is created or queried.
+loading the owning backend. All domain services require a live `HouseholdContext` and reuse its restricted transaction.
+Vehicles uses the same boundary for SQL, files and OCR; no service initializes a schema through
+a privileged executor.
+
+The Core household tables and [authentication handoff](household-authentication.md) are checkpoints for
+#55, not a finished tenant-isolated release. Migrations seed no households, identities, admins or legacy
+ownership; verified login may create an ordinary identity reference without grants. Pantry/Planning services and routes are [household-bound](pantry-planning-households.md).
+Budget services and routes are [household-bound](budget-households.md). Vehicles and files are [household-bound](vehicles-households.md) by #61.
+See [Household tenancy foundation](household-tenancy-foundation.md) for the
+current implementation boundary and remaining work before tenant-aware module services are enabled.
+The subsequent [household execution boundary](household-access-boundary.md) provides transaction-local
+authorization, restricted role/RLS checks and composite-reference verification. It rejects the current
+unconverted module schemas. `withHouseholdApiTransaction` supplies authenticated session snapshots
+for #59–#61's converted routes; it must replace preliminary guards followed by global SQL. Normal domain callbacks through
+that boundary cannot open the privileged pool used for migration/maintenance. SQL remains trusted
+server code; operator role/grant provisioning and each module's ownership migration are still required.
+Core administration and the [operator bootstrap/recovery CLI](instance-administration.md) now share
+a serialized, audited mutation contract. Admins have no implicit domain bypass; explicit membership,
+including audited self-enrolment, is required. The operator CLI is not an online endpoint. Module
+purge cannot delete Core identities, memberships, audit history or administrative grants.
 
 There are no cross-module foreign keys. Pantry inventory, standardized items, zones, overview,
 alerts, expiry state, and quantity/restock mutations remain Pantry-owned. Planning owns shopping
@@ -26,9 +47,11 @@ enabled and composes their public APIs without giving Planning access to Pantry 
 
 ## Migration lifecycle
 
-Core creates only `monura_module_migrations`. Enabled modules then run their own contiguous,
-forward-only chain in deterministic manifest order. The current heads are Pantry 2, Planning 1,
-Budget 4, and Vehicles 9. Vehicles version 2 adds mileage and fuel/charging history; version 3 adds
+Core creates the existing module ledger and runs its separate checksummed chain tracked in
+`monura_core_migrations`. Core version 1 adds the six household/identity data tables listed above,
+without changing existing domain rows or assigning access. Enabled modules then run their own contiguous,
+forward-only chain in deterministic manifest order. The current heads are Pantry 3, Planning 2,
+Budget 5, and Vehicles 10. Vehicles version 2 adds mileage and fuel/charging history; version 3 adds
 service, repair, cleaning, modification events, and their cost items without changing existing records.
 Vehicles version 4 adds tire sets and mounting intervals.
 Vehicles version 5 adds private document metadata and generic vignettes/permits. Document binaries
@@ -46,9 +69,10 @@ no other module or Core table changes.
 Budget version 4 adopts the historic marker-based data transformations into the same
 locked migration lifecycle.
 
-Core creates its ledger through a dedicated transaction while holding a global PostgreSQL advisory
-lock. This prevents two fresh application instances from racing while PostgreSQL creates the same
-catalog objects. Each module migration then:
+Core creates both ledgers and applies/verifies its own migrations through a dedicated transaction
+while holding the global Core PostgreSQL advisory lock. Its bootstrap, schema checks and recorded
+versions roll back together on failure. This prevents two fresh application instances from racing
+while PostgreSQL creates the same catalog objects. Each module migration then:
 
 1. obtains the module's PostgreSQL transaction advisory lock,
 2. rechecks the ledger after acquiring the lock,
@@ -58,7 +82,11 @@ catalog objects. Each module migration then:
 6. records its immutable name and checksum in that same transaction, and
 7. rolls back both the change and ledger row on failure.
 
-Startup awaits all enabled chains. A service reached independently also verifies its own chain.
+Startup awaits all enabled chains. A legacy service reached independently also verifies its own chain.
+Converted services use the admitted transaction and never initialize through a privileged executor.
+The initializer validates every immutable ledger row, then verifies the latest applied schema contract
+under the module migration lock. Superseded schema snapshots do not describe the current shape.
+Pantry v3 and Planning v2 add explicit household backfill, scoped names, composite references and RLS.
 Unknown future versions, ledger gaps, changed payloads/checksums, or incompatible legacy object
 shapes stop initialization instead of attempting a downgrade or recording a false success. Existing
 compatible schema-without-ledger installations are adopted through idempotent migrations; table
@@ -73,33 +101,41 @@ Legacy Budget `seed_version` markers are adopted non-destructively. Monura recor
 reset marker but never treats the presence of a historic seed marker as permission to delete Budget
 rows.
 
+Vehicles version 10 adds all sixteen household owners, composite references and forced RLS.
+It assigns existing flat file metadata to the confirmed legacy household without moving bytes;
+new files use household directories. See [Vehicles households](vehicles-households.md).
+
 ## Purge contract
 
 Ordinary disablement never purges. `installation/modules.sh purge <module>` is the separate
 destructive entry point and invokes the backend maintenance contract:
 
 - `planModuleDataPurge(moduleId)` requires the module to be disabled and returns the exact allowlisted
-  tables, existence flags, row counts, applied versions, protected-file count/size/fingerprint, and a SHA-256 plan hash.
+  tables, existence flags, row counts, applied versions, protected-file count/size/content fingerprint, `scope: "all-households"`, and a SHA-256 plan hash.
 - `purgeModuleData(moduleId, expectedPlanHash)` reacquires the migration lock, rebuilds the plan, and
   rejects stale hashes before changing anything.
-- Tables are dropped in explicit foreign-key-safe order without `CASCADE`; only the selected module's
+- The verified owned tables are dropped together without `CASCADE`, supporting internal
+  receipt/transaction cycles while external dependencies still prevent deletion; only the selected module's
   ledger rows and protected upload directory are removed.
 - A module must remain disabled throughout the transaction. Core and bulk/all-module purge are not
   valid targets.
 
 The shell command prints the allowlisted owned tables, existence and row counts, applied migration
-versions, and plan hash before doing destructive work. It stops only the Monura app container,
-creates and verifies a fresh full Monura/Keycloak backup, rebuilds the plan, and then requires either
+versions, **all-households** scope, and plan hash before doing destructive work. Monura stays stopped
+for purge; the fresh full backup temporarily pauses Keycloak too and restores its prior running
+state. The operation rebuilds the plan, and then requires either
 exact `PURGE <module>` input or the exact target-bound automation flag
 `--confirm-purge-module-data=<module>`. The final hash is passed to `purgeModuleData`, which rejects a
 plan changed since confirmation. The target's tables and ledger rows are the only deleted database
-objects; the Core ledger table, other module state, Keycloak, database containers, and other modules'
+objects; all Core tables (including household assignments and audit), other module state, Keycloak,
+database containers, and other modules'
 upload directories remain outside the purge boundary.
 
 ## Deployment, recovery, and rollback
 
 No data migration requires a volume replacement. Deploy the new image and recreate only the Monura
-application container; startup migrates enabled modules before it accepts traffic. Backups continue
+application container; operator verification migrates enabled modules and provisions the restricted
+role before start. Production startup rechecks legacy ownership and role boundaries. Backups continue
 to include disabled module tables. Installer module changes persist the canonical non-empty module
 set atomically, validate Compose, and restore the prior set/application container if the target does
 not become healthy. This selection rollback is not a schema rollback: any safely committed module
@@ -111,7 +147,8 @@ Rerunning an interrupted module mutation resumes the target or restores the prio
 rerunning an interrupted purge first restores the app's previous running/stopped state and then
 creates a new plan and fresh backup. Current-format backups are published only after database/upload
 archive and checksum verification and contain a manifest, canonical module selection, protected
-upload archive, and `COMPLETE` marker.
+upload archive, and `COMPLETE` marker. Both writers remain stopped throughout the database/file
+snapshot; private recovery state preserves their prior running states.
 Restore validates checksums and archives plus current-format metadata before stopping traffic and
 persists that backed-up selection; legacy backups or deployments without a module setting default to
 the pre-Vehicles Pantry/Planning/Budget set.
@@ -122,3 +159,6 @@ unknown newer ledger versions. Rolling back to a pre-boundary image is not a saf
 reduced schema because the old global bootstrap recreates every module; use the pre-deployment
 database backup when such a rollback is unavoidable. Full operational commands, exit codes, and
 failure recovery steps are documented in [`installation/README.md`](../installation/README.md).
+
+First-household confirmation, disabled-module ownership, explicit job/cache contexts and the local
+Portfolio #48–#54 handover are in [Household operations](household-operations.md).

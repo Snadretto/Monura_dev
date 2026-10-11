@@ -1,32 +1,32 @@
 import { newDb } from "pg-mem";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ensureDatabase, type DatabasePool, setDatabasePoolForTesting } from "@/lib/server/db";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { type DatabasePool } from "@/lib/server/db";
 import { VEHICLES_MIGRATIONS } from "@/lib/server/modules/vehicles/migrations";
-import {
-  createVehicle, createVehicleEnergyEntry, deleteVehicle, deleteVehicleEnergyEntry,
-  getVehicleCostSummary, getVehicleEnergy, getVehicleFleetSummary, getVehicleMileage,
-  updateVehicleEnergyEntry
-} from "@/lib/server/modules/vehicles/service";
+import * as vehicles from "@/lib/server/modules/vehicles/service";
+import type { HouseholdContext } from "@/lib/server/households/context";
+import { postgresPantryPlanningFixture } from "./helpers/postgres-pantry-planning-fixture";
 
-const originalEnabled = process.env.MONURA_ENABLED_MODULES;
 const PERIOD = { entry_kind: "periodic", period_start: "2024-01-01", period_end: "2024-06-30", quantity: 600, total_cost: 150, notes: "Vehicle share of home charging" };
 const CHARGE = { occurred_on: "2024-01-31", odometer_km: 1100, energy_type: "electric", quantity: 10, unit: "kwh", total_cost: 5, is_full: true };
 
-describe("periodic vehicle electricity (#45)", () => {
+(process.env.MONURA_TEST_DATABASE_URL ? describe.sequential : describe.skip)("periodic vehicle electricity (#45)", () => {
+  let fixture: Awaited<ReturnType<typeof postgresPantryPlanningFixture>>;
   let pool: DatabasePool;
-  beforeEach(async () => {
-    process.env.MONURA_ENABLED_MODULES = "vehicles";
-    const adapter = newDb().adapters.createPg();
-    pool = new adapter.Pool() as DatabasePool;
-    setDatabasePoolForTesting(pool);
-    await ensureDatabase();
-  });
-  afterEach(async () => {
-    await pool.end?.();
-    setDatabasePoolForTesting(null);
-    if (originalEnabled === undefined) delete process.env.MONURA_ENABLED_MODULES;
-    else process.env.MONURA_ENABLED_MODULES = originalEnabled;
-  });
+  beforeAll(async () => { fixture = await postgresPantryPlanningFixture(["vehicles"]); });
+  beforeEach(async () => { await fixture.reset(); pool = fixture.pool as unknown as DatabasePool; });
+  afterAll(async () => { await fixture?.close();  });
+  function bind<Args extends unknown[], Result>(service: (context: HouseholdContext, ...args: Args) => Promise<Result>) {
+    return (...args: Args) => fixture.run(fixture.a, "vehicles", context => service(context, ...args));
+  }
+  const createVehicle = bind(vehicles.createVehicle);
+  const createVehicleEnergyEntry = bind(vehicles.createVehicleEnergyEntry);
+  const deleteVehicle = bind(vehicles.deleteVehicle);
+  const deleteVehicleEnergyEntry = bind(vehicles.deleteVehicleEnergyEntry);
+  const getVehicleCostSummary = bind(vehicles.getVehicleCostSummary);
+  const getVehicleEnergy = bind(vehicles.getVehicleEnergy);
+  const getVehicleFleetSummary = bind(vehicles.getVehicleFleetSummary);
+  const getVehicleMileage = bind(vehicles.getVehicleMileage);
+  const updateVehicleEnergyEntry = bind(vehicles.updateVehicleEnergyEntry);
   async function vehicle(energyType = "plug_in_hybrid", withBaseline = true) {
     return createVehicle({ name: "Periodic fixture", vehicle_type: "car", energy_type: energyType,
       ...(withBaseline ? { acquisition_date: "2024-01-01", acquisition_odometer_km: 1000 } : {}) });

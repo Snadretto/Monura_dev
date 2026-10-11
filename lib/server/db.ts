@@ -1,6 +1,8 @@
 import { Pool, type PoolConfig, type QueryResultRow } from "pg";
 
 import type { ModuleId } from "@/lib/modules";
+import { applyCoreMigrations } from "@/lib/server/core/migration-runner";
+import { assertOutsideHouseholdWork } from "@/lib/server/households/execution-scope";
 import { BUDGET_MIGRATIONS } from "@/lib/server/modules/budget/migrations";
 import { PANTRY_MIGRATIONS } from "@/lib/server/modules/pantry/migrations";
 import { PLANNING_MIGRATIONS } from "@/lib/server/modules/planning/migrations";
@@ -34,7 +36,7 @@ export type DatabaseExecutor = {
 };
 
 export type DatabaseConnection = DatabaseExecutor & {
-  release(): void;
+  release(discard?: boolean): void;
 };
 
 export type DatabasePool = DatabaseExecutor & {
@@ -154,6 +156,7 @@ function createPool(): DatabasePool {
 }
 
 export function getDatabasePool(): DatabasePool {
+  assertOutsideHouseholdWork();
   if (databasePoolOverride) {
     return databasePoolOverride;
   }
@@ -166,6 +169,7 @@ export function getDatabasePool(): DatabasePool {
 }
 
 export async function closeDatabasePool(): Promise<void> {
+  assertOutsideHouseholdWork();
   if (databasePoolOverride) {
     return;
   }
@@ -282,6 +286,7 @@ async function initializeCoreDatabase(): Promise<void> {
         UNIQUE (module_id, name)
       )
     `);
+    await applyCoreMigrations(connection, migrationVerificationOptions());
     await connection.query("COMMIT");
     transactionStarted = false;
   } catch (error) {
@@ -299,6 +304,7 @@ async function initializeCoreDatabase(): Promise<void> {
 }
 
 export async function ensureCoreDatabase(): Promise<void> {
+  assertOutsideHouseholdWork();
   if (!coreDatabaseReadyPromise) {
     coreDatabaseReadyPromise = initializeCoreDatabase().catch((error) => {
       coreDatabaseReadyPromise = null;
@@ -332,8 +338,8 @@ function validateAppliedMigrations(
   }
 }
 
-async function readAppliedMigrations(moduleId: ModuleId): Promise<AppliedModuleMigration[]> {
-  const result = await getDatabasePool().query<AppliedModuleMigration>(
+async function readAppliedMigrations(moduleId: ModuleId, database: DatabaseExecutor = getDatabasePool()): Promise<AppliedModuleMigration[]> {
+  const result = await database.query<AppliedModuleMigration>(
     `SELECT version, name, checksum
      FROM monura_module_migrations
      WHERE module_id = $1
@@ -375,7 +381,13 @@ async function applyModuleMigration(
           `Database migration ${moduleId}@${migration.version} differs from the immutable application migration.`
         );
       }
-      await migration.verify?.(connection, migrationVerificationOptions());
+      // Another initializer may already have applied a superseding migration.
+      // Validate the immutable history, then verify its current schema contract.
+      const current = (await connection.query<AppliedModuleMigration>(
+        "SELECT version, name, checksum FROM monura_module_migrations WHERE module_id = $1 ORDER BY version ASC", [moduleId]
+      )).rows;
+      validateAppliedMigrations(moduleId, MODULE_MIGRATIONS[moduleId], current);
+      await MODULE_MIGRATIONS[moduleId][current.length - 1]?.verify?.(connection, migrationVerificationOptions());
       await connection.query("COMMIT");
       transactionStarted = false;
       return;
@@ -421,11 +433,17 @@ async function initializeModuleDatabase(moduleId: ModuleId): Promise<void> {
   const migrations = MODULE_MIGRATIONS[moduleId];
   validateMigrationChain(moduleId, migrations);
 
-  const applied = await readAppliedMigrations(moduleId);
-  validateAppliedMigrations(moduleId, migrations, applied);
-  for (const migration of migrations.slice(0, applied.length)) {
-    await migration.verify?.(getDatabasePool(), migrationVerificationOptions());
-  }
+  const applied = await executeTransaction(async connection => {
+    // Read the ledger and verify its schema under the same lock as migration
+    // writers; another initializer must not change the contract between them.
+    await acquireMigrationLock(connection, `monura:module-migrations:${moduleId}`);
+    const current = await readAppliedMigrations(moduleId, connection);
+    validateAppliedMigrations(moduleId, migrations, current);
+    // Earlier contracts describe earlier schemas. Validate all immutable ledger
+    // rows, then verify the last applied contract against the current schema.
+    await migrations[current.length - 1]?.verify?.(connection, migrationVerificationOptions());
+    return current;
+  });
 
   for (const migration of migrations.slice(applied.length)) {
     await applyModuleMigration(moduleId, migration);
@@ -471,18 +489,31 @@ async function executeTransaction<T>(
   callback: (connection: DatabaseConnection) => Promise<T>
 ): Promise<T> {
   const connection = await getDatabasePool().connect();
-
+  let discardConnection = false;
   try {
     await connection.query("BEGIN");
     const result = await callback(connection);
     await connection.query("COMMIT");
     return result;
   } catch (error) {
-    await connection.query("ROLLBACK");
+    try { await connection.query("ROLLBACK"); }
+    catch { discardConnection = true; }
     throw error;
   } finally {
-    connection.release();
+    connection.release(discardConnection);
   }
+}
+
+// Every Core authorization mutation (including operator recovery) shares this
+// lock, so concurrent demotions cannot each remove the other last administrator.
+export async function withCoreAdministrationTransaction<T>(
+  callback: (connection: DatabaseConnection) => Promise<T>
+): Promise<T> {
+  await ensureCoreDatabase();
+  return executeTransaction(async connection => {
+    await acquireMigrationLock(connection, "monura:core-administration");
+    return callback(connection);
+  });
 }
 
 export async function withTransaction<T>(

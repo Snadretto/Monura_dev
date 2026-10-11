@@ -1,21 +1,21 @@
 import { NextRequest } from "next/server";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { GET } from "@/app/api/modules/route";
 import { MODULE_IDS } from "@/lib/modules";
-import { createSession, removeSession } from "@/lib/server/auth";
+import { getActiveSession } from "@/lib/server/auth";
+import { householdAuthFixture } from "./helpers/household-auth-fixture";
 
 const originalEnabledModules = process.env.MONURA_ENABLED_MODULES;
-const activeSessionIds: string[] = [];
+let fixture: Awaited<ReturnType<typeof householdAuthFixture>>;
 const MODULE_COMBINATIONS = Array.from(
   { length: 2 ** MODULE_IDS.length - 1 },
   (_, maskIndex) => MODULE_IDS.filter((_, index) => ((maskIndex + 1) & (1 << index)) !== 0)
 );
 
-afterEach(() => {
-  for (const sessionId of activeSessionIds.splice(0)) {
-    removeSession(sessionId);
-  }
+beforeEach(async () => { fixture = await householdAuthFixture(); });
+afterEach(async () => {
+  await fixture.close();
 
   if (originalEnabledModules === undefined) {
     delete process.env.MONURA_ENABLED_MODULES;
@@ -43,23 +43,11 @@ describe("GET /api/modules", () => {
         expectedModules.includes("pantry") && expectedModules.includes("planning")
           ? ["pantry-planning"]
           : [];
-      const sessionId = createSession(
-        {
-          access_token: "test-access-token",
-          refresh_token: "test-refresh-token",
-          expires_in: 3600,
-          refresh_expires_in: 7200
-        },
-        {
-          username: "manifest-test",
-          displayName: "Manifest Test",
-          email: "manifest@example.com"
-        }
-      );
-      activeSessionIds.push(sessionId);
+      const sessionId = await fixture.login();
+      const { session } = await getActiveSession(sessionId);
 
       const request = new NextRequest("http://localhost/api/modules", {
-        headers: { cookie: `monura_session=${sessionId}` }
+        headers: { cookie: `monura_session=${sessionId}`, "X-Monura-Context": session!.revision }
       });
       const response = await GET(request);
       const payload = await response.json();

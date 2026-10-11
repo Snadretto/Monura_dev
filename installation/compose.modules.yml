@@ -2,3 +2,4 @@ services:
   monura:
     environment:
       MONURA_ENABLED_MODULES: ${MONURA_ENABLED_MODULES-pantry,planning,budget}
+      MONURA_HOUSEHOLD_DB_ROLE: ${MONURA_HOUSEHOLD_DB_ROLE-monura_household}

@@ -1,15 +1,11 @@
-import { newDb } from "pg-mem";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ensureDatabase, type DatabasePool, setDatabasePoolForTesting } from "@/lib/server/db";
-import {
-  createVehicle, createVehicleEnergyEntry, createVehicleMileageEntry,
-  deleteVehicleEnergyEntry, deleteVehicleLease, getVehicleCostSummary,
-  getVehicleLease, getVehicleMileage, getVehicleMileageAnalysis,
-  updateVehicle, updateVehicleEnergyEntry, upsertVehicleLease
-} from "@/lib/server/modules/vehicles/service";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-const originalEnabledModules = process.env.MONURA_ENABLED_MODULES;
+import { type DatabasePool } from "@/lib/server/db";
+import * as vehicles from "@/lib/server/modules/vehicles/service";
+import type { HouseholdContext } from "@/lib/server/households/context";
+import { postgresPantryPlanningFixture } from "./helpers/postgres-pantry-planning-fixture";
+
 const leasePayload = {
   contract_start: "2024-01-01", contract_end: "2024-12-31", rate: 100,
   payment_interval: "monthly", distance_limit_type: "total", distance_limit_km: 12000,
@@ -20,21 +16,27 @@ const fuelPayload = {
   energy_type: "petrol", quantity: 10, unit: "l", total_cost: 20
 };
 
-describe("vehicle acquisition and lease mileage baselines (#44)", () => {
+(process.env.MONURA_TEST_DATABASE_URL ? describe.sequential : describe.skip)("vehicle acquisition and lease mileage baselines (#44)", () => {
+  let fixture: Awaited<ReturnType<typeof postgresPantryPlanningFixture>>;
   let pool: DatabasePool;
-  beforeEach(async () => {
-    process.env.MONURA_ENABLED_MODULES = "vehicles";
-    const adapter = newDb().adapters.createPg();
-    pool = new adapter.Pool() as DatabasePool;
-    setDatabasePoolForTesting(pool);
-    await ensureDatabase();
-  });
-  afterEach(async () => {
-    await pool.end?.();
-    setDatabasePoolForTesting(null);
-    if (originalEnabledModules === undefined) delete process.env.MONURA_ENABLED_MODULES;
-    else process.env.MONURA_ENABLED_MODULES = originalEnabledModules;
-  });
+  beforeAll(async () => { fixture = await postgresPantryPlanningFixture(["vehicles"]); });
+  beforeEach(async () => { await fixture.reset(); pool = fixture.pool as unknown as DatabasePool; });
+  afterAll(async () => { await fixture?.close();  });
+  function bind<Args extends unknown[], Result>(service: (context: HouseholdContext, ...args: Args) => Promise<Result>) {
+    return (...args: Args) => fixture.run(fixture.a, "vehicles", context => service(context, ...args));
+  }
+  const createVehicle = bind(vehicles.createVehicle);
+  const createVehicleEnergyEntry = bind(vehicles.createVehicleEnergyEntry);
+  const createVehicleMileageEntry = bind(vehicles.createVehicleMileageEntry);
+  const deleteVehicleEnergyEntry = bind(vehicles.deleteVehicleEnergyEntry);
+  const deleteVehicleLease = bind(vehicles.deleteVehicleLease);
+  const getVehicleCostSummary = bind(vehicles.getVehicleCostSummary);
+  const getVehicleLease = bind(vehicles.getVehicleLease);
+  const getVehicleMileage = bind(vehicles.getVehicleMileage);
+  const getVehicleMileageAnalysis = bind(vehicles.getVehicleMileageAnalysis);
+  const updateVehicle = bind(vehicles.updateVehicle);
+  const updateVehicleEnergyEntry = bind(vehicles.updateVehicleEnergyEntry);
+  const upsertVehicleLease = bind(vehicles.upsertVehicleLease);
 
   it.each(["owned", "leased"])("uses %s start data without inserting duplicate mileage entries", async (ownershipType) => {
     const vehicle = await createVehicle({

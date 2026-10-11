@@ -1,0 +1,16 @@
+# Server ownership and access
+
+- Route handlers parse HTTP and delegate rules to the owning Core/module service.
+  Authenticate and enforce module access before lazy-loading the backend.
+- Follow `docs/household-access-boundary.md` for domain conversion. A preliminary guard
+  followed by global SQL is not a household transaction. Use the authenticated snapshot,
+  restricted role/RLS, composite ownership references and context-bound file access.
+- Core admin privileges manage metadata; they do not imply membership or domain access.
+  Grants/revocations and their audit records commit or roll back together.
+- Migrations are forward-only and checksummed; preserve historical payloads, including
+  Budget's frozen data-migration definitions. Current defaults may differ intentionally.
+- `scripts/module-config.mjs` is the shared Node/browser module catalog implementation;
+  the TypeScript files are adapters, not a second catalog to maintain.
+- Preserve generic external 500 errors, cookie/no-store behavior and verified DB TLS.
+- Run the owning suite and shared route/boundary tests. SQL, migration, lock and access
+  changes also require `npm run test:postgres` against a disposable database.

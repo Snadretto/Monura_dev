@@ -29,6 +29,7 @@ export type ModuleDataTable = {
 };
 
 export type ModuleDataPurgePlan = {
+  scope: "all-households";
   moduleId: ModuleId;
   tables: ModuleDataTable[];
   appliedMigrationVersions: number[];
@@ -53,7 +54,7 @@ function buildPlanHash(
   fileStore: ModuleFileStoreSummary
 ): string {
   return createHash("sha256")
-    .update(JSON.stringify({ moduleId, tables, appliedMigrationVersions, fileStore }))
+    .update(JSON.stringify({ scope: "all-households", moduleId, tables, appliedMigrationVersions, fileStore }))
     .digest("hex");
 }
 
@@ -91,6 +92,7 @@ async function buildModuleDataPurgePlan(
   const fileStore = await inspectModuleFiles(moduleId);
 
   return {
+    scope: "all-households",
     moduleId,
     tables,
     appliedMigrationVersions,
@@ -121,10 +123,11 @@ export async function purgeModuleData(
       throw new Error("Module data changed after the purge plan was created.");
     }
 
-    for (const table of currentPlan.tables) {
-      if (table.exists) {
-        await database.query(`DROP TABLE IF EXISTS ${table.name}`);
-      }
+    // Drop the verified allowlist together: receipt/transaction references form a
+    // cycle. Dependencies outside this module still prevent purge.
+    const existingTables = currentPlan.tables.filter(table => table.exists);
+    if (existingTables.length) {
+      await database.query(`DROP TABLE ${existingTables.map(table => table.name).join(", ")}`);
     }
     await database.query("DELETE FROM monura_module_migrations WHERE module_id = $1", [
       moduleId

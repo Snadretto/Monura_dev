@@ -68,6 +68,7 @@ type StandardItemFormState = {
 };
 
 type PantryAppProps = {
+  apiClient?: typeof requestJson;
   section: PantrySection;
   onSectionChange: (section: PantrySection) => void;
   openItemRequest: number | null;
@@ -153,6 +154,7 @@ function isAbortError(error: unknown): boolean {
 }
 
 export function PantryApp({
+  apiClient = requestJson,
   section: pantrySection,
   onSectionChange,
   openItemRequest,
@@ -222,7 +224,7 @@ export function PantryApp({
   }
 
   async function fetchJson<T>(url: string, options: RequestInit = {}): Promise<T> {
-    return requestJson<T>(url, options);
+    return apiClient<T>(url, options);
   }
 
   function canCommit(signal: AbortSignal): boolean {

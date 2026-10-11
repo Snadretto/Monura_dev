@@ -8,6 +8,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { VehicleOcrPanel } from "@/components/modules/vehicles/vehicle-ocr-panel";
+import { createHouseholdApiClient } from "@/lib/client/api-client";
+import { VehicleApiProvider } from "@/components/modules/vehicles/vehicle-api";
 import type { Vehicle, VehicleDocument, VehicleOcrDraft, VehicleOcrSummary } from "@/lib/types";
 
 afterEach(() => {
@@ -40,6 +42,10 @@ describe("Vehicle invoice OCR UI", () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(typeof input === "string" ? input : input instanceof URL ? input : input.url, "http://localhost");
       const method = (init?.method || "GET").toUpperCase();
+      const headers = new Headers(init?.headers);
+      expect(headers.get("X-Monura-Context")).toBe("captured-a");
+      if (method !== "GET") expect(headers.get("X-Monura-CSRF")).toBe("csrf-a");
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
       requests.push({ method, path: url.pathname });
       if (method === "GET" && url.pathname.endsWith("/documents")) return Response.json({ documents: { vehicleId: 7, documents: [DOCUMENT], vignetteCostRappen: 0, vignettes: [] } });
       if (method === "GET" && url.pathname.endsWith("/ocr-drafts")) return Response.json({ ocr: summary });
@@ -66,7 +72,7 @@ describe("Vehicle invoice OCR UI", () => {
       throw new Error(`Unexpected request: ${method} ${url.pathname}`);
     }));
 
-    render(<VehicleOcrPanel vehicle={VEHICLE} onConfirmed={onConfirmed} />);
+    render(<VehicleApiProvider value={createHouseholdApiClient({ contextRevision: "captured-a", csrfToken: "csrf-a" })}><VehicleOcrPanel vehicle={VEHICLE} onConfirmed={onConfirmed} /></VehicleApiProvider>);
     const region = await screen.findByRole("region", { name: "Invoice OCR review" });
     await user.selectOptions(within(region).getByLabelText("Protected document"), "31");
     await user.type(within(region).getByLabelText(/Recognized invoice text/), "Muster Garage AG\nDatum 15.07.2026\nArbeit 200.00 CHF\nÖl 80.00 CHF\nTotal 280.00 CHF");

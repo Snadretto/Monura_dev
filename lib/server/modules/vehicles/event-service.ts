@@ -1,4 +1,6 @@
-import { queryModuleDatabase, withModuleTransaction, type DatabaseExecutor, type DatabaseRow } from "@/lib/server/db";
+import type { HouseholdContext } from "@/lib/server/households/context";
+import { queryVehiclesDatabase, withVehiclesTransaction, lockVehiclesHousehold } from "@/lib/server/modules/vehicles/database";
+import { type DatabaseExecutor } from "@/lib/server/db";
 import { ValidationError } from "@/lib/server/errors";
 import type { VehicleCleaningScope, VehicleEvent, VehicleEventSummary, VehicleEventType, VehicleModificationStatus } from "@/lib/types";
 
@@ -111,12 +113,12 @@ function normalize(payload: unknown): NormalizedEvent {
   };
 }
 
-async function vehicleExists(database: DatabaseExecutor, vehicleId: number): Promise<boolean> {
+async function vehicleExists(context: HouseholdContext, database: DatabaseExecutor, vehicleId: number): Promise<boolean> {
   return Boolean((await database.query("SELECT 1 FROM vehicles WHERE id = $1", [vehicleId])).rows[0]);
 }
 
-async function summary(database: DatabaseExecutor, vehicleId: number): Promise<VehicleEventSummary | null> {
-  if (!(await vehicleExists(database, vehicleId))) return null;
+async function summary(context: HouseholdContext, database: DatabaseExecutor, vehicleId: number): Promise<VehicleEventSummary | null> {
+  if (!(await vehicleExists(context, database, vehicleId))) return null;
   const result = await database.query(
     `SELECT e.*, i.id AS item_id, i.description AS item_description, i.cost_rappen AS item_cost_rappen,
        s.due_on, s.due_odometer_meters, ed.document_id, d.title AS document_title
@@ -167,62 +169,70 @@ async function summary(database: DatabaseExecutor, vehicleId: number): Promise<V
   return { vehicleId, totalCostRappen: entries.reduce((sum, entry) => sum + entry.totalCostRappen, 0), latestService, serviceReminderDue: latestService?.serviceDue || false, entries };
 }
 
-async function validateDocument(database: DatabaseExecutor, vehicleId: number, documentId: number | null): Promise<void> {
+async function validateDocument(context: HouseholdContext, database: DatabaseExecutor, vehicleId: number, documentId: number | null): Promise<void> {
   if (documentId == null) return;
   const document = await database.query("SELECT id FROM vehicle_documents WHERE id=$1 AND vehicle_id=$2", [documentId, vehicleId]);
   if (!document.rows[0]) throw new ValidationError("document_id must reference a document belonging to this vehicle.");
 }
 
-async function saveEventDetails(database: DatabaseExecutor, eventId: number, event: NormalizedEvent): Promise<void> {
+async function saveEventDetails(context: HouseholdContext, database: DatabaseExecutor, eventId: number, event: NormalizedEvent): Promise<void> {
   if (event.next_due_on != null || event.next_due_odometer_meters != null) await database.query(
-    "INSERT INTO vehicle_service_schedules (event_id,due_on,due_odometer_meters) VALUES ($1,$2,$3)",
-    [eventId, event.next_due_on, event.next_due_odometer_meters]
+    "INSERT INTO vehicle_service_schedules (event_id,due_on,due_odometer_meters, household_id) VALUES ($1,$2,$3, $4)",
+    [eventId, event.next_due_on, event.next_due_odometer_meters, context.householdId]
   );
   if (event.document_id != null) await database.query(
-    "INSERT INTO vehicle_event_documents (event_id,document_id) VALUES ($1,$2)", [eventId, event.document_id]
+    "INSERT INTO vehicle_event_documents (event_id,document_id, household_id) VALUES ($1,$2, $3)", [eventId, event.document_id, context.householdId]
   );
 }
 
-export async function getVehicleEvents(vehicleId: number): Promise<VehicleEventSummary | null> {
-  return summary({ query: (query, params) => queryModuleDatabase("vehicles", query, params) }, vehicleId);
+export async function getVehicleEvents(context: HouseholdContext, vehicleId: number): Promise<VehicleEventSummary | null> {
+  await lockVehiclesHousehold(context);
+
+  return summary(context, { query: (query, params) => queryVehiclesDatabase(context, query, params) }, vehicleId);
 }
 
-export async function createVehicleEvent(vehicleId: number, payload: unknown): Promise<VehicleEventSummary | null> {
-  return withModuleTransaction("vehicles", async (database) => {
-    const eventId = await createVehicleEventInTransaction(database, vehicleId, payload);
+export async function createVehicleEvent(context: HouseholdContext, vehicleId: number, payload: unknown): Promise<VehicleEventSummary | null> {
+  await lockVehiclesHousehold(context);
+
+  return withVehiclesTransaction(context, async (database) => {
+    const eventId = await createVehicleEventInTransaction(context, database, vehicleId, payload);
     if (eventId == null) return null;
-    return summary(database, vehicleId);
+    return summary(context, database, vehicleId);
   });
 }
 
-export async function createVehicleEventInTransaction(
+export async function createVehicleEventInTransaction(context: HouseholdContext,
   database: DatabaseExecutor,
   vehicleId: number,
   payload: unknown
 ): Promise<number | null> {
+  await lockVehiclesHousehold(context);
+
   const event = normalize(payload);
-  if (!(await vehicleExists(database, vehicleId))) return null;
-  await validateDocument(database, vehicleId, event.document_id);
+  if (!(await vehicleExists(context, database, vehicleId))) return null;
+  await validateDocument(context, database, vehicleId, event.document_id);
   const now = timestamp();
   const inserted = await database.query<{ id: number }>(
-    `INSERT INTO vehicle_events (vehicle_id,event_type,occurred_on,odometer_meters,provider,description,modification_status,cleaning_scope,created_at,updated_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9) RETURNING id`,
-    [vehicleId,event.event_type,event.occurred_on,event.odometer_meters,event.provider,event.description,event.modification_status,event.cleaning_scope,now]
+    `INSERT INTO vehicle_events (vehicle_id,event_type,occurred_on,odometer_meters,provider,description,modification_status,cleaning_scope,created_at,updated_at, household_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9, $10) RETURNING id`,
+    [vehicleId,event.event_type,event.occurred_on,event.odometer_meters,event.provider,event.description,event.modification_status,event.cleaning_scope,now, context.householdId]
   );
   const eventId = asNumber(inserted.rows[0]!.id);
   for (const item of event.items) await database.query(
-    "INSERT INTO vehicle_event_items (event_id,description,cost_rappen) VALUES ($1,$2,$3)",
-    [eventId,item.description,item.cost_rappen]
+    "INSERT INTO vehicle_event_items (event_id,description,cost_rappen, household_id) VALUES ($1,$2,$3, $4)",
+    [eventId,item.description,item.cost_rappen, context.householdId]
   );
-  await saveEventDetails(database, eventId, event);
+  await saveEventDetails(context, database, eventId, event);
   await database.query("UPDATE vehicles SET updated_at = $1 WHERE id = $2", [now, vehicleId]);
   return eventId;
 }
 
-export async function updateVehicleEvent(vehicleId: number, eventId: number, payload: unknown): Promise<VehicleEventSummary | null> {
+export async function updateVehicleEvent(context: HouseholdContext, vehicleId: number, eventId: number, payload: unknown): Promise<VehicleEventSummary | null> {
+  await lockVehiclesHousehold(context);
+
   const event = normalize(payload);
-  return withModuleTransaction("vehicles", async (database) => {
-    await validateDocument(database, vehicleId, event.document_id);
+  return withVehiclesTransaction(context, async (database) => {
+    await validateDocument(context, database, vehicleId, event.document_id);
     const now = timestamp();
     const updated = await database.query(
       `UPDATE vehicle_events SET event_type=$1,occurred_on=$2,odometer_meters=$3,provider=$4,description=$5,modification_status=$6,cleaning_scope=$7,updated_at=$8
@@ -234,16 +244,18 @@ export async function updateVehicleEvent(vehicleId: number, eventId: number, pay
     await database.query("DELETE FROM vehicle_service_schedules WHERE event_id = $1", [eventId]);
     await database.query("DELETE FROM vehicle_event_documents WHERE event_id = $1", [eventId]);
     for (const item of event.items) await database.query(
-      "INSERT INTO vehicle_event_items (event_id,description,cost_rappen) VALUES ($1,$2,$3)", [eventId,item.description,item.cost_rappen]
+      "INSERT INTO vehicle_event_items (event_id,description,cost_rappen, household_id) VALUES ($1,$2,$3, $4)", [eventId,item.description,item.cost_rappen, context.householdId]
     );
-    await saveEventDetails(database, eventId, event);
+    await saveEventDetails(context, database, eventId, event);
     await database.query("UPDATE vehicles SET updated_at = $1 WHERE id = $2", [now, vehicleId]);
-    return summary(database, vehicleId);
+    return summary(context, database, vehicleId);
   });
 }
 
-export async function deleteVehicleEvent(vehicleId: number, eventId: number): Promise<boolean> {
-  return withModuleTransaction("vehicles", async (database) => {
+export async function deleteVehicleEvent(context: HouseholdContext, vehicleId: number, eventId: number): Promise<boolean> {
+  await lockVehiclesHousehold(context);
+
+  return withVehiclesTransaction(context, async (database) => {
     const deleted = await database.query("DELETE FROM vehicle_events WHERE id=$1 AND vehicle_id=$2", [eventId,vehicleId]);
     if (deleted.rowCount) await database.query("UPDATE vehicles SET updated_at=$1 WHERE id=$2", [timestamp(),vehicleId]);
     return Boolean(deleted.rowCount);

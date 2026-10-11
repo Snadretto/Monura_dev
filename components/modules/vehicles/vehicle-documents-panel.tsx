@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, type FormEvent } from "react";
 
-import { requestJson } from "@/lib/client/api-client";
+import { VehicleDocumentDownload, useVehicleApi } from "@/components/modules/vehicles/vehicle-api";
 import type {
   Vehicle,
   VehicleDocument,
@@ -35,6 +35,7 @@ type VehicleDocumentsPanelProps = {
 };
 
 export function VehicleDocumentsPanel({ vehicle, onCostsChanged }: VehicleDocumentsPanelProps) {
+  const requestJson = useVehicleApi();
   const [summary, setSummary] = useState<VehicleDocumentsSummary | null>(null);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -228,7 +229,7 @@ export function VehicleDocumentsPanel({ vehicle, onCostsChanged }: VehicleDocume
               {document.notes ? <p>{document.notes}</p> : null}
             </div>
             <div className="vehicle-actions">
-              <a className="button button-secondary" href={`/api/vehicles/${vehicle.id}/documents/${document.id}/file`}>Download</a>
+              <VehicleDocumentDownload className="button button-secondary" vehicleId={vehicle.id} documentId={document.id} filename={document.fileName}>Download</VehicleDocumentDownload>
               <button className="action-chip" type="button" disabled={pending} onClick={() => editDocument(document)}>Edit</button>
               <button className="action-chip" type="button" disabled={pending} onClick={() => void removeDocument(document.id)}>Delete</button>
             </div>

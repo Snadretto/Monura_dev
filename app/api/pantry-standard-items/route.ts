@@ -1,6 +1,6 @@
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextResponse, NextRequest } from "next/server";
 
-import { requireModuleApiSession } from "@/lib/server/module-guard";
+import { withHouseholdApiTransaction, privateJson } from "@/lib/server/households/http";
 import { handleRouteError, readJsonBody } from "@/lib/server/http";
 import { loadPantryBackend } from "@/lib/server/module-backend-loader";
 
@@ -8,12 +8,10 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
-    const authResult = await requireModuleApiSession(request, "pantry");
-    if ("response" in authResult) {
-      return authResult.response;
-    }
-    const { fetchStandardItems } = await loadPantryBackend();
-    return NextResponse.json({ items: await fetchStandardItems() });
+    return await withHouseholdApiTransaction(request, "pantry", async household => {
+      const { fetchStandardItems } = await loadPantryBackend();
+      return privateJson({ items: await fetchStandardItems(household) });
+    });
   } catch (error) {
     return handleRouteError(error);
   }
@@ -21,13 +19,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
-    const authResult = await requireModuleApiSession(request, "pantry");
-    if ("response" in authResult) {
-      return authResult.response;
-    }
-    const { createStandardItem } = await loadPantryBackend();
-    const item = await createStandardItem(await readJsonBody(request));
-    return NextResponse.json({ item }, { status: 201 });
+    return await withHouseholdApiTransaction(request, "pantry", async household => {
+      const { createStandardItem } = await loadPantryBackend();
+      const item = await createStandardItem(household, await readJsonBody(request));
+      return privateJson({ item }, 201);
+    });
   } catch (error) {
     return handleRouteError(error);
   }

@@ -1,6 +1,6 @@
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextResponse, NextRequest } from "next/server";
 
-import { requireModuleApiSession } from "@/lib/server/module-guard";
+import { withHouseholdApiTransaction, privateJson } from "@/lib/server/households/http";
 import { handleRouteError, parsePositiveInteger, readJsonBody } from "@/lib/server/http";
 import { loadVehiclesBackend } from "@/lib/server/module-backend-loader";
 
@@ -9,17 +9,17 @@ type RouteContext = { params: Promise<{ id: string; entryId: string }> };
 
 export async function PATCH(request: NextRequest, context: RouteContext): Promise<NextResponse> {
   try {
-    const authResult = await requireModuleApiSession(request, "vehicles");
-    if ("response" in authResult) return authResult.response;
-    const { updateVehicleMileageEntry } = await loadVehiclesBackend();
-    const { id, entryId } = await context.params;
-    const mileage = await updateVehicleMileageEntry(
-      parsePositiveInteger(id, "Vehicle id"),
-      parsePositiveInteger(entryId, "Mileage entry id"),
-      await readJsonBody(request)
-    );
-    if (!mileage) return NextResponse.json({ error: "Mileage entry not found." }, { status: 404 });
-    return NextResponse.json({ mileage });
+    return await withHouseholdApiTransaction(request, "vehicles", async household => {
+      const { updateVehicleMileageEntry } = await loadVehiclesBackend();
+      const { id, entryId } = await context.params;
+      const mileage = await updateVehicleMileageEntry(household,
+        parsePositiveInteger(id, "Vehicle id"),
+        parsePositiveInteger(entryId, "Mileage entry id"),
+        await readJsonBody(request)
+      );
+      if (!mileage) return privateJson({ error: "Mileage entry not found." }, 404);
+      return privateJson({ mileage });
+    });
   } catch (error) {
     return handleRouteError(error);
   }
@@ -29,16 +29,16 @@ export { PATCH as PUT };
 
 export async function DELETE(request: NextRequest, context: RouteContext): Promise<NextResponse> {
   try {
-    const authResult = await requireModuleApiSession(request, "vehicles");
-    if ("response" in authResult) return authResult.response;
-    const { deleteVehicleMileageEntry } = await loadVehiclesBackend();
-    const { id, entryId } = await context.params;
-    const deleted = await deleteVehicleMileageEntry(
-      parsePositiveInteger(id, "Vehicle id"),
-      parsePositiveInteger(entryId, "Mileage entry id")
-    );
-    if (!deleted) return NextResponse.json({ error: "Mileage entry not found." }, { status: 404 });
-    return NextResponse.json({ deleted: true });
+    return await withHouseholdApiTransaction(request, "vehicles", async household => {
+      const { deleteVehicleMileageEntry } = await loadVehiclesBackend();
+      const { id, entryId } = await context.params;
+      const deleted = await deleteVehicleMileageEntry(household,
+        parsePositiveInteger(id, "Vehicle id"),
+        parsePositiveInteger(entryId, "Mileage entry id")
+      );
+      if (!deleted) return privateJson({ error: "Mileage entry not found." }, 404);
+      return privateJson({ deleted: true });
+    });
   } catch (error) {
     return handleRouteError(error);
   }

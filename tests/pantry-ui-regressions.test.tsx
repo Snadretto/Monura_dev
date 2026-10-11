@@ -181,7 +181,8 @@ describe("Pantry UI lifecycle regressions", () => {
 
     await waitFor(() => expect(handled).toHaveBeenCalledWith(73));
     expect(handled).toHaveBeenCalledTimes(1);
-    expect(container.querySelector(".editor-drawer")).toHaveAttribute("open");
+    // Acknowledgement and the dialog's passive effect may finish in separate renders.
+    await waitFor(() => expect(container.querySelector(".editor-drawer")).toHaveAttribute("open"));
 
     rerender(<Harness mounted={false} />);
     expect(container.querySelector(".editor-drawer")).not.toBeInTheDocument();

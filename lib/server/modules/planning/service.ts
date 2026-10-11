@@ -7,13 +7,11 @@ import {
   MAX_SHOPPING_LIST_NOTE_LENGTH
 } from "@/lib/server/config";
 import {
-  type DatabaseConnection,
   type DatabaseExecutor,
   type DatabaseQueryResult,
   type DatabaseRow,
-  queryModuleDatabase,
-  withModuleTransaction
 } from "@/lib/server/db";
+import { queryHouseholdDatabase, type HouseholdContext } from "@/lib/server/households/context";
 import { ValidationError } from "@/lib/server/errors";
 import type { ShoppingList, ShoppingListItem } from "@/lib/types";
 
@@ -163,16 +161,17 @@ function buildShoppingListPayload(row: DatabaseRow, items: ShoppingListItem[]): 
 }
 
 async function queryPlanningDatabase<T extends DatabaseRow = DatabaseRow>(
-  text: string,
+  context: HouseholdContext, text: string,
   params: readonly unknown[] = []
 ): Promise<DatabaseQueryResult<T>> {
-  return queryModuleDatabase<T>("planning", text, params);
+  return queryHouseholdDatabase<T>(context, "planning", text, params);
 }
 
-async function withPlanningTransaction<T>(
-  callback: (connection: DatabaseConnection) => Promise<T>
+// Reuse the admitted connection; the household callback owns COMMIT/ROLLBACK.
+async function withPlanningDatabase<T>(
+  context: HouseholdContext, callback: (connection: DatabaseExecutor) => Promise<T>
 ): Promise<T> {
-  return withModuleTransaction("planning", callback);
+  return callback({ query: (text, params) => queryPlanningDatabase(context, text, params) });
 }
 
 async function fetchShoppingListItemsMap(
@@ -221,15 +220,15 @@ function buildAssignments(columns: string[], startIndex = 1): string {
   return columns.map((column, index) => `${column} = $${startIndex + index}`).join(", ");
 }
 
-export async function fetchShoppingLists(): Promise<ShoppingList[]> {
-  const rows = await queryPlanningDatabase(
+export async function fetchShoppingLists(context: HouseholdContext): Promise<ShoppingList[]> {
+  const rows = await queryPlanningDatabase(context,
     `SELECT *
      FROM shopping_lists
      ORDER BY updated_at DESC, created_at DESC, LOWER(name) ASC`
   );
   const shoppingListIds = rows.rows.map((row) => asNumber(row.id));
   const itemsByList = await fetchShoppingListItemsMap(
-    { query: queryPlanningDatabase },
+    { query: (text, params) => queryPlanningDatabase(context, text, params) },
     shoppingListIds
   );
   return rows.rows.map((row) =>
@@ -237,42 +236,41 @@ export async function fetchShoppingLists(): Promise<ShoppingList[]> {
   );
 }
 
-export async function getShoppingList(shoppingListId: number): Promise<ShoppingList | null> {
-  const rows = await queryPlanningDatabase("SELECT * FROM shopping_lists WHERE id = $1", [
+export async function getShoppingList(context: HouseholdContext, shoppingListId: number): Promise<ShoppingList | null> {
+  const rows = await queryPlanningDatabase(context, "SELECT * FROM shopping_lists WHERE id = $1", [
     shoppingListId
   ]);
   const row = rows.rows[0];
   if (!row) return null;
 
   const itemsByList = await fetchShoppingListItemsMap(
-    { query: queryPlanningDatabase },
+    { query: (text, params) => queryPlanningDatabase(context, text, params) },
     [shoppingListId]
   );
   return buildShoppingListPayload(row, itemsByList.get(shoppingListId) || []);
 }
 
-export async function getShoppingListItem(
-  shoppingItemId: number
+export async function getShoppingListItem(context: HouseholdContext, shoppingItemId: number
 ): Promise<ShoppingListItem | null> {
-  const rows = await queryPlanningDatabase(
+  const rows = await queryPlanningDatabase(context,
     "SELECT * FROM shopping_list_items WHERE id = $1",
     [shoppingItemId]
   );
   return rows.rows[0] ? rowToShoppingListItem(rows.rows[0]) : null;
 }
 
-export async function createShoppingList(payload: unknown): Promise<ShoppingList> {
+export async function createShoppingList(context: HouseholdContext, payload: unknown): Promise<ShoppingList> {
   const shoppingList = normalizeShoppingListPayload(
     requireObjectPayload(payload)
   ) as ShoppingListPayload;
   const now = currentTimestamp();
 
-  return withPlanningTransaction(async (connection) => {
+  return withPlanningDatabase(context, async (connection) => {
     const created = await connection.query(
-      `INSERT INTO shopping_lists (name, notes, created_at, updated_at)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO shopping_lists (name, notes, created_at, updated_at, household_id)
+       VALUES ($1, $2, $3, $4, $5)
        RETURNING *`,
-      [shoppingList.name, shoppingList.notes, now, now]
+      [shoppingList.name, shoppingList.notes, now, now, context.householdId]
     );
     const row = created.rows[0];
     if (!row) throw new Error("Failed to load the created shopping list.");
@@ -280,15 +278,14 @@ export async function createShoppingList(payload: unknown): Promise<ShoppingList
   });
 }
 
-export async function updateShoppingList(
-  shoppingListId: number,
+export async function updateShoppingList(context: HouseholdContext, shoppingListId: number,
   payload: unknown
 ): Promise<ShoppingList | null> {
   const updates = normalizeShoppingListPayload(requireObjectPayload(payload), true);
   const columns = Object.keys(updates);
   if (!columns.length) throw new ValidationError("Provide at least one field to update.");
 
-  await withPlanningTransaction(async (connection) => {
+  await withPlanningDatabase(context, async (connection) => {
     const nextUpdates = { ...updates, updated_at: currentTimestamp() };
     const nextColumns = Object.keys(nextUpdates);
     await connection.query(
@@ -299,11 +296,11 @@ export async function updateShoppingList(
       ]
     );
   });
-  return getShoppingList(shoppingListId);
+  return getShoppingList(context, shoppingListId);
 }
 
-export async function deleteShoppingList(shoppingListId: number): Promise<boolean> {
-  return withPlanningTransaction(async (connection) => {
+export async function deleteShoppingList(context: HouseholdContext, shoppingListId: number): Promise<boolean> {
+  return withPlanningDatabase(context, async (connection) => {
     await connection.query("DELETE FROM shopping_list_items WHERE shopping_list_id = $1", [
       shoppingListId
     ]);
@@ -314,8 +311,7 @@ export async function deleteShoppingList(shoppingListId: number): Promise<boolea
   });
 }
 
-export async function createShoppingListItem(
-  shoppingListId: number,
+export async function createShoppingListItem(context: HouseholdContext, shoppingListId: number,
   payload: unknown
 ): Promise<ShoppingListItem | null> {
   const shoppingItem = normalizeShoppingListEntryPayload(
@@ -323,7 +319,7 @@ export async function createShoppingListItem(
   ) as ShoppingListEntryPayload;
   const now = currentTimestamp();
 
-  return withPlanningTransaction(async (connection) => {
+  return withPlanningDatabase(context, async (connection) => {
     const shoppingList = await connection.query("SELECT id FROM shopping_lists WHERE id = $1", [
       shoppingListId
     ]);
@@ -331,8 +327,8 @@ export async function createShoppingListItem(
 
     const created = await connection.query(
       `INSERT INTO shopping_list_items
-         (shopping_list_id, name, amount, unit, details, notes, is_checked, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         (shopping_list_id, name, amount, unit, details, notes, is_checked, created_at, updated_at, household_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        RETURNING *`,
       [
         shoppingListId,
@@ -343,7 +339,8 @@ export async function createShoppingListItem(
         shoppingItem.notes,
         shoppingItem.is_checked,
         now,
-        now
+        now,
+        context.householdId
       ]
     );
     await touchShoppingList(connection, shoppingListId, now);
@@ -351,15 +348,14 @@ export async function createShoppingListItem(
   });
 }
 
-export async function updateShoppingListItem(
-  shoppingItemId: number,
+export async function updateShoppingListItem(context: HouseholdContext, shoppingItemId: number,
   payload: unknown
 ): Promise<ShoppingListItem | null> {
   const updates = normalizeShoppingListEntryPayload(requireObjectPayload(payload), true);
   const columns = Object.keys(updates);
   if (!columns.length) throw new ValidationError("Provide at least one field to update.");
 
-  return withPlanningTransaction(async (connection) => {
+  return withPlanningDatabase(context, async (connection) => {
     const currentItemResult = await connection.query<{ shopping_list_id: number }>(
       "SELECT shopping_list_id FROM shopping_list_items WHERE id = $1",
       [shoppingItemId]
@@ -382,8 +378,8 @@ export async function updateShoppingListItem(
   });
 }
 
-export async function deleteShoppingListItem(shoppingItemId: number): Promise<boolean> {
-  return withPlanningTransaction(async (connection) => {
+export async function deleteShoppingListItem(context: HouseholdContext, shoppingItemId: number): Promise<boolean> {
+  return withPlanningDatabase(context, async (connection) => {
     const currentItemResult = await connection.query<{ shopping_list_id: number }>(
       "SELECT shopping_list_id FROM shopping_list_items WHERE id = $1",
       [shoppingItemId]

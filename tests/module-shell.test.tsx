@@ -2,7 +2,9 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { createHouseholdApiClient } from "@/lib/client/api-client";
 import { MonuraApp } from "@/components/monura-app";
+import { ThemeProvider } from "@/components/theme-provider";
 import { resolveEffectiveModuleManifest, type ModuleId } from "@/lib/modules";
 
 const TEST_USER = {
@@ -13,10 +15,12 @@ const TEST_USER = {
 
 function renderShell(enabledModuleIds: ModuleId[]): string {
   return renderToStaticMarkup(
-    <MonuraApp
-      initialUser={TEST_USER}
-      initialManifest={resolveEffectiveModuleManifest(enabledModuleIds)}
-    />
+    <ThemeProvider><MonuraApp
+      session={{ authenticated: true, user: TEST_USER, logoutUrl: "/auth/logout", households: [{id:"a",name:"Household A"}], activeHousehold: {id:"a",name:"Household A"}, contextRevision: "revision-a", csrfToken: "synthetic", isInstanceAdmin:false }}
+      apiClient={createHouseholdApiClient({contextRevision:"revision-a",csrfToken:"synthetic"})}
+      saving={false} onSelectHousehold={() => {}}
+      manifest={resolveEffectiveModuleManifest(enabledModuleIds)}
+    /></ThemeProvider>
   );
 }
 

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { lstat, readdir, rm } from "node:fs/promises";
+import { constants } from "node:fs";
+import { lstat, open, readdir, rm } from "node:fs/promises";
 import path from "node:path";
 
 import type { ModuleId } from "@/lib/modules";
@@ -19,7 +20,7 @@ export function getModuleUploadDirectory(moduleId: ModuleId): string {
   return directory;
 }
 
-async function collectFiles(directory: string, relative = ""): Promise<Array<{ name: string; size: number }>> {
+async function collectFiles(directory: string, relative = ""): Promise<Array<{ name: string; size: number; digest: string }>> {
   let entries;
   try {
     entries = await readdir(path.join(directory, relative), { withFileTypes: true });
@@ -27,11 +28,19 @@ async function collectFiles(directory: string, relative = ""): Promise<Array<{ n
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw error;
   }
-  const files: Array<{ name: string; size: number }> = [];
+  const files: Array<{ name: string; size: number; digest: string }> = [];
   for (const entry of entries) {
     const name = relative ? `${relative}/${entry.name}` : entry.name;
     if (entry.isDirectory()) files.push(...await collectFiles(directory, name));
-    else if (entry.isFile()) files.push({ name, size: (await lstat(path.join(directory, name))).size });
+    else if (entry.isFile()) {
+      const file = path.join(directory, name);
+      const hash = createHash("sha256");
+      const handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+      try {
+        for await (const bytes of handle.createReadStream({ autoClose: false })) hash.update(bytes);
+      } finally { await handle.close(); }
+      files.push({ name, size: (await lstat(file)).size, digest: hash.digest("hex") });
+    }
     else throw new Error(`Unsupported entry in module upload directory: ${name}`);
   }
   return files;
@@ -41,7 +50,7 @@ export async function inspectModuleFiles(moduleId: ModuleId): Promise<ModuleFile
   const directory = getModuleUploadDirectory(moduleId);
   let exists = true;
   try {
-    await lstat(directory);
+    if (!(await lstat(directory)).isDirectory()) throw new Error("Module upload root must be a real directory.");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") exists = false;
     else throw error;

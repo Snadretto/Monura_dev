@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, type FormEvent } from "react";
-import { requestJson } from "@/lib/client/api-client";
+import { useVehicleApi } from "@/components/modules/vehicles/vehicle-api";
 import type { Vehicle, VehicleTechnicalProfile } from "@/lib/types";
 
 type AttributeForm = { name: string; value: string; unit: string };
@@ -27,6 +27,7 @@ function fromProfile(profile: VehicleTechnicalProfile): Form {
 }
 
 export function VehicleTechnicalPanel({ vehicle }: { vehicle: Vehicle }) {
+  const requestJson = useVehicleApi();
   const [profile, setProfile] = useState<VehicleTechnicalProfile | null>(null);
   const [form, setForm] = useState<Form>(emptyForm);
   const [pending, setPending] = useState(false);
@@ -82,10 +83,10 @@ export function VehicleTechnicalPanel({ vehicle }: { vehicle: Vehicle }) {
           <label><span>Specification</span><input required value={attribute.name} onChange={(event) => updateAttribute(index, "name", event.target.value)} /></label>
           <label><span>Value</span><input required value={attribute.value} onChange={(event) => updateAttribute(index, "value", event.target.value)} /></label>
           <label><span>Unit</span><input value={attribute.unit} onChange={(event) => updateAttribute(index, "unit", event.target.value)} /></label>
-          <button className="action-chip" type="button" onClick={() => setForm((current) => ({ ...current, attributes: current.attributes.filter((_, position) => position !== index) }))}>Remove specification</button>
+          <button className="action-chip" type="button" data-household-edit onClick={() => setForm((current) => ({ ...current, attributes: current.attributes.filter((_, position) => position !== index) }))}>Remove specification</button>
         </div>)}
       </div>
-      <button className="button button-secondary" type="button" onClick={() => setForm((current) => ({ ...current, attributes: [...current.attributes, { name: "", value: "", unit: "" }] }))}>Add specification</button>
+      <button className="button button-secondary" type="button" data-household-edit onClick={() => setForm((current) => ({ ...current, attributes: [...current.attributes, { name: "", value: "", unit: "" }] }))}>Add specification</button>
       <label><span>Technical notes</span><textarea rows={3} value={form.notes} onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))} /></label>
       <button className="button button-primary" type="submit" disabled={pending}>Save technical data</button>
     </form>

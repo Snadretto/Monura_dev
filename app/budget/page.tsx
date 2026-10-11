@@ -10,6 +10,7 @@ export default async function BudgetPage() {
   if (!session) {
     redirect("/login?next=%2F%23budget");
   }
+  if (!session.householdId) redirect("/households?next=%2F%23budget");
   if (!isModuleEnabled("budget")) {
     notFound();
   }

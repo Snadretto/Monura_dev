@@ -1,60 +1,66 @@
-import { newDb } from "pg-mem";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  addRecommendedBudgetCategories,
-  createBudgetCategory,
-  createBudgetAccount,
-  createBudgetCreditor,
-  createBudgetReceiptDraft,
-  createBudgetItem,
-  createBudgetTransaction,
-  deleteBudgetCategory,
-  deleteBudgetTransaction,
-  ensureBudgetMonth,
-  fetchBudgetCategories,
-  fetchBudgetAccounts,
-  fetchBudgetCreditors,
-  fetchBudgetItems,
-  fetchBudgetTransactions,
-  getCurrentBudgetPeriod,
-  getBudgetPeriod,
-  getBudgetReceipt,
-  getBudgetDashboard,
-  getBudgetOverviewStartMonth,
-  getBudgetYearOverview,
-  recordBudgetCreditorPayment,
-  updateBudgetCategory,
-  updateBudgetAccount,
-  updateBudgetItem,
-  updateBudgetOverviewStartMonth,
-  updateBudgetPeriod,
-  confirmBudgetReceipt
-} from "@/lib/server/modules/budget/service";
+import * as budget from "@/lib/server/modules/budget/service";
+import type { HouseholdContext } from "@/lib/server/households/context";
+import { BUDGET_MIGRATIONS, BUDGET_OWNED_TABLES } from "@/lib/server/modules/budget/migrations";
+import { postgresPantryPlanningFixture } from "./helpers/postgres-pantry-planning-fixture";
 import {
   ensureDatabase,
   type DatabasePool,
   resetModuleDatabaseReadinessForTesting,
-  setDatabasePoolForTesting
 } from "@/lib/server/db";
 
-describe("budget service", () => {
-  let pool: DatabasePool & { end?: () => Promise<void> };
-
-  beforeEach(async () => {
-    const memoryDb = newDb();
-    const adapter = memoryDb.adapters.createPg();
-    pool = new adapter.Pool() as DatabasePool & { end?: () => Promise<void> };
-    setDatabasePoolForTesting(pool);
-    await ensureDatabase();
+const describeWithPostgres = process.env.MONURA_TEST_DATABASE_URL ? describe.sequential : describe.skip;
+describeWithPostgres("Budget business rules through household transactions", () => {
+  let fixture: Awaited<ReturnType<typeof postgresPantryPlanningFixture>>;
+  let pool: DatabasePool;
+  beforeAll(async () => { fixture = await postgresPantryPlanningFixture(["budget"]); });
+  beforeEach(async test => {
+    await fixture.reset(); pool = fixture.pool as unknown as DatabasePool;
+    if (/does not rename historical|relabels existing period/.test(test.task.name)) {
+      await pool.query(`DROP TABLE ${BUDGET_OWNED_TABLES.join(", ")}`);
+      await pool.query("DELETE FROM monura_module_migrations WHERE module_id = 'budget'");
+      await pool.query("INSERT INTO monura_legacy_household (singleton_id, household_id) VALUES (1, $1)", [fixture.a]);
+      for (const migration of BUDGET_MIGRATIONS.slice(0, 3)) {
+        await migration.up(pool);
+        await pool.query("INSERT INTO monura_module_migrations (module_id, version, name, checksum, duration_ms) VALUES ('budget', $1, $2, $3, 0)", [migration.version, migration.name, migration.checksum]);
+      }
+      resetModuleDatabaseReadinessForTesting("budget");
+    }
   });
-
-  afterEach(async () => {
-    vi.useRealTimers();
-    if (pool.end) await pool.end();
-    setDatabasePoolForTesting(null);
-  });
-
+  afterEach(() => { vi.useRealTimers(); });
+  afterAll(async () => { await fixture?.close(); });
+  function bind<Args extends unknown[], Result>(service: (context: HouseholdContext, ...args: Args) => Promise<Result>) {
+    return (...args: Args) => fixture.run(fixture.a, "budget", context => service(context, ...args));
+  }
+  const addRecommendedBudgetCategories = bind(budget.addRecommendedBudgetCategories);
+  const createBudgetCategory = bind(budget.createBudgetCategory);
+  const createBudgetAccount = bind(budget.createBudgetAccount);
+  const createBudgetCreditor = bind(budget.createBudgetCreditor);
+  const createBudgetReceiptDraft = bind(budget.createBudgetReceiptDraft);
+  const createBudgetItem = bind(budget.createBudgetItem);
+  const createBudgetTransaction = bind(budget.createBudgetTransaction);
+  const deleteBudgetCategory = bind(budget.deleteBudgetCategory);
+  const deleteBudgetTransaction = bind(budget.deleteBudgetTransaction);
+  const ensureBudgetMonth = bind(budget.ensureBudgetMonth);
+  const fetchBudgetCategories = bind(budget.fetchBudgetCategories);
+  const fetchBudgetAccounts = bind(budget.fetchBudgetAccounts);
+  const fetchBudgetCreditors = bind(budget.fetchBudgetCreditors);
+  const fetchBudgetItems = bind(budget.fetchBudgetItems);
+  const fetchBudgetTransactions = bind(budget.fetchBudgetTransactions);
+  const getCurrentBudgetPeriod = bind(budget.getCurrentBudgetPeriod);
+  const getBudgetPeriod = bind(budget.getBudgetPeriod);
+  const getBudgetReceipt = bind(budget.getBudgetReceipt);
+  const getBudgetDashboard = bind(budget.getBudgetDashboard);
+  const getBudgetOverviewStartMonth = bind(budget.getBudgetOverviewStartMonth);
+  const getBudgetYearOverview = bind(budget.getBudgetYearOverview);
+  const recordBudgetCreditorPayment = bind(budget.recordBudgetCreditorPayment);
+  const updateBudgetCategory = bind(budget.updateBudgetCategory);
+  const updateBudgetAccount = bind(budget.updateBudgetAccount);
+  const updateBudgetItem = bind(budget.updateBudgetItem);
+  const updateBudgetOverviewStartMonth = bind(budget.updateBudgetOverviewStartMonth);
+  const updateBudgetPeriod = bind(budget.updateBudgetPeriod);
+  const confirmBudgetReceipt = bind(budget.confirmBudgetReceipt);
   async function createCategory(name: string, kind: "income" | "expense" | "saving" | "liability", options: { parentId?: number | null; monthly?: number; targetMonthly?: number; sort?: number } = {}) {
     return createBudgetCategory({
       name,
@@ -85,7 +91,8 @@ describe("budget service", () => {
       "DELETE FROM monura_module_migrations WHERE module_id = 'budget' AND version = 4"
     );
     resetModuleDatabaseReadinessForTesting("budget");
-    await ensureDatabase();
+    await ensureDatabase(["budget"]);
+    await fixture.grant();
   }
 
   it("starts with an empty budget instead of seeded demo data", async () => {

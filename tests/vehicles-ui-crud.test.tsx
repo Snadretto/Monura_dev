@@ -8,6 +8,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { VehiclesApp } from "@/components/modules/vehicles/vehicles-app";
+import { createHouseholdApiClient } from "@/lib/client/api-client";
+import { VehicleApiProvider } from "@/components/modules/vehicles/vehicle-api";
 import type { Vehicle, VehicleFleetSummary } from "@/lib/types";
 
 afterEach(() => {
@@ -25,6 +27,10 @@ describe("Vehicles UI CRUD", () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(typeof input === "string" ? input : input instanceof URL ? input : input.url, "http://localhost");
       const method = (init?.method || "GET").toUpperCase();
+      const headers = new Headers(init?.headers);
+      expect(headers.get("X-Monura-Context")).toBe("captured-a");
+      if (method !== "GET") expect(headers.get("X-Monura-CSRF")).toBe("csrf-a");
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
       const body = typeof init?.body === "string" ? JSON.parse(init.body) as Record<string, unknown> : null;
       requests.push({ method, path: url.pathname, body });
 
@@ -84,7 +90,7 @@ describe("Vehicles UI CRUD", () => {
       throw new Error(`Unexpected request: ${method} ${url.pathname}`);
     }));
 
-    render(<VehiclesApp />);
+    render(<VehiclesApp apiClient={createHouseholdApiClient({ contextRevision: "captured-a", csrfToken: "csrf-a" })} />);
     expect(await screen.findByText("No vehicles yet.")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Add vehicle" }));

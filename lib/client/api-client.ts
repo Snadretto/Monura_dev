@@ -52,10 +52,10 @@ function redirectToLogin(): void {
   window.location.assign(`/login?next=${encodeURIComponent(nextPath)}`);
 }
 
-export async function requestJson<T>(
+async function requestResponse(
   url: string,
   options: RequestInit = {}
-): Promise<T> {
+): Promise<Response> {
   const headers = new Headers(options.headers);
   if (typeof options.body === "string" && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
@@ -71,8 +71,8 @@ export async function requestJson<T>(
     redirectToLogin();
   }
 
-  const parsed = await readJsonResponse(response);
   if (!response.ok) {
+    const parsed = await readJsonResponse(response);
     const message =
       serverErrorMessage(parsed.payload) ||
       (parsed.malformed ? "The server returned an invalid JSON error response." : null) ||
@@ -80,6 +80,13 @@ export async function requestJson<T>(
       `Request failed with HTTP status ${response.status}.`;
     throw new ApiRequestError(response.status, message, parsed.payload);
   }
+
+  return response;
+}
+
+export async function requestJson<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const response = await requestResponse(url, options);
+  const parsed = await readJsonResponse(response);
 
   if (parsed.malformed) {
     throw new ApiRequestError(
@@ -89,4 +96,61 @@ export async function requestJson<T>(
   }
 
   return parsed.payload as T;
+}
+
+export type ModuleApiClient = typeof requestJson & {
+  download?: (url: string, options?: RequestInit) => Promise<Blob>;
+};
+
+// Bind at page/module mount, not in a global mutable "current household" variable.
+// A new household requires a new client and discarded drafts (integration #62).
+export function createHouseholdApiClient(
+  context: Readonly<{ contextRevision: string; csrfToken: string }>,
+  lifetime?: {
+    signal: AbortSignal;
+    onContextError?: (error: ApiRequestError) => void;
+    onMutationChange?: (delta: number) => void;
+  }
+) {
+  const { contextRevision, csrfToken } = context;
+  function boundOptions(url: string, options: RequestInit): RequestInit {
+    if (!url.startsWith("/api/") || /[\\\u0000-\u0020]/.test(url)) throw new Error("A local API URL is required.");
+    const headers = new Headers(options.headers);
+    headers.set("X-Monura-Context", contextRevision);
+    if (!["GET", "HEAD"].includes((options.method || "GET").toUpperCase())) headers.set("X-Monura-CSRF", csrfToken);
+    return { ...options, headers, credentials: "same-origin", redirect: "error" };
+  }
+  async function run<T>(options: RequestInit, read: (options: RequestInit) => Promise<T>): Promise<T> {
+    const controller = new AbortController();
+    const signals = [lifetime?.signal, options.signal].filter((signal): signal is AbortSignal => Boolean(signal));
+    const abort = () => controller.abort();
+    for (const signal of signals) {
+      signal.addEventListener("abort", abort, { once: true });
+      if (signal.aborted) controller.abort();
+    }
+    const mutation = !["GET", "HEAD"].includes((options.method || "GET").toUpperCase());
+    let started = false;
+    try {
+      controller.signal.throwIfAborted();
+      const bound = { ...options, signal: controller.signal };
+      if (mutation) { started = true; lifetime?.onMutationChange?.(1); }
+      const result = await read(bound);
+      // Some adapters ignore cancellation. Never expose a late old-context result.
+      controller.signal.throwIfAborted();
+      return result;
+    } catch (error) {
+      if (!controller.signal.aborted && error instanceof ApiRequestError && [403, 404, 409].includes(error.status)) {
+        lifetime?.onContextError?.(error);
+      }
+      throw error;
+    } finally {
+      if (started) lifetime?.onMutationChange?.(-1);
+      for (const signal of signals) signal.removeEventListener("abort", abort);
+    }
+  }
+  return Object.assign(
+    <T>(url: string, options: RequestInit = {}): Promise<T> => run(boundOptions(url, options), bound => requestJson<T>(url, bound)),
+    { download: async (url: string, options: RequestInit = {}): Promise<Blob> =>
+      run(boundOptions(url, options), async bound => (await requestResponse(url, bound)).blob()) }
+  );
 }

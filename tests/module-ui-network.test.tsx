@@ -3,11 +3,12 @@
 import "@testing-library/jest-dom/vitest";
 
 import React from "react";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render as renderView, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { MonuraApp } from "@/components/monura-app";
+import { HouseholdWorkspace as MonuraApp } from "@/components/household-workspace";
+import { ThemeProvider } from "@/components/theme-provider";
 import {
   MODULE_IDS,
   resolveEffectiveModuleManifest,
@@ -19,10 +20,12 @@ import type {
   BudgetYearOverview,
   OverviewPayload,
   PantryItem,
-  SessionPayload,
+  HouseholdSessionPayload,
   ShoppingList,
   UserProfile
 } from "@/lib/types";
+
+function render(element: React.ReactElement) { return renderView(<ThemeProvider>{element}</ThemeProvider>); }
 
 type RecordedRequest = {
   method: string;
@@ -38,7 +41,10 @@ const TEST_USER: UserProfile = {
   email: "module-network-tester@example.com"
 };
 
-const SESSION: SessionPayload = {
+const SESSION: HouseholdSessionPayload = {
+  households: [{ id: "a", name: "Test household" }],
+  activeHousehold: { id: "a", name: "Test household" },
+  contextRevision: "revision-a", csrfToken: "synthetic", isInstanceAdmin: false,
   authenticated: true,
   user: TEST_USER,
   logoutUrl: "/auth/logout"
@@ -259,6 +265,9 @@ function createStrictFetchFake(
         init?.method || (input instanceof Request ? input.method : "GET")
       ).toUpperCase();
       requests.push({ method, path: url.pathname, search: url.search });
+      if (url.pathname !== "/api/session") {
+        expect(new Headers(init?.headers).get("X-Monura-Context")).toBe(SESSION.contextRevision);
+      }
 
       if (method !== "GET" || !Object.hasOwn(fixtures, url.pathname)) {
         throw new Error(`Unexpected request: ${method} ${url.pathname}${url.search}`);
@@ -303,36 +312,9 @@ function renderMode(
   window.history.replaceState(null, "", `/#${hash}`);
 
   const view = render(
-    <MonuraApp initialUser={TEST_USER} initialManifest={manifest} />
+    <MonuraApp initialSession={SESSION} />
   );
   return { ...view, manifest, requests };
-}
-
-function renderManifestTransition(
-  initialModuleIds: ModuleId[],
-  freshModuleIds: ModuleId[],
-  hash: string,
-  moduleFixtures: Record<string, JsonFixture> = {}
-) {
-  const initialManifest = resolveEffectiveModuleManifest(initialModuleIds);
-  const freshManifest = resolveEffectiveModuleManifest(freshModuleIds);
-  const requests: RecordedRequest[] = [];
-  const fixtures: Record<string, JsonFixture> = {
-    "/api/session": SESSION,
-    "/api/modules": freshManifest,
-    ...moduleFixtures
-  };
-
-  vi.stubGlobal("fetch", createStrictFetchFake(fixtures, requests));
-  vi.stubGlobal("matchMedia", vi.fn(matchMediaStub));
-  vi.stubGlobal("React", React);
-  vi.spyOn(window, "confirm").mockReturnValue(false);
-  window.history.replaceState(null, "", `/#${hash}`);
-
-  const view = render(
-    <MonuraApp initialUser={TEST_USER} initialManifest={initialManifest} />
-  );
-  return { ...view, freshManifest, requests };
 }
 
 function requestPaths(requests: RecordedRequest[]): string[] {
@@ -407,6 +389,49 @@ function resetTransitionStage(): void {
 }
 
 describe("module UI network isolation", () => {
+  it("confirms real Planning drafts and remounts list state across A → B → A", async () => {
+    const households = [{ id: "a", name: "Household A" }, { id: "b", name: "Household B" }];
+    let session: HouseholdSessionPayload = { ...SESSION, households, activeHousehold: households[0] };
+    const requests: Array<{ path: string; method: string; body?: BodyInit | null }> = [];
+    const manifest = resolveEffectiveModuleManifest(["planning"]);
+    vi.stubGlobal("matchMedia", vi.fn(matchMediaStub));
+    vi.stubGlobal("React", React);
+    vi.stubGlobal("fetch", vi.fn(async (path: string, init: RequestInit = {}) => {
+      const method = init.method || "GET";
+      requests.push({ path, method, body: init.body });
+      if (path === "/api/session") return jsonResponse(session);
+      expect(new Headers(init.headers).get("X-Monura-Context")).toBe(session.contextRevision);
+      if (path === "/api/modules" && method === "GET") return jsonResponse(manifest);
+      if (path === "/api/households/select" && method === "POST") {
+        expect(new Headers(init.headers).get("X-Monura-CSRF")).toBe(SESSION.csrfToken);
+        const id = JSON.parse(String(init.body)).householdId;
+        session = { ...session, activeHousehold: households.find(value => value.id === id)!, contextRevision: `${id}-${requests.length}` };
+        return jsonResponse(session);
+      }
+      if (path === "/api/shopping-lists" && method === "GET") return jsonResponse({ lists: [{ ...PRESERVED_SHOPPING_LIST, name: `Saved ${session.activeHousehold!.name}`, items: [] }] });
+      throw new Error(`Unexpected request ${method} ${path}`);
+    }));
+    window.history.replaceState(null, "", "/#planning");
+    render(<MonuraApp initialSession={session} />);
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { name: "Saved Household A" });
+    await user.type(screen.getByRole("textbox", { name: "List name" }), "Private A draft");
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await user.selectOptions(screen.getByRole("combobox", { name: "Household" }), "b");
+    expect(screen.getByRole("textbox", { name: "List name" })).toHaveValue("Private A draft");
+    expect(requests.filter(value => value.method === "POST")).toHaveLength(0);
+    confirm.mockReturnValue(true);
+    await user.selectOptions(screen.getByRole("combobox", { name: "Household" }), "b");
+    await screen.findByRole("heading", { name: "Saved Household B" });
+    expect(screen.queryByText("Saved Household A")).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "List name" })).toHaveValue("");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Household" }), "a");
+    await screen.findByRole("heading", { name: "Saved Household A" });
+    expect(screen.getByRole("textbox", { name: "List name" })).toHaveValue("");
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(requests.filter(value => value.method === "POST").map(value => value.body)).toEqual(['{"householdId":"b"}', '{"householdId":"a"}']);
+  });
+
   it("loads Planning alone without Pantry, Budget, or the Pantry extension", async () => {
     const { container, requests } = renderMode(["planning"], "planning", {
       "/api/shopping-lists": { lists: [] }
@@ -750,8 +775,7 @@ describe("module UI network isolation", () => {
   });
 
   it("preserves a deep link that is enabled by the revalidated manifest", async () => {
-    const { container, requests } = renderManifestTransition(
-      ["planning"],
+    const { container, requests } = renderMode(
       ["budget"],
       "budget",
       {
@@ -771,8 +795,7 @@ describe("module UI network isolation", () => {
   });
 
   it("does not mount a stale deep-linked module before manifest revalidation", async () => {
-    const { container, requests } = renderManifestTransition(
-      ["budget"],
+    const { container, requests } = renderMode(
       ["planning"],
       "budget"
     );
@@ -786,7 +809,7 @@ describe("module UI network isolation", () => {
     expect(requests.some(({ path }) => path.startsWith("/api/budget/"))).toBe(false);
   });
 
-  it("falls back to the server-rendered manifest without losing its deep link", async () => {
+  it("keeps the workspace closed when manifest revalidation fails", async () => {
     const manifest = resolveEffectiveModuleManifest(["planning"]);
     const requests: RecordedRequest[] = [];
     vi.stubGlobal("matchMedia", vi.fn(matchMediaStub));
@@ -822,18 +845,14 @@ describe("module UI network isolation", () => {
     );
 
     const { container } = render(
-      <MonuraApp initialUser={TEST_USER} initialManifest={manifest} />
+      <MonuraApp initialSession={SESSION} />
     );
 
-    expect(await screen.findByText("No shopping lists yet.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Household access needs attention" })).toBeInTheDocument();
     expect(window.location.hash).toBe("#planning");
-    expect(container.querySelector('[data-module="planning"]')).toBeInTheDocument();
-    expect(screen.getByText("Core metadata refresh failed.")).toBeInTheDocument();
-    expect(requestPaths(requests)).toEqual([
-      "/api/modules",
-      "/api/session",
-      "/api/shopping-lists"
-    ]);
+    expect(container.querySelector('[data-module="planning"]')).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Manifest unavailable.");
+    expect(requestPaths(requests)).toEqual(["/api/modules", "/api/session"]);
   });
 
   it.each(["pantry", "zones", "budget"])(

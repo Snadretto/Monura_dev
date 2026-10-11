@@ -22,6 +22,16 @@ import { handleRouteError } from "@/lib/server/http";
 import { requireModuleApiSession } from "@/lib/server/module-guard";
 
 const CORE_ROUTE_INVENTORY = [
+  "app/api/admin/users/route.ts",
+  "app/api/admin/directory/users/route.ts",
+  "app/api/admin/households/route.ts",
+  "app/api/admin/households/[householdId]/route.ts",
+  "app/api/admin/households/[householdId]/modules/route.ts",
+  "app/api/admin/households/[householdId]/activation/route.ts",
+  "app/api/admin/households/[householdId]/memberships/route.ts",
+  "app/api/admin/households/[householdId]/memberships/[identityId]/route.ts",
+  "app/api/households/route.ts",
+  "app/api/households/select/route.ts",
   "app/api/auth-config/route.ts",
   "app/api/health/route.ts",
   "app/api/modules/route.ts",
@@ -179,12 +189,10 @@ describe("module route inventory", () => {
         const source = readFileSync(path.join(process.cwd(), routeFile), "utf8");
         const handlers = directHandlerSegments(source);
         const directMethods = new Set(handlers.map(({ method }) => method));
-        const expectedGuard = `requireModuleApiSession(request, "${moduleId}")`;
+        const expectedGuard = `withHouseholdApiTransaction(request, "${moduleId}"`;
 
         expect(handlers.length, `${routeFile} must export at least one direct handler`).toBeGreaterThan(0);
-        expect(source).toContain(
-          'import { requireModuleApiSession } from "@/lib/server/module-guard";'
-        );
+        expect(source).toContain('from "@/lib/server/households/http"');
 
         for (const { method, segment } of handlers) {
           const guardPosition = segment.indexOf(expectedGuard);

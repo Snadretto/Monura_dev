@@ -10,9 +10,29 @@ PARTIAL_BACKUP_DIR=""
 BACKUP_RESULT_TEMP=""
 BACKUP_LOCK_ACQUIRED=0
 BACKUP_PUBLISHED=0
+BACKUP_SERVICES_PAUSED=0
+BACKUP_OWNS_JOURNAL=0
+BACKUP_MONURA_WAS_RUNNING=0
+BACKUP_KEYCLOAK_WAS_RUNNING=0
+
+resume_backup_services() {
+  local -a services=()
+  (( BACKUP_MONURA_WAS_RUNNING )) && services+=(monura)
+  (( BACKUP_KEYCLOAK_WAS_RUNNING )) && services+=(keycloak)
+  if (( ${#services[@]} )); then compose up -d --no-deps "${services[@]}" || return 1; fi
+  rm -f -- "${BACKUP_SERVICE_STATE}"
+  if (( BACKUP_OWNS_JOURNAL )); then clear_maintenance_journal; fi
+}
 
 cleanup_backup() {
   local exit_code="$1"
+
+  if (( BACKUP_SERVICES_PAUSED )); then
+    if ! resume_backup_services; then
+      printf 'Could not restore service state. Rerun backup.sh; recovery state is in %s.\n' "${BACKUP_SERVICE_STATE}" >&2
+      exit_code=1
+    fi
+  fi
 
   if [[ -n "${PARTIAL_BACKUP_DIR}" && -d "${PARTIAL_BACKUP_DIR}" ]]; then
     case "${PARTIAL_BACKUP_DIR}" in
@@ -38,14 +58,15 @@ cleanup_backup() {
 
   if (( exit_code != 0 )); then
     if (( BACKUP_PUBLISHED )); then
-      printf 'Backup data was published at %s, but reporting its result failed.\n' \
+      printf 'Backup data was published at %s, but finishing the backup workflow failed.\n' \
         "${BACKUP_DIR}" >&2
     else
       printf 'Backup failed; no completed backup was published.\n' >&2
     fi
   fi
 
-  return "${exit_code}"
+  trap - EXIT
+  exit "${exit_code}"
 }
 
 trap 'cleanup_backup "$?"' EXIT
@@ -66,6 +87,7 @@ fi
 load_runtime
 
 BACKUP_ROOT="${RUNTIME_DIR}/backups"
+BACKUP_SERVICE_STATE="${RUNTIME_DIR}/backup-services.env"
 BACKUP_TIME="$(date -u +'%Y-%m-%dT%H-%M-%SZ')"
 BACKUP_CREATED_AT="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
 BACKUP_REASON="${MONURA_BACKUP_REASON:-manual}"
@@ -111,6 +133,35 @@ fi
 
 update_deployment_info
 [[ -s "${INFO_FILE}" ]] || die "Missing or empty deployment information file: ${INFO_FILE}"
+
+# Quiesce both writers for the entire DB + uploads snapshot. A private durable
+# subjournal also works when backup inherits an update/restore/purge lock.
+if [[ -f "${BACKUP_SERVICE_STATE}" ]]; then
+  BACKUP_MONURA_WAS_RUNNING="$(awk -F= '$1 == "MONURA_WAS_RUNNING" { print $2 }' "${BACKUP_SERVICE_STATE}")"
+  BACKUP_KEYCLOAK_WAS_RUNNING="$(awk -F= '$1 == "KEYCLOAK_WAS_RUNNING" { print $2 }' "${BACKUP_SERVICE_STATE}")"
+  [[ "${BACKUP_MONURA_WAS_RUNNING}" =~ ^[01]$ && "${BACKUP_KEYCLOAK_WAS_RUNNING}" =~ ^[01]$ ]] || \
+    die "Invalid backup service recovery state; inspect ${BACKUP_SERVICE_STATE}."
+else
+  monura_running_id="$(compose ps --status running -q monura)" || die "Could not inspect Monura before backup."
+  keycloak_running_id="$(compose ps --status running -q keycloak)" || die "Could not inspect Keycloak before backup."
+  [[ -n "${monura_running_id}" ]] && BACKUP_MONURA_WAS_RUNNING=1
+  [[ -n "${keycloak_running_id}" ]] && BACKUP_KEYCLOAK_WAS_RUNNING=1
+  service_state_temp="$(mktemp "${BACKUP_SERVICE_STATE}.XXXXXX")"
+  printf 'MONURA_WAS_RUNNING=%s\nKEYCLOAK_WAS_RUNNING=%s\n' \
+    "${BACKUP_MONURA_WAS_RUNNING}" "${BACKUP_KEYCLOAK_WAS_RUNNING}" >"${service_state_temp}"
+  chmod 600 "${service_state_temp}"
+  mv -f -- "${service_state_temp}" "${BACKUP_SERVICE_STATE}"
+fi
+pending_operation="$(maintenance_journal_value OPERATION 2>/dev/null || true)"
+if (( BACKUP_LOCK_ACQUIRED )) && [[ -z "${pending_operation}" || "${pending_operation}" == backup ]]; then
+  BACKUP_OWNS_JOURNAL=1
+  write_maintenance_journal backup snapshotting \
+    "Rerun backup.sh to repeat the snapshot and restore the saved application service state." \
+    "${MONURA_ENABLED_MODULES}" "${MONURA_ENABLED_MODULES}" "${BACKUP_MONURA_WAS_RUNNING}"
+fi
+BACKUP_SERVICES_PAUSED=1
+printf 'Pausing Monura and Keycloak for a consistent all-household backup...\n'
+compose stop monura keycloak
 
 printf 'Backing up the Monura database...\n'
 compose exec -T monura-db pg_dump \

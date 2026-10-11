@@ -1,17 +1,17 @@
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextResponse, NextRequest } from "next/server";
 
 import { handleRouteError } from "@/lib/server/http";
 import { loadVehiclesBackend } from "@/lib/server/module-backend-loader";
-import { requireModuleApiSession } from "@/lib/server/module-guard";
+import { withHouseholdApiTransaction, privateJson } from "@/lib/server/households/http";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
-    const auth = await requireModuleApiSession(request, "vehicles");
-    if ("response" in auth) return auth.response;
-    const { getVehicleFleetSummary } = await loadVehiclesBackend();
-    return NextResponse.json({ summary: await getVehicleFleetSummary() });
+    return await withHouseholdApiTransaction(request, "vehicles", async household => {
+      const { getVehicleFleetSummary } = await loadVehiclesBackend();
+      return privateJson({ summary: await getVehicleFleetSummary(household) });
+    });
   } catch (error) {
     return handleRouteError(error);
   }

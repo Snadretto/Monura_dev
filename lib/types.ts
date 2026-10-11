@@ -10,6 +10,16 @@ export type SessionPayload = {
   logoutUrl: string;
 };
 
+export type HouseholdSummary = { id: string; name: string };
+
+export type HouseholdSessionPayload = SessionPayload & {
+  households: HouseholdSummary[];
+  activeHousehold: HouseholdSummary | null;
+  contextRevision: string;
+  csrfToken: string;
+  isInstanceAdmin: boolean;
+};
+
 export type ExpiryState = "none" | "expired" | "expiring" | "fresh";
 export type ZoneAcceptanceMode = "standardized_only" | "universal" | "freeform_only";
 

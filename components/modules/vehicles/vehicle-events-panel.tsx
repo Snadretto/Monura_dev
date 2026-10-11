@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useId, useState, type FormEvent } from "react";
-import { requestJson } from "@/lib/client/api-client";
+import { VehicleDocumentDownload, useVehicleApi } from "@/components/modules/vehicles/vehicle-api";
 import type {
   Vehicle, VehicleCleaningScope, VehicleDocumentsSummary, VehicleEvent, VehicleEventSummary,
   VehicleEventType, VehicleModificationStatus
@@ -21,6 +21,7 @@ const emptyForm = () => ({
 });
 
 export function VehicleEventsPanel({ vehicle, onCostsChanged }: { vehicle: Vehicle; onCostsChanged: () => void }) {
+  const requestJson = useVehicleApi();
   const [summary, setSummary] = useState<VehicleEventSummary | null>(null);
   const [documents, setDocuments] = useState<VehicleDocumentsSummary["documents"]>([]);
   const [pending, setPending] = useState(false);
@@ -145,11 +146,11 @@ export function VehicleEventsPanel({ vehicle, onCostsChanged }: { vehicle: Vehic
               {invalid ? <p className="vehicle-cost-item-error" id={errorId} role="alert">Cost item {index + 1}: Enter a description for the amount.</p> : null}
             </div>
             <label><span>Cost (CHF)</span><input type="number" min="0" step="0.01" value={item.cost} onChange={(event) => updateCostItem(index, "cost", event.target.value)} /></label>
-            {form.items.length > 1 ? <button className="action-chip" type="button" onClick={() => setForm((current) => ({ ...current, items: current.items.filter((_, position) => position !== index) }))}>Remove cost item</button> : null}
+            {form.items.length > 1 ? <button className="action-chip" type="button" data-household-edit onClick={() => setForm((current) => ({ ...current, items: current.items.filter((_, position) => position !== index) }))}>Remove cost item</button> : null}
           </div>;
         })}
       </div>
-      <button className="button button-secondary" type="button" onClick={() => setForm((current) => ({ ...current, items: [...current.items, emptyCostItem()] }))}>Add cost item</button>
+      <button className="button button-secondary" type="button" data-household-edit onClick={() => setForm((current) => ({ ...current, items: [...current.items, emptyCostItem()] }))}>Add cost item</button>
       <div className="vehicle-actions">
         <button className="button button-primary" disabled={pending}>{editingId == null ? "Add event" : "Save event"}</button>
         {editingId != null ? <button className="action-chip" type="button" onClick={() => { setEditingId(null); setForm(emptyForm()); setShowCostItemErrors(false); }}>Cancel edit</button> : null}
@@ -160,7 +161,7 @@ export function VehicleEventsPanel({ vehicle, onCostsChanged }: { vehicle: Vehic
       <span>{entry.occurredOn}{entry.odometerKm == null ? "" : ` · ${entry.odometerKm.toLocaleString("en-CH")} km`}{entry.provider ? ` · ${entry.provider}` : ""}</span>
       <p>{entry.description}</p>
       {entry.nextDueOn || entry.nextDueOdometerKm != null ? <small>Next service: {[entry.nextDueOn, entry.nextDueOdometerKm == null ? "" : `${entry.nextDueOdometerKm.toLocaleString("en-CH")} km`].filter(Boolean).join(" · ")}{entry.serviceDue ? " · Due" : ""}</small> : null}
-      {entry.documentId ? <small>Document: <a href={`/api/vehicles/${vehicle.id}/documents/${entry.documentId}/file`}>{entry.documentTitle || "Download"}</a></small> : null}
+      {entry.documentId ? <small>Document: <VehicleDocumentDownload vehicleId={vehicle.id} documentId={entry.documentId}>{entry.documentTitle || "Download"}</VehicleDocumentDownload></small> : null}
       {entry.items.map((item) => <small key={item.id}>{item.description}: {CHF.format(item.costRappen / 100)}</small>)}
     </div><div className="vehicle-actions"><button className="action-chip" type="button" disabled={pending} onClick={() => edit(entry)}>Edit</button><button className="action-chip" type="button" disabled={pending} onClick={() => void remove(entry.id)}>Delete</button></div></article>) : <p className="vehicle-empty-copy">No service or vehicle events yet.</p>}</div>
   </section>;

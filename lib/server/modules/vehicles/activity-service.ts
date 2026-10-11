@@ -1,11 +1,6 @@
-import {
-  type DatabaseConnection,
-  type DatabaseExecutor,
-  type DatabaseQueryResult,
-  type DatabaseRow,
-  queryModuleDatabase,
-  withModuleTransaction
-} from "@/lib/server/db";
+import type { HouseholdContext } from "@/lib/server/households/context";
+import { vehiclesDatabase, withVehiclesTransaction, lockVehiclesHousehold } from "@/lib/server/modules/vehicles/database";
+import { type DatabaseExecutor, type DatabaseRow } from "@/lib/server/db";
 import { ValidationError } from "@/lib/server/errors";
 import type {
   VehicleEnergyEntry,
@@ -127,19 +122,6 @@ function parseBoolean(value: unknown, fieldName: string): boolean {
   throw new ValidationError(`${fieldName} must be a boolean.`);
 }
 
-async function queryVehicles<T extends DatabaseRow = DatabaseRow>(
-  text: string,
-  params: readonly unknown[] = []
-): Promise<DatabaseQueryResult<T>> {
-  return queryModuleDatabase<T>("vehicles", text, params);
-}
-
-async function withVehiclesTransaction<T>(
-  callback: (connection: DatabaseConnection) => Promise<T>
-): Promise<T> {
-  return withModuleTransaction("vehicles", callback);
-}
-
 type VehicleBaseline = {
   acquisitionOdometerMeters: number | null;
   energyType: VehicleEnergyType;
@@ -147,7 +129,7 @@ type VehicleBaseline = {
   initialOdometer: VehicleMileageSummary["initialOdometer"];
 };
 
-async function vehicleBaseline(
+async function vehicleBaseline(context: HouseholdContext,
   database: DatabaseExecutor,
   vehicleId: number
 ): Promise<VehicleBaseline | null> {
@@ -183,7 +165,7 @@ function usesEnergyMileage(energyType: VehicleEnergyType): boolean {
   return energyType !== "none" && energyType !== "human";
 }
 
-async function touchVehicle(database: DatabaseExecutor, vehicleId: number, updatedAt: string): Promise<void> {
+async function touchVehicle(context: HouseholdContext, database: DatabaseExecutor, vehicleId: number, updatedAt: string): Promise<void> {
   await database.query("UPDATE vehicles SET updated_at = $1 WHERE id = $2", [updatedAt, vehicleId]);
 }
 
@@ -300,11 +282,11 @@ function mileageRowsToSummary(
   };
 }
 
-async function buildMileageSummary(
+async function buildMileageSummary(context: HouseholdContext,
   database: DatabaseExecutor,
   vehicleId: number
 ): Promise<VehicleMileageSummary | null> {
-  const baseline = await vehicleBaseline(database, vehicleId);
+  const baseline = await vehicleBaseline(context, database, vehicleId);
   if (!baseline) return null;
   const mileageRows = await database.query(
     `SELECT * FROM vehicle_mileage_entries
@@ -350,8 +332,10 @@ async function buildMileageSummary(
   return summary;
 }
 
-export async function getVehicleMileage(vehicleId: number): Promise<VehicleMileageSummary | null> {
-  return buildMileageSummary({ query: queryVehicles }, vehicleId);
+export async function getVehicleMileage(context: HouseholdContext, vehicleId: number): Promise<VehicleMileageSummary | null> {
+  await lockVehiclesHousehold(context);
+
+  return buildMileageSummary(context, vehiclesDatabase(context), vehicleId);
 }
 
 function optionalAnalysisDate(value: unknown, fieldName: string): string | null {
@@ -359,12 +343,14 @@ function optionalAnalysisDate(value: unknown, fieldName: string): string | null 
   return parseDate(value, fieldName);
 }
 
-export async function getVehicleMileageAnalysis(
+export async function getVehicleMileageAnalysis(context: HouseholdContext,
   vehicleId: number,
   fromValue?: unknown,
   toValue?: unknown
 ): Promise<VehicleMileageAnalysis | null> {
-  const mileage = await getVehicleMileage(vehicleId);
+  await lockVehiclesHousehold(context);
+
+  const mileage = await getVehicleMileage(context, vehicleId);
   if (!mileage) return null;
   const chronological = [...mileage.entries].reverse();
   const requestedFrom = optionalAnalysisDate(fromValue, "from");
@@ -410,13 +396,15 @@ export async function getVehicleMileageAnalysis(
   };
 }
 
-export async function createVehicleMileageEntry(
+export async function createVehicleMileageEntry(context: HouseholdContext,
   vehicleId: number,
   payload: unknown
 ): Promise<VehicleMileageSummary | null> {
+  await lockVehiclesHousehold(context);
+
   const entry = normalizeMileagePayload(requireObject(payload), { partial: false });
-  return withVehiclesTransaction(async (connection) => {
-    const baseline = await vehicleBaseline(connection, vehicleId);
+  return withVehiclesTransaction(context, async (connection) => {
+    const baseline = await vehicleBaseline(context, connection, vehicleId);
     if (!baseline) return null;
     const existingMode = await connection.query<{ entry_type: string }>(
       "SELECT entry_type FROM vehicle_mileage_entries WHERE vehicle_id = $1 LIMIT 1",
@@ -436,22 +424,24 @@ export async function createVehicleMileageEntry(
     const now = timestamp();
     await connection.query(
       `INSERT INTO vehicle_mileage_entries
-         (vehicle_id, occurred_on, entry_type, odometer_meters, distance_meters, notes, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $7)`,
-      [vehicleId, entry.occurred_on, entry.entry_type, entry.odometer_meters, entry.distance_meters, entry.notes, now]
+         (vehicle_id, occurred_on, entry_type, odometer_meters, distance_meters, notes, created_at, updated_at, household_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8)`,
+      [vehicleId, entry.occurred_on, entry.entry_type, entry.odometer_meters, entry.distance_meters, entry.notes, now, context.householdId]
     );
-    const summary = await buildMileageSummary(connection, vehicleId);
-    await touchVehicle(connection, vehicleId, now);
+    const summary = await buildMileageSummary(context, connection, vehicleId);
+    await touchVehicle(context, connection, vehicleId, now);
     return summary;
   });
 }
 
-export async function updateVehicleMileageEntry(
+export async function updateVehicleMileageEntry(context: HouseholdContext,
   vehicleId: number,
   entryId: number,
   payload: unknown
 ): Promise<VehicleMileageSummary | null> {
-  return withVehiclesTransaction(async (connection) => {
+  await lockVehiclesHousehold(context);
+
+  return withVehiclesTransaction(context, async (connection) => {
     const current = await connection.query<{ entry_type: VehicleMileageMode }>(
       "SELECT entry_type FROM vehicle_mileage_entries WHERE id = $1 AND vehicle_id = $2",
       [entryId, vehicleId]
@@ -472,14 +462,21 @@ export async function updateVehicleMileageEntry(
        WHERE id = $${nextColumns.length + 1} AND vehicle_id = $${nextColumns.length + 2}`,
       [...nextColumns.map((column) => next[column as keyof typeof next]), entryId, vehicleId]
     );
-    const summary = await buildMileageSummary(connection, vehicleId);
-    await touchVehicle(connection, vehicleId, now);
+    const summary = await buildMileageSummary(context, connection, vehicleId);
+    await touchVehicle(context, connection, vehicleId, now);
     return summary;
   });
 }
 
-export async function deleteVehicleMileageEntry(vehicleId: number, entryId: number): Promise<boolean> {
-  return withVehiclesTransaction(async (connection) => {
+export async function deleteVehicleMileageEntry(context: HouseholdContext, vehicleId: number, entryId: number): Promise<boolean> {
+  await lockVehiclesHousehold(context);
+
+  return withVehiclesTransaction(context, async (connection) => {
+    const existing = await connection.query(
+      "SELECT id FROM vehicle_mileage_entries WHERE id = $1 AND vehicle_id = $2",
+      [entryId, vehicleId]
+    );
+    if (!existing.rows[0]) return false;
     const energyProgress = await connection.query(
       `SELECT 1 FROM vehicle_energy_entries
        WHERE vehicle_id = $1 AND odometer_meters IS NOT NULL
@@ -493,7 +490,7 @@ export async function deleteVehicleMileageEntry(vehicleId: number, entryId: numb
       "DELETE FROM vehicle_mileage_entries WHERE id = $1 AND vehicle_id = $2",
       [entryId, vehicleId]
     );
-    if ((deleted.rowCount || 0) > 0) await touchVehicle(connection, vehicleId, timestamp());
+    if ((deleted.rowCount || 0) > 0) await touchVehicle(context, connection, vehicleId, timestamp());
     return (deleted.rowCount || 0) > 0;
   });
 }
@@ -511,7 +508,7 @@ type EnergyStoragePayload = {
   notes?: string;
 };
 
-async function initialOdometerReading(
+async function initialOdometerReading(context: HouseholdContext,
   database: DatabaseExecutor,
   vehicleId: number,
   baseline: VehicleBaseline
@@ -609,7 +606,7 @@ function normalizeEnergyPayload(
   return result;
 }
 
-async function validateEnergyEntry(
+async function validateEnergyEntry(context: HouseholdContext,
   database: DatabaseExecutor, vehicleId: number, baseline: VehicleBaseline,
   entry: EnergyStoragePayload, entryId: number | null = null
 ): Promise<void> {
@@ -622,7 +619,7 @@ async function validateEnergyEntry(
       throw new ValidationError("period_start must not be after period_end.");
     }
   } else if (usesEnergyMileage(baseline.energyType)) {
-    requireEnergyMileageProgress(entry, await initialOdometerReading(database, vehicleId, baseline));
+    requireEnergyMileageProgress(entry, await initialOdometerReading(context, database, vehicleId, baseline));
   }
   if (entry.energy_type !== "electric") return;
   const overlap = await database.query(
@@ -704,11 +701,11 @@ function energyRowsToSummary(
   };
 }
 
-async function buildEnergySummary(database: DatabaseExecutor, vehicleId: number): Promise<VehicleEnergySummary | null> {
-  const baseline = await vehicleBaseline(database, vehicleId);
+async function buildEnergySummary(context: HouseholdContext, database: DatabaseExecutor, vehicleId: number): Promise<VehicleEnergySummary | null> {
+  const baseline = await vehicleBaseline(context, database, vehicleId);
   if (!baseline) return null;
   const initial = usesEnergyMileage(baseline.energyType)
-    ? await initialOdometerReading(database, vehicleId, baseline)
+    ? await initialOdometerReading(context, database, vehicleId, baseline)
     : null;
   const rows = await database.query(
     `SELECT * FROM vehicle_energy_entries WHERE vehicle_id = $1 ORDER BY occurred_on ASC, id ASC`,
@@ -721,39 +718,45 @@ async function buildEnergySummary(database: DatabaseExecutor, vehicleId: number)
   );
 }
 
-export async function getVehicleEnergy(vehicleId: number): Promise<VehicleEnergySummary | null> {
-  return buildEnergySummary({ query: queryVehicles }, vehicleId);
+export async function getVehicleEnergy(context: HouseholdContext, vehicleId: number): Promise<VehicleEnergySummary | null> {
+  await lockVehiclesHousehold(context);
+
+  return buildEnergySummary(context, vehiclesDatabase(context), vehicleId);
 }
 
-export async function createVehicleEnergyEntry(vehicleId: number, payload: unknown): Promise<VehicleEnergySummary | null> {
+export async function createVehicleEnergyEntry(context: HouseholdContext, vehicleId: number, payload: unknown): Promise<VehicleEnergySummary | null> {
+  await lockVehiclesHousehold(context);
+
   const entry = normalizeEnergyPayload(requireObject(payload));
-  return withVehiclesTransaction(async (connection) => {
+  return withVehiclesTransaction(context, async (connection) => {
     // Serialize checks and writes per vehicle so concurrent requests cannot
     // insert overlapping totals/charges after both see an empty period.
     await connection.query("SELECT id FROM vehicles WHERE id = $1 FOR UPDATE", [vehicleId]);
-    const baseline = await vehicleBaseline(connection, vehicleId);
+    const baseline = await vehicleBaseline(context, connection, vehicleId);
     if (!baseline) return null;
-    await validateEnergyEntry(connection, vehicleId, baseline, entry);
+    await validateEnergyEntry(context, connection, vehicleId, baseline, entry);
     const now = timestamp();
     await connection.query(
       `INSERT INTO vehicle_energy_entries
          (vehicle_id, occurred_on, odometer_meters, energy_type, quantity_milliunits, unit,
-          total_cost_rappen, is_full, notes, created_at, updated_at, period_start, period_end)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11, $12)`,
-      [vehicleId, entry.occurred_on, entry.odometer_meters, entry.energy_type, entry.quantity_milliunits, entry.unit, entry.total_cost_rappen, entry.is_full, entry.notes, now, entry.period_start ?? null, entry.period_end ?? null]
+          total_cost_rappen, is_full, notes, created_at, updated_at, period_start, period_end, household_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11, $12, $13)`,
+      [vehicleId, entry.occurred_on, entry.odometer_meters, entry.energy_type, entry.quantity_milliunits, entry.unit, entry.total_cost_rappen, entry.is_full, entry.notes, now, entry.period_start ?? null, entry.period_end ?? null, context.householdId]
     );
-    const summary = await buildEnergySummary(connection, vehicleId);
-    await touchVehicle(connection, vehicleId, now);
+    const summary = await buildEnergySummary(context, connection, vehicleId);
+    await touchVehicle(context, connection, vehicleId, now);
     return summary;
   });
 }
 
-export async function updateVehicleEnergyEntry(
+export async function updateVehicleEnergyEntry(context: HouseholdContext,
   vehicleId: number,
   entryId: number,
   payload: unknown
 ): Promise<VehicleEnergySummary | null> {
-  return withVehiclesTransaction(async (connection) => {
+  await lockVehiclesHousehold(context);
+
+  return withVehiclesTransaction(context, async (connection) => {
     await connection.query("SELECT id FROM vehicles WHERE id = $1 FOR UPDATE", [vehicleId]);
     const current = await connection.query(
       "SELECT * FROM vehicle_energy_entries WHERE id = $1 AND vehicle_id = $2",
@@ -767,9 +770,9 @@ export async function updateVehicleEnergyEntry(
     const nextType = (updates.energy_type ?? String(row.energy_type)) as VehicleEnergyEntryType;
     const nextUnit = (updates.unit ?? String(row.unit)) as VehicleEnergyUnit;
     assertEnergyUnit(nextType, nextUnit);
-    const baseline = await vehicleBaseline(connection, vehicleId);
+    const baseline = await vehicleBaseline(context, connection, vehicleId);
     if (!baseline) return null;
-    await validateEnergyEntry(connection, vehicleId, baseline, {
+    await validateEnergyEntry(context, connection, vehicleId, baseline, {
       occurred_on: updates.occurred_on ?? String(row.occurred_on),
       odometer_meters: updates.odometer_meters !== undefined
         ? updates.odometer_meters : row.odometer_meters == null ? null : asNumber(row.odometer_meters),
@@ -785,20 +788,22 @@ export async function updateVehicleEnergyEntry(
        WHERE id = $${nextColumns.length + 1} AND vehicle_id = $${nextColumns.length + 2}`,
       [...nextColumns.map((column) => next[column as keyof typeof next]), entryId, vehicleId]
     );
-    const summary = await buildEnergySummary(connection, vehicleId);
-    await touchVehicle(connection, vehicleId, now);
+    const summary = await buildEnergySummary(context, connection, vehicleId);
+    await touchVehicle(context, connection, vehicleId, now);
     return summary;
   });
 }
 
-export async function deleteVehicleEnergyEntry(vehicleId: number, entryId: number): Promise<boolean> {
-  return withVehiclesTransaction(async (connection) => {
+export async function deleteVehicleEnergyEntry(context: HouseholdContext, vehicleId: number, entryId: number): Promise<boolean> {
+  await lockVehiclesHousehold(context);
+
+  return withVehiclesTransaction(context, async (connection) => {
     await connection.query("SELECT id FROM vehicles WHERE id = $1 FOR UPDATE", [vehicleId]);
     const deleted = await connection.query(
       "DELETE FROM vehicle_energy_entries WHERE id = $1 AND vehicle_id = $2",
       [entryId, vehicleId]
     );
-    if ((deleted.rowCount || 0) > 0) await touchVehicle(connection, vehicleId, timestamp());
+    if ((deleted.rowCount || 0) > 0) await touchVehicle(context, connection, vehicleId, timestamp());
     return (deleted.rowCount || 0) > 0;
   });
 }

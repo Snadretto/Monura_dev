@@ -1,9 +1,93 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ApiRequestError, requestJson } from "@/lib/client/api-client";
+import { ApiRequestError, createHouseholdApiClient, requestJson } from "@/lib/client/api-client";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("household-bound client", () => {
+  it("downloads raw CSV with its captured revision, cancellation and private fetch options", async () => {
+    const fetchMock = vi.fn(async () => new Response("date,amount\n2026-07-10,500", { headers: { "Content-Type": "text/csv" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const controller = new AbortController();
+    const client = createHouseholdApiClient({ contextRevision: "revision-a", csrfToken: "csrf-a" });
+    const blob = await client.download("/api/budget/export?format=csv", { signal: controller.signal });
+    expect(blob.type).toBe("text/csv");
+    expect(await blob.text()).toContain("2026-07-10,500");
+    const options = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect(new Headers(options.headers).get("X-Monura-Context")).toBe("revision-a");
+    expect(options).toMatchObject({ cache: "no-store", credentials: "same-origin", redirect: "error", signal: controller.signal });
+    await expect(client.download("https://attacker.invalid/api/budget/export")).rejects.toThrow("local API");
+  });
+
+  it("surfaces rejected downloads without returning the error body as an export", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ error: "Household context changed." }, { status: 409 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const client = createHouseholdApiClient({ contextRevision: "stale", csrfToken: "synthetic" });
+    await expect(client.download("/api/budget/export")).rejects.toMatchObject({ status: 409, message: "Household context changed." });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("keeps old forms bound to their rendered revision instead of a new global selection", async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => Response.json({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    const context = { contextRevision: "revision-a", csrfToken: "csrf-a" };
+    const oldForm = createHouseholdApiClient(context);
+    context.contextRevision = "revision-b";
+    context.csrfToken = "csrf-b";
+    const newForm = createHouseholdApiClient(context);
+    await oldForm("/api/items", { method: "POST", body: "{}", headers: { "X-Monura-Context": "forged" } });
+    await newForm("/api/items");
+    const oldHeaders = new Headers(fetchMock.mock.calls[0][1].headers);
+    const newHeaders = new Headers(fetchMock.mock.calls[1][1].headers);
+    expect(oldHeaders.get("X-Monura-Context")).toBe("revision-a");
+    expect(oldHeaders.get("X-Monura-CSRF")).toBe("csrf-a");
+    expect(newHeaders.get("X-Monura-Context")).toBe("revision-b");
+    expect(newHeaders.has("X-Monura-CSRF")).toBe(false);
+    expect(fetchMock.mock.calls[0][1].credentials).toBe("same-origin");
+    expect(fetchMock.mock.calls[0][1].redirect).toBe("error");
+    expect(() => oldForm("https://attacker.invalid/api/items")).toThrow("local API");
+    expect(() => oldForm("//attacker.invalid/api/items")).toThrow("local API");
+  });
+
+  it("does not fetch a new revision or retry a rejected stale write", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ error: "Household context changed." }, { status: 409 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const oldForm = createHouseholdApiClient({ contextRevision: "old", csrfToken: "old-csrf" });
+    await expect(oldForm("/api/items", { method: "POST", body: "{}" })).rejects.toMatchObject({ status: 409 });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+  it("rejects late JSON and binary results after workspace disposal, even if fetch ignores abort", async () => {
+    for (const binary of [false, true]) {
+      let finish!: (response: Response) => void;
+      vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(resolve => { finish = resolve; })));
+      const controller = new AbortController();
+      const client = createHouseholdApiClient({ contextRevision: "old", csrfToken: "synthetic" }, { signal: controller.signal });
+      const result = binary ? client.download("/api/vehicles/1/documents/1/download") : client("/api/items");
+      const rejected = expect(result).rejects.toMatchObject({ name: "AbortError" });
+      controller.abort(); finish(Response.json({ private: "old household" }));
+      await rejected;
+      await expect(client("/api/items", { method: "POST", body: "{}" })).rejects.toMatchObject({ name: "AbortError" });
+      expect(fetch).toHaveBeenCalledOnce();
+    }
+  });
+
+  it("counts in-flight writes and reports lost access without replaying requests", async () => {
+    let finish!: (response: Response) => void;
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(resolve => { finish = resolve; })));
+    const mutations = vi.fn(); const invalidated = vi.fn();
+    const client = createHouseholdApiClient({ contextRevision: "old", csrfToken: "synthetic" }, {
+      signal: new AbortController().signal, onMutationChange: mutations, onContextError: invalidated
+    });
+    const request = client("/api/items", { method: "POST", body: "{}" });
+    expect(mutations.mock.calls).toEqual([[1]]);
+    finish(Response.json({ error: "Context changed" }, { status: 409 }));
+    await expect(request).rejects.toMatchObject({ status: 409 });
+    expect(mutations.mock.calls).toEqual([[1], [-1]]);
+    expect(invalidated).toHaveBeenCalledOnce(); expect(fetch).toHaveBeenCalledOnce();
+  });
+
 });
 
 describe("requestJson", () => {

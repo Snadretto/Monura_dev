@@ -1,6 +1,6 @@
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextResponse, NextRequest } from "next/server";
 
-import { requireModuleApiSession } from "@/lib/server/module-guard";
+import { withHouseholdApiTransaction, privateJson } from "@/lib/server/households/http";
 import { handleRouteError, parsePositiveInteger, readJsonBody } from "@/lib/server/http";
 import { loadPlanningBackend } from "@/lib/server/module-backend-loader";
 
@@ -12,22 +12,18 @@ type RouteContext = {
 
 export async function PATCH(request: NextRequest, context: RouteContext): Promise<NextResponse> {
   try {
-    const authResult = await requireModuleApiSession(request, "planning");
-    if ("response" in authResult) {
-      return authResult.response;
-    }
+    return await withHouseholdApiTransaction(request, "planning", async household => {
+      const { updateShoppingList } = await loadPlanningBackend();
+      const { id } = await context.params;
+      const list = await updateShoppingList(household, parsePositiveInteger(id, "Shopping list id"),
+        await readJsonBody(request)
+      );
+      if (!list) {
+        return privateJson({ error: "Shopping list not found." }, 404);
+      }
 
-    const { updateShoppingList } = await loadPlanningBackend();
-    const { id } = await context.params;
-    const list = await updateShoppingList(
-      parsePositiveInteger(id, "Shopping list id"),
-      await readJsonBody(request)
-    );
-    if (!list) {
-      return NextResponse.json({ error: "Shopping list not found." }, { status: 404 });
-    }
-
-    return NextResponse.json({ list });
+      return privateJson({ list });
+    });
   } catch (error) {
     return handleRouteError(error);
   }
@@ -37,19 +33,16 @@ export { PATCH as PUT };
 
 export async function DELETE(request: NextRequest, context: RouteContext): Promise<NextResponse> {
   try {
-    const authResult = await requireModuleApiSession(request, "planning");
-    if ("response" in authResult) {
-      return authResult.response;
-    }
+    return await withHouseholdApiTransaction(request, "planning", async household => {
+      const { deleteShoppingList } = await loadPlanningBackend();
+      const { id } = await context.params;
+      const deleted = await deleteShoppingList(household, parsePositiveInteger(id, "Shopping list id"));
+      if (!deleted) {
+        return privateJson({ error: "Shopping list not found." }, 404);
+      }
 
-    const { deleteShoppingList } = await loadPlanningBackend();
-    const { id } = await context.params;
-    const deleted = await deleteShoppingList(parsePositiveInteger(id, "Shopping list id"));
-    if (!deleted) {
-      return NextResponse.json({ error: "Shopping list not found." }, { status: 404 });
-    }
-
-    return NextResponse.json({ deleted: true });
+      return privateJson({ deleted: true });
+    });
   } catch (error) {
     return handleRouteError(error);
   }

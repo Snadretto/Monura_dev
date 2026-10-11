@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 
-import { MonuraApp } from "@/components/monura-app";
-import { getServerSession } from "@/lib/server/auth";
-import { getEffectiveModuleManifest } from "@/lib/server/module-config";
+import { HouseholdWorkspace } from "@/components/household-workspace";
+import { getServerSession, sessionPayload } from "@/lib/server/auth";
+import { getAuthorizedHouseholdManifest } from "@/lib/server/households/session-access";
+import { HouseholdUnavailableError } from "@/lib/server/errors";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,13 @@ export default async function HomePage() {
     redirect("/login?next=/");
   }
 
-  const manifest = getEffectiveModuleManifest();
-
-  return <MonuraApp initialUser={session.user} initialManifest={manifest} />;
+  if (!session.householdId) redirect("/households");
+  const payload = sessionPayload(session);
+  try {
+    await getAuthorizedHouseholdManifest(session.identity, session.householdId);
+    return <HouseholdWorkspace initialSession={payload} />;
+  } catch (error) {
+    if (error instanceof HouseholdUnavailableError) redirect("/households");
+    throw error;
+  }
 }

@@ -1,10 +1,6 @@
-import {
-  type DatabaseConnection,
-  type DatabaseQueryResult,
-  type DatabaseRow,
-  queryModuleDatabase,
-  withModuleTransaction
-} from "@/lib/server/db";
+import type { HouseholdContext } from "@/lib/server/households/context";
+import { queryVehiclesDatabase, withVehiclesTransaction, lockVehiclesHousehold } from "@/lib/server/modules/vehicles/database";
+import { type DatabaseRow } from "@/lib/server/db";
 import { ValidationError } from "@/lib/server/errors";
 import {
   deleteStoredVehicleDocumentFiles,
@@ -247,45 +243,38 @@ function rowToVehicle(row: DatabaseRow): Vehicle {
   };
 }
 
-async function queryVehiclesDatabase<T extends DatabaseRow = DatabaseRow>(
-  text: string,
-  params: readonly unknown[] = []
-): Promise<DatabaseQueryResult<T>> {
-  return queryModuleDatabase<T>("vehicles", text, params);
-}
-
-async function withVehiclesTransaction<T>(
-  callback: (connection: DatabaseConnection) => Promise<T>
-): Promise<T> {
-  return withModuleTransaction("vehicles", callback);
-}
-
 function buildAssignments(columns: string[]): string {
   return columns.map((column, index) => `${column} = $${index + 1}`).join(", ");
 }
 
-export async function fetchVehicles(): Promise<Vehicle[]> {
-  const result = await queryVehiclesDatabase(
+export async function fetchVehicles(context: HouseholdContext): Promise<Vehicle[]> {
+  await lockVehiclesHousehold(context);
+
+  const result = await queryVehiclesDatabase(context,
     "SELECT * FROM vehicles ORDER BY updated_at DESC, LOWER(name) ASC"
   );
   return result.rows.map(rowToVehicle);
 }
 
-export async function getVehicle(vehicleId: number): Promise<Vehicle | null> {
-  const result = await queryVehiclesDatabase("SELECT * FROM vehicles WHERE id = $1", [vehicleId]);
+export async function getVehicle(context: HouseholdContext, vehicleId: number): Promise<Vehicle | null> {
+  await lockVehiclesHousehold(context);
+
+  const result = await queryVehiclesDatabase(context, "SELECT * FROM vehicles WHERE id = $1", [vehicleId]);
   return result.rows[0] ? rowToVehicle(result.rows[0]) : null;
 }
 
-export async function createVehicle(payload: unknown): Promise<Vehicle> {
+export async function createVehicle(context: HouseholdContext, payload: unknown): Promise<Vehicle> {
+  await lockVehiclesHousehold(context);
+
   const vehicle = normalizeVehiclePayload(requireObjectPayload(payload)) as VehiclePayload;
   const now = currentTimestamp();
-  const created = await withVehiclesTransaction((connection) =>
+  const created = await withVehiclesTransaction(context, (connection) =>
     connection.query(
       `INSERT INTO vehicles
          (name, vehicle_type, manufacturer, model, variant, model_year, vin,
           registration_number, ownership_type, acquisition_date, acquisition_odometer_km,
-          acquisition_cost_rappen, energy_type, notes, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15)
+          acquisition_cost_rappen, energy_type, notes, created_at, updated_at, household_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15, $16)
        RETURNING *`,
       [
         vehicle.name,
@@ -302,7 +291,7 @@ export async function createVehicle(payload: unknown): Promise<Vehicle> {
         vehicle.acquisition_cost_rappen,
         vehicle.energy_type,
         vehicle.notes,
-        now
+        now, context.householdId
       ]
     )
   );
@@ -311,14 +300,16 @@ export async function createVehicle(payload: unknown): Promise<Vehicle> {
   return rowToVehicle(row);
 }
 
-export async function updateVehicle(vehicleId: number, payload: unknown): Promise<Vehicle | null> {
+export async function updateVehicle(context: HouseholdContext, vehicleId: number, payload: unknown): Promise<Vehicle | null> {
+  await lockVehiclesHousehold(context);
+
   const updates = normalizeVehiclePayload(requireObjectPayload(payload), true);
   const columns = Object.keys(updates);
   if (!columns.length) throw new ValidationError("Provide at least one field to update.");
 
   const nextUpdates = { ...updates, updated_at: currentTimestamp() };
   const nextColumns = Object.keys(nextUpdates);
-  const updated = await withVehiclesTransaction(async (connection) => {
+  const updated = await withVehiclesTransaction(context, async (connection) => {
     if (updates.ownership_type === "owned") {
       const lease = await connection.query("SELECT id FROM vehicle_leases WHERE vehicle_id = $1", [vehicleId]);
       if (lease.rows[0]) {
@@ -336,12 +327,14 @@ export async function updateVehicle(vehicleId: number, payload: unknown): Promis
   return updated.rows[0] ? rowToVehicle(updated.rows[0]) : null;
 }
 
-export async function deleteVehicle(vehicleId: number): Promise<boolean> {
-  const storageNames = await getVehicleDocumentStorageNames(vehicleId);
-  const deleted = await withVehiclesTransaction((connection) =>
+export async function deleteVehicle(context: HouseholdContext, vehicleId: number): Promise<boolean> {
+  await lockVehiclesHousehold(context);
+
+  const storageNames = await getVehicleDocumentStorageNames(context, vehicleId);
+  await deleteStoredVehicleDocumentFiles(context, storageNames);
+  const deleted = await withVehiclesTransaction(context, (connection) =>
     connection.query("DELETE FROM vehicles WHERE id = $1", [vehicleId])
   );
-  if (deleted.rowCount) await deleteStoredVehicleDocumentFiles(storageNames);
   return (deleted.rowCount || 0) > 0;
 }
 

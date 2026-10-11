@@ -2,7 +2,8 @@
 
 import React, { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
-import { requestJson } from "@/lib/client/api-client";
+import { requestJson, type ModuleApiClient } from "@/lib/client/api-client";
+import { VehicleApiProvider, useVehicleApi } from "@/components/modules/vehicles/vehicle-api";
 import type { Vehicle, VehicleEnergyType, VehicleFleetSummary, VehicleType } from "@/lib/types";
 import { VehicleActivityPanel } from "@/components/modules/vehicles/vehicle-activity-panel";
 import { EditorDrawer } from "@/components/ui/editor-drawer";
@@ -102,7 +103,12 @@ function messageFor(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
-export function VehiclesApp() {
+export function VehiclesApp({ apiClient = requestJson }: { apiClient?: ModuleApiClient }) {
+  return <VehicleApiProvider value={apiClient}><VehiclesContent /></VehicleApiProvider>;
+}
+
+function VehiclesContent() {
+  const requestJson = useVehicleApi();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [fleetSummary, setFleetSummary] = useState<VehicleFleetSummary | null>(null);
   const [loading, setLoading] = useState(true);

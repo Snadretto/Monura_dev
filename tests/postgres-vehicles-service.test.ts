@@ -1,64 +1,46 @@
-import { newDb } from "pg-mem";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import {
-  ensureDatabase,
-  type DatabasePool,
-  setDatabasePoolForTesting
-} from "@/lib/server/db";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
 import { ValidationError } from "@/lib/server/errors";
-import {
-  createVehicleEnergyEntry,
-  createVehicleEvent,
-  createVehicleMileageEntry,
-  createVehicleTireSet,
-  createVehicle,
-  deleteVehicleEnergyEntry,
-  deleteVehicleEvent,
-  deleteVehicleMileageEntry,
-  deleteVehicle,
-  fetchVehicles,
-  getVehicleEnergy,
-  getVehicleCostSummary,
-  getVehicleEvents,
-  getVehicleFleetSummary,
-  getVehicleMileage,
-  getVehicleMileageAnalysis,
-  getVehicleTires,
-  getVehicleTechnicalProfile,
-  mountVehicleTireSet,
-  removeVehicleTireSet,
-  getVehicle,
-  updateVehicleEnergyEntry,
-  updateVehicleEvent,
-  updateVehicleMileageEntry,
-  updateVehicle,
-  updateVehicleTechnicalProfile
-} from "@/lib/server/modules/vehicles/service";
+import * as vehicles from "@/lib/server/modules/vehicles/service";
+import type { HouseholdContext } from "@/lib/server/households/context";
+import { postgresPantryPlanningFixture } from "./helpers/postgres-pantry-planning-fixture";
 
-const originalEnabledModules = process.env.MONURA_ENABLED_MODULES;
 
-describe("vehicles service", () => {
-  let pool: DatabasePool & { end?: () => Promise<void> };
-
-  beforeEach(async () => {
-    process.env.MONURA_ENABLED_MODULES = "vehicles";
-    const memoryDb = newDb();
-    const adapter = memoryDb.adapters.createPg();
-    pool = new adapter.Pool() as DatabasePool & { end?: () => Promise<void> };
-    setDatabasePoolForTesting(pool);
-    await ensureDatabase();
-  });
-
-  afterEach(async () => {
-    if (pool.end) await pool.end();
-    setDatabasePoolForTesting(null);
-    if (originalEnabledModules === undefined) {
-      delete process.env.MONURA_ENABLED_MODULES;
-    } else {
-      process.env.MONURA_ENABLED_MODULES = originalEnabledModules;
-    }
-  });
+(process.env.MONURA_TEST_DATABASE_URL ? describe.sequential : describe.skip)("vehicles service", () => {
+  let fixture: Awaited<ReturnType<typeof postgresPantryPlanningFixture>>;
+  beforeAll(async () => { fixture = await postgresPantryPlanningFixture(["vehicles"]); });
+  beforeEach(async () => { await fixture.reset(); });
+  afterAll(async () => { await fixture?.close();  });
+  function bind<Args extends unknown[], Result>(service: (context: HouseholdContext, ...args: Args) => Promise<Result>) {
+    return (...args: Args) => fixture.run(fixture.a, "vehicles", context => service(context, ...args));
+  }
+  const createVehicleEnergyEntry = bind(vehicles.createVehicleEnergyEntry);
+  const createVehicleEvent = bind(vehicles.createVehicleEvent);
+  const createVehicleMileageEntry = bind(vehicles.createVehicleMileageEntry);
+  const createVehicleTireSet = bind(vehicles.createVehicleTireSet);
+  const createVehicle = bind(vehicles.createVehicle);
+  const deleteVehicleEnergyEntry = bind(vehicles.deleteVehicleEnergyEntry);
+  const deleteVehicleEvent = bind(vehicles.deleteVehicleEvent);
+  const deleteVehicleMileageEntry = bind(vehicles.deleteVehicleMileageEntry);
+  const deleteVehicle = bind(vehicles.deleteVehicle);
+  const fetchVehicles = bind(vehicles.fetchVehicles);
+  const getVehicleEnergy = bind(vehicles.getVehicleEnergy);
+  const getVehicleCostSummary = bind(vehicles.getVehicleCostSummary);
+  const getVehicleEvents = bind(vehicles.getVehicleEvents);
+  const getVehicleFleetSummary = bind(vehicles.getVehicleFleetSummary);
+  const getVehicleMileage = bind(vehicles.getVehicleMileage);
+  const getVehicleMileageAnalysis = bind(vehicles.getVehicleMileageAnalysis);
+  const getVehicleTires = bind(vehicles.getVehicleTires);
+  const getVehicleTechnicalProfile = bind(vehicles.getVehicleTechnicalProfile);
+  const mountVehicleTireSet = bind(vehicles.mountVehicleTireSet);
+  const removeVehicleTireSet = bind(vehicles.removeVehicleTireSet);
+  const getVehicle = bind(vehicles.getVehicle);
+  const updateVehicleEnergyEntry = bind(vehicles.updateVehicleEnergyEntry);
+  const updateVehicleEvent = bind(vehicles.updateVehicleEvent);
+  const updateVehicleMileageEntry = bind(vehicles.updateVehicleMileageEntry);
+  const updateVehicle = bind(vehicles.updateVehicle);
+  const updateVehicleTechnicalProfile = bind(vehicles.updateVehicleTechnicalProfile);
 
   it("creates, lists, and maps a complete private vehicle record", async () => {
     const vehicle = await createVehicle({

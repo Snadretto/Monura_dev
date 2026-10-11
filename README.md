@@ -10,6 +10,13 @@ The application now runs as a single `Next.js` + `TypeScript` codebase:
 - Keycloak for login, callback, logout, and session bootstrapping
 - Docker Compose stack for Monura, PostgreSQL, Keycloak, and the Keycloak database
 
+For repository work, start with [AGENTS.md](AGENTS.md) and the focused commands in
+[Development and verification](docs/development.md). The household feature branch
+connects the household-bound modules and safe household switching; see
+[implementation status](docs/feature-checkpoint.md). Explicit operator upgrades and recovery
+are described in [Household operations](docs/household-operations.md). Integrated acceptance
+remains outstanding; this branch is not ready for deployment.
+
 ## Features
 
 - Add, edit, delete, restock, and consume pantry items
@@ -37,8 +44,10 @@ behaviour, implementation boundaries, and verification scope.
 
 ## Local Development
 
+Use Node 24, matching `.nvmrc`, Docker and CI (`nvm use` if you use nvm).
+
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -131,12 +140,19 @@ administration console, or use the guided production installer to generate an in
 ## Tests
 
 ```bash
-npm test
+npm run check
 ```
 
-The PostgreSQL migration integration tests run when `MONURA_TEST_DATABASE_URL` points to a disposable
-PostgreSQL 16 database. They create and remove a uniquely named test schema inside that database and
-never reset its `public` schema. Leave the variable unset to run only the in-memory test suite.
+This runs TypeScript and all non-PostgreSQL tests. Use `npm run test:budget`, `test:pantry`,
+`test:planning`, `test:vehicles` or `test:core` for focused iteration. Additional Vitest
+arguments remain supported, for example `npm test -- tests/module-ui-network.test.tsx`.
+
+Run `npm run test:postgres` with `MONURA_TEST_DATABASE_URL` pointing to a disposable
+PostgreSQL 16 database. The command requires that explicit URL, selects the real-DB suites
+and supplies their serial execution and timeouts. They create/remove uniquely named test
+schemas/roles and never reset `public`. `npm test` retains full-suite discovery and enables
+those suites when the URL is set. See [Development and verification](docs/development.md)
+for suite ownership, prerequisites and Node 26/jsdom compatibility.
 
 ## Production Build
 
@@ -167,7 +183,8 @@ bash installation/install.sh --modules planning,budget
 Existing deployments use `installation/modules.sh` to list, enable, disable, re-enable, or explicitly
 purge one disabled module. Ordinary disablement preserves all module tables and data; purge requires
 an owned-data plan, a fresh verified backup, and exact target confirmation, and is irreversible
-except through a full restore. Updates preserve the configured module set, and restores reinstate
+except through a full restore. Purge affects the selected module in **all households**.
+Updates preserve the configured module set, and restores reinstate
 the set recorded in the backup manifest.
 
 There is no separate `remove` operation: operational removal means the reversible `disable` command.

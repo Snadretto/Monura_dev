@@ -1,3 +1,4 @@
+import { BUDGET_HOUSEHOLD_MIGRATION } from "@/lib/server/modules/budget/household-migration";
 import { defineSqlMigration } from "@/lib/server/module-migration";
 import { withSchemaVerification } from "@/lib/server/migration-schema";
 import type { DatabaseExecutor } from "@/lib/server/db";
@@ -296,5 +297,6 @@ export const BUDGET_MIGRATIONS = [
     async up(database: DatabaseExecutor) {
       await applyBudgetDataMigrationV4(database);
     }
-  }
+  },
+  BUDGET_HOUSEHOLD_MIGRATION
 ] as const;

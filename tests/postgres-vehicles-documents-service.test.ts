@@ -1,66 +1,47 @@
 import { rm, readdir } from "node:fs/promises";
 import path from "node:path";
 
-import { newDb } from "pg-mem";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const TEST_UPLOAD_ROOT = vi.hoisted(() => {
-  const root = "data/test-vehicle-document-uploads";
+const uploadEnvironment = vi.hoisted(() => {
+  const previous = process.env.MONURA_UPLOAD_ROOT; const root = `/tmp/monura-vehicles-documents-${process.pid}-${Date.now()}`;
   process.env.MONURA_UPLOAD_ROOT = root;
-  return root;
+  return { root, previous };
 });
 
-import {
-  ensureDatabase,
-  type DatabasePool,
-  setDatabasePoolForTesting
-} from "@/lib/server/db";
 import { ValidationError } from "@/lib/server/errors";
-import {
-  confirmVehicleOcrDraft,
-  createVehicle,
-  createVehicleDocument,
-  createVehicleEnergyEntry,
-  createVehicleEvent,
-  createVehicleMileageEntry,
-  createVehicleOcrDraft,
-  createVehicleVignette,
-  deleteVehicle,
-  deleteVehicleDocument,
-  getVehicleCostSummary,
-  getVehicleDocumentFile,
-  getVehicleDocuments,
-  getVehicleEvents,
-  getVehicleOcrDrafts,
-  updateVehicleOcrDraft
-} from "@/lib/server/modules/vehicles/service";
+import * as vehicles from "@/lib/server/modules/vehicles/service";
+import type { HouseholdContext } from "@/lib/server/households/context";
+import { postgresPantryPlanningFixture } from "./helpers/postgres-pantry-planning-fixture";
 import { parseVehicleInvoiceText } from "@/lib/server/modules/vehicles/ocr-service";
 
-const originalEnabledModules = process.env.MONURA_ENABLED_MODULES;
 
-describe("vehicle documents and vignettes", () => {
-  let pool: DatabasePool & { end?: () => Promise<void> };
+const TEST_UPLOAD_ROOT = uploadEnvironment.root;
 
-  beforeEach(async () => {
-    process.env.MONURA_ENABLED_MODULES = "vehicles";
-    await rm(TEST_UPLOAD_ROOT, { recursive: true, force: true });
-    const memoryDb = newDb();
-    const adapter = memoryDb.adapters.createPg();
-    pool = new adapter.Pool() as DatabasePool & { end?: () => Promise<void> };
-    setDatabasePoolForTesting(pool);
-    await ensureDatabase();
-  });
-
-  afterEach(async () => {
-    if (pool.end) await pool.end();
-    setDatabasePoolForTesting(null);
-    if (originalEnabledModules === undefined) delete process.env.MONURA_ENABLED_MODULES;
-    else process.env.MONURA_ENABLED_MODULES = originalEnabledModules;
-  });
-
-  afterAll(async () => {
-    await rm(TEST_UPLOAD_ROOT, { recursive: true, force: true });
-  });
+(process.env.MONURA_TEST_DATABASE_URL ? describe.sequential : describe.skip)("vehicle documents and vignettes", () => {
+  let fixture: Awaited<ReturnType<typeof postgresPantryPlanningFixture>>;
+  beforeAll(async () => { fixture = await postgresPantryPlanningFixture(["vehicles"]); });
+  beforeEach(async () => { await fixture.reset(); });
+  afterAll(async () => { await fixture?.close(); await rm(TEST_UPLOAD_ROOT, { recursive: true, force: true }); if (uploadEnvironment.previous === undefined) delete process.env.MONURA_UPLOAD_ROOT; else process.env.MONURA_UPLOAD_ROOT = uploadEnvironment.previous; });
+  function bind<Args extends unknown[], Result>(service: (context: HouseholdContext, ...args: Args) => Promise<Result>) {
+    return (...args: Args) => fixture.run(fixture.a, "vehicles", context => service(context, ...args));
+  }
+  const confirmVehicleOcrDraft = bind(vehicles.confirmVehicleOcrDraft);
+  const createVehicle = bind(vehicles.createVehicle);
+  const createVehicleDocument = bind(vehicles.createVehicleDocument);
+  const createVehicleEnergyEntry = bind(vehicles.createVehicleEnergyEntry);
+  const createVehicleEvent = bind(vehicles.createVehicleEvent);
+  const createVehicleMileageEntry = bind(vehicles.createVehicleMileageEntry);
+  const createVehicleOcrDraft = bind(vehicles.createVehicleOcrDraft);
+  const createVehicleVignette = bind(vehicles.createVehicleVignette);
+  const deleteVehicle = bind(vehicles.deleteVehicle);
+  const deleteVehicleDocument = bind(vehicles.deleteVehicleDocument);
+  const getVehicleCostSummary = bind(vehicles.getVehicleCostSummary);
+  const getVehicleDocumentFile = bind(vehicles.getVehicleDocumentFile);
+  const getVehicleDocuments = bind(vehicles.getVehicleDocuments);
+  const getVehicleEvents = bind(vehicles.getVehicleEvents);
+  const getVehicleOcrDrafts = bind(vehicles.getVehicleOcrDrafts);
+  const updateVehicleOcrDraft = bind(vehicles.updateVehicleOcrDraft);
 
   it("stores a protected document, verifies it, and links it to a priced vignette", async () => {
     const vehicle = await createVehicle({ name: "Touring car", vehicle_type: "car" });
@@ -126,7 +107,7 @@ describe("vehicle documents and vignettes", () => {
       notes: ""
     }, new File(["%PDF-1.7\nregistration"], "registration.pdf", { type: "application/pdf" }));
 
-    const vehicleDirectory = path.join(TEST_UPLOAD_ROOT, "vehicles");
+    const vehicleDirectory = path.join(TEST_UPLOAD_ROOT, "vehicles", fixture.a);
     expect(await readdir(vehicleDirectory)).toHaveLength(1);
     expect(await deleteVehicle(vehicle.id)).toBe(true);
     expect(await readdir(vehicleDirectory)).toHaveLength(0);

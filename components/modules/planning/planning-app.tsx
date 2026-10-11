@@ -6,6 +6,7 @@ import { requestJson } from "@/lib/client/api-client";
 import type { ShoppingList, ShoppingListItem } from "@/lib/types";
 
 export type PlanningAppProps = {
+  apiClient?: typeof requestJson;
   extension?: React.ReactNode;
 };
 
@@ -97,7 +98,7 @@ function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-export function PlanningApp({ extension }: PlanningAppProps) {
+export function PlanningApp({ extension, apiClient = requestJson }: PlanningAppProps) {
   const [shoppingLists, setShoppingLists] = useState<ShoppingList[]>([]);
   const [activeShoppingListId, setActiveShoppingListId] = useState<number | null>(null);
   const [listForm, setListForm] = useState<ShoppingListFormState>(EMPTY_LIST_FORM);
@@ -130,7 +131,7 @@ export function PlanningApp({ extension }: PlanningAppProps) {
     preferredId: number | null,
     signal?: AbortSignal
   ): Promise<void> {
-    const payload = await requestJson<{ lists: ShoppingList[] }>("/api/shopping-lists", {
+    const payload = await apiClient<{ lists: ShoppingList[] }>("/api/shopping-lists", {
       signal
     });
     if (signal?.aborted) return;
@@ -238,7 +239,7 @@ export function PlanningApp({ extension }: PlanningAppProps) {
     const listId = editingListId;
     await performMutation(
       async (signal) => {
-        const response = await requestJson<{ list: ShoppingList }>(
+        const response = await apiClient<{ list: ShoppingList }>(
           listId ? `/api/shopping-lists/${listId}` : "/api/shopping-lists",
           {
             method: listId ? "PATCH" : "POST",
@@ -260,7 +261,7 @@ export function PlanningApp({ extension }: PlanningAppProps) {
     const listId = activeShoppingList.id;
     await performMutation(
       async (signal) => {
-        await requestJson<{ deleted: true }>(`/api/shopping-lists/${listId}`, {
+        await apiClient<{ deleted: true }>(`/api/shopping-lists/${listId}`, {
           method: "DELETE",
           signal
         });
@@ -289,7 +290,7 @@ export function PlanningApp({ extension }: PlanningAppProps) {
     const itemId = editingItemId;
     await performMutation(
       async (signal) => {
-        await requestJson<{ item: ShoppingListItem }>(
+        await apiClient<{ item: ShoppingListItem }>(
           itemId ? `/api/shopping-items/${itemId}` : `/api/shopping-lists/${listId}/items`,
           {
             method: itemId ? "PATCH" : "POST",
@@ -308,7 +309,7 @@ export function PlanningApp({ extension }: PlanningAppProps) {
     const preferredId = activeShoppingList?.id || item.shoppingListId;
     await performMutation(
       async (signal) => {
-        await requestJson<{ item: ShoppingListItem }>(`/api/shopping-items/${item.id}`, {
+        await apiClient<{ item: ShoppingListItem }>(`/api/shopping-items/${item.id}`, {
           method: "PATCH",
           body: JSON.stringify({ is_checked: !item.isChecked }),
           signal
@@ -325,7 +326,7 @@ export function PlanningApp({ extension }: PlanningAppProps) {
     const preferredId = activeShoppingList?.id || item.shoppingListId;
     await performMutation(
       async (signal) => {
-        await requestJson<{ deleted: true }>(`/api/shopping-items/${item.id}`, {
+        await apiClient<{ deleted: true }>(`/api/shopping-items/${item.id}`, {
           method: "DELETE",
           signal
         });

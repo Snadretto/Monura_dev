@@ -1,0 +1,16 @@
+# Test selection and fixtures
+
+- Commands and suite ownership are in `docs/development.md`; selection is implemented
+  once in `scripts/run-tests.mjs`. Forward Vitest arguments through the npm commands.
+- `npm run test:unit` includes UI, service, security, installer and boundary tests;
+  it excludes only `tests/postgres-*`. Focused owner suites omit cross-cutting coverage.
+- `npm run test:postgres` fails without an explicit disposable DB URL. Real PostgreSQL
+  verifies rollback, advisory locks, concurrent writes, catalogs and RLS; `pg-mem` does not.
+- Real DB fixtures create uniquely named schemas/roles and clean up their own targets.
+  Never reset `public`, reuse real login credentials or use a production upload root.
+- Reuse `helpers/household-auth-fixture.ts` for synthetic session/membership fixtures.
+  Keep unexpected and cross-module fetch requests failing in UI tests.
+- Prefer behavior assertions. Keep architecture assertions for ownership/security
+  properties; avoid adding source-string assertions merely to enforce an extraction.
+- Keep integration coverage for cross-module isolation even if owner suites are split.
+  Restore timers, environment, sessions, pool overrides and temporary fixtures after use.
