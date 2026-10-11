@@ -95,6 +95,9 @@ test("multiple households require fresh selection on every login, including dire
   expect((await session(page.request)).activeHousehold?.id).toBe(fixture.households.b);
   // Remove only Monura's cookie. A new verified OIDC login with live Keycloak SSO
   // must still ask rather than reusing the prior household selection.
+  // Unload the old workspace first: its pending requests or session revalidation
+  // can legitimately redirect after cookie removal and abort the explicit login.
+  await page.goto("about:blank");
   await context.clearCookies({ name: "monura_session" });
   await page.goto("/auth/login");
   await expect(page.getByRole("heading", { name: "Choose your household" })).toBeVisible();

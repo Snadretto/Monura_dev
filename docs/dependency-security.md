@@ -128,6 +128,15 @@ The final check results and commit/CI status are recorded in the #65 handover. T
 dependency remediation does not authorize deployment or close #64/#55. Their remaining
 human and operational acceptance must be completed separately.
 
+The first GitHub CI run on `26b067e` passed both audits and every check except one of
+the 46 browser cases. The desktop SSO re-login case aborted its explicit navigation
+after removing the session cookie while the previous workspace was still mounted;
+pending authenticated requests or revalidation can redirect that page on expiry.
+The test now navigates to `about:blank` before removing only Monura's cookie, retaining
+Keycloak's live SSO cookies and all fresh-household-selection assertions. No application
+authorization, test timeout or retry policy changes. The subsequent CI result is
+recorded in the issue handover.
+
 ## Maintainer references
 
 - [Next 15.5.27 release](https://github.com/vercel/next.js/releases/tag/v15.5.27)
