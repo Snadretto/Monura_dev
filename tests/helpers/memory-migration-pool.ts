@@ -24,6 +24,13 @@ export function memoryMigrationPool(): DatabasePool {
       }
       // Column-selective SET NULL is PostgreSQL syntax unsupported by pg-mem.
       sql = sql.replace(/ON DELETE SET NULL \(\w+\)/g, "ON DELETE SET NULL");
+      if (sql.includes("SELECT DISTINCT ON (household_id, vehicle_id)")) {
+        // pg-mem cannot parse this v11 backfill. These fresh-schema fixtures
+        // contain no mileage; populated upgrades are verified on PostgreSQL.
+        const existing = await query("SELECT id FROM vehicle_mileage_entries LIMIT 1");
+        if (existing.rows.length) throw new Error("Mileage backfill fixtures require real PostgreSQL.");
+        return { rows: [], rowCount: 0 };
+      }
       return query<Row>(sql, params);
     };
     return executor;

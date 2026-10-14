@@ -14,7 +14,7 @@ export async function getVehicleCostSummary(context: HouseholdContext, vehicleId
   await lockVehiclesHousehold(context);
 
   const [vehicle, energy, events, tires, vignettes, mileage, lease] = [await queryVehiclesDatabase<{ acquisition_cost_rappen: number }>(context, "SELECT acquisition_cost_rappen FROM vehicles WHERE id=$1", [vehicleId]),
-    await queryVehiclesDatabase<{ total: number }>(context, "SELECT COALESCE(SUM(total_cost_rappen),0) AS total FROM vehicle_energy_entries WHERE vehicle_id=$1", [vehicleId]),
+    await queryVehiclesDatabase<{ total: number; unknown_count: number }>(context, "SELECT COALESCE(SUM(total_cost_rappen),0) AS total, COUNT(*) FILTER (WHERE total_cost_rappen IS NULL) AS unknown_count FROM vehicle_energy_entries WHERE vehicle_id=$1", [vehicleId]),
     await queryVehiclesDatabase<{ total: number }>(context, `SELECT COALESCE(SUM(i.cost_rappen),0) AS total FROM vehicle_event_items i JOIN vehicle_events e ON e.id=i.event_id WHERE e.vehicle_id=$1`, [vehicleId]),
     await queryVehiclesDatabase<{ total: number }>(context, "SELECT COALESCE(SUM(purchase_cost_rappen),0) AS total FROM vehicle_tire_sets WHERE vehicle_id=$1", [vehicleId]),
     await queryVehiclesDatabase<{ total: number }>(context, "SELECT COALESCE(SUM(cost_rappen),0) AS total FROM vehicle_vignettes WHERE vehicle_id=$1", [vehicleId]),
@@ -23,22 +23,21 @@ export async function getVehicleCostSummary(context: HouseholdContext, vehicleId
   if (!vehicle.rows[0] || !mileage) return null;
   const acquisitionCostRappen = asNumber(vehicle.rows[0].acquisition_cost_rappen);
   const energyCostRappen = asNumber(energy.rows[0]?.total || 0);
+  const unknownEnergyCostCount = asNumber(energy.rows[0]?.unknown_count || 0);
   const eventCostRappen = asNumber(events.rows[0]?.total || 0);
   const tireCostRappen = asNumber(tires.rows[0]?.total || 0);
   const vignetteCostRappen = asNumber(vignettes.rows[0]?.total || 0);
   const leaseCostRappen = lease?.accruedCostRappen || 0;
   const totalCostRappen = acquisitionCostRappen + energyCostRappen + eventCostRappen + tireCostRappen + vignetteCostRappen + leaseCostRappen;
-  const initialManualOdometer = [...mileage.entries]
-    .reverse()
-    .find((entry) => entry.source === "manual" && entry.entryType === "odometer")
-    ?.odometerKm;
+  const initialManualOdometer = mileage.initialOdometer.source === "manual"
+    ? mileage.initialOdometer.odometerKm : null;
   const trackedDistanceKm = mileage.mode === "odometer" && initialManualOdometer != null && mileage.currentOdometerKm != null
     ? Math.max(0, mileage.currentOdometerKm - initialManualOdometer)
     : mileage.trackedDistanceKm;
   return {
     vehicleId, acquisitionCostRappen, energyCostRappen, eventCostRappen, tireCostRappen, vignetteCostRappen, leaseCostRappen, totalCostRappen,
-    trackedDistanceKm,
-    costPerKmRappen: trackedDistanceKm > 0 ? Math.round(totalCostRappen / trackedDistanceKm) : null
+    trackedDistanceKm, unknownEnergyCostCount,
+    costPerKmRappen: unknownEnergyCostCount === 0 && trackedDistanceKm > 0 ? Math.round(totalCostRappen / trackedDistanceKm) : null
   };
 }
 
@@ -68,6 +67,7 @@ export async function getVehicleFleetSummary(context: HouseholdContext): Promise
       vehicleId,
       name: String(vehicle.name),
       totalCostRappen: costs.totalCostRappen,
+      unknownEnergyCostCount: costs.unknownEnergyCostCount ?? 0,
       trackedDistanceKm: costs.trackedDistanceKm,
       costPerKmRappen: costs.costPerKmRappen,
       serviceDue,
@@ -77,8 +77,9 @@ export async function getVehicleFleetSummary(context: HouseholdContext): Promise
       attentionCount
     } satisfies VehicleFleetEntrySummary;
   });
-  const entries = possibleEntries.filter((entry): entry is VehicleFleetEntrySummary => entry != null);
+  const entries = possibleEntries.filter((entry) => entry != null);
   const totalCostRappen = entries.reduce((sum, entry) => sum + entry.totalCostRappen, 0);
+  const unknownEnergyCostCount = entries.reduce((sum, entry) => sum + (entry.unknownEnergyCostCount ?? 0), 0);
   const totalTrackedDistanceKm = entries.reduce((sum, entry) => sum + entry.trackedDistanceKm, 0);
   const serviceDueCount = entries.filter((entry) => entry.serviceDue).length;
   const tireWarningCount = entries.reduce((sum, entry) => sum + entry.tireWarningCount, 0);
@@ -87,8 +88,9 @@ export async function getVehicleFleetSummary(context: HouseholdContext): Promise
   return {
     vehicleCount: entries.length,
     totalCostRappen,
+    unknownEnergyCostCount,
     totalTrackedDistanceKm,
-    costPerKmRappen: totalTrackedDistanceKm > 0 ? Math.round(totalCostRappen / totalTrackedDistanceKm) : null,
+    costPerKmRappen: unknownEnergyCostCount === 0 && totalTrackedDistanceKm > 0 ? Math.round(totalCostRappen / totalTrackedDistanceKm) : null,
     serviceDueCount,
     tireWarningCount,
     vignetteReminderCount,

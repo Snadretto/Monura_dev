@@ -13,7 +13,7 @@ Every table has non-null `household_id`, the Core household reference, forced re
 and validated composite domain references. The three tables keyed by a vehicle/event use
 household-prefixed primary keys; lease uniqueness is `(household_id, vehicle_id)`.
 Document storage names remain globally unique to preserve unambiguous legacy flat keys.
-Public DTOs, integer Rappen/metres, historical IDs, financial rules and compatibility URLs remain stable.
+Integer Rappen/metres, historical IDs and compatibility URLs remain stable. Vehicles v11 (#47) additionally allows independent mileage and nullable energy quantity/cost values; see [validation](reference/validation.md). Its verifier retains the complete household boundary checks.
 
 Routes authenticate, check global and household module availability, validate the session revision,
 and run parsing plus lazy backend calls inside `withHouseholdApiTransaction`. Writes also require

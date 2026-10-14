@@ -42,7 +42,7 @@ const CHARGE = { occurred_on: "2024-01-31", odometer_km: 1100, energy_type: "ele
     await ensureDatabase(["vehicles"]);
     expect((await pool.query("SELECT * FROM vehicle_energy_entries")).rows).toEqual(before.map(row => ({ ...row, period_start: null, period_end: null, household_id: fixture.a })));
     const ledger = (await pool.query("SELECT version,checksum FROM monura_module_migrations WHERE module_id='vehicles' ORDER BY version")).rows;
-    expect(ledger.map(row => row.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(ledger.map(row => row.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
     setDatabasePoolForTesting(null);
     bindPool();
     await ensureDatabase(["vehicles"]);

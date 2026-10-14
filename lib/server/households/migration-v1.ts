@@ -42,7 +42,7 @@ export function defineHouseholdMigrationV1(definition: {
   return withSchemaVerification(migration, `${definition.moduleId}@${definition.version}`, definition.contract);
 }
 
-async function verifyHouseholdTables(database: DatabaseExecutor, moduleId: ModuleId, tables: string[], references: CompositeReference[]) {
+export async function verifyHouseholdTables(database: DatabaseExecutor, moduleId: ModuleId, tables: string[], references: CompositeReference[]) {
   const policies = (await database.query<{ name: string; enabled: boolean; forced: boolean; permissive: boolean;
     command: string; public_policy: boolean; read: string; write: string }>(
     `SELECT c.relname AS name, c.relrowsecurity AS enabled, c.relforcerowsecurity AS forced,
