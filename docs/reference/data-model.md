@@ -1,5 +1,10 @@
 # Data model reference
 
+The upcoming Planning recipe/meal/procurement schema and stable Pantry reference IDs
+for #68 are specified in the
+[RP-01 contract](../planning/recipe-meal-planning-contract.md#8-persistenzvertrag-für-die-folgenden-issues).
+These are implementation requirements, not applied migrations or existing tables.
+
 Read only the reference needed for the task. Paths are repository-relative.
 The [household feature checkpoint](../feature-checkpoint.md) describes the connected
 runtime. All domain ownership and module Home integration are connected; [operator rollout](../household-operations.md) is implemented; integrated acceptance #64 remains pending. See [Pantry/Planning households](../pantry-planning-households.md) and

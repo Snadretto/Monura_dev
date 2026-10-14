@@ -7,6 +7,10 @@ runtime; retained domain APIs/UI below are blocked pending household conversion.
 
 Payload validators reject unexpected fields. Empty bodies are allowed by `readJsonBody`, but service update functions reject empty update payloads.
 
+The upcoming recipe quantities, exact scaling, rounding and safe Pantry unit changes
+for #68 follow the [RP-01 contract](../planning/recipe-meal-planning-contract.md#3-mengen-genauigkeit-und-grenzen).
+These rules are not implemented yet; the rules below describe current validators.
+
 | Entity | Accepted fields |
 | --- | --- |
 | Item | `name`, `category`, optional `standard_item_id`, `storage_zone`, `quantity`, `unit`, `minimum_quantity`, `best_before`, `notes` |

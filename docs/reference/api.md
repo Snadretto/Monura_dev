@@ -11,6 +11,10 @@ Module Home and switching use the [household navigation controller](../household
 All domain requests require `X-Monura-Context` matching the selected session. Writes
 require `X-Monura-CSRF` and the configured external Origin. Household IDs are not domain DTO fields.
 
+The upcoming recipe/meal/procurement APIs for #68 are specified in the
+[RP-01 contract](../planning/recipe-meal-planning-contract.md#9-api-vertrag).
+Those routes are not implemented yet; the table below describes the current runtime.
+
 All data APIs except `/api/health` and `/api/auth-config` require `requireApiSession(request)`.
 
 | Route | Methods | Service functions |

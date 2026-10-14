@@ -1,5 +1,10 @@
 # Pantry and Planning household conversion (#59)
 
+The recipe/meal/procurement extension in #68 starts with the
+[RP-01 implementation contract](planning/recipe-meal-planning-contract.md).
+It specifies separate authorized module transactions and their snapshot limit;
+the new feature is not yet connected to this runtime.
+
 Pantry and Planning services and API routes now run inside the authenticated household
 transaction. #62 connects Home through the [household navigation controller](household-navigation.md),
 including draft disposal, response lifetimes and household switching. This checkpoint does not complete #55 or
