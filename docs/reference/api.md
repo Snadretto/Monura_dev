@@ -34,10 +34,10 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/admin/households/[householdId]/memberships/[identityId]` | `DELETE` | Explicit revocation in that household only; independent of Keycloak availability, no provider account deletion. |
 | `/api/overview` | `GET` | `computeOverview(await fetchItems())`. |
 | `/api/items` | `GET`, `POST` | `fetchItems(filters)`, `createItem(body)`. Query filters: `search`, `category`, `location`, `status`. |
-| `/api/items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateItem(id, body)`, `deleteItem(id)`. |
-| `/api/items/[id]/adjust` | `POST` | `adjustQuantity(id, delta)`. Clamps quantity at zero. |
+| `/api/items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateItem(id, body)`, `deleteItem(id)`; unit changes convert quantities/minimums, explicit replacements require `confirm_unit_change=true` and both target amounts. See [unit conversion](../pantry-quantity-conversion.md). |
+| `/api/items/[id]/adjust` | `POST` | `adjustQuantity(id, delta, expected_unit?)`. Clamps quantity at zero; an optional stale unit hint rejects the adjustment with 400. Pantry and its Planning extension send the displayed unit. |
 | `/api/pantry-standard-items` | `GET`, `POST` | `fetchStandardItems()`, `createStandardItem(body)` for reusable Pantry definitions. |
-| `/api/pantry-standard-items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateStandardItem(id, body)`, `deleteStandardItem(id)`; updates propagate to linked inventory records and deletion is blocked while referenced. |
+| `/api/pantry-standard-items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateStandardItem(id, body)`, `deleteStandardItem(id)`; compatible unit changes atomically convert linked quantities/minimums, incompatible/lossy changes fail. Deletion is blocked while referenced. |
 | `/api/zones` | `GET`, `POST` | `fetchZones()`, `createZone(body)`. |
 | `/api/zones/[id]` | `PATCH`, `PUT`, `DELETE` | `updateZone(id, body)`, `deleteZone(id)`. |
 | `/api/shopping-lists` | `GET`, `POST` | `fetchShoppingLists()`, `createShoppingList(body)`. |

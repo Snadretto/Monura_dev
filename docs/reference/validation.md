@@ -7,13 +7,14 @@ runtime; retained domain APIs/UI below are blocked pending household conversion.
 
 Payload validators reject unexpected fields. Empty bodies are allowed by `readJsonBody`, but service update functions reject empty update payloads.
 
-The upcoming recipe quantities, exact scaling, rounding and safe Pantry unit changes
-for #68 follow the [RP-01 contract](../planning/recipe-meal-planning-contract.md#3-mengen-genauigkeit-und-grenzen).
-These rules are not implemented yet; the rules below describe current validators.
+Recipe quantities and rounding for #68 follow the
+[RP-01 contract](../planning/recipe-meal-planning-contract.md#3-mengen-genauigkeit-und-grenzen).
+The shared exact helpers and [safe Pantry unit changes](../pantry-quantity-conversion.md)
+are implemented by #71; the recipe APIs remain subsequent work.
 
 | Entity | Accepted fields |
 | --- | --- |
-| Item | `name`, `category`, optional `standard_item_id`, `storage_zone`, `quantity`, `unit`, `minimum_quantity`, `best_before`, `notes` |
+| Item | `name`, `category`, optional `standard_item_id`, `storage_zone`, `quantity`, `unit`, `minimum_quantity`, `best_before`, `notes`; updates additionally allow boolean `confirm_unit_change` |
 | Standardized Pantry item | `name`, `category`, `unit` |
 | Zone | `name`, `floor`, `room`, `details`, `acceptance_mode` |
 | Shopping list | `name`, `notes` |
@@ -46,9 +47,11 @@ Notable rules:
   kilogram and litre units. Quick adjustments remain `100` for `g`/`ml`, `0.25` for `kg`/`l`, and
   `1` for other units.
 - `storage_zone` must match an existing zone. Create a zone before creating items.
-- Standardized inventory records reference `pantry_standard_items`; their catalog name, category, and unit override free-form values and one definition can be assigned to multiple zones.
+- Standardized inventory records reference `pantry_standard_items`; catalog name/category/unit are authoritative. Explicitly supplied compatible source-unit quantities are converted; incompatible units are rejected. An omitted unit uses the catalog unit on creation.
 - `standardized_only` zones reject free-form records, `freeform_only` zones reject standardized records, and `universal` zones accept both. Existing zones default to `universal`; policy changes are blocked while incompatible records remain.
-- Editing a standardized definition propagates its name, category, and unit to every linked inventory record. Referenced definitions cannot be deleted.
+- Editing a standardized definition propagates its name/category and losslessly converts quantities and minimums to a compatible unit in the same transaction. Incompatible dimensions, unknown package sizes, conversion bounds and precision loss reject the complete update. Referenced definitions cannot be deleted.
+- Individual item unit changes convert stored amounts. Different replacement values require `confirm_unit_change=true` and both target quantities; incompatible changes also require that explicit replacement. The editor converts compatible amounts or asks for new amounts and confirmation.
+- Quick quantity adjustments accept an optional non-empty `expected_unit` string. A mismatch with the locked current item unit returns 400 without mutation; current Pantry/extension clients supply the displayed unit to detect stale buttons.
 - Zone names are unique case-insensitively.
 - Renaming a zone updates assigned item `storage_zone` values in the same transaction.
 - Deleting a zone fails if any pantry items still reference it.

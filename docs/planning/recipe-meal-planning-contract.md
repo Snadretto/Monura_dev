@@ -136,7 +136,12 @@ abgewiesen. Der MVP bietet dafür noch keinen Massenumstellungs-Endpunkt. Das gi
 auch beim Zuordnen eines bisherigen freien Artikels zu einem Standardartikel.
 Explizit gemeinsam übergebene Zielmenge und Zielmindestmenge eines einzelnen Artikels
 können als bewusste Neueingabe in der neuen Einheit validiert werden; sie dürfen nicht
-als automatisch konvertierte Werte bezeichnet werden. Historische Daten ausserhalb
+als automatisch konvertierte Werte bezeichnet werden. #71 konkretisiert dies über
+das additive boolean Requestfeld `confirm_unit_change` zusammen mit beiden Mengen.
+Ohne Bestätigung sind explizite Zielwerte nur zulässig, wenn sie exakt der Umrechnung
+des gespeicherten Standes entsprechen; ein Einheitenwechsel ohne Mengenfelder wird
+automatisch umgerechnet. Siehe [Implementierungsnachweis](../pantry-quantity-conversion.md).
+Historische Daten ausserhalb
 der Rechengrenzen bleiben gespeichert und lesbar, werden im Abgleich aber als
 `invalid_stock_quantity` ausgewiesen. Es gibt keine rückwirkende Datenbereinigung.
 
@@ -512,5 +517,7 @@ Lokaler Dokumentationscheck am 2026-10-14: zwölf exakte Rechenassertionen mit r
 Zahlen und 19 lokale Markdown-Verweise einschliesslich der neuen Anker bestanden;
 Whitespace-Prüfung ohne Befund. Der Branch `feat/68-recipe-meal-planning` basiert auf
 `main` (`7b59ad3`), ohne die ungemergten Änderungen aus #47 zu übernehmen. Das bereits
-vorhandene lokale Planungsdokument wurde nicht verändert. Nächster Umsetzungsschritt
-ist #71; #68 bleibt bis zur Implementierung und separaten Abnahme von #71–#78 offen.
+vorhandene lokale Planungsdokument wurde nicht verändert. Darauf folgt #71; dessen
+aktueller Stand ist im [Implementierungsnachweis](../pantry-quantity-conversion.md)
+beschrieben. #68 bleibt bis zur Implementierung und separaten Abnahme aller
+nachfolgenden Teilissues offen.

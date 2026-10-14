@@ -5,6 +5,9 @@ The recipe/meal/procurement extension in #68 starts with the
 It specifies separate authorized module transactions and their snapshot limit;
 the new feature is not yet connected to this runtime.
 
+#71 adds [exact quantities and safe Pantry unit changes](pantry-quantity-conversion.md)
+inside the existing household transaction, without new tables or changed RLS policies.
+
 Pantry and Planning services and API routes now run inside the authenticated household
 transaction. #62 connects Home through the [household navigation controller](household-navigation.md),
 including draft disposal, response lifetimes and household switching. This checkpoint does not complete #55 or

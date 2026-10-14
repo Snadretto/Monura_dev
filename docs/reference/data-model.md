@@ -13,6 +13,10 @@ runtime. All domain ownership and module Home integration are connected; [operat
 
 Core and enabled-module schemas are migrated at runtime by `ensureDatabase()` in `lib/server/db.ts`. Table ownership, lifecycle, purge, and recovery details are documented in `docs/module-backend-boundaries.md`.
 
+The [Pantry unit conversion change](../pantry-quantity-conversion.md) adds no schema
+or backfill. It converts stored quantities/minimums atomically when units change,
+preserving existing DTOs and historical migration chains.
+
 | Table | Main columns | Notes |
 | --- | --- | --- |
 | `monura_module_migrations` | `module_id`, `version`, immutable name/checksum, timing/revision metadata | Core-owned forward-only migration ledger. It is never a module purge target; purge removes only rows for the selected disabled owner. |

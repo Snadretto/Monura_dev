@@ -106,7 +106,7 @@ export function PantryPlanningExtension({ apiClient = requestJson }: { apiClient
     try {
       await apiClient<{ item: PantryItem }>(`/api/items/${item.id}/adjust`, {
         method: "POST",
-        body: JSON.stringify({ delta }),
+        body: JSON.stringify({ delta, expected_unit: item.unit }),
         signal
       });
       await loadItems(signal);
