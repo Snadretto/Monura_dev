@@ -1,9 +1,10 @@
 # Data model reference
 
-The upcoming Planning recipe/meal/procurement schema and stable Pantry reference IDs
+The Planning recipe/meal/procurement schema and stable Pantry reference IDs
 for #68 are specified in the
 [RP-01 contract](../planning/recipe-meal-planning-contract.md#8-persistenzvertrag-für-die-folgenden-issues).
-These are implementation requirements, not applied migrations or existing tables.
+The [recipe/ingredient subset](../planning-recipes.md) is implemented by Planning v3;
+meal/procurement tables and stable Pantry reference IDs remain future migrations.
 
 Read only the reference needed for the task. Paths are repository-relative.
 The [household feature checkpoint](../feature-checkpoint.md) describes the connected
@@ -32,6 +33,9 @@ preserving existing DTOs and historical migration chains.
 | `pantry_standard_items` | `household_id`, `id`, `name`, `category`, `unit`, timestamps | Reusable case-insensitively unique definitions within a household that may be linked from inventory records in multiple compatible zones. |
 | `shopping_lists` | `household_id`, `id`, `name`, `notes`, `created_at`, `updated_at` | Ordered by recent update/create/name. |
 | `shopping_list_items` | `household_id`, `id`, `shopping_list_id`, `name`, `amount`, `unit`, `details`, `notes`, `is_checked`, `created_at`, `updated_at` | Composite `(household_id, shopping_list_id)` FK cascades on list delete. |
+| `planning_ingredients` | `household_id`, UUID `id`, name/unit/dimension, revision, nullable Pantry ID/UUID pair, timestamps | Forced RLS; case-insensitive names unique within household; no Pantry FK or initialized Pantry dependency. |
+| `planning_recipes` | `household_id`, UUID `id`, title, decimal `base_servings`, instructions, nullable source URL, archived flag, revision, timestamps | Forced RLS; positive servings bounded at 1000; archive preserves rows. |
+| `planning_recipe_ingredients` | `household_id`, UUID `id`, recipe/ingredient IDs, dimension, saved ingredient name, order, nullable quantity/unit pair, note | Composite household/recipe FK cascades; household/ingredient/dimension FK restricts deletion/dimension change. Ordered rows and note/quantity limits are checked. |
 | `budget_settings` | `key`, `value`, timestamps | `budget_overview_start_month` stores the application-wide annual overview start. Version markers cover removal of legacy demo data, automatic-rule and period-label migrations, recommended-category defaults, category rollups, and reserve-account directions. |
 | `budget_categories` | hierarchy, kind, entered budget amount/frequency, normalized monthly/yearly budget, active/order fields | Kinds: `income`, `expense`, `saving`, `liability`. Parent-child hierarchy is self-referencing, but only root categories may have children and subcategories must keep the parent's kind. |
 | `budget_category_plans` | `category_id`, `scenario`, entered budget amount/frequency, normalized monthly/yearly Rappen | Unique per category/scenario. Scenarios are `current` and `target`. |

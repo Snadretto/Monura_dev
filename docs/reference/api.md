@@ -11,9 +11,10 @@ Module Home and switching use the [household navigation controller](../household
 All domain requests require `X-Monura-Context` matching the selected session. Writes
 require `X-Monura-CSRF` and the configured external Origin. Household IDs are not domain DTO fields.
 
-The upcoming recipe/meal/procurement APIs for #68 are specified in the
+The recipe/meal/procurement APIs for #68 are specified in the
 [RP-01 contract](../planning/recipe-meal-planning-contract.md#9-api-vertrag).
-Those routes are not implemented yet; the table below describes the current runtime.
+[Recipe/ingredient APIs](../planning-recipes.md) are implemented by #72;
+meal/procurement routes remain subsequent work. The table describes the current runtime.
 
 All data APIs except `/api/health` and `/api/auth-config` require `requireApiSession(request)`.
 
@@ -44,6 +45,10 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/shopping-lists/[id]` | `PATCH`, `PUT`, `DELETE` | `updateShoppingList(id, body)`, `deleteShoppingList(id)`. |
 | `/api/shopping-lists/[id]/items` | `POST` | `createShoppingListItem(listId, body)`. |
 | `/api/shopping-items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateShoppingListItem(id, body)`, `deleteShoppingListItem(id)`. |
+| `/api/planning/ingredients` | `GET`, `POST` | `fetchPlanningIngredients(search?)`, `createPlanningIngredient(body)`; household-scoped reusable ingredient identities. |
+| `/api/planning/ingredients/[id]` | `GET`, `PATCH`, `DELETE` | Read/update/delete an ingredient UUID; mutations require `expected_revision`, deletion requires no recipe references. |
+| `/api/planning/recipes` | `GET`, `POST` | `fetchRecipes({search, archived})`, `createRecipe(body)`; archive filter `false` (default), `true` or `all`. |
+| `/api/planning/recipes/[id]` | `GET`, `PATCH` | Read/update a recipe UUID with `expected_revision`; ingredients replace the complete ordered array, `archived` archives/restores. |
 | `/api/budget/dashboard` | `GET` | `getBudgetDashboard(month, scenario)`. Query: `month=YYYY-MM`, `scenario=current|target`. |
 | `/api/budget/yearly` | `GET`, `PATCH`, `PUT` | `getBudgetYearOverview(year, scenario, startMonth)` returns annual salary-cycle month summaries and category rollups. Query: `year=YYYY`, `scenario=current|target`, optional `startMonth=1..12`; without the query override it uses the persisted overview start and includes through December of the selected year. `updateBudgetOverviewStartMonth(body)` persists `start_month`. |
 | `/api/budget/period` | `GET`, `PATCH`, `PUT` | `getBudgetPeriod(month)`, `updateBudgetPeriod(month, body)` for salary-cycle month boundaries. |

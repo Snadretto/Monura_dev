@@ -1,10 +1,14 @@
 import { defineSqlMigration } from "@/lib/server/module-migration";
 import { PLANNING_HOUSEHOLD_MIGRATION } from "@/lib/server/modules/planning/household-migration";
+import { PLANNING_RECIPE_MIGRATION } from "@/lib/server/modules/planning/recipe-migration";
 import { withSchemaVerification } from "@/lib/server/migration-schema";
 import { PLANNING_SCHEMA_V1 } from "@/lib/server/modules/planning/schema-contracts";
 
 export const PLANNING_OWNED_TABLES = [
   "shopping_list_items",
+  "planning_recipe_ingredients",
+  "planning_recipes",
+  "planning_ingredients",
   "shopping_lists"
 ] as const;
 
@@ -47,5 +51,6 @@ export const PLANNING_MIGRATIONS = [
     "planning@1",
     PLANNING_SCHEMA_V1
   ),
-  PLANNING_HOUSEHOLD_MIGRATION
+  PLANNING_HOUSEHOLD_MIGRATION,
+  PLANNING_RECIPE_MIGRATION
 ] as const;

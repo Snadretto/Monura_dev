@@ -1,10 +1,13 @@
-import { newDb } from "pg-mem";
+import { DataType, newDb } from "pg-mem";
 import type { DatabaseConnection, DatabasePool, DatabaseRow } from "@/lib/server/db";
 
 // pg-mem cannot implement PostgreSQL RLS or table locks. Skip only that syntax in
 // these schema/ledger unit fixtures. Isolation and locking run against real PG.
 export function memoryMigrationPool(): DatabasePool {
-  const adapter = newDb().adapters.createPg();
+  const memory = newDb();
+  memory.public.registerFunction({ name: "btrim", args: [DataType.text], returns: DataType.text, implementation: (value: string) => value.trim() });
+  memory.public.registerFunction({ name: "length", args: [DataType.text], returns: DataType.integer, implementation: (value: string) => value.length });
+  const adapter = memory.adapters.createPg();
   const pool = new adapter.Pool() as DatabasePool;
   const wrapped = new WeakSet<object>();
   function wrap<T extends DatabasePool | DatabaseConnection>(executor: T): T {

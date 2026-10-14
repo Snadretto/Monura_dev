@@ -3,10 +3,14 @@
 The recipe/meal/procurement extension in #68 starts with the
 [RP-01 implementation contract](planning/recipe-meal-planning-contract.md).
 It specifies separate authorized module transactions and their snapshot limit;
-the new feature is not yet connected to this runtime.
+the recipe UI and meal/procurement integrations remain subsequent work.
 
 #71 adds [exact quantities and safe Pantry unit changes](pantry-quantity-conversion.md)
 inside the existing household transaction, without new tables or changed RLS policies.
+
+#72 appends [Planning v3 recipe/ingredient APIs](planning-recipes.md) with three owning
+RLS tables, revision checks and readable versioned snapshots. Planning-only needs no
+Pantry schema; existing shopping endpoints and data remain unchanged.
 
 Pantry and Planning services and API routes now run inside the authenticated household
 transaction. #62 connects Home through the [household navigation controller](household-navigation.md),

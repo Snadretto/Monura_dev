@@ -1,3 +1,49 @@
+import type { QuantityUnit } from "@/lib/quantities";
+
+export type PlanningIngredient = {
+  id: string;
+  name: string;
+  unit: QuantityUnit;
+  revision: number;
+  pantryStandardItemId: number | null;
+  pantryReferenceId: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type RecipeIngredient = {
+  id: string;
+  ingredientId: string;
+  ingredientName: string;
+  quantity: string | null;
+  unit: QuantityUnit | null;
+  note: string;
+};
+
+export type Recipe = {
+  id: string;
+  title: string;
+  baseServings: string;
+  instructions: string;
+  sourceUrl: string | null;
+  archived: boolean;
+  revision: number;
+  ingredients: RecipeIngredient[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type RecipeSnapshot = Readonly<{
+  schemaVersion: 1;
+  recipeId: string;
+  recipeRevision: number;
+  title: string;
+  baseServings: string;
+  instructions: string;
+  sourceUrl: string | null;
+  ingredients: readonly Readonly<RecipeIngredient>[];
+}>;
+
 export type UserProfile = {
   username: string;
   displayName: string;

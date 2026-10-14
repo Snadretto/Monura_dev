@@ -34,7 +34,7 @@ const originalEnabledModules = process.env.MONURA_ENABLED_MODULES;
 
 const OWNED_TABLES: Record<ModuleId, readonly string[]> = {
   pantry: ["items", "pantry_standard_items", "zones"],
-  planning: ["shopping_list_items", "shopping_lists"],
+  planning: ["shopping_list_items", "planning_recipe_ingredients", "planning_recipes", "planning_ingredients", "shopping_lists"],
   budget: [
     "budget_accounts",
     "budget_categories",
@@ -55,7 +55,7 @@ const OWNED_TABLES: Record<ModuleId, readonly string[]> = {
 
 const MIGRATION_HEADS: Record<ModuleId, number> = {
   pantry: 3,
-  planning: 2,
+  planning: 3,
   budget: 5,
   vehicles: 10
 };
@@ -159,9 +159,8 @@ describe("module-owned migrations", () => {
     await expect(fetchBudgetCategories(undefined as unknown as HouseholdContext)).rejects.toBeInstanceOf(HouseholdContextError);
     expect(await publicTableNames(database)).toEqual([
       ...CORE_OWNED_TABLES,
-      "shopping_list_items",
-      "shopping_lists"
-    ]);
+      ...OWNED_TABLES.planning
+    ].sort());
   });
 
   it("adds Pantry after Planning without changing Planning data and activates the extension", async () => {
@@ -213,12 +212,12 @@ describe("module-owned migrations", () => {
     await database.query(
       `INSERT INTO monura_module_migrations
          (module_id, version, name, checksum, duration_ms)
-       VALUES ('planning', 3, 'future-version', $1, 0)`,
-      ["f".repeat(64)]
+       VALUES ('planning', $1, 'future-version', $2, 0)`,
+      [MIGRATION_HEADS.planning + 1, "f".repeat(64)]
     );
 
     resetModuleDatabaseReadinessForTesting("planning");
-    await expect(ensureDatabase()).rejects.toThrow("unknown version 3");
+    await expect(ensureDatabase()).rejects.toThrow(`unknown version ${MIGRATION_HEADS.planning + 1}`);
   });
 
   it("adopts legacy Budget seed markers without deleting user data", async () => {
@@ -272,9 +271,12 @@ describe("module-owned migrations", () => {
     const plan = await planModuleDataPurge("planning");
     expect(plan.tables).toEqual([
       { name: "shopping_list_items", exists: true, rowCount: 0 },
+      { name: "planning_recipe_ingredients", exists: true, rowCount: 0 },
+      { name: "planning_recipes", exists: true, rowCount: 0 },
+      { name: "planning_ingredients", exists: true, rowCount: 0 },
       { name: "shopping_lists", exists: true, rowCount: 1 }
     ]);
-    expect(plan.appliedMigrationVersions).toEqual([1, 2]);
+    expect(plan.appliedMigrationVersions).toEqual([1, 2, 3]);
 
     await expect(purgeModuleData("planning", "0".repeat(64))).rejects.toThrow(
       "changed after the purge plan"

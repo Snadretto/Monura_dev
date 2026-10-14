@@ -4,7 +4,9 @@ Stand: 2026-10-14. Verbindlicher Implementierungsvertrag für
 [RP-01 / #70](https://github.com/Snadretto/Monura_dev/issues/70) im
 [Epic #68](https://github.com/Snadretto/Monura_dev/issues/68).
 Die folgenden Regeln präzisieren den akzeptierten MVP-Plan. Sie beschreiben den
-Zielzustand für #71–#78; APIs, Tabellen und UI sind damit noch nicht implementiert.
+Zielzustand für #71–#78. Die Mengenbasis (#71) und
+[Rezept-/Zutaten-APIs samt Planning v3 (#72)](../planning-recipes.md) sind implementiert;
+Rezept-UI, Mahlzeiten und Einkaufsläufe folgen in den nachfolgenden Issues.
 Eine menschliche Abnahme des Features steht aus. Änderungen an diesen Entscheidungen
 müssen vor davon abhängigen Implementierungen hier dokumentiert werden.
 
@@ -339,7 +341,7 @@ wird durch Wiederholen derselben Bestätigung aufgefangen.
 | Pantry: `pantry_standard_items.reference_id` | Nicht leere unveränderliche UUID, Unique-Index; keine Planning-Referenz. |
 | Planning: `planning_ingredients` | ID, Name, bevorzugte Einheit, Revision, optionales Pantry-ID/UUID-Paar; beide Referenzwerte zusammen gesetzt oder null. |
 | `planning_recipes` | ID, Titel, Basisportionen, Zubereitung, Quellenlink, Archivierung, Revision, Zeitstempel. |
-| `planning_recipe_ingredients` | ID, Rezept, Zutat, Sortierung, optionale Menge/Einheit, Hinweis; Rezeptlöschung kaskadiert nur eigene Zeilen, Zutatenlöschung ist RESTRICT. |
+| `planning_recipe_ingredients` | ID, Rezept, Zutat, gespeicherter Zutatenname und Dimension, Sortierung, optionale Menge/Einheit, Hinweis; Rezeptlöschung kaskadiert nur eigene Zeilen, Zutatenlöschung/Dimensionswechsel sind RESTRICT. |
 | `planning_meals` | ID, Rezeptreferenz (RESTRICT), Datum, Zielportionen, Rezeptrevision, Snapshot von Titel/Basisportionen/Zubereitung/Quelle, eigene Revision. |
 | `planning_meal_ingredients` | Geordnete unveränderliche Snapshotzeilen mit Zutatenreferenz (RESTRICT), Name, Menge/Einheit, Hinweis; Mahlzeitenlöschung kaskadiert. |
 | `planning_procurement_runs` | ID, Zeitraum, optionale Ziellistenreferenz, Status `active/closed/cancelled`, Revision, Zeitstempel; aktive Läufe brauchen eine Liste. |
@@ -379,7 +381,7 @@ Alle Antworten und Fehler bleiben `private, no-store` mit `Vary: Cookie`.
 | Planning-Route | Methoden und Vertrag |
 | --- | --- |
 | `/api/planning/ingredients` | GET `{ ingredients }`; POST `{ name, unit }` → 201 `{ ingredient }`. |
-| `/api/planning/ingredients/[id]` | PATCH `{ expected_revision, name?, unit? }` → `{ ingredient }`; DELETE nur ohne lebende Referenzen → `{ deleted: true }`. |
+| `/api/planning/ingredients/[id]` | GET `{ ingredient }`; PATCH `{ expected_revision, name?, unit? }` → `{ ingredient }`; DELETE `{ expected_revision }` nur ohne lebende Referenzen → `{ deleted: true }`. |
 | `/api/planning/recipes` | GET `?search=&archived=false` → `{ recipes }`; POST Rezeptpayload → 201 `{ recipe }`. |
 | `/api/planning/recipes/[id]` | GET `{ recipe }`; PATCH `{ expected_revision, … }` ersetzt übergebene Zutatenzeilen vollständig und atomar; `archived` archiviert/restauriert. |
 | `/api/planning/meals` | GET `?from=YYYY-MM-DD&to=YYYY-MM-DD` → `{ meals }`; POST `{ recipe_id, scheduled_on, target_servings }` → 201 `{ meal }`. |

@@ -15,6 +15,8 @@ import { GET as getBudgetDashboard } from "@/app/api/budget/dashboard/route";
 import { GET as getPantryItems, POST as createPantryItem } from "@/app/api/items/route";
 import { PATCH as updateShoppingItem } from "@/app/api/shopping-items/[id]/route";
 import { GET as getShoppingLists } from "@/app/api/shopping-lists/route";
+import { GET as getRecipes } from "@/app/api/planning/recipes/route";
+import { GET as getIngredients } from "@/app/api/planning/ingredients/route";
 import { GET as getVehicles } from "@/app/api/vehicles/route";
 import { householdAuthFixture } from "./helpers/household-auth-fixture";
 
@@ -58,6 +60,8 @@ describe("disabled module route enforcement", () => {
       const responses = await Promise.all([
         getPantryItems(new NextRequest("http://localhost/api/items")),
         getShoppingLists(new NextRequest("http://localhost/api/shopping-lists")),
+        getRecipes(new NextRequest("http://localhost/api/planning/recipes")),
+        getIngredients(new NextRequest("http://localhost/api/planning/ingredients")),
         getBudgetDashboard(
           new NextRequest("http://localhost/api/budget/dashboard?month=2026-07")
         ),
@@ -80,6 +84,8 @@ describe("disabled module route enforcement", () => {
 
   it.each([
     ["pantry", "planning", "http://localhost/api/shopping-lists", getShoppingLists],
+    ["pantry", "planning", "http://localhost/api/planning/recipes", getRecipes],
+    ["budget", "planning", "http://localhost/api/planning/ingredients", getIngredients],
     [
       "pantry",
       "budget",

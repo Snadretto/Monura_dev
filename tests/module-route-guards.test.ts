@@ -50,6 +50,10 @@ const MODULE_ROUTE_INVENTORY = {
     "app/api/zones/route.ts"
   ],
   planning: [
+    "app/api/planning/ingredients/[id]/route.ts",
+    "app/api/planning/ingredients/route.ts",
+    "app/api/planning/recipes/[id]/route.ts",
+    "app/api/planning/recipes/route.ts",
     "app/api/shopping-items/[id]/route.ts",
     "app/api/shopping-lists/[id]/items/route.ts",
     "app/api/shopping-lists/[id]/route.ts",

@@ -24,6 +24,7 @@ function routeOwner(routeFile: string): ModuleId | "core" {
   if (routeFile.startsWith("app/api/vehicles/")) return "vehicles";
   if (routeFile.startsWith("app/api/budget/")) return "budget";
   if (
+    routeFile.startsWith("app/api/planning/") ||
     routeFile.startsWith("app/api/shopping-lists/") ||
     routeFile.startsWith("app/api/shopping-items/") ||
     routeFile === "app/api/shopping-lists/route.ts"
@@ -137,6 +138,9 @@ describe("module backend boundaries", () => {
       "budget_transactions",
       "items",
       "pantry_standard_items",
+      "planning_ingredients",
+      "planning_recipe_ingredients",
+      "planning_recipes",
       "shopping_list_items",
       "shopping_lists",
       "vehicle_documents",

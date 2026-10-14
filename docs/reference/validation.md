@@ -2,7 +2,7 @@
 
 Read only the reference needed for the task. Paths are repository-relative.
 The [household feature checkpoint](../feature-checkpoint.md) describes the connected
-runtime; retained domain APIs/UI below are blocked pending household conversion.
+runtime; domain APIs use the authenticated household transaction boundary.
 
 
 Payload validators reject unexpected fields. Empty bodies are allowed by `readJsonBody`, but service update functions reject empty update payloads.
@@ -10,7 +10,7 @@ Payload validators reject unexpected fields. Empty bodies are allowed by `readJs
 Recipe quantities and rounding for #68 follow the
 [RP-01 contract](../planning/recipe-meal-planning-contract.md#3-mengen-genauigkeit-und-grenzen).
 The shared exact helpers and [safe Pantry unit changes](../pantry-quantity-conversion.md)
-are implemented by #71; the recipe APIs remain subsequent work.
+are implemented by #71. [Recipe/ingredient APIs](../planning-recipes.md) are implemented by #72.
 
 | Entity | Accepted fields |
 | --- | --- |
@@ -19,6 +19,8 @@ are implemented by #71; the recipe APIs remain subsequent work.
 | Zone | `name`, `floor`, `room`, `details`, `acceptance_mode` |
 | Shopping list | `name`, `notes` |
 | Shopping item | `name`, `amount`, `unit`, `details`, `notes`, `is_checked` |
+| Planning ingredient | `name`, `unit`; PATCH additionally requires `expected_revision`; DELETE requires `expected_revision` and no recipe references |
+| Recipe | `title`, `base_servings`, `instructions`, nullable `source_url`, ordered `ingredients[{ingredient_id,quantity,unit,note}]`; PATCH requires `expected_revision` and additionally allows boolean `archived` |
 | Budget category | `name`, `parent_id`, `kind`, current/target budget amounts and billing frequencies, legacy current/target monthly/yearly budgets, `active`, `sort_order` |
 | Budget item | `name`, `category_id`, `amount`, `frequency`, due/start/end dates, payment method, `auto_book`, active flag, notes |
 | Budget transaction | `date`, `amount`, `category_id`, merchant, payment method, source, description, notes, status, budget/tax flags |
@@ -38,6 +40,11 @@ are implemented by #71; the recipe APIs remain subsequent work.
 | Vehicle OCR review | provider, required valid `occurred_on` before confirmation, optional `odometer_km`, required description, and up to 100 `items[{description,cost}]` |
 
 Notable rules:
+
+- Recipe quantity/portion inputs are strictly positive decimal strings with at most three decimals, bounded respectively at 1,000,000 and 1000. Recipe/ingredient IDs are UUIDs; generated fields and household IDs cannot be supplied.
+- Recipes contain 1–200 ordered rows. Note rows require `quantity=null`, `unit=null` and non-blank note. Other rows require a positive amount and `g/kg`, `ml/l` or `pcs` compatible with the ingredient dimension. Unknown package sizes are not recipe units.
+- Recipe titles/ingredient names have 1–120 characters; instructions at most 20,000 and row notes at most 1000. Source links are optional HTTP(S) URLs up to 2048 characters without user information and are never fetched.
+- Revisions guard ingredient/recipe updates. Used ingredients cannot change dimension or be deleted, even if their recipe is archived. Recipe edits replace submitted rows atomically; archive preserves the content. Search/archive modes are documented in [the recipe contract](../planning-recipes.md).
 
 - `quantity` and `minimum_quantity` must be numeric and zero or greater.
 - Pantry quantities are normalized to three decimal places. The item editor offers `pcs`, `g`, `kg`,

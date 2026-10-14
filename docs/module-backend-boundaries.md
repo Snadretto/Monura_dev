@@ -13,7 +13,7 @@ database; it does not delete its schema or data.
 | --- | --- | --- |
 | Core | `/api/auth-config`, `/api/health`, `/api/modules`, `/api/session`, `/api/households/**`, `/api/admin/**`, `/auth/**`, `/households`, `/admin` | `monura_module_migrations`, `monura_core_migrations`, `monura_identities`, `monura_households`, `monura_household_memberships`, `monura_household_modules`, `monura_household_audit`, `monura_legacy_household` |
 | Pantry | `/api/items/**`, `/api/zones/**`, `/api/pantry-standard-items/**`, `/api/overview` | `items`, `zones`, `pantry_standard_items` |
-| Planning | `/api/shopping-lists/**`, `/api/shopping-items/**` | `shopping_lists`, `shopping_list_items` |
+| Planning | `/api/shopping-lists/**`, `/api/shopping-items/**`, `/api/planning/ingredients/**`, `/api/planning/recipes/**` | `shopping_lists`, `shopping_list_items`, `planning_ingredients`, `planning_recipes`, `planning_recipe_ingredients` |
 | Budget | `/api/budget/**` and the `/budget` page compatibility entry | all 13 `budget_*` tables |
 | Vehicles | `/api/vehicles/**` | `vehicles`, `vehicle_mileage_entries`, `vehicle_energy_entries`, `vehicle_events`, `vehicle_event_items`, `vehicle_service_schedules`, `vehicle_event_documents`, `vehicle_technical_profiles`, `vehicle_technical_attributes`, `vehicle_tire_sets`, `vehicle_tire_mounts`, `vehicle_documents`, `vehicle_vignettes`, `vehicle_leases`, `vehicle_ocr_drafts`, `vehicle_ocr_draft_items` |
 
@@ -42,7 +42,7 @@ purge cannot delete Core identities, memberships, audit history or administrativ
 
 There are no cross-module foreign keys. Pantry inventory, standardized items, zones, overview,
 alerts, expiry state, and quantity/restock mutations remain Pantry-owned. Planning owns shopping
-lists only. The optional `pantry-planning` UI extension becomes available when both capabilities are
+lists and the [household recipe/ingredient APIs](planning-recipes.md). The optional `pantry-planning` UI extension becomes available when both capabilities are
 enabled and composes their public APIs without giving Planning access to Pantry tables.
 
 ## Migration lifecycle
@@ -50,9 +50,12 @@ enabled and composes their public APIs without giving Planning access to Pantry 
 Core creates the existing module ledger and runs its separate checksummed chain tracked in
 `monura_core_migrations`. Core version 1 adds the six household/identity data tables listed above,
 without changing existing domain rows or assigning access. Enabled modules then run their own contiguous,
-forward-only chain in deterministic manifest order. The current heads are Pantry 3, Planning 2,
+forward-only chain in deterministic manifest order. The current heads are Pantry 3, Planning 3,
 Budget 5, and Vehicles 10. Vehicles version 2 adds mileage and fuel/charging history; version 3 adds
 service, repair, cleaning, modification events, and their cost items without changing existing records.
+Planning v3 appends the household recipe/ingredient schema, with UUIDs, quantity checks,
+composite references and forced RLS. Shopping data and v1/v2 migration payloads stay unchanged;
+the restricted role must receive the new table grants through the existing operator workflow.
 Vehicles version 4 adds tire sets and mounting intervals.
 Vehicles version 5 adds private document metadata and generic vignettes/permits. Document binaries
 remain outside PostgreSQL in the Vehicles-owned directory of the protected upload volume.

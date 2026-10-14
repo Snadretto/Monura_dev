@@ -9,6 +9,7 @@ import {
   HouseholdContextError,
   HouseholdUnavailableError,
   ModuleUnavailableError,
+  PlanningConflictError,
   ValidationError
 } from "@/lib/server/errors";
 
@@ -71,6 +72,9 @@ function routeErrorResponse(error: unknown): NextResponse {
   }
   if (error instanceof DirectoryUnavailableError) {
     return NextResponse.json({ error: error.message }, { status: 503 });
+  }
+  if (error instanceof PlanningConflictError) {
+    return NextResponse.json({ error: error.message, code: "planning_conflict" }, { status: 409 });
   }
   if (error instanceof HouseholdContextError || error instanceof AdministrationConflictError) {
     return NextResponse.json({ error: error.message }, { status: 409 });

@@ -15,6 +15,11 @@ import { queryHouseholdDatabase, type HouseholdContext } from "@/lib/server/hous
 import { ValidationError } from "@/lib/server/errors";
 import type { ShoppingList, ShoppingListItem } from "@/lib/types";
 
+export {
+  createPlanningIngredient, deletePlanningIngredient, fetchPlanningIngredients, getPlanningIngredient,
+  updatePlanningIngredient, createRecipe, fetchRecipes, getRecipe, getRecipeSnapshot, updateRecipe
+} from "./recipe-service";
+
 type ShoppingListPayload = {
   name: string;
   notes: string;

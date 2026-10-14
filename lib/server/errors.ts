@@ -5,6 +5,13 @@ export class ValidationError extends Error {
   }
 }
 
+export class PlanningConflictError extends Error {
+  constructor(message = "This Planning record changed. Reload it and review your changes before saving again.") {
+    super(message);
+    this.name = "PlanningConflictError";
+  }
+}
+
 export class AuthenticationError extends Error {
   constructor(message: string) {
     super(message);

@@ -33,6 +33,10 @@ revision. An already admitted server transaction retains its original household,
 specified by the [session contract](household-authentication.md). Browser cancellation
 cannot undo that transaction. Context/access errors close the workspace and require
 explicit reopening; a missing record can therefore also require reopening.
+Planning record conflicts introduced by #72 carry the structured code
+`planning_conflict` with HTTP 409. The client surfaces these to the editor without
+closing the workspace or retrying the write. Untagged 409 responses and all 403/404
+access failures retain the conservative invalidation behavior.
 
 Draft detection is scoped to the mounted DOM: inputs/selects/textareas in forms and
 explicit `data-household-draft` editors are compared with their pre-edit values.
