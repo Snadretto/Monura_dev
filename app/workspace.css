@@ -206,6 +206,18 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-text
 .recipe-amounts li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .recipe-amounts li p { flex-basis: 100%; }
 .recipe-preparation { white-space: pre-wrap; }
+.weekly-planner { display: grid; gap: 16px; min-width: 0; }
+.weekly-planner label { display: grid; gap: 6px; }
+.weekly-planner h3, .weekly-planner h4, .weekly-planner p { margin: 0; }
+.weekly-planner > .panel-heading { flex-wrap: wrap; }
+.meal-week { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
+.meal-day { display: grid; align-content: start; gap: 12px; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.meal-day h3 time { display: block; font-size: 0.85rem; font-weight: normal; color: var(--text-soft); }
+.meal-card { display: grid; gap: 12px; min-width: 0; overflow-wrap: anywhere; padding: 12px; background: var(--surface-muted); border-radius: 10px; }
+.meal-card details { min-width: 0; }
+.meal-card summary { cursor: pointer; min-height: 44px; }
+.meal-card details[open] .recipe-amounts { margin: 12px 0; }
+.procurement-summary { display: grid; gap: 12px; min-width: 0; overflow-wrap: anywhere; padding: 16px; background: var(--surface-muted); border: 1px solid var(--line); border-radius: 12px; }
 @media (max-width: 720px) {
   .recipe-layout { grid-template-columns: minmax(0, 1fr); }
   .recipe-book .panel-heading { flex-wrap: wrap; }

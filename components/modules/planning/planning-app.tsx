@@ -6,6 +6,7 @@ import { requestJson } from "@/lib/client/api-client";
 import type { ShoppingList, ShoppingListItem } from "@/lib/types";
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { RecipeBook } from "@/components/modules/planning/recipe-book";
+import { WeeklyPlanner } from "@/components/modules/planning/weekly-planner";
 
 export type PlanningAppProps = {
   apiClient?: typeof requestJson;
@@ -101,8 +102,9 @@ function errorMessage(error: unknown, fallback: string): string {
 }
 
 export function PlanningApp({ extension, apiClient = requestJson }: PlanningAppProps) {
-  const [view, setView] = useState<"shopping" | "recipes">("shopping");
+  const [view, setView] = useState<"shopping" | "recipes" | "week">("shopping");
   const [recipesOpened, setRecipesOpened] = useState(false);
+  const [weekOpened, setWeekOpened] = useState(false);
   const [shoppingLists, setShoppingLists] = useState<ShoppingList[]>([]);
   const [activeShoppingListId, setActiveShoppingListId] = useState<number | null>(null);
   const [listForm, setListForm] = useState<ShoppingListFormState>(EMPTY_LIST_FORM);
@@ -351,7 +353,10 @@ export function PlanningApp({ extension, apiClient = requestJson }: PlanningAppP
         </div>
       </header>
 
-      <WorkspaceTabs id="planning" label="Planning sections" tabs={[{ id: "shopping", label: "Shopping lists" }, { id: "recipes", label: "Recipes" }]} value={view} onChange={next => { setView(next); if (next === "recipes") setRecipesOpened(true); }} />
+      <WorkspaceTabs id="planning" label="Planning sections" tabs={[{ id: "shopping", label: "Shopping lists" }, { id: "recipes", label: "Recipes" }, { id: "week", label: "Week plan" }]} value={view} onChange={next => { setView(next); if (next === "recipes") setRecipesOpened(true); if (next === "week") setWeekOpened(true); }} />
+      <div role="tabpanel" id="planning-panel-week" aria-labelledby="planning-tab-week" hidden={view !== "week"}>
+        {weekOpened ? <WeeklyPlanner apiClient={apiClient} shoppingLists={shoppingLists} /> : null}
+      </div>
       <div role="tabpanel" id="planning-panel-recipes" aria-labelledby="planning-tab-recipes" hidden={view !== "recipes"}>
         {recipesOpened ? <RecipeBook apiClient={apiClient} /> : null}
       </div>

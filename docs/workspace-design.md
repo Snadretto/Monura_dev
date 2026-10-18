@@ -63,6 +63,12 @@ retains a closed draft until it is saved, explicitly discarded or the household 
 left through the existing confirmation flow. See [recipe editor](planning-recipe-editor.md)
 for behavior, browser evidence and remaining device/user acceptance.
 
+The lazy Week plan tab adds local Monday–Sunday dates, several meals per day, exact
+servings previews and explicitly reviewed recipe snapshots. The same household
+procurement run remains visible across weeks. Meal/run drawers retain closed drafts,
+use the shared household guard and abort old requests on unmount. See
+[meal planning](planning-meals.md) for persistence, API and verification details.
+
 ## Editors and login
 
 Pantry, Vehicles, and Budget's transaction, salary, and receipt editors share a

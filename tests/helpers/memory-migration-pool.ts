@@ -27,6 +27,10 @@ export function memoryMigrationPool(): DatabasePool {
       }
       // Column-selective SET NULL is PostgreSQL syntax unsupported by pg-mem.
       sql = sql.replace(/ON DELETE SET NULL \(\w+\)/g, "ON DELETE SET NULL");
+      // pg-mem implements date subtraction as an interval instead of PG's integer
+      // day count. Its schema/ledger fixtures omit only this check term; real PG
+      // suites verify the inclusive 366-day CHECK and reject catalog drift.
+      sql = sql.replace(" AND end_on - start_on <= 365", "");
       return query<Row>(sql, params);
     };
     return executor;

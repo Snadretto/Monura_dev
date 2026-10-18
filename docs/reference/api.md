@@ -14,7 +14,8 @@ require `X-Monura-CSRF` and the configured external Origin. Household IDs are no
 The recipe/meal/procurement APIs for #68 are specified in the
 [RP-01 contract](../planning/recipe-meal-planning-contract.md#9-api-vertrag).
 [Recipe/ingredient APIs](../planning-recipes.md) are implemented by #72;
-meal/procurement routes remain subsequent work. The table describes the current runtime.
+[Meal and run APIs](../planning-meals.md) are implemented by #74; stock/shortage previews
+and confirmations remain subsequent work. The table describes the current runtime.
 
 All data APIs except `/api/health` and `/api/auth-config` require `requireApiSession(request)`.
 
@@ -43,6 +44,12 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/zones/[id]` | `PATCH`, `PUT`, `DELETE` | `updateZone(id, body)`, `deleteZone(id)`. |
 | `/api/shopping-lists` | `GET`, `POST` | `fetchShoppingLists()`, `createShoppingList(body)`. |
 | `/api/shopping-lists/[id]` | `PATCH`, `PUT`, `DELETE` | `updateShoppingList(id, body)`, `deleteShoppingList(id)`. |
+| `/api/planning/meals` | `GET`, `POST` | `fetchPlannedMeals(from,to)`, `createPlannedMeal(body)`; local dates, decimal target servings, server-copied recipe snapshot. |
+| `/api/planning/meals/[id]` | `GET`, `PATCH`, `DELETE` | `getPlannedMeal`, `updatePlannedMeal`, `deletePlannedMeal`; writes require `expected_revision`. |
+| `/api/planning/meals/[id]/refresh-recipe` | `POST` | `refreshPlannedMeal`; requires `expected_revision` and reviewed `expected_recipe_revision`. |
+| `/api/planning/procurement-runs` | `GET`, `POST` | `fetchProcurementRuns`, `createProcurementRun`; one active run per household, range and target list. |
+| `/api/planning/procurement-runs/[id]` | `PATCH` | `updateProcurementRun`; active only, expected revision. |
+| `/api/planning/procurement-runs/[id]/close`, `/cancel` | `POST` | `finishProcurementRun`; expected revision and explicit `inventory_reconciled` / `remove_open_generated` confirmation. |
 | `/api/shopping-lists/[id]/items` | `POST` | `createShoppingListItem(listId, body)`. |
 | `/api/shopping-items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateShoppingListItem(id, body)`, `deleteShoppingListItem(id)`. |
 | `/api/planning/ingredients` | `GET`, `POST` | `fetchPlanningIngredients(search?)`, `createPlanningIngredient(body)`; household-scoped reusable ingredient identities. |

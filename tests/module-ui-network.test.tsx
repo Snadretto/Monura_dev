@@ -389,6 +389,52 @@ function resetTransitionStage(): void {
 }
 
 describe("module UI network isolation", () => {
+  it("binds week requests to the household and discards a closed meal draft only after confirmation", async () => {
+    const households = [{ id: "a", name: "Household A" }, { id: "b", name: "Household B" }];
+    let session: HouseholdSessionPayload = { ...SESSION, households, activeHousehold: households[0] };
+    const manifest = resolveEffectiveModuleManifest(["planning"]);
+    let selections = 0;
+    vi.stubGlobal("matchMedia", vi.fn(matchMediaStub)); vi.stubGlobal("React", React);
+    vi.stubGlobal("fetch", vi.fn(async (path: string, init: RequestInit = {}) => {
+      const method = init.method || "GET";
+      if (path === "/api/session") return jsonResponse(session);
+      expect(new Headers(init.headers).get("X-Monura-Context")).toBe(session.contextRevision);
+      if (path === "/api/modules") return jsonResponse(manifest);
+      if (path === "/api/households/select" && method === "POST") {
+        expect(new Headers(init.headers).get("X-Monura-CSRF")).toBe(SESSION.csrfToken);
+        const id = JSON.parse(String(init.body)).householdId;
+        session = { ...session, activeHousehold: households.find(household => household.id === id)!, contextRevision: `${id}-${++selections}` };
+        return jsonResponse(session);
+      }
+      if (path === "/api/shopping-lists") return jsonResponse({ lists: [] });
+      if (path.startsWith("/api/planning/meals?")) return jsonResponse({ meals: [] });
+      if (path === "/api/planning/procurement-runs") return jsonResponse({ runs: [], activeRunId: null });
+      if (path === "/api/planning/recipes?archived=false") return jsonResponse({ recipes: [{ id: "00000000-0000-4000-8000-000000000001", title: `Recipe ${session.activeHousehold!.name}`, baseServings: "2", ingredients: [] }] });
+      throw new Error(`Unexpected request ${method} ${path}`);
+    }));
+    window.history.replaceState(null, "", "/#planning"); render(<MonuraApp initialSession={session} />);
+    const user = userEvent.setup(); await screen.findByText("No shopping lists yet.");
+    await user.click(screen.getByRole("tab", { name: "Week plan" }));
+    await user.click(screen.getByRole("button", { name: "Plan a meal" }));
+    await user.selectOptions(await screen.findByRole("combobox", { name: "Recipe" }), "00000000-0000-4000-8000-000000000001");
+    await user.clear(screen.getByLabelText("Target servings")); await user.type(screen.getByLabelText("Target servings"), "7");
+    await user.keyboard("{Escape}");
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await user.selectOptions(screen.getByRole("combobox", { name: "Household" }), "b");
+    expect(selections).toBe(0);
+    await user.click(screen.getByRole("button", { name: "Resume meal draft" })); expect(screen.getByLabelText("Target servings")).toHaveValue("7");
+    await user.keyboard("{Escape}"); confirm.mockReturnValue(true);
+    await user.selectOptions(screen.getByRole("combobox", { name: "Household" }), "b");
+    await screen.findByText("No shopping lists yet.");
+    await user.click(screen.getByRole("tab", { name: "Week plan" }));
+    expect(screen.queryByRole("button", { name: "Resume meal draft" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Plan a meal" }));
+    expect(await screen.findByRole("option", { name: "Recipe Household B" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Recipe Household A" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Target servings")).toHaveValue("2");
+    expect(selections).toBe(1);
+  });
+
   it("guards closed recipe drafts and cancels recipe reads across household switches", async () => {
     const households = [{ id: "a", name: "Household A" }, { id: "b", name: "Household B" }];
     let session: HouseholdSessionPayload = { ...SESSION, households, activeHousehold: households[0] };

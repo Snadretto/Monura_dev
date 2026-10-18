@@ -16,6 +16,7 @@ import { getHouseholdAdministration } from "@/lib/server/core/household-administ
 import { createSession, getActiveSession, removeSession, selectSessionHousehold } from "@/lib/server/auth";
 import { withHouseholdApiTransaction } from "@/lib/server/households/http";
 import { PLANNING_RECIPE_MIGRATION } from "@/lib/server/modules/planning/recipe-migration";
+import { PLANNING_MEAL_MIGRATION } from "@/lib/server/modules/planning/meal-migration";
 
 const postgresUrl = process.env.MONURA_TEST_DATABASE_URL;
 const describeWithPostgres = postgresUrl ? describe.sequential : describe.skip;
@@ -102,7 +103,9 @@ describeWithPostgres("PostgreSQL household access boundary", () => {
       await pool.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${table} TO ${role}`);
     }
     await PLANNING_RECIPE_MIGRATION.up(pool as unknown as DatabasePool);
+    await PLANNING_MEAL_MIGRATION.up(pool as unknown as DatabasePool);
     await pool.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON planning_ingredients, planning_recipes, planning_recipe_ingredients TO ${role}`);
+    await pool.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON planning_meals,planning_meal_ingredients,planning_procurement_runs TO ${role}`);
     await pool.query("INSERT INTO shopping_lists (id, household_id, name) VALUES (1, $1, 'Groceries'), (2, $2, 'Groceries')", [a, b]);
     await pool.query("INSERT INTO budget_accounts (id, household_id, name) VALUES (1, $1, 'Private budget')", [a]);
   });

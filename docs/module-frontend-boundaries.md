@@ -15,7 +15,7 @@ mutate Pantry, Planning, Budget, or Vehicles data.
 | Core context | `components/household-workspace.tsx` | `/api/session`, revision-bound `/api/modules`, `/api/households/select` |
 | Core presentation | `components/monura-app.tsx` | None; receives the validated session, manifest and client |
 | Pantry | `components/modules/pantry/pantry-app.tsx` | `/api/overview`, `/api/zones`, `/api/pantry-standard-items`, `/api/items/**` |
-| Planning | `components/modules/planning/planning-app.tsx` | `/api/shopping-lists/**`, `/api/shopping-items/**`, `/api/planning/recipes/**`, `/api/planning/ingredients/**` |
+| Planning | `components/modules/planning/planning-app.tsx` | `/api/shopping-lists/**`, `/api/shopping-items/**`, `/api/planning/recipes/**`, `/api/planning/ingredients/**`, `/api/planning/meals/**`, `/api/planning/procurement-runs/**` |
 | Budget | `components/modules/budget/budget-app.tsx` | `/api/budget/**` |
 | Vehicles | `components/modules/vehicles/vehicles-app.tsx` | `/api/vehicles/**` |
 | Pantry-to-Planning extension | `components/modules/pantry/pantry-planning-extension.tsx` | `/api/items`, `/api/items/:id/adjust` |
@@ -42,8 +42,10 @@ Pantry only when Pantry is enabled.
 - Planning initially loads shopping lists and supports create, read, edit, check/reopen, and delete
   for lists and their items. The Recipes tab lazily loads its household recipe book; editors
   additionally load reusable ingredients. Search, scaled preview, create/edit and archive/restore
-  use only Planning APIs. Both tabs preserve drafts; household unmount cancels/discards them.
-  See [recipe editor](planning-recipe-editor.md). Planning has no Pantry import, state, or request path.
+  use only Planning APIs. Week plan lazily loads meals and the household run; its editors create,
+  move/remove and explicitly refresh snapshots or manage the single run. All three tabs preserve
+  drafts; household unmount cancels/discards them. See [recipe editor](planning-recipe-editor.md)
+  and [meal planning](planning-meals.md). Planning has no Pantry import, state, or request path.
 - Pantry loads only inventory, overview, reusable catalog, and storage-zone data. Its mutations
   refresh only Pantry.
 - Budget loads only when `#budget` is active and never requests Pantry or Planning APIs.

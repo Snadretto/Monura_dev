@@ -12,13 +12,18 @@ import {
   type DatabaseRow,
 } from "@/lib/server/db";
 import { queryHouseholdDatabase, type HouseholdContext } from "@/lib/server/households/context";
-import { ValidationError } from "@/lib/server/errors";
+import { PlanningConflictError, ValidationError } from "@/lib/server/errors";
+import { lockPlanningMutation } from "./mutation-lock";
 import type { ShoppingList, ShoppingListItem } from "@/lib/types";
 
 export {
   createPlanningIngredient, deletePlanningIngredient, fetchPlanningIngredients, getPlanningIngredient,
   updatePlanningIngredient, createRecipe, fetchRecipes, getRecipe, getRecipeSnapshot, updateRecipe
 } from "./recipe-service";
+export {
+  fetchPlannedMeals, getPlannedMeal, createPlannedMeal, updatePlannedMeal, refreshPlannedMeal, deletePlannedMeal,
+  fetchProcurementRuns, createProcurementRun, updateProcurementRun, finishProcurementRun
+} from "./meal-service";
 
 type ShoppingListPayload = {
   name: string;
@@ -305,6 +310,10 @@ export async function updateShoppingList(context: HouseholdContext, shoppingList
 }
 
 export async function deleteShoppingList(context: HouseholdContext, shoppingListId: number): Promise<boolean> {
+  await lockPlanningMutation(context);
+  const runs = await queryPlanningDatabase(context, "SELECT id,status FROM planning_procurement_runs WHERE shopping_list_id=$1 FOR UPDATE", [shoppingListId]);
+  if (runs.rows.some(run => run.status === "active")) throw new PlanningConflictError("Close or cancel the active procurement run before deleting its shopping list.");
+  await queryPlanningDatabase(context, "UPDATE planning_procurement_runs SET shopping_list_id=NULL WHERE shopping_list_id=$1", [shoppingListId]);
   return withPlanningDatabase(context, async (connection) => {
     await connection.query("DELETE FROM shopping_list_items WHERE shopping_list_id = $1", [
       shoppingListId

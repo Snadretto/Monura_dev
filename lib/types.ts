@@ -44,6 +44,27 @@ export type RecipeSnapshot = Readonly<{
   ingredients: readonly Readonly<RecipeIngredient>[];
 }>;
 
+export type PlannedMeal = {
+  id: string;
+  scheduledOn: string;
+  targetServings: string;
+  revision: number;
+  recipeSnapshot: RecipeSnapshot;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ProcurementRun = {
+  id: string;
+  startOn: string;
+  endOn: string;
+  shoppingListId: number | null;
+  status: "active" | "closed" | "cancelled";
+  revision: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type UserProfile = {
   username: string;
   displayName: string;

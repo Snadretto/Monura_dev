@@ -81,4 +81,5 @@ real Keycloak session. Physical Android/WebView, Safari and human acceptance rem
 unverified; user acceptance is still outstanding. No deployment occurred.
 No SQL, migration, lock, RLS or API behavior changed, so PostgreSQL tests were not
 rerun; the [#72 database evidence](planning-recipes.md#verification) remains applicable.
-Meal planning follows in #74 and Pantry linking in #75.
+[Meal planning and the run foundation](planning-meals.md) are implemented by #74;
+Pantry linking follows in #75.

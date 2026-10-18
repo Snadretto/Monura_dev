@@ -18,8 +18,8 @@ describeWithPostgres("Planning recipe migration, schema verification and lifecyc
     return (await f.pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema=$1 ORDER BY table_name", [f.schema])).rows.map(row => row.table_name);
   }
   async function downgradeToV2() {
-    await f.pool.query(`DROP TABLE ${recipeTables.join(", ")}`);
-    await f.pool.query("DELETE FROM monura_module_migrations WHERE module_id='planning' AND version=3");
+    await f.pool.query(`DROP TABLE planning_procurement_runs,planning_meal_ingredients,planning_meals,${recipeTables.join(", ")}`);
+    await f.pool.query("DELETE FROM monura_module_migrations WHERE module_id='planning' AND version>=3");
     resetModuleDatabaseReadinessForTesting("planning");
   }
   async function seed() {
@@ -41,7 +41,7 @@ describeWithPostgres("Planning recipe migration, schema verification and lifecyc
     await ensureDatabase(["planning"]); await f.grant();
     expect((await f.pool.query("SELECT version,name,checksum FROM monura_module_migrations WHERE module_id='planning' AND version<=2 ORDER BY version")).rows).toEqual(historicLedger);
     expect(historicLedger.map(row => row.checksum)).toEqual(PLANNING_MIGRATIONS.slice(0, 2).map(migration => migration.checksum));
-    expect((await f.pool.query("SELECT version FROM monura_module_migrations WHERE module_id='planning' ORDER BY version")).rows).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }]);
+    expect((await f.pool.query("SELECT version FROM monura_module_migrations WHERE module_id='planning' ORDER BY version")).rows).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }]);
     expect(await f.run(f.a, "planning", context => planning.getShoppingList(context, list.id))).toEqual(previousList);
     expect(await f.run(f.a, "planning", context => planning.fetchRecipes(context))).toEqual([]);
     for (const table of recipeTables) expect(await tableNames()).toContain(table);

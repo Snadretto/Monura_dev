@@ -8,13 +8,10 @@ import {
   expectedRevision, planningId, planningObject, planningText, recipeSearchFilters, recipeUnit,
   validateRecipeInput, validateRecipeUpdate, type RecipeLineInput
 } from "./recipe-validation";
+import { lockPlanningMutation as lockMutation } from "./mutation-lock";
 
 function query<T extends DatabaseRow = DatabaseRow>(context: HouseholdContext, sql: string, params: readonly unknown[] = []) {
   return queryHouseholdDatabase<T>(context, "planning", sql, params);
-}
-
-async function lockMutation(context: HouseholdContext): Promise<void> {
-  await query(context, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`monura:planning:mutation:${context.householdId}`]);
 }
 
 function timestamp(): string { return new Date().toISOString(); }
@@ -70,8 +67,8 @@ export async function updatePlanningIngredient(context: HouseholdContext, id: st
   if (Number(current.revision) !== revision) throw new PlanningConflictError();
   if (name !== undefined) await checkIngredientName(context, name, id);
   if (unit !== undefined && !areQuantityUnitsCompatible(String(current.unit), unit)) {
-    const used = await query(context, "SELECT id FROM planning_recipe_ingredients WHERE ingredient_id=$1 LIMIT 1", [id]);
-    if (used.rows.length) throw new PlanningConflictError("This ingredient is used by recipes. Create a new ingredient for a different dimension.");
+    const used = await query(context, "SELECT id FROM planning_recipe_ingredients WHERE ingredient_id=$1 UNION ALL SELECT id FROM planning_meal_ingredients WHERE ingredient_id=$1 LIMIT 1", [id]);
+    if (used.rows.length) throw new PlanningConflictError("This ingredient is used by recipes or planned meals. Create a new ingredient for a different dimension.");
   }
   const result = await query(context, `UPDATE planning_ingredients SET name=$1, unit=$2, dimension=$3,
     revision=revision+1, updated_at=$4 WHERE id=$5 RETURNING *`,
@@ -87,8 +84,8 @@ export async function deletePlanningIngredient(context: HouseholdContext, id: st
   const current = (await query(context, "SELECT revision FROM planning_ingredients WHERE id=$1 FOR UPDATE", [id])).rows[0];
   if (!current) return false;
   if (Number(current.revision) !== revision) throw new PlanningConflictError();
-  const used = await query(context, "SELECT id FROM planning_recipe_ingredients WHERE ingredient_id=$1 LIMIT 1", [id]);
-  if (used.rows.length) throw new PlanningConflictError("This ingredient is used by recipes and cannot be deleted.");
+  const used = await query(context, "SELECT id FROM planning_recipe_ingredients WHERE ingredient_id=$1 UNION ALL SELECT id FROM planning_meal_ingredients WHERE ingredient_id=$1 LIMIT 1", [id]);
+  if (used.rows.length) throw new PlanningConflictError("This ingredient is used by recipes or planned meals and cannot be deleted.");
   return ((await query(context, "DELETE FROM planning_ingredients WHERE id=$1", [id])).rowCount ?? 0) > 0;
 }
 

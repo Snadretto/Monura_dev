@@ -5,7 +5,8 @@ RP-03 implements the backend recipe/ingredient part of
 [RP-01 contract](planning/recipe-meal-planning-contract.md). It uses the
 [exact quantity helpers from #71](pantry-quantity-conversion.md).
 The [recipe editor](planning-recipe-editor.md) connects these APIs in #73;
-meal planning and procurement remain subsequent work (#74–#78).
+[meal planning and the run foundation](planning-meals.md) are implemented by #74.
+Stock integration, shortages and list synchronization remain subsequent work (#75–#78).
 
 ## Ownership and persistence
 
@@ -111,10 +112,10 @@ One SQL statement reads the recipe header and all ordered rows from a consistent
 snapshot. `getRecipeSnapshot` exposes a detached, deeply frozen schema-version-1
 snapshot with recipe ID/revision, title, base servings, instructions, source and rows.
 Later recipe edits/archive operations cannot alter a previously read snapshot.
-Snapshot reads also support archived recipes for historical use; #74 must still reject
-new planning of archived recipes and persist meal snapshots explicitly. Its new
-ingredient references must preserve the dimension protection and extend mutation
-checks to meal references as needed.
+Snapshot reads also support archived recipes for historical use. #74 persists meal
+snapshots explicitly and rejects new planning/refresh of archived recipes while
+preserving existing meals. Its composite ingredient/dimension references and mutation
+checks extend deletion/dimension protection to meal-only ingredients.
 
 ## Planning-only and remaining integration
 

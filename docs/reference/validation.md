@@ -11,6 +11,8 @@ Recipe quantities and rounding for #68 follow the
 [RP-01 contract](../planning/recipe-meal-planning-contract.md#3-mengen-genauigkeit-und-grenzen).
 The shared exact helpers and [safe Pantry unit changes](../pantry-quantity-conversion.md)
 are implemented by #71. [Recipe/ingredient APIs](../planning-recipes.md) are implemented by #72.
+[Meals and run APIs](../planning-meals.md) use strict local dates (1900–9999), 1–366-day
+ranges, decimal target servings and at most 1000 meals in a run. Snapshots are server-owned.
 
 | Entity | Accepted fields |
 | --- | --- |
@@ -19,8 +21,10 @@ are implemented by #71. [Recipe/ingredient APIs](../planning-recipes.md) are imp
 | Zone | `name`, `floor`, `room`, `details`, `acceptance_mode` |
 | Shopping list | `name`, `notes` |
 | Shopping item | `name`, `amount`, `unit`, `details`, `notes`, `is_checked` |
-| Planning ingredient | `name`, `unit`; PATCH additionally requires `expected_revision`; DELETE requires `expected_revision` and no recipe references |
+| Planning ingredient | `name`, `unit`; PATCH additionally requires `expected_revision`; DELETE requires `expected_revision` and no recipe or meal references |
 | Recipe | `title`, `base_servings`, `instructions`, nullable `source_url`, ordered `ingredients[{ingredient_id,quantity,unit,note}]`; PATCH requires `expected_revision` and additionally allows boolean `archived` |
+| Planned meal | POST `recipe_id`, `scheduled_on`, `target_servings`; PATCH `expected_revision` plus date and/or servings; DELETE `expected_revision`; refresh requires meal and recipe revisions |
+| Procurement run | POST `start_on`, `end_on`, integer `shopping_list_id`; PATCH `expected_revision` and changed fields; close/cancel requires revision and explicit corresponding confirmation flag |
 | Budget category | `name`, `parent_id`, `kind`, current/target budget amounts and billing frequencies, legacy current/target monthly/yearly budgets, `active`, `sort_order` |
 | Budget item | `name`, `category_id`, `amount`, `frequency`, due/start/end dates, payment method, `auto_book`, active flag, notes |
 | Budget transaction | `date`, `amount`, `category_id`, merchant, payment method, source, description, notes, status, budget/tax flags |

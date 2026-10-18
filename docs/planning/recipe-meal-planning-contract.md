@@ -6,7 +6,10 @@ Stand: 2026-10-14. Verbindlicher Implementierungsvertrag für
 Die folgenden Regeln präzisieren den akzeptierten MVP-Plan. Sie beschreiben den
 Zielzustand für #71–#78. Die Mengenbasis (#71) und
 [Rezept-/Zutaten-APIs samt Planning v3 (#72)](../planning-recipes.md) sind implementiert;
-Rezept-UI, Mahlzeiten und Einkaufsläufe folgen in den nachfolgenden Issues.
+Die [Rezept-UI (#73)](../planning-recipe-editor.md) und
+[Wochenplanung mit Mahlzeitensnapshots und Laufgrundlage (#74)](../planning-meals.md)
+sind ebenfalls implementiert. Bestandsintegration, Bedarfsberechnung und gespeicherte
+Einkaufsvorschauen folgen in #75–#77.
 Eine menschliche Abnahme des Features steht aus. Änderungen an diesen Entscheidungen
 müssen vor davon abhängigen Implementierungen hier dokumentiert werden.
 

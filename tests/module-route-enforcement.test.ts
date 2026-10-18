@@ -17,6 +17,8 @@ import { PATCH as updateShoppingItem } from "@/app/api/shopping-items/[id]/route
 import { GET as getShoppingLists } from "@/app/api/shopping-lists/route";
 import { GET as getRecipes } from "@/app/api/planning/recipes/route";
 import { GET as getIngredients } from "@/app/api/planning/ingredients/route";
+import { GET as getMeals } from "@/app/api/planning/meals/route";
+import { GET as getRuns } from "@/app/api/planning/procurement-runs/route";
 import { GET as getVehicles } from "@/app/api/vehicles/route";
 import { householdAuthFixture } from "./helpers/household-auth-fixture";
 
@@ -62,6 +64,8 @@ describe("disabled module route enforcement", () => {
         getShoppingLists(new NextRequest("http://localhost/api/shopping-lists")),
         getRecipes(new NextRequest("http://localhost/api/planning/recipes")),
         getIngredients(new NextRequest("http://localhost/api/planning/ingredients")),
+        getMeals(new NextRequest("http://localhost/api/planning/meals?from=2026-10-19&to=2026-10-25")),
+        getRuns(new NextRequest("http://localhost/api/planning/procurement-runs")),
         getBudgetDashboard(
           new NextRequest("http://localhost/api/budget/dashboard?month=2026-07")
         ),
@@ -86,6 +90,8 @@ describe("disabled module route enforcement", () => {
     ["pantry", "planning", "http://localhost/api/shopping-lists", getShoppingLists],
     ["pantry", "planning", "http://localhost/api/planning/recipes", getRecipes],
     ["budget", "planning", "http://localhost/api/planning/ingredients", getIngredients],
+    ["pantry", "planning", "http://localhost/api/planning/meals?from=2026-10-19&to=2026-10-25", getMeals],
+    ["budget", "planning", "http://localhost/api/planning/procurement-runs", getRuns],
     [
       "pantry",
       "budget",
