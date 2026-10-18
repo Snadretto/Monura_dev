@@ -42,6 +42,12 @@ AsyncLocalStorage execution guard prevents opening the ordinary privileged pool 
 callbacks, including nested legacy service/maintenance paths and descendant asynchronous work.
 There is no mutable global active household.
 
+#75 adds frozen `availableModuleIds` metadata from the already locked effective
+assignment intersection. It grants no additional executor/table access. The optional
+[Pantry/Planning integration](planning-pantry-stock.md) uses separate complete
+transactions and checks both effective grants in every step, including final Planning
+publication after a Pantry read; contexts still authorize exactly one owner.
+
 All SQL strings remain trusted application code and all user values must be bound parameters. This
 API is **not a sandbox for arbitrary SQL or malicious plugins**: deliberately executing `RESET ROLE`,
 transaction control, `set_config`, security-definer functions, or creating a separate `pg` connection

@@ -24,6 +24,7 @@ export {
   fetchPlannedMeals, getPlannedMeal, createPlannedMeal, updatePlannedMeal, refreshPlannedMeal, deletePlannedMeal,
   fetchProcurementRuns, createProcurementRun, updateProcurementRun, finishProcurementRun
 } from "./meal-service";
+export { setPlanningPantryLink, validatePantryLink } from "./pantry-link-service";
 
 type ShoppingListPayload = {
   name: string;

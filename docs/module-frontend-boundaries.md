@@ -19,6 +19,7 @@ mutate Pantry, Planning, Budget, or Vehicles data.
 | Budget | `components/modules/budget/budget-app.tsx` | `/api/budget/**` |
 | Vehicles | `components/modules/vehicles/vehicles-app.tsx` | `/api/vehicles/**` |
 | Pantry-to-Planning extension | `components/modules/pantry/pantry-planning-extension.tsx` | `/api/items`, `/api/items/:id/adjust` |
+| Ingredient-stock extension | `components/modules/pantry/planning-stock-extension.tsx` | `/api/planning/pantry-stock`, `/api/planning/ingredients/:id/pantry-link`; both modules required for reads/linking |
 
 `components/modules/module-host.tsx` dynamically imports only the active enabled module. Disabled
 modules are not mounted, and Home mounts no module entry. Changing the active hash unmounts the old
@@ -69,6 +70,13 @@ Pantry -> enable Planning -> disable Pantry. In either order, the integration ex
 middle state and Planning shopping-list data remains available afterward.
 
 ## Request matrix
+
+The additional [ingredient-stock extension](planning-pantry-stock.md) mounts only in
+Week plan with both effective modules and reads only after explicit stock review.
+Its stock and link URLs are Planning-owned integrations; they never accept browser
+stock as authoritative. Errors stay in that extension. Planning-only can remove an
+existing link from its recipe editor through the Planning DELETE endpoint, without
+loading Pantry. Closed link drafts retain the existing household disposal guard.
 
 After the two core metadata requests, an active single-module workspace may issue only:
 

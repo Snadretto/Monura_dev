@@ -69,6 +69,12 @@ procurement run remains visible across weeks. Meal/run drawers retain closed dra
 use the shared household guard and abort old requests on unmount. See
 [meal planning](planning-meals.md) for persistence, API and verification details.
 
+With both modules enabled, Week plan offers explicit ingredient-stock review and a
+native link-confirmation drawer. A selectable cooking date controls eligible/MHD-review
+totals; zone, free-unit and missing-reference issues stay visible. Planning-only can
+remove a saved stock link from the recipe editor without a Pantry request. See
+[authorized stock integration](planning-pantry-stock.md).
+
 ## Editors and login
 
 Pantry, Vehicles, and Budget's transaction, salary, and receipt editors share a

@@ -8,8 +8,9 @@ Zielzustand für #71–#78. Die Mengenbasis (#71) und
 [Rezept-/Zutaten-APIs samt Planning v3 (#72)](../planning-recipes.md) sind implementiert;
 Die [Rezept-UI (#73)](../planning-recipe-editor.md) und
 [Wochenplanung mit Mahlzeitensnapshots und Laufgrundlage (#74)](../planning-meals.md)
-sind ebenfalls implementiert. Bestandsintegration, Bedarfsberechnung und gespeicherte
-Einkaufsvorschauen folgen in #75–#77.
+sind ebenfalls implementiert. [Beständige Pantry-Zuordnung und autorisierte
+Bestandssnapshots (#75)](../planning-pantry-stock.md) sind angeschlossen.
+Bedarfsberechnung und gespeicherte Einkaufsvorschauen folgen in #76/#77.
 Eine menschliche Abnahme des Features steht aus. Änderungen an diesen Entscheidungen
 müssen vor davon abhängigen Implementierungen hier dokumentiert werden.
 

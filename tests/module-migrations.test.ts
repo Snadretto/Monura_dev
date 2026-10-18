@@ -54,7 +54,7 @@ const OWNED_TABLES: Record<ModuleId, readonly string[]> = {
 };
 
 const MIGRATION_HEADS: Record<ModuleId, number> = {
-  pantry: 3,
+  pantry: 4,
   planning: 4,
   budget: 5,
   vehicles: 10

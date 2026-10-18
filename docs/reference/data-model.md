@@ -5,7 +5,8 @@ for #68 are specified in the
 [RP-01 contract](../planning/recipe-meal-planning-contract.md#8-persistenzvertrag-für-die-folgenden-issues).
 The [recipe/ingredient subset](../planning-recipes.md) is implemented by Planning v3;
 [meals/run foundation](../planning-meals.md) is implemented by Planning v4. Stock
-integration, stored previews and stable Pantry reference IDs remain future migrations.
+integration and stable Pantry reference IDs are implemented by
+[Pantry v4/#75](../planning-pantry-stock.md). Stored previews remain future work.
 
 Read only the reference needed for the task. Paths are repository-relative.
 The [household feature checkpoint](../feature-checkpoint.md) describes the connected
@@ -31,10 +32,10 @@ preserving existing DTOs and historical migration chains.
 | `monura_legacy_household` | singleton key `1`, `household_id`, confirmation time | Empty until an explicit privileged upgrade confirms legacy ownership; disabled modules must later use the same owner. |
 | `items` | `household_id`, `id`, `name`, `category`, optional `standard_item_id`, `storage_zone`, `quantity`, `unit`, `minimum_quantity`, `best_before`, `notes`, timestamps | `storage_zone` is text, not a DB foreign key. Service validates it against the household's `zones`; standardized rows inherit name/category/unit from their catalog definition. |
 | `zones` | `household_id`, `id`, `name`, `floor`, `room`, `details`, `acceptance_mode`, timestamps | Unique index on `(household_id, LOWER(name))`. Modes are `standardized_only`, `universal`, and `freeform_only`; existing zones migrate to `universal`. |
-| `pantry_standard_items` | `household_id`, `id`, `name`, `category`, `unit`, timestamps | Reusable case-insensitively unique definitions within a household that may be linked from inventory records in multiple compatible zones. |
+| `pantry_standard_items` | `household_id`, `id`, immutable UUID `reference_id`, `name`, `category`, `unit`, timestamps | Reusable case-insensitively unique definitions; UUID backfill/default/unique index and immutable trigger preserve stable identity across rename/unit conversion and archive restore. Purge/recreation generates new identities. |
 | `shopping_lists` | `household_id`, `id`, `name`, `notes`, `created_at`, `updated_at` | Ordered by recent update/create/name. |
 | `shopping_list_items` | `household_id`, `id`, `shopping_list_id`, `name`, `amount`, `unit`, `details`, `notes`, `is_checked`, `created_at`, `updated_at` | Composite `(household_id, shopping_list_id)` FK cascades on list delete. |
-| `planning_ingredients` | `household_id`, UUID `id`, name/unit/dimension, revision, nullable Pantry ID/UUID pair, timestamps | Forced RLS; case-insensitive names unique within household; no Pantry FK or initialized Pantry dependency. |
+| `planning_ingredients` | `household_id`, UUID `id`, name/unit/dimension, revision, nullable Pantry ID/UUID pair, timestamps | Forced RLS; case-insensitive names and confirmed Pantry UUIDs unique within household; links use authorized stock reads, no Pantry FK or required Pantry initialization. |
 | `planning_recipes` | `household_id`, UUID `id`, title, decimal `base_servings`, instructions, nullable source URL, archived flag, revision, timestamps | Forced RLS; positive servings bounded at 1000; archive preserves rows. |
 | `planning_recipe_ingredients` | `household_id`, UUID `id`, recipe/ingredient IDs, dimension, saved ingredient name, order, nullable quantity/unit pair, note | Composite household/recipe FK cascades; household/ingredient/dimension FK restricts deletion/dimension change. Ordered rows and note/quantity limits are checked. |
 | `planning_meals` | `household_id`, UUID `id`, recipe ID/revision, local date, target servings, saved recipe header/base servings, own revision/timestamps | Forced RLS and composite household/recipe RESTRICT reference. Recipe edits/archive preserve snapshots. |

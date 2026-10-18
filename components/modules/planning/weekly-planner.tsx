@@ -7,7 +7,7 @@ import { addCalendarDays, calendarWeek, localToday } from "@/lib/planning-dates"
 import type { PlannedMeal, ProcurementRun, ShoppingList } from "@/lib/types";
 
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-export function WeeklyPlanner({ apiClient = requestJson, shoppingLists }: { apiClient?: typeof requestJson; shoppingLists: ShoppingList[] }) {
+export function WeeklyPlanner({ apiClient = requestJson, shoppingLists, stockExtension }: { apiClient?: typeof requestJson; shoppingLists: ShoppingList[]; stockExtension?: (scheduledOn: string, onLinkChange: () => void) => React.ReactNode }) {
   const [date, setDate] = useState(localToday);
   const days = calendarWeek(date), from = days[0], to = days[days.length - 1];
   const [meals, setMeals] = useState<PlannedMeal[]>([]), [runs, setRuns] = useState<ProcurementRun[]>([]);
@@ -85,5 +85,6 @@ export function WeeklyPlanner({ apiClient = requestJson, shoppingLists }: { apiC
     </>}
     {draft ? <MealEditor meal={draft.meal} date={draft.date} open={mealOpen} apiClient={apiClient} onClose={() => setMealOpen(false)} onDiscard={() => { setDraft(null); setMealOpen(false); }} onSaved={() => { setDraft(null); setMealOpen(false); changed("Meal saved. Affected procurement previews are out of date."); }} /> : null}
     {runDraft ? <ProcurementRunEditor run={runDraft.run} from={runDraft.from} to={runDraft.to} lists={shoppingLists} open={runOpen} apiClient={apiClient} onClose={() => setRunOpen(false)} onDiscard={() => { setRunDraft(null); setRunOpen(false); }} onSaved={() => { setRunDraft(null); setRunOpen(false); changed("Procurement run saved. Previous previews are out of date."); }} /> : null}
+    {stockExtension?.(from, () => changed("Ingredient stock link changed. Previous procurement previews are out of date."))}
   </section>;
 }

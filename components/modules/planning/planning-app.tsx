@@ -11,6 +11,7 @@ import { WeeklyPlanner } from "@/components/modules/planning/weekly-planner";
 export type PlanningAppProps = {
   apiClient?: typeof requestJson;
   extension?: React.ReactNode;
+  stockExtension?: (scheduledOn: string, onLinkChange: () => void) => React.ReactNode;
 };
 
 type ShoppingListFormState = {
@@ -101,7 +102,7 @@ function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-export function PlanningApp({ extension, apiClient = requestJson }: PlanningAppProps) {
+export function PlanningApp({ extension, stockExtension, apiClient = requestJson }: PlanningAppProps) {
   const [view, setView] = useState<"shopping" | "recipes" | "week">("shopping");
   const [recipesOpened, setRecipesOpened] = useState(false);
   const [weekOpened, setWeekOpened] = useState(false);
@@ -355,7 +356,7 @@ export function PlanningApp({ extension, apiClient = requestJson }: PlanningAppP
 
       <WorkspaceTabs id="planning" label="Planning sections" tabs={[{ id: "shopping", label: "Shopping lists" }, { id: "recipes", label: "Recipes" }, { id: "week", label: "Week plan" }]} value={view} onChange={next => { setView(next); if (next === "recipes") setRecipesOpened(true); if (next === "week") setWeekOpened(true); }} />
       <div role="tabpanel" id="planning-panel-week" aria-labelledby="planning-tab-week" hidden={view !== "week"}>
-        {weekOpened ? <WeeklyPlanner apiClient={apiClient} shoppingLists={shoppingLists} /> : null}
+        {weekOpened ? <WeeklyPlanner apiClient={apiClient} shoppingLists={shoppingLists} stockExtension={stockExtension} /> : null}
       </div>
       <div role="tabpanel" id="planning-panel-recipes" aria-labelledby="planning-tab-recipes" hidden={view !== "recipes"}>
         {recipesOpened ? <RecipeBook apiClient={apiClient} /> : null}

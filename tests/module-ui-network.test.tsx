@@ -389,6 +389,25 @@ function resetTransitionStage(): void {
 }
 
 describe("module UI network isolation", () => {
+  it.each([false, true])("gates ingredient stock on both effective modules (Pantry enabled: %s)", async pantryEnabled => {
+    const { requests } = renderMode(pantryEnabled ? ["pantry", "planning"] : ["planning"], "planning", {
+      "/api/shopping-lists": { lists: [] }, "/api/items": { items: [] },
+      "/api/planning/meals": { meals: [] }, "/api/planning/procurement-runs": { runs: [], activeRunId: null },
+      "/api/planning/pantry-stock": (url: URL) => ({ snapshot: { schemaVersion: 1, readAt: "2026-10-19T10:00:00Z", scheduledOn: url.searchParams.get("scheduled_on"), contextRevision: SESSION.contextRevision, catalog: [], ingredients: [], unassignedItems: [] } })
+    });
+    const user = userEvent.setup(); await screen.findByText("No shopping lists yet.");
+    await user.click(screen.getByRole("tab", { name: "Week plan" })); await screen.findByText(/No active procurement run/);
+    expect(requests.some(request => request.path === "/api/planning/pantry-stock")).toBe(false);
+    if (pantryEnabled) {
+      await user.click(await screen.findByRole("button", { name: "Review ingredient stock" }));
+      await screen.findByText("Create recipe ingredients in Recipes first.");
+      expect(requests.filter(request => request.path === "/api/planning/pantry-stock")).toHaveLength(1);
+    } else {
+      expect(screen.queryByRole("button", { name: "Review ingredient stock" })).not.toBeInTheDocument();
+      expect(requests.some(request => request.path === "/api/items")).toBe(false);
+    }
+  });
+
   it("binds week requests to the household and discards a closed meal draft only after confirmation", async () => {
     const households = [{ id: "a", name: "Household A" }, { id: "b", name: "Household B" }];
     let session: HouseholdSessionPayload = { ...SESSION, households, activeHousehold: households[0] };

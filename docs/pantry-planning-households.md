@@ -4,7 +4,8 @@ The recipe/meal/procurement extension in #68 starts with the
 [RP-01 implementation contract](planning/recipe-meal-planning-contract.md).
 It specifies separate authorized module transactions and their snapshot limit;
 the [recipe UI](planning-recipe-editor.md) and [meal/run foundation](planning-meals.md)
-are implemented by #73/#74; stock integration and procurement previews remain subsequent work.
+are implemented by #73/#74. [Confirmed Pantry links and authorized stock reads](planning-pantry-stock.md)
+are implemented by #75; procurement previews remain subsequent work.
 
 #71 adds [exact quantities and safe Pantry unit changes](pantry-quantity-conversion.md)
 inside the existing household transaction, without new tables or changed RLS policies.

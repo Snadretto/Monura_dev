@@ -51,7 +51,9 @@ const MODULE_ROUTE_INVENTORY = {
   ],
   planning: [
     "app/api/planning/ingredients/[id]/route.ts",
+    "app/api/planning/ingredients/[id]/pantry-link/route.ts",
     "app/api/planning/ingredients/route.ts",
+    "app/api/planning/pantry-stock/route.ts",
     "app/api/planning/meals/[id]/refresh-recipe/route.ts",
     "app/api/planning/meals/[id]/route.ts",
     "app/api/planning/meals/route.ts",
@@ -206,12 +208,14 @@ describe("module route inventory", () => {
         expect(source).toContain('from "@/lib/server/households/http"');
 
         for (const { method, segment } of handlers) {
-          const guardPosition = segment.indexOf(expectedGuard);
+          const integration = (routeFile === "app/api/planning/ingredients/[id]/pantry-link/route.ts" && method === "PUT") || (routeFile === "app/api/planning/pantry-stock/route.ts" && method === "GET");
+          const guard = integration ? "withPantryPlanningIntegration(request," : expectedGuard;
+          const guardPosition = segment.indexOf(guard);
           const firstTryStatement = segment.match(/try\s*{\s*([^\r\n]+)/)?.[1] || "";
 
           expect(guardPosition, `${routeFile} ${method} is missing its module guard`).toBeGreaterThan(-1);
           expect(firstTryStatement, `${routeFile} ${method} must guard before doing work`).toContain(
-            expectedGuard
+            guard
           );
         }
 

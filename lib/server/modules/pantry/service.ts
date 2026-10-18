@@ -23,6 +23,7 @@ import type {
 } from "@/lib/types";
 import { convertPantryQuantity, normalizePantryUnit, roundPantryQuantity } from "@/lib/pantry-units";
 import { normalizeQuantityUnit, parseDecimalQuantity, QuantityError, toBaseQuantity } from "@/lib/quantities";
+export { readPantryStock } from "./stock-service";
 
 type ItemFilters = {
   search?: string;
@@ -351,6 +352,7 @@ function rowToZone(row: DatabaseRow): Zone {
 function rowToStandardItem(row: DatabaseRow): PantryStandardItem {
   return {
     id: asNumber(row.id),
+    referenceId: String(row.reference_id),
     name: String(row.name),
     category: String(row.category),
     unit: String(row.unit),

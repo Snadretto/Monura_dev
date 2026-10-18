@@ -1,10 +1,12 @@
 import { DataType, newDb } from "pg-mem";
+import { randomUUID } from "node:crypto";
 import type { DatabaseConnection, DatabasePool, DatabaseRow } from "@/lib/server/db";
 
 // pg-mem cannot implement PostgreSQL RLS or table locks. Skip only that syntax in
 // these schema/ledger unit fixtures. Isolation and locking run against real PG.
 export function memoryMigrationPool(): DatabasePool {
   const memory = newDb();
+  memory.public.registerFunction({ name: "gen_random_uuid", args: [], returns: DataType.uuid, impure: true, implementation: randomUUID });
   memory.public.registerFunction({ name: "btrim", args: [DataType.text], returns: DataType.text, implementation: (value: string) => value.trim() });
   memory.public.registerFunction({ name: "length", args: [DataType.text], returns: DataType.integer, implementation: (value: string) => value.length });
   const adapter = memory.adapters.createPg();
@@ -15,6 +17,8 @@ export function memoryMigrationPool(): DatabasePool {
     wrapped.add(executor);
     const query = executor.query.bind(executor);
     executor.query = async <Row extends DatabaseRow = DatabaseRow>(sql: string, params?: readonly unknown[]) => {
+      // Immutable-reference triggers are checked on real PostgreSQL; pg-mem has no PL/pgSQL.
+      if (/^CREATE (?:OR REPLACE FUNCTION|TRIGGER) monura_pantry_reference_immutable/i.test(sql.trim())) return { rows: [], rowCount: 0 };
       if (/^(?:LOCK TABLE |CREATE POLICY |ALTER TABLE .* (?:ENABLE|FORCE) ROW LEVEL SECURITY)/i.test(sql.trim())) return { rows: [], rowCount: 0 };
       // pg-mem chooses different automatic FK names; give historical inline FKs
       // PostgreSQL's names so the new migration drops the same old constraint.

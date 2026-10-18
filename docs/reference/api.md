@@ -14,8 +14,9 @@ require `X-Monura-CSRF` and the configured external Origin. Household IDs are no
 The recipe/meal/procurement APIs for #68 are specified in the
 [RP-01 contract](../planning/recipe-meal-planning-contract.md#9-api-vertrag).
 [Recipe/ingredient APIs](../planning-recipes.md) are implemented by #72;
-[Meal and run APIs](../planning-meals.md) are implemented by #74; stock/shortage previews
-and confirmations remain subsequent work. The table describes the current runtime.
+[Meal and run APIs](../planning-meals.md) are implemented by #74;
+[authorized stock reads and ingredient links](../planning-pantry-stock.md) by #75.
+Shortage previews and confirmations remain subsequent work. The table describes the current runtime.
 
 All data APIs except `/api/health` and `/api/auth-config` require `requireApiSession(request)`.
 
@@ -38,7 +39,7 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/items` | `GET`, `POST` | `fetchItems(filters)`, `createItem(body)`. Query filters: `search`, `category`, `location`, `status`. |
 | `/api/items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateItem(id, body)`, `deleteItem(id)`; unit changes convert quantities/minimums, explicit replacements require `confirm_unit_change=true` and both target amounts. See [unit conversion](../pantry-quantity-conversion.md). |
 | `/api/items/[id]/adjust` | `POST` | `adjustQuantity(id, delta, expected_unit?)`. Clamps quantity at zero; an optional stale unit hint rejects the adjustment with 400. Pantry and its Planning extension send the displayed unit. |
-| `/api/pantry-standard-items` | `GET`, `POST` | `fetchStandardItems()`, `createStandardItem(body)` for reusable Pantry definitions. |
+| `/api/pantry-standard-items` | `GET`, `POST` | `fetchStandardItems()`, `createStandardItem(body)` for reusable Pantry definitions; server-generated immutable `referenceId` is additive in DTOs. |
 | `/api/pantry-standard-items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateStandardItem(id, body)`, `deleteStandardItem(id)`; compatible unit changes atomically convert linked quantities/minimums, incompatible/lossy changes fail. Deletion is blocked while referenced. |
 | `/api/zones` | `GET`, `POST` | `fetchZones()`, `createZone(body)`. |
 | `/api/zones/[id]` | `PATCH`, `PUT`, `DELETE` | `updateZone(id, body)`, `deleteZone(id)`. |
@@ -54,6 +55,8 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/shopping-items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateShoppingListItem(id, body)`, `deleteShoppingListItem(id)`. |
 | `/api/planning/ingredients` | `GET`, `POST` | `fetchPlanningIngredients(search?)`, `createPlanningIngredient(body)`; household-scoped reusable ingredient identities. |
 | `/api/planning/ingredients/[id]` | `GET`, `PATCH`, `DELETE` | Read/update/delete an ingredient UUID; mutations require `expected_revision`, deletion requires no recipe references. |
+| `/api/planning/ingredients/[id]/pantry-link` | `PUT`, `DELETE` | Confirm `{expected_revision,standard_item_id,reference_id}` using separate authorized owner transactions; DELETE needs only Planning and `{expected_revision}`. |
+| `/api/planning/pantry-stock` | `GET` | Required `scheduled_on=YYYY-MM-DD`; fresh server stock snapshot with exact eligible totals, zone/MHD/legacy review rows; both effective modules required. |
 | `/api/planning/recipes` | `GET`, `POST` | `fetchRecipes({search, archived})`, `createRecipe(body)`; archive filter `false` (default), `true` or `all`. |
 | `/api/planning/recipes/[id]` | `GET`, `PATCH` | Read/update a recipe UUID with `expected_revision`; ingredients replace the complete ordered array, `archived` archives/restores. |
 | `/api/budget/dashboard` | `GET` | `getBudgetDashboard(month, scenario)`. Query: `month=YYYY-MM`, `scenario=current|target`. |

@@ -207,6 +207,9 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-text
 .recipe-amounts li p { flex-basis: 100%; }
 .recipe-preparation { white-space: pre-wrap; }
 .weekly-planner { display: grid; gap: 16px; min-width: 0; }
+.stock-link-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 12px; min-width: 0; }
+.stock-position-list { padding-left: 20px; overflow-wrap: anywhere; }
+.stock-position-list li { margin: 8px 0; }
 .weekly-planner label { display: grid; gap: 6px; }
 .weekly-planner h3, .weekly-planner h4, .weekly-planner p { margin: 0; }
 .weekly-planner > .panel-heading { flex-wrap: wrap; }

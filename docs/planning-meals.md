@@ -65,9 +65,9 @@ removal therefore invalidate any preview's captured run revision atomically. Unr
 recipe edits and meals outside the run leave that revision unchanged. Listing another
 week never creates another run, stock allocation or inventory promise.
 
-This issue establishes the run and revision boundary. Actual stock integration (#75),
-aggregated shortages (#76), stored previews and generated shopping items (#77) are
-separate work. There is no preview table/confirmation endpoint or generated shopping
+This issue establishes the run and revision boundary. [Stock integration](planning-pantry-stock.md)
+is implemented by #75; aggregated shortages (#76), stored previews and generated
+shopping items (#77) are separate work. There is no preview table/confirmation endpoint or generated shopping
 field yet. #77 must extend the same locked close/cancel/list-change boundaries with
 generated-position reconciliation before introducing such positions. It must compare
 the captured run revision and fingerprints; #74 never claims a physical reservation.

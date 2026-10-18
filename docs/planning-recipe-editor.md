@@ -82,4 +82,4 @@ unverified; user acceptance is still outstanding. No deployment occurred.
 No SQL, migration, lock, RLS or API behavior changed, so PostgreSQL tests were not
 rerun; the [#72 database evidence](planning-recipes.md#verification) remains applicable.
 [Meal planning and the run foundation](planning-meals.md) are implemented by #74;
-Pantry linking follows in #75.
+[Pantry linking and stock review](planning-pantry-stock.md) are implemented by #75.

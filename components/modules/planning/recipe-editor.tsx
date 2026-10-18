@@ -108,6 +108,17 @@ export function RecipeEditor({ recipe, open, apiClient, onClose, onSaved, onDisc
     finally { busy.current = false; if (!signal.aborted) setPending(false); }
   }
 
+  async function unlinkIngredient(ingredient: PlanningIngredient) {
+    if (busy.current || !window.confirm(`Remove the saved Pantry link for ${ingredient.name}?`)) return;
+    busy.current = true; setPending(true); setError("");
+    const signal = lifetime.current!.signal;
+    try {
+      const payload = await apiClient<{ ingredient: PlanningIngredient }>(`/api/planning/ingredients/${ingredient.id}/pantry-link`, { method: "DELETE", signal, body: JSON.stringify({ expected_revision: ingredient.revision }) });
+      if (!signal.aborted) { setIngredients(current => current.map(entry => entry.id === ingredient.id ? payload.ingredient : entry)); setIngredientNotice("Saved stock link removed. Recipe quantities are unchanged."); }
+    } catch (error) { if (!signal.aborted) report(error); }
+    finally { busy.current = false; if (!signal.aborted) setPending(false); }
+  }
+
   function moveLine(index: number, offset: number) {
     setDraft(current => {
       const lines = [...current.lines];
@@ -150,6 +161,7 @@ export function RecipeEditor({ recipe, open, apiClient, onClose, onSaved, onDisc
               <label>Unit<select value={line.unit} onChange={event => changeLine(line.key, { unit: event.target.value as QuantityUnit })}>{units.map(unit => <option key={unit} value={unit}>{unit}</option>)}</select></label>
             </div> : <p>Shown as a manual check; it will not be treated as zero.</p>}
             <label>{line.unquantified ? "Note (required)" : "Ingredient note"}<input required={line.unquantified} maxLength={1000} value={line.note} placeholder={line.unquantified ? "For example: to taste" : "Optional preparation note"} onChange={event => changeLine(line.key, { note: event.target.value })} /></label>
+            {ingredient?.pantryReferenceId ? <button className="button button-secondary" type="button" onClick={() => void unlinkIngredient(ingredient)}>Remove saved stock link for {ingredient.name}</button> : null}
             <div className="item-actions">
               <button className="action-chip" type="button" data-household-edit disabled={index === 0} aria-label={`Move ingredient ${index + 1} up`} onClick={() => moveLine(index, -1)}>Move up</button>
               <button className="action-chip" type="button" data-household-edit disabled={index === draft.lines.length - 1} aria-label={`Move ingredient ${index + 1} down`} onClick={() => moveLine(index, 1)}>Move down</button>

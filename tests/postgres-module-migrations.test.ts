@@ -147,6 +147,7 @@ describeWithPostgres("PostgreSQL module migration integration", () => {
       { module_id: "pantry" },
       { module_id: "pantry" },
       { module_id: "pantry" },
+      { module_id: "pantry" },
       { module_id: "planning" },
       { module_id: "planning" },
       { module_id: "planning" },
@@ -218,7 +219,7 @@ describeWithPostgres("PostgreSQL module migration integration", () => {
        WHERE module_id = 'pantry'
        ORDER BY version`
     );
-    expect(enabledLedger.rows).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }]);
+    expect(enabledLedger.rows).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }]);
     const migratedColumns = await database.query<{ column_name: string }>(
       `SELECT column_name
        FROM information_schema.columns

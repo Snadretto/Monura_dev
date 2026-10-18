@@ -6,7 +6,8 @@ RP-03 implements the backend recipe/ingredient part of
 [exact quantity helpers from #71](pantry-quantity-conversion.md).
 The [recipe editor](planning-recipe-editor.md) connects these APIs in #73;
 [meal planning and the run foundation](planning-meals.md) are implemented by #74.
-Stock integration, shortages and list synchronization remain subsequent work (#75–#78).
+[Stock integration](planning-pantry-stock.md) is implemented by #75; shortages and list
+synchronization remain subsequent work (#76–#78).
 
 ## Ownership and persistence
 
@@ -120,8 +121,8 @@ checks extend deletion/dimension protection to meal-only ingredients.
 ## Planning-only and remaining integration
 
 The entire recipe flow works with only Planning enabled and no Pantry tables.
-The optional Pantry reference columns remain null and are not editable through these
-APIs. #75 owns confirmed linking and stable Pantry reference creation; there is no
+The optional Pantry reference columns start null and are not editable through these
+recipe/ingredient APIs. [#75](planning-pantry-stock.md) owns confirmed linking and stable Pantry reference creation; there is no
 Pantry FK, service initialization or browser request in this work. The Planning entry
 now connects these APIs through the [#73 recipe book/editor](planning-recipe-editor.md).
 

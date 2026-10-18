@@ -10,6 +10,7 @@ import {
   HouseholdUnavailableError,
   ModuleUnavailableError,
   PlanningConflictError,
+  PantrySnapshotUnavailableError,
   ValidationError
 } from "@/lib/server/errors";
 
@@ -61,6 +62,7 @@ export function handleRouteError(error: unknown): NextResponse {
 }
 
 function routeErrorResponse(error: unknown): NextResponse {
+  if (error instanceof PantrySnapshotUnavailableError) return NextResponse.json({ error: error.message }, { status: 503 });
   if (error instanceof UserProvisioningError) {
     return NextResponse.json({ error: error.message }, { status: error.status });
   }

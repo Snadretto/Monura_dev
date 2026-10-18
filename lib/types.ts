@@ -92,11 +92,33 @@ export type ZoneAcceptanceMode = "standardized_only" | "universal" | "freeform_o
 
 export type PantryStandardItem = {
   id: number;
+  referenceId: string;
   name: string;
   category: string;
   unit: string;
   createdAt: string;
   updatedAt: string;
+};
+
+export type StockReviewIssue = "unmapped" | "missing_reference" | "incompatible_unit" | "invalid_stock_quantity" | "invalid_best_before" | "expiry_review" | "unassigned";
+export type PantryStockPositionInput = Readonly<{ id: number; standardItemId: number | null; name: string; storageZone: string; quantity: string; unit: string; bestBefore: string | null }>;
+export type PantryStockPosition = PantryStockPositionInput & { issues: StockReviewIssue[]; baseQuantity: { numerator: string; denominator: string } | null };
+export type IngredientStock = {
+  ingredient: PlanningIngredient;
+  baseUnit: "g" | "ml" | "pcs";
+  eligibleQuantity: string | null;
+  exactEligibleQuantity: { numerator: string; denominator: string } | null;
+  issues: StockReviewIssue[];
+  positions: PantryStockPosition[];
+};
+export type PlanningStockSnapshot = {
+  schemaVersion: 1;
+  readAt: string;
+  scheduledOn: string;
+  contextRevision: string;
+  catalog: readonly PantryStandardItem[];
+  ingredients: IngredientStock[];
+  unassignedItems: PantryStockPosition[];
 };
 
 export type PantryItem = {

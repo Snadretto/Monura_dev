@@ -19,6 +19,7 @@ import { GET as getRecipes } from "@/app/api/planning/recipes/route";
 import { GET as getIngredients } from "@/app/api/planning/ingredients/route";
 import { GET as getMeals } from "@/app/api/planning/meals/route";
 import { GET as getRuns } from "@/app/api/planning/procurement-runs/route";
+import { GET as getStock } from "@/app/api/planning/pantry-stock/route";
 import { GET as getVehicles } from "@/app/api/vehicles/route";
 import { householdAuthFixture } from "./helpers/household-auth-fixture";
 
@@ -66,6 +67,7 @@ describe("disabled module route enforcement", () => {
         getIngredients(new NextRequest("http://localhost/api/planning/ingredients")),
         getMeals(new NextRequest("http://localhost/api/planning/meals?from=2026-10-19&to=2026-10-25")),
         getRuns(new NextRequest("http://localhost/api/planning/procurement-runs")),
+        getStock(new NextRequest("http://localhost/api/planning/pantry-stock?scheduled_on=2026-10-19")),
         getBudgetDashboard(
           new NextRequest("http://localhost/api/budget/dashboard?month=2026-07")
         ),

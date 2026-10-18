@@ -12,6 +12,10 @@ export class PlanningConflictError extends Error {
   }
 }
 
+export class PantrySnapshotUnavailableError extends Error {
+  constructor() { super("Pantry stock is temporarily unavailable. Try again; no stock has been assumed."); this.name = "PantrySnapshotUnavailableError"; }
+}
+
 export class AuthenticationError extends Error {
   constructor(message: string) {
     super(message);

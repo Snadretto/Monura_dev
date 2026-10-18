@@ -90,6 +90,14 @@ Converted services use the admitted transaction and never initialize through a p
 The initializer validates every immutable ledger row, then verifies the latest applied schema contract
 under the module migration lock. Superseded schema snapshots do not describe the current shape.
 Pantry v3 and Planning v2 add explicit household backfill, scoped names, composite references and RLS.
+
+Pantry v4 adds stable UUID references and an immutable-reference trigger. The
+[ingredient-stock integration](planning-pantry-stock.md) owns two Planning URLs:
+`/api/planning/pantry-stock` (GET) and `/api/planning/ingredients/[id]/pantry-link`
+(PUT/DELETE). GET/PUT use explicitly orchestrated, sequential owner transactions with
+both grants rechecked before loading each backend. DELETE is Planning-only. These
+are the only route-guard inventory exceptions to the direct single-owner wrapper;
+they retain captured scope, lazy loading and context-bound SQL throughout.
 Unknown future versions, ledger gaps, changed payloads/checksums, or incompatible legacy object
 shapes stop initialization instead of attempting a downgrade or recording a false success. Existing
 compatible schema-without-ledger installations are adopted through idempotent migrations; table
