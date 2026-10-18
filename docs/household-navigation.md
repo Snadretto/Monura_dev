@@ -40,7 +40,8 @@ access failures retain the conservative invalidation behavior.
 
 Draft detection is scoped to the mounted DOM: inputs/selects/textareas in forms and
 explicit `data-household-draft` editors are compared with their pre-edit values.
-Filters outside those editors are excluded. OCR, event cost-item and technical-specification add/remove-row actions explicitly
+Filters outside those editors are excluded. Recipe row/mode/ingredient-creation actions,
+OCR, event cost-item and technical-specification add/remove-row actions explicitly
 mark structural edits. Baselines track lazy editor insertion and removed editor nodes;
 untouched asynchronous population does not create a draft. Unknown persistence remains
 conservative: an edited form still showing changed values may require confirmation even

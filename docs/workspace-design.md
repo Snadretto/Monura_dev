@@ -53,6 +53,16 @@ The stock list precedes expandable priority details. Empty states explain the ne
 step: create a storage zone first, then add an item. Sample stock is a secondary,
 explicit action rather than the main onboarding path.
 
+## Planning: recipes and shopping lists
+
+Planning keeps shopping lists as its initial view and adds a keyboard-accessible
+Recipes tab. The recipe book supports title/ingredient search, archive filters,
+ordered ingredients, preparation and a read-only servings preview. At narrow widths,
+the recipe list and detail stack vertically. The editor uses the shared drawer and
+retains a closed draft until it is saved, explicitly discarded or the household is
+left through the existing confirmation flow. See [recipe editor](planning-recipe-editor.md)
+for behavior, browser evidence and remaining device/user acceptance.
+
 ## Editors and login
 
 Pantry, Vehicles, and Budget's transaction, salary, and receipt editors share a

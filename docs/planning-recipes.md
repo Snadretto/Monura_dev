@@ -4,7 +4,8 @@ RP-03 implements the backend recipe/ingredient part of
 [Epic #68](https://github.com/Snadretto/Monura_dev/issues/68) under the
 [RP-01 contract](planning/recipe-meal-planning-contract.md). It uses the
 [exact quantity helpers from #71](pantry-quantity-conversion.md).
-The recipe editor, meal planning and procurement remain subsequent work (#73–#78).
+The [recipe editor](planning-recipe-editor.md) connects these APIs in #73;
+meal planning and procurement remain subsequent work (#74–#78).
 
 ## Ownership and persistence
 
@@ -120,8 +121,8 @@ checks to meal references as needed.
 The entire recipe flow works with only Planning enabled and no Pantry tables.
 The optional Pantry reference columns remain null and are not editable through these
 APIs. #75 owns confirmed linking and stable Pantry reference creation; there is no
-Pantry FK, service initialization or browser request in this work. The current UI
-continues to mount the existing Planning entry until #73 connects the recipe editor.
+Pantry FK, service initialization or browser request in this work. The Planning entry
+now connects these APIs through the [#73 recipe book/editor](planning-recipe-editor.md).
 
 ## Verification
 

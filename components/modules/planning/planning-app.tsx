@@ -4,6 +4,8 @@ import React, { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { requestJson } from "@/lib/client/api-client";
 import type { ShoppingList, ShoppingListItem } from "@/lib/types";
+import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
+import { RecipeBook } from "@/components/modules/planning/recipe-book";
 
 export type PlanningAppProps = {
   apiClient?: typeof requestJson;
@@ -99,6 +101,8 @@ function errorMessage(error: unknown, fallback: string): string {
 }
 
 export function PlanningApp({ extension, apiClient = requestJson }: PlanningAppProps) {
+  const [view, setView] = useState<"shopping" | "recipes">("shopping");
+  const [recipesOpened, setRecipesOpened] = useState(false);
   const [shoppingLists, setShoppingLists] = useState<ShoppingList[]>([]);
   const [activeShoppingListId, setActiveShoppingListId] = useState<number | null>(null);
   const [listForm, setListForm] = useState<ShoppingListFormState>(EMPTY_LIST_FORM);
@@ -347,6 +351,11 @@ export function PlanningApp({ extension, apiClient = requestJson }: PlanningAppP
         </div>
       </header>
 
+      <WorkspaceTabs id="planning" label="Planning sections" tabs={[{ id: "shopping", label: "Shopping lists" }, { id: "recipes", label: "Recipes" }]} value={view} onChange={next => { setView(next); if (next === "recipes") setRecipesOpened(true); }} />
+      <div role="tabpanel" id="planning-panel-recipes" aria-labelledby="planning-tab-recipes" hidden={view !== "recipes"}>
+        {recipesOpened ? <RecipeBook apiClient={apiClient} /> : null}
+      </div>
+      <div role="tabpanel" id="planning-panel-shopping" aria-labelledby="planning-tab-shopping" hidden={view !== "shopping"}>
       <section className="inventory-panel shopping-panel">
         <div className="panel-heading inventory-heading">
           <div>
@@ -668,6 +677,7 @@ export function PlanningApp({ extension, apiClient = requestJson }: PlanningAppP
       </section>
 
       {extension ? extension : null}
+      </div>
 
       {toastMessage ? (
         <div className="toast" role="status" aria-live="polite">

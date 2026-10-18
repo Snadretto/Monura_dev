@@ -389,6 +389,75 @@ function resetTransitionStage(): void {
 }
 
 describe("module UI network isolation", () => {
+  it("guards closed recipe drafts and cancels recipe reads across household switches", async () => {
+    const households = [{ id: "a", name: "Household A" }, { id: "b", name: "Household B" }];
+    let session: HouseholdSessionPayload = { ...SESSION, households, activeHousehold: households[0] };
+    const manifest = resolveEffectiveModuleManifest(["planning"]);
+    let delayB = false;
+    let finishB: ((response: Response) => void) | undefined;
+    let delayedSignal: AbortSignal | null | undefined;
+    const writes: string[] = [];
+    vi.stubGlobal("matchMedia", vi.fn(matchMediaStub));
+    vi.stubGlobal("React", React);
+    vi.stubGlobal("fetch", vi.fn(async (path: string, init: RequestInit = {}) => {
+      const method = init.method || "GET";
+      if (path === "/api/session") return jsonResponse(session);
+      expect(new Headers(init.headers).get("X-Monura-Context")).toBe(session.contextRevision);
+      if (path === "/api/modules") return jsonResponse(manifest);
+      if (path === "/api/households/select" && method === "POST") {
+        expect(new Headers(init.headers).get("X-Monura-CSRF")).toBe(SESSION.csrfToken);
+        const id = JSON.parse(String(init.body)).householdId;
+        writes.push(id);
+        session = { ...session, activeHousehold: households.find(value => value.id === id)!, contextRevision: `${id}-${writes.length}` };
+        return jsonResponse(session);
+      }
+      if (path === "/api/shopping-lists") return jsonResponse({ lists: [] });
+      if (path === "/api/planning/ingredients") return jsonResponse({ ingredients: [] });
+      if (path.startsWith("/api/planning/recipes?") && method === "GET") {
+        if (delayB && session.activeHousehold!.id === "b") {
+          delayedSignal = init.signal;
+          return new Promise<Response>(resolve => { finishB = resolve; });
+        }
+        return jsonResponse({ recipes: [{
+          id: "00000000-0000-4000-8000-000000000001", title: `Recipe ${session.activeHousehold!.name}`,
+          baseServings: "2", instructions: "", sourceUrl: null, archived: false, revision: 1,
+          ingredients: [], createdAt: "2026-10-18", updatedAt: "2026-10-18"
+        }] });
+      }
+      throw new Error(`Unexpected request ${method} ${path}`);
+    }));
+    window.history.replaceState(null, "", "/#planning");
+    render(<MonuraApp initialSession={session} />);
+    const user = userEvent.setup();
+    await screen.findByText("No shopping lists yet.");
+    await user.click(screen.getByRole("tab", { name: "Recipes" }));
+    await screen.findByRole("heading", { name: "Recipe Household A" });
+    await user.click(screen.getByRole("button", { name: "New recipe" }));
+    await user.type(screen.getByLabelText("Recipe title"), "Private A draft");
+    await user.keyboard("{Escape}");
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await user.selectOptions(screen.getByRole("combobox", { name: "Household" }), "b");
+    expect(writes).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Resume recipe draft" }));
+    expect(screen.getByLabelText("Recipe title")).toHaveValue("Private A draft");
+    await user.keyboard("{Escape}");
+    confirm.mockReturnValue(true); delayB = true;
+    await user.selectOptions(screen.getByRole("combobox", { name: "Household" }), "b");
+    await screen.findByText("No shopping lists yet.");
+    expect(screen.queryByText("Recipe Household A")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Recipes" }));
+    await waitFor(() => expect(finishB).toBeDefined());
+    await user.selectOptions(screen.getByRole("combobox", { name: "Household" }), "a");
+    await screen.findByText("No shopping lists yet.");
+    expect(delayedSignal?.aborted).toBe(true);
+    await user.click(screen.getByRole("tab", { name: "Recipes" }));
+    await screen.findByRole("heading", { name: "Recipe Household A" });
+    await act(async () => finishB!(jsonResponse({ recipes: [{ title: "Late private B recipe" }] })));
+    expect(screen.queryByText("Late private B recipe")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New recipe" })).toBeInTheDocument();
+    expect(writes).toEqual(["b", "a"]);
+  });
+
   it("confirms real Planning drafts and remounts list state across A → B → A", async () => {
     const households = [{ id: "a", name: "Household A" }, { id: "b", name: "Household B" }];
     let session: HouseholdSessionPayload = { ...SESSION, households, activeHousehold: households[0] };
