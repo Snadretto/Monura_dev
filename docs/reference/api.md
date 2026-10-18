@@ -16,7 +16,8 @@ The recipe/meal/procurement APIs for #68 are specified in the
 [Recipe/ingredient APIs](../planning-recipes.md) are implemented by #72;
 [Meal and run APIs](../planning-meals.md) are implemented by #74;
 [authorized stock reads and ingredient links](../planning-pantry-stock.md) by #75.
-Shortage previews and confirmations remain subsequent work. The table describes the current runtime.
+[Whole-run calculation](../planning-demand.md) is implemented by #76 as pure code;
+stored shortage previews and confirmation endpoints follow in #77. The table describes the current runtime.
 
 All data APIs except `/api/health` and `/api/auth-config` require `requireApiSession(request)`.
 

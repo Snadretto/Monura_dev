@@ -66,7 +66,8 @@ recipe edits and meals outside the run leave that revision unchanged. Listing an
 week never creates another run, stock allocation or inventory promise.
 
 This issue establishes the run and revision boundary. [Stock integration](planning-pantry-stock.md)
-is implemented by #75; aggregated shortages (#76), stored previews and generated
+is implemented by #75; [whole-run demand/allocation (#76)](planning-demand.md) is a pure
+calculation over these saved snapshots and current links. Stored previews and generated
 shopping items (#77) are separate work. There is no preview table/confirmation endpoint or generated shopping
 field yet. #77 must extend the same locked close/cancel/list-change boundaries with
 generated-position reconciliation before introducing such positions. It must compare

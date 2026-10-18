@@ -141,5 +141,5 @@ Verified with Node 24.14.0 on 2026-10-18:
   were inspected. These checks do not replace real-Keycloak/device acceptance.
 
 Human acceptance, physical Android/WebView and Safari remain unverified. No application
-database or deployment was used. #76 owns total meal demand/stock allocation/shortages;
+database or deployment was used. [#76 implements pure whole-run demand, allocation and shortages](planning-demand.md);
 #77 owns persisted previews, explicit review decisions and shopping-list synchronization.

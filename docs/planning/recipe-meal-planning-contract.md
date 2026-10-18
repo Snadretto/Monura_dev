@@ -10,7 +10,8 @@ Die [Rezept-UI (#73)](../planning-recipe-editor.md) und
 [Wochenplanung mit Mahlzeitensnapshots und Laufgrundlage (#74)](../planning-meals.md)
 sind ebenfalls implementiert. [Beständige Pantry-Zuordnung und autorisierte
 Bestandssnapshots (#75)](../planning-pantry-stock.md) sind angeschlossen.
-Bedarfsberechnung und gespeicherte Einkaufsvorschauen folgen in #76/#77.
+Die [reine Gesamtbedarfs- und Bestandszuteilung (#76)](../planning-demand.md) ist implementiert;
+gespeicherte Einkaufsvorschauen und Bestätigung folgen in #77.
 Eine menschliche Abnahme des Features steht aus. Änderungen an diesen Entscheidungen
 müssen vor davon abhängigen Implementierungen hier dokumentiert werden.
 

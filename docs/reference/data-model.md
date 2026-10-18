@@ -6,7 +6,10 @@ for #68 are specified in the
 The [recipe/ingredient subset](../planning-recipes.md) is implemented by Planning v3;
 [meals/run foundation](../planning-meals.md) is implemented by Planning v4. Stock
 integration and stable Pantry reference IDs are implemented by
-[Pantry v4/#75](../planning-pantry-stock.md). Stored previews remain future work.
+[Pantry v4/#75](../planning-pantry-stock.md). [Demand/allocation result types (#76)](../planning-demand.md)
+are derived JSON-safe values with exact fractions and display strings, meal/position provenance,
+candidate purchases and explicit reviews; they add no persisted fields or tables.
+Stored previews remain future work.
 
 Read only the reference needed for the task. Paths are repository-relative.
 The [household feature checkpoint](../feature-checkpoint.md) describes the connected

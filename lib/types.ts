@@ -1,4 +1,4 @@
-import type { QuantityUnit } from "@/lib/quantities";
+import type { BaseQuantityUnit, QuantityUnit } from "@/lib/quantities";
 
 export type PlanningIngredient = {
   id: string;
@@ -119,6 +119,87 @@ export type PlanningStockSnapshot = {
   catalog: readonly PantryStandardItem[];
   ingredients: IngredientStock[];
   unassignedItems: PantryStockPosition[];
+};
+
+export type PlanningDemandQuantity = {
+  exact: { numerator: string; denominator: string };
+  display: string;
+};
+
+// These are calculation inputs, not authorization tokens. The server integration
+// must supply a fresh, authorized read and validate any preview-bound decisions.
+export type PlanningDemandStock = Readonly<{
+  readAt: string;
+  catalog: readonly Readonly<PantryStandardItem>[];
+  positions: readonly PantryStockPositionInput[];
+}>;
+export type PlanningExpiryApproval = Readonly<{
+  positionId: number;
+  standardItemId: number;
+  referenceId: string;
+  quantity: string;
+  unit: string;
+  bestBefore: string;
+  scheduledOn: string;
+}>;
+export type PlanningDemandReview = {
+  id: string;
+  code: StockReviewIssue | "unquantified" | "stock_unavailable";
+  ingredientId: string | null;
+  mealId: string | null;
+  recipeLineId: string | null;
+  positionId: number | null;
+  scheduledOn: string | null;
+  expiryApproved?: boolean;
+};
+export type PlanningDemandSource = {
+  mealId: string;
+  mealRevision: number;
+  scheduledOn: string;
+  recipeId: string;
+  recipeRevision: number;
+  recipeTitle: string;
+  recipeLineId: string;
+  ingredientName: string;
+  note: string;
+  baseServings: string;
+  targetServings: string;
+  demand: PlanningDemandQuantity | null;
+  allocatedStock: PlanningDemandQuantity | null;
+  shortage: PlanningDemandQuantity | null;
+  allocations: { positionId: number; quantity: PlanningDemandQuantity; expiryApproved: boolean }[];
+};
+export type PlanningDemandIngredient = {
+  ingredientId: string;
+  ingredientName: string;
+  baseUnit: BaseQuantityUnit;
+  totalDemand: PlanningDemandQuantity | null;
+  // Valid, compatible stock only. Invalid legacy rows remain explicit reviews.
+  readStock: PlanningDemandQuantity | null;
+  eligibleStock: PlanningDemandQuantity | null;
+  allocatedStock: PlanningDemandQuantity | null;
+  remainingStock: PlanningDemandQuantity | null;
+  remainingEligibleStock: PlanningDemandQuantity | null;
+  shortage: PlanningDemandQuantity | null;
+  purchase: PlanningDemandQuantity | null;
+  roundingExtra: PlanningDemandQuantity | null;
+  sources: PlanningDemandSource[];
+  positions: {
+    position: PantryStockPositionInput;
+    readQuantity: PlanningDemandQuantity | null;
+    eligibleQuantity: PlanningDemandQuantity | null;
+    allocatedQuantity: PlanningDemandQuantity | null;
+    remainingQuantity: PlanningDemandQuantity | null;
+  }[];
+  reviewIds: string[];
+};
+export type PlanningDemandResult = {
+  schemaVersion: 1;
+  run: Pick<ProcurementRun, "id" | "revision" | "startOn" | "endOn">;
+  stockReadAt: string | null;
+  stockUnavailable: boolean;
+  ingredients: PlanningDemandIngredient[];
+  reviews: PlanningDemandReview[];
 };
 
 export type PantryItem = {

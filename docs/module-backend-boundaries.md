@@ -45,12 +45,17 @@ alerts, expiry state, and quantity/restock mutations remain Pantry-owned. Planni
 lists and the [household recipe/ingredient APIs](planning-recipes.md). The optional `pantry-planning` UI extension becomes available when both capabilities are
 enabled and composes their public APIs without giving Planning access to Pantry tables.
 
+The [#76 whole-run calculator](planning-demand.md) in `lib/planning-demand.ts` imports
+only pure quantity/calendar runtime helpers and shared types. It receives checked owner
+reads, performs no I/O and grants no module/household authority. Its results and expiry
+decisions do not replace #75's private server proof or #77's fresh-read confirmation.
+
 ## Migration lifecycle
 
 Core creates the existing module ledger and runs its separate checksummed chain tracked in
 `monura_core_migrations`. Core version 1 adds the six household/identity data tables listed above,
 without changing existing domain rows or assigning access. Enabled modules then run their own contiguous,
-forward-only chain in deterministic manifest order. The current heads are Pantry 3, Planning 3,
+forward-only chain in deterministic manifest order. The current heads are Pantry 4, Planning 4,
 Budget 5, and Vehicles 10. Vehicles version 2 adds mileage and fuel/charging history; version 3 adds
 service, repair, cleaning, modification events, and their cost items without changing existing records.
 Planning v3 appends the household recipe/ingredient schema, with UUIDs, quantity checks,
