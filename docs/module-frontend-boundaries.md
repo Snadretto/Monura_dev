@@ -78,6 +78,13 @@ stock as authoritative. Errors stay in that extension. Planning-only can remove 
 existing link from its recipe editor through the Planning DELETE endpoint, without
 loading Pantry. Closed link drafts retain the existing household disposal guard.
 
+The additional [shopping-preview extension](planning-procurement.md) has the same effective
+two-module gate and lazy loading. Preview/confirm POST requests occur only after explicit
+actions, use the captured household client/CSRF and stay isolated from the rest of Planning.
+Closing keeps guarded decisions; local writes/revisions invalidate confirmation, late replies
+are ignored, and uncertain commits expose an explicit identical-body retry. Success refreshes
+run metadata and shopping lists. Planning-only mounts neither review extension.
+
 After the two core metadata requests, an active single-module workspace may issue only:
 
 - Pantry-only: Pantry requests.

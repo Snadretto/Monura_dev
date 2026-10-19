@@ -364,3 +364,9 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-text
   .household-switcher, .household-name { max-width: min(32vw, 180px); }
   .shell-pantry-action { display: none; }
 }
+
+/* Whole-run shopping review keeps amounts readable in narrow drawers. */
+.procurement-amounts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px 12px; margin: 12px 0; }
+.procurement-amounts dd { margin: 0; overflow-wrap: anywhere; }
+.procurement-check { display: flex !important; align-items: flex-start; gap: 10px; overflow-wrap: anywhere; }
+.procurement-check input[type="checkbox"] { width: 20px; min-width: 20px; height: 20px; margin-top: 2px; flex: 0 0 20px; }

@@ -12,6 +12,9 @@ export function defineHouseholdMigrationV1(definition: {
   moduleId: ModuleId; version: number; name: string; checksum: string;
   tables: readonly string[]; statements: readonly string[]; contract: MigrationSchemaContract;
   references: CompositeReference[];
+  // Additive, explicitly declared references are allowed by historical verifiers;
+  // the owning later migration requires them. Never part of the frozen payload.
+  optionalReferences?: CompositeReference[];
 }): ModuleMigration {
   const tables = [...definition.tables];
   const lock = `LOCK TABLE ${tables.map(quoteDatabaseIdentifier).join(", ")} IN ACCESS EXCLUSIVE MODE`;
@@ -36,13 +39,13 @@ export function defineHouseholdMigrationV1(definition: {
       }
     },
     async verify(database, options) {
-      if (options.schemaValidation) await verifyHouseholdTables(database, definition.moduleId, tables, definition.references);
+      if (options.schemaValidation) await verifyHouseholdTables(database, definition.moduleId, tables, definition.references, definition.optionalReferences);
     }
   };
   return withSchemaVerification(migration, `${definition.moduleId}@${definition.version}`, definition.contract);
 }
 
-async function verifyHouseholdTables(database: DatabaseExecutor, moduleId: ModuleId, tables: string[], references: CompositeReference[]) {
+async function verifyHouseholdTables(database: DatabaseExecutor, moduleId: ModuleId, tables: string[], references: CompositeReference[], optionalReferences: CompositeReference[] = []) {
   const policies = (await database.query<{ name: string; enabled: boolean; forced: boolean; permissive: boolean;
     command: string; public_policy: boolean; read: string; write: string }>(
     `SELECT c.relname AS name, c.relrowsecurity AS enabled, c.relforcerowsecurity AS forced,
@@ -73,9 +76,10 @@ async function verifyHouseholdTables(database: DatabaseExecutor, moduleId: Modul
      WHERE k.contype = 'f' AND n.nspname = current_schema() AND child.relname = ANY($1::text[])`, [tables]
   )).rows;
   for (const table of tables) {
-    const expected = [{ table, columns: ["household_id"], parent: "monura_households", parentColumns: ["id"], deleteRule: "r" },
-      ...references.filter(reference => reference.table === table)];
     const actual = keys.filter(key => key.table_name === table);
+    const additions = optionalReferences.filter(reference => reference.table === table && actual.some(key => key.parent === reference.parent));
+    const expected = [{ table, columns: ["household_id"], parent: "monura_households", parentColumns: ["id"], deleteRule: "r" },
+      ...references.filter(reference => reference.table === table), ...additions];
     if (actual.length !== expected.length || expected.some(reference => !actual.some(key => key.valid && key.same_schema &&
       key.parent === reference.parent && key.delete_rule === reference.deleteRule &&
       JSON.stringify(key.columns) === JSON.stringify(reference.columns) && JSON.stringify(key.parent_columns) === JSON.stringify(reference.parentColumns)))) {

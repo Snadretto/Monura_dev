@@ -5,6 +5,7 @@ import { provisionHouseholdDatabaseRole, verifyHouseholdDatabaseRole } from "@/l
 import { PLANNING_MIGRATIONS, PLANNING_OWNED_TABLES } from "@/lib/server/modules/planning/migrations";
 import * as planning from "@/lib/server/modules/planning/service";
 import { postgresPantryPlanningFixture } from "./helpers/postgres-pantry-planning-fixture";
+import { dropProcurementSchema } from "./helpers/procurement-schema";
 const describePg = process.env.MONURA_TEST_DATABASE_URL ? describe.sequential : describe.skip;
 const newTables = ["planning_procurement_runs", "planning_meal_ingredients", "planning_meals"];
 describePg("Planning v4 migration and operational boundaries", () => {
@@ -20,6 +21,7 @@ describePg("Planning v4 migration and operational boundaries", () => {
     return { recipe, list };
   }); }
   async function downgrade() {
+    await dropProcurementSchema(f.pool);
     await f.pool.query(`DROP TABLE ${newTables.join(",")}`);
     await f.pool.query("DELETE FROM monura_module_migrations WHERE module_id='planning' AND version=4");
     resetModuleDatabaseReadinessForTesting("planning");

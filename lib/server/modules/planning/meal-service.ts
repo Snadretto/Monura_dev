@@ -181,6 +181,8 @@ export async function updateProcurementRun(context: HouseholdContext, id: string
   const start = input.startOn ?? run.startOn, end = input.endOn ?? run.endOn;
   planningRange(start, end);
   await requireList(context, input.shoppingListId ?? run.shoppingListId!);
+  if (input.shoppingListId !== undefined && input.shoppingListId !== run.shoppingListId &&
+      (await query(context, "SELECT id FROM shopping_list_items WHERE run_id=$1 LIMIT 1", [id])).rows.length) throw new PlanningConflictError("The target list cannot change after this run generated shopping items.");
   await checkMealLimit(context, { startOn: start, endOn: end });
   await query(context, "UPDATE planning_procurement_runs SET start_on=$1,end_on=$2,shopping_list_id=$3,revision=revision+1,updated_at=$4 WHERE id=$5", [start, end, input.shoppingListId ?? run.shoppingListId, now(), id]);
   return runDto((await query(context, `${RUN_SELECT} WHERE r.id=$1`, [id])).rows[0]);
@@ -196,8 +198,12 @@ export async function finishProcurementRun(context: HouseholdContext, id: string
   const current = (await query(context, `${RUN_SELECT} WHERE r.id=$1 FOR UPDATE`, [id])).rows[0];
   if (!current) return null;
   if (current.status !== "active" || Number(current.revision) !== revision) throw new PlanningConflictError();
-  // #77 extends this boundary with generated-position reconciliation before any
-  // such positions can exist. This migration adds no generated shopping fields.
+  const open = await query(context, "SELECT id FROM shopping_list_items WHERE run_id=$1 AND NOT is_checked FOR UPDATE", [id]);
+  if (status === "closed" && open.rows.length) throw new PlanningConflictError("Resolve all open generated shopping items or explicitly cancel the run.");
+  if (status === "cancelled") {
+    const affected = await query(context, "DELETE FROM shopping_list_items WHERE run_id=$1 AND NOT is_checked RETURNING shopping_list_id", [id]);
+    for (const row of affected.rows) await query(context, "UPDATE shopping_lists SET updated_at=$1 WHERE id=$2", [now(), row.shopping_list_id]);
+  }
   await query(context, "UPDATE planning_procurement_runs SET status=$1,revision=revision+1,updated_at=$2 WHERE id=$3", [status, now(), id]);
   return runDto((await query(context, `${RUN_SELECT} WHERE r.id=$1`, [id])).rows[0]);
 }

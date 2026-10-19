@@ -202,6 +202,35 @@ export type PlanningDemandResult = {
   reviews: PlanningDemandReview[];
 };
 
+export type ProcurementExpiryDecision = { item_id: number; scheduled_on: string; expected_item_fingerprint: string; include: boolean };
+export type ProcurementPurchaseDecision = { shopping_item_id: number; decision: "recorded_in_pantry" | "purchased_not_stocked"; quantity?: string; accept_surplus?: boolean };
+export type ProcurementDecisions = { expiryDecisions: ProcurementExpiryDecision[]; purchaseDecisions: ProcurementPurchaseDecision[] };
+export type ProcurementPurchase = { itemId: number; generationId: string; ingredientId: string; name: string; quantity: string; unit: BaseQuantityUnit; provenance: PlanningDemandSource[] };
+export type ProcurementPreviewResult = {
+  demand: PlanningDemandResult;
+  changes: { kind: "create" | "update" | "remove" | "keep"; itemId: number | null; ingredientId: string;
+    name: string; previousQuantity: string | null; quantity: string | null; unit: BaseQuantityUnit }[];
+  lines: { ingredientId: string; name: string; unit: BaseQuantityUnit; shortage: PlanningDemandQuantity | null;
+    purchased: PlanningDemandQuantity; surplus: PlanningDemandQuantity | null; openNeed: PlanningDemandQuantity | null;
+    purchase: string | null; roundingExtra: PlanningDemandQuantity | null }[];
+  purchases: ProcurementPurchase[];
+  expiryOptions: { itemId: number; scheduledOn: string; fingerprint: string; storageZone: string; quantity: string; unit: string; bestBefore: string; ingredientName: string }[];
+  reviews: { id: string; code: PlanningDemandReview["code"] | "checked_purchase_review" | "purchase_surplus"; detail: string; blocking: boolean }[];
+  requiredAcknowledgements: string[];
+  blocked: boolean;
+};
+export type ProcurementPreview = {
+  id: string; runId: string; runRevision: number; contextRevision: string; contractVersion: 1;
+  shoppingList: { id: number; name: string };
+  createdAt: string; expiresAt: string; decisions: ProcurementDecisions; result: ProcurementPreviewResult;
+};
+export type ProcurementConfirmation = {
+  previewId: string; runId: string; runRevision: number; shoppingListId: number; confirmedAt: string;
+  stockReadAt: string; stockFingerprint: string; inputFingerprint: string;
+  createdItemIds: number[]; updatedItemIds: number[]; removedItemIds: number[];
+  result: ProcurementPreviewResult; decisions: ProcurementDecisions;
+};
+
 export type PantryItem = {
   id: number;
   name: string;
@@ -243,6 +272,13 @@ export type ShoppingListItem = {
   isChecked: boolean;
   createdAt: string;
   updatedAt: string;
+  source?: "manual" | "recipe_run";
+  runId?: string | null;
+  ingredientId?: string | null;
+  structuredQuantity?: string | null;
+  provenance?: PlanningDemandSource[];
+  purchaseGenerationId?: string | null;
+  runStatus?: ProcurementRun["status"] | null;
 };
 
 export type ShoppingList = {

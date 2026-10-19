@@ -9,7 +9,8 @@ integration and stable Pantry reference IDs are implemented by
 [Pantry v4/#75](../planning-pantry-stock.md). [Demand/allocation result types (#76)](../planning-demand.md)
 are derived JSON-safe values with exact fractions and display strings, meal/position provenance,
 candidate purchases and explicit reviews; they add no persisted fields or tables.
-Stored previews remain future work.
+[Planning v5/#77](../planning-procurement.md) adds stored immutable previews/receipts and
+generated shopping origin/quantity fields; historical/manual rows are preserved.
 
 Read only the reference needed for the task. Paths are repository-relative.
 The [household feature checkpoint](../feature-checkpoint.md) describes the connected
@@ -37,13 +38,14 @@ preserving existing DTOs and historical migration chains.
 | `zones` | `household_id`, `id`, `name`, `floor`, `room`, `details`, `acceptance_mode`, timestamps | Unique index on `(household_id, LOWER(name))`. Modes are `standardized_only`, `universal`, and `freeform_only`; existing zones migrate to `universal`. |
 | `pantry_standard_items` | `household_id`, `id`, immutable UUID `reference_id`, `name`, `category`, `unit`, timestamps | Reusable case-insensitively unique definitions; UUID backfill/default/unique index and immutable trigger preserve stable identity across rename/unit conversion and archive restore. Purge/recreation generates new identities. |
 | `shopping_lists` | `household_id`, `id`, `name`, `notes`, `created_at`, `updated_at` | Ordered by recent update/create/name. |
-| `shopping_list_items` | `household_id`, `id`, `shopping_list_id`, `name`, `amount`, `unit`, `details`, `notes`, `is_checked`, `created_at`, `updated_at` | Composite `(household_id, shopping_list_id)` FK cascades on list delete. |
+| `shopping_list_items` | Existing text/checked fields plus `source`, nullable `run_id`, `ingredient_id`, `structured_quantity NUMERIC(16,3)`, `provenance JSONB`, nullable `purchase_generation UUID` | Existing rows become manual. Generated run/ingredient FKs are household-composite/RESTRICT; one open generated row per household/run/ingredient. Checked generations remain frozen through recalculation. |
 | `planning_ingredients` | `household_id`, UUID `id`, name/unit/dimension, revision, nullable Pantry ID/UUID pair, timestamps | Forced RLS; case-insensitive names and confirmed Pantry UUIDs unique within household; links use authorized stock reads, no Pantry FK or required Pantry initialization. |
 | `planning_recipes` | `household_id`, UUID `id`, title, decimal `base_servings`, instructions, nullable source URL, archived flag, revision, timestamps | Forced RLS; positive servings bounded at 1000; archive preserves rows. |
 | `planning_recipe_ingredients` | `household_id`, UUID `id`, recipe/ingredient IDs, dimension, saved ingredient name, order, nullable quantity/unit pair, note | Composite household/recipe FK cascades; household/ingredient/dimension FK restricts deletion/dimension change. Ordered rows and note/quantity limits are checked. |
 | `planning_meals` | `household_id`, UUID `id`, recipe ID/revision, local date, target servings, saved recipe header/base servings, own revision/timestamps | Forced RLS and composite household/recipe RESTRICT reference. Recipe edits/archive preserve snapshots. |
 | `planning_meal_ingredients` | `household_id`, UUID `id`, meal/ingredient IDs, historical recipe-row ID, dimension, saved name, order, nullable amount/unit pair, note | Meal cascade; live household/ingredient/dimension RESTRICT reference; historical recipe-row ID has no FK. |
 | `planning_procurement_runs` | `household_id`, UUID `id`, start/end dates, optional target list, status/revision/timestamps | Forced RLS, 1–366-day range, target required while active, unique active household index. Meal changes inside old/new range increase revision. |
+| `planning_procurement_previews` | UUID, household/run references, historical identity/context revision, contract/run versions, complete input/stock/decision/result JSON, SHA-256 fingerprints, server creation/expiry times, nullable confirmation payload/receipt/time | Forced RLS, composite household/run RESTRICT FK, exact checks and immutable trigger. Only one confirmation fill is allowed; JSON origins survive later meal/list changes. |
 | `budget_settings` | `key`, `value`, timestamps | `budget_overview_start_month` stores the application-wide annual overview start. Version markers cover removal of legacy demo data, automatic-rule and period-label migrations, recommended-category defaults, category rollups, and reserve-account directions. |
 | `budget_categories` | hierarchy, kind, entered budget amount/frequency, normalized monthly/yearly budget, active/order fields | Kinds: `income`, `expense`, `saving`, `liability`. Parent-child hierarchy is self-referencing, but only root categories may have children and subcategories must keep the parent's kind. |
 | `budget_category_plans` | `category_id`, `scenario`, entered budget amount/frequency, normalized monthly/yearly Rappen | Unique per category/scenario. Scenarios are `current` and `target`. |
@@ -77,6 +79,7 @@ Derived DTO fields:
 | --- | --- |
 | `PantryItem` | `expiryState`, `daysUntilExpiry`, `isLowStock`, `isTrackedCategory`. |
 | `ShoppingList` | `totalItems`, `checkedItems`, `pendingItems`, embedded `items`. |
+| `ShoppingListItem` | Additive `source`, `runId`, `ingredientId`, canonical `structuredQuantity`, `purchaseGenerationId`, `runStatus` and `provenance`. Manual text fields retain their meanings. |
 | `OverviewPayload` | Stats, categories, storage zones, up to 6 alerts. |
 | `BudgetGoal` | `currentRappen` from initial value plus contribution rows. |
 | `BudgetDashboard` | salary-cycle `periodStart`/`periodEnd`, current/target cost plan, planned/actual revenue, actual spending, expense-budget remainder, cash balance, category summaries, goals, creditors, and recent transactions. |

@@ -11,7 +11,8 @@ Die [Rezept-UI (#73)](../planning-recipe-editor.md) und
 sind ebenfalls implementiert. [Beständige Pantry-Zuordnung und autorisierte
 Bestandssnapshots (#75)](../planning-pantry-stock.md) sind angeschlossen.
 Die [reine Gesamtbedarfs- und Bestandszuteilung (#76)](../planning-demand.md) ist implementiert;
-gespeicherte Einkaufsvorschauen und Bestätigung folgen in #77.
+[gespeicherte Einkaufsvorschauen und bestätigte Listensynchronisierung (#77)](../planning-procurement.md)
+sind ebenfalls implementiert. Der integrierte Gesamtnachweis folgt in #78.
 Eine menschliche Abnahme des Features steht aus. Änderungen an diesen Entscheidungen
 müssen vor davon abhängigen Implementierungen hier dokumentiert werden.
 

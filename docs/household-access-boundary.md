@@ -57,6 +57,12 @@ operator, arbitrary SQL injection or compromised server code. Do not expose any 
 
 ## Database role and row policies
 
+#77 additionally verifies SELECT, INSERT, UPDATE and DELETE table privileges for every
+required table of the selected module before the callback/backend is entered. Missing
+new-table or partial SELECT-only grants fail closed. Existing explicit role provisioning
+uses the owning inventory; requests never repair grants or use a privileged fallback.
+See [procurement previews](planning-procurement.md) for the additive owning schema.
+
 `MONURA_HOUSEHOLD_DB_ROLE` names an operator-provisioned role; it is not a password. An absent value
 causes the new transaction path to fail closed. Setting the variable alone does **not** enable
 multi-household operation. The operator-only maintenance verification provisions the role

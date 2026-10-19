@@ -67,11 +67,11 @@ week never creates another run, stock allocation or inventory promise.
 
 This issue establishes the run and revision boundary. [Stock integration](planning-pantry-stock.md)
 is implemented by #75; [whole-run demand/allocation (#76)](planning-demand.md) is a pure
-calculation over these saved snapshots and current links. Stored previews and generated
-shopping items (#77) are separate work. There is no preview table/confirmation endpoint or generated shopping
-field yet. #77 must extend the same locked close/cancel/list-change boundaries with
-generated-position reconciliation before introducing such positions. It must compare
-the captured run revision and fingerprints; #74 never claims a physical reservation.
+calculation over these saved snapshots and current links. [Stored previews and confirmed
+shopping synchronization (#77)](planning-procurement.md) now use this locked boundary:
+close requires no open generated items, cancel removes only open generated rows, and
+target-list changes require no generated rows. Confirmation compares the captured run
+revision and fresh fingerprints; it never claims a physical reservation.
 
 ## API and persistence
 

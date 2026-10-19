@@ -104,6 +104,13 @@ describeWithPostgres("PostgreSQL household access boundary", () => {
     }
     await PLANNING_RECIPE_MIGRATION.up(pool as unknown as DatabasePool);
     await PLANNING_MEAL_MIGRATION.up(pool as unknown as DatabasePool);
+    await pool.query(`CREATE TABLE planning_procurement_previews (
+      id UUID PRIMARY KEY, household_id UUID NOT NULL REFERENCES monura_households(id),
+      run_id UUID NOT NULL,
+      FOREIGN KEY (household_id, run_id) REFERENCES planning_procurement_runs(household_id, id)
+    )`);
+    for (const statement of householdRowSecurityStatements("planning", "planning_procurement_previews")) await pool.query(statement);
+    await pool.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON planning_procurement_previews TO ${role}`);
     await pool.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON planning_ingredients, planning_recipes, planning_recipe_ingredients TO ${role}`);
     await pool.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON planning_meals,planning_meal_ingredients,planning_procurement_runs TO ${role}`);
     await pool.query("INSERT INTO shopping_lists (id, household_id, name) VALUES (1, $1, 'Groceries'), (2, $2, 'Groceries')", [a, b]);

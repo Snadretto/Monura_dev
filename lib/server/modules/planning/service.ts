@@ -14,6 +14,8 @@ import {
 import { queryHouseholdDatabase, type HouseholdContext } from "@/lib/server/households/context";
 import { PlanningConflictError, ValidationError } from "@/lib/server/errors";
 import { lockPlanningMutation } from "./mutation-lock";
+import { lockShoppingItem, guardShoppingOrigin } from "./shopping-origin";
+import { parseDecimalQuantity, quantityDecimal } from "@/lib/quantities";
 import type { ShoppingList, ShoppingListItem } from "@/lib/types";
 
 export {
@@ -25,6 +27,7 @@ export {
   fetchProcurementRuns, createProcurementRun, updateProcurementRun, finishProcurementRun
 } from "./meal-service";
 export { setPlanningPantryLink, validatePantryLink } from "./pantry-link-service";
+export { prepareProcurementPreview, saveProcurementPreview, prepareProcurementConfirmation, confirmProcurementPreview } from "./procurement-service";
 
 type ShoppingListPayload = {
   name: string;
@@ -152,7 +155,14 @@ function rowToShoppingListItem(row: DatabaseRow): ShoppingListItem {
     notes: String(row.notes),
     isChecked: Boolean(row.is_checked),
     createdAt: String(row.created_at),
-    updatedAt: String(row.updated_at)
+    updatedAt: String(row.updated_at),
+    source: row.source === "recipe_run" ? "recipe_run" : "manual",
+    runId: row.run_id == null ? null : String(row.run_id),
+    ingredientId: row.ingredient_id == null ? null : String(row.ingredient_id),
+    structuredQuantity: row.structured_quantity == null ? null : quantityDecimal(parseDecimalQuantity(String(row.structured_quantity))),
+    provenance: (row.provenance ?? []) as ShoppingListItem["provenance"],
+    purchaseGenerationId: row.purchase_generation == null ? null : String(row.purchase_generation),
+    runStatus: (row.run_status ?? null) as ShoppingListItem["runStatus"]
   };
 }
 
@@ -193,10 +203,10 @@ async function fetchShoppingListItemsMap(
 
   const placeholders = shoppingListIds.map((_, index) => `$${index + 1}`).join(", ");
   const rows = await connection.query(
-    `SELECT *
-     FROM shopping_list_items
-     WHERE shopping_list_id IN (${placeholders})
-     ORDER BY is_checked ASC, updated_at DESC, LOWER(name) ASC`,
+    `SELECT i.*,r.status AS run_status
+     FROM shopping_list_items i LEFT JOIN planning_procurement_runs r ON r.id=i.run_id AND r.household_id=i.household_id
+     WHERE i.shopping_list_id IN (${placeholders})
+     ORDER BY i.is_checked ASC, i.updated_at DESC, LOWER(i.name) ASC`,
     shoppingListIds
   );
 
@@ -264,7 +274,7 @@ export async function getShoppingList(context: HouseholdContext, shoppingListId:
 export async function getShoppingListItem(context: HouseholdContext, shoppingItemId: number
 ): Promise<ShoppingListItem | null> {
   const rows = await queryPlanningDatabase(context,
-    "SELECT * FROM shopping_list_items WHERE id = $1",
+    "SELECT i.*,r.status AS run_status FROM shopping_list_items i LEFT JOIN planning_procurement_runs r ON r.id=i.run_id AND r.household_id=i.household_id WHERE i.id = $1",
     [shoppingItemId]
   );
   return rows.rows[0] ? rowToShoppingListItem(rows.rows[0]) : null;
@@ -292,6 +302,7 @@ export async function createShoppingList(context: HouseholdContext, payload: unk
 export async function updateShoppingList(context: HouseholdContext, shoppingListId: number,
   payload: unknown
 ): Promise<ShoppingList | null> {
+  await lockPlanningMutation(context);
   const updates = normalizeShoppingListPayload(requireObjectPayload(payload), true);
   const columns = Object.keys(updates);
   if (!columns.length) throw new ValidationError("Provide at least one field to update.");
@@ -333,6 +344,7 @@ export async function createShoppingListItem(context: HouseholdContext, shopping
     requireObjectPayload(payload)
   ) as ShoppingListEntryPayload;
   const now = currentTimestamp();
+  await lockPlanningMutation(context);
 
   return withPlanningDatabase(context, async (connection) => {
     const shoppingList = await connection.query("SELECT id FROM shopping_lists WHERE id = $1", [
@@ -371,15 +383,13 @@ export async function updateShoppingListItem(context: HouseholdContext, shopping
   if (!columns.length) throw new ValidationError("Provide at least one field to update.");
 
   return withPlanningDatabase(context, async (connection) => {
-    const currentItemResult = await connection.query<{ shopping_list_id: number }>(
-      "SELECT shopping_list_id FROM shopping_list_items WHERE id = $1",
-      [shoppingItemId]
-    );
-    const currentItem = currentItemResult.rows[0];
+    const currentItem = await lockShoppingItem(context, shoppingItemId);
     if (!currentItem) return null;
 
+    const generation = await guardShoppingOrigin(context, currentItem, updates);
+
     const updatedAt = currentTimestamp();
-    const nextUpdates = { ...updates, updated_at: updatedAt };
+    const nextUpdates = { ...updates, ...generation, updated_at: updatedAt };
     const nextColumns = Object.keys(nextUpdates);
     const updated = await connection.query(
       `UPDATE shopping_list_items SET ${buildAssignments(nextColumns)} WHERE id = $${nextColumns.length + 1} RETURNING *`,
@@ -389,18 +399,15 @@ export async function updateShoppingListItem(context: HouseholdContext, shopping
       ]
     );
     await touchShoppingList(connection, asNumber(currentItem.shopping_list_id), updatedAt);
-    return updated.rows[0] ? rowToShoppingListItem(updated.rows[0]) : null;
+    return updated.rows[0] ? rowToShoppingListItem({ ...updated.rows[0], run_status: currentItem.run_status }) : null;
   });
 }
 
 export async function deleteShoppingListItem(context: HouseholdContext, shoppingItemId: number): Promise<boolean> {
   return withPlanningDatabase(context, async (connection) => {
-    const currentItemResult = await connection.query<{ shopping_list_id: number }>(
-      "SELECT shopping_list_id FROM shopping_list_items WHERE id = $1",
-      [shoppingItemId]
-    );
-    const currentItem = currentItemResult.rows[0];
+    const currentItem = await lockShoppingItem(context, shoppingItemId);
     if (!currentItem) return false;
+    await guardShoppingOrigin(context, currentItem, null);
 
     const updatedAt = currentTimestamp();
     const deleted = await connection.query("DELETE FROM shopping_list_items WHERE id = $1", [

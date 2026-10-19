@@ -5,9 +5,10 @@ import { ProcurementRunEditor } from "./procurement-run-editor";
 import { requestJson } from "@/lib/client/api-client";
 import { addCalendarDays, calendarWeek, localToday } from "@/lib/planning-dates";
 import type { PlannedMeal, ProcurementRun, ShoppingList } from "@/lib/types";
+export type ProcurementExtensionProps = { run: ProcurementRun | null; revisionKey: string; disabled: boolean; onChanged: () => void };
 
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-export function WeeklyPlanner({ apiClient = requestJson, shoppingLists, stockExtension }: { apiClient?: typeof requestJson; shoppingLists: ShoppingList[]; stockExtension?: (scheduledOn: string, onLinkChange: () => void) => React.ReactNode }) {
+export function WeeklyPlanner({ apiClient = requestJson, shoppingLists, stockExtension, procurementExtension, externalRevision = 0, externalPending = false, onPlanChanged }: { apiClient?: typeof requestJson; shoppingLists: ShoppingList[]; stockExtension?: (scheduledOn: string, onLinkChange: () => void) => React.ReactNode; procurementExtension?: (props: ProcurementExtensionProps) => React.ReactNode; externalRevision?: number; externalPending?: boolean; onPlanChanged?: () => void }) {
   const [date, setDate] = useState(localToday);
   const days = calendarWeek(date), from = days[0], to = days[days.length - 1];
   const [meals, setMeals] = useState<PlannedMeal[]>([]), [runs, setRuns] = useState<ProcurementRun[]>([]);
@@ -27,10 +28,11 @@ export function WeeklyPlanner({ apiClient = requestJson, shoppingLists, stockExt
       .catch(error => { if (!current.signal.aborted) setError((error as Error).message); })
       .finally(() => { if (!current.signal.aborted) setLoading(false); });
     return () => current.abort();
-  }, [apiClient, from, to, reload]);
+  }, [apiClient, from, to, reload, externalRevision]);
 
   function changed(message: string) {
     setNotice(message); setReload(value => value + 1);
+    onPlanChanged?.();
   }
   function shift(offset: number) { try { setDate(addCalendarDays(from, offset)); } catch { /* Calendar boundary: button is disabled. */ } }
   function canShift(offset: number) { try { addCalendarDays(from, offset); return true; } catch { return false; } }
@@ -52,7 +54,7 @@ export function WeeklyPlanner({ apiClient = requestJson, shoppingLists, stockExt
     await mutate(signal => apiClient(`/api/planning/procurement-runs/${run.id}/${action}`, { method: "POST", signal,
       body: JSON.stringify({ expected_revision: run.revision, ...(action === "close" ? { inventory_reconciled: true } : { remove_open_generated: true }) }) }), `Procurement run ${action === "close" ? "closed" : "cancelled"}.`);
   }
-  const hasDraft = Boolean(draft || runDraft), blocked = pending || loading || hasDraft;
+  const hasDraft = Boolean(draft || runDraft), blocked = pending || loading || hasDraft || externalPending;
 
   return <section className="inventory-panel weekly-planner" aria-label="Weekly meal plan">
     <div className="panel-heading"><div><p className="panel-kicker">Week plan</p><h2>Plan meals for your household</h2></div>
@@ -85,6 +87,7 @@ export function WeeklyPlanner({ apiClient = requestJson, shoppingLists, stockExt
     </>}
     {draft ? <MealEditor meal={draft.meal} date={draft.date} open={mealOpen} apiClient={apiClient} onClose={() => setMealOpen(false)} onDiscard={() => { setDraft(null); setMealOpen(false); }} onSaved={() => { setDraft(null); setMealOpen(false); changed("Meal saved. Affected procurement previews are out of date."); }} /> : null}
     {runDraft ? <ProcurementRunEditor run={runDraft.run} from={runDraft.from} to={runDraft.to} lists={shoppingLists} open={runOpen} apiClient={apiClient} onClose={() => setRunOpen(false)} onDiscard={() => { setRunDraft(null); setRunOpen(false); }} onSaved={() => { setRunDraft(null); setRunOpen(false); changed("Procurement run saved. Previous previews are out of date."); }} /> : null}
+    {procurementExtension?.({ run: activeRun ?? null, revisionKey: `${externalRevision}:${reload}`, disabled: blocked, onChanged: () => changed("Shopping list updated. Physical stock must still be recorded separately in Pantry.") })}
     {stockExtension?.(from, () => changed("Ingredient stock link changed. Previous procurement previews are out of date."))}
   </section>;
 }

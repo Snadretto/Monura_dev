@@ -13,7 +13,7 @@ describeWithPostgres("Pantry and Planning household migration safety", () => {
   beforeEach(async () => { await f.reset(); });
   afterAll(async () => { await f?.close(); });
   async function legacy() {
-    await f.pool.query("DROP TABLE items, zones, pantry_standard_items, shopping_list_items, shopping_lists, planning_procurement_runs, planning_meal_ingredients, planning_meals, planning_recipe_ingredients, planning_recipes, planning_ingredients");
+    await f.pool.query("DROP TABLE items, zones, pantry_standard_items, shopping_list_items, shopping_lists, planning_procurement_previews, planning_procurement_runs, planning_meal_ingredients, planning_meals, planning_recipe_ingredients, planning_recipes, planning_ingredients");
     await f.pool.query("DELETE FROM monura_module_migrations WHERE module_id IN ('pantry', 'planning')");
     for (const [owner, migrations] of [["pantry", PANTRY_MIGRATIONS.slice(0, 2)], ["planning", PLANNING_MIGRATIONS.slice(0, 1)]] as const) {
       for (const migration of migrations) {
@@ -55,7 +55,7 @@ describeWithPostgres("Pantry and Planning household migration safety", () => {
     expect(await f.run(f.b, "pantry", context => pantry.fetchItems(context))).toEqual([]);
     expect(await f.run(f.b, "planning", context => planning.fetchShoppingLists(context))).toEqual([]);
     resetModuleDatabaseReadinessForTesting(); await ensureDatabase(["pantry", "planning"]);
-    expect((await f.pool.query("SELECT COUNT(*)::int AS total FROM monura_module_migrations")).rows).toEqual([{ total: 8 }]);
+    expect((await f.pool.query("SELECT COUNT(*)::int AS total FROM monura_module_migrations")).rows).toEqual([{ total: 9 }]);
     await f.run(f.b, "pantry", context => pantry.createZone(context, { name: "Kitchen" }));
     await f.run(f.b, "pantry", context => pantry.createStandardItem(context, { name: "Rice", category: "Pantry", unit: "kg" }));
   });

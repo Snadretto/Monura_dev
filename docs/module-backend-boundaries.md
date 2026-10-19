@@ -13,7 +13,7 @@ database; it does not delete its schema or data.
 | --- | --- | --- |
 | Core | `/api/auth-config`, `/api/health`, `/api/modules`, `/api/session`, `/api/households/**`, `/api/admin/**`, `/auth/**`, `/households`, `/admin` | `monura_module_migrations`, `monura_core_migrations`, `monura_identities`, `monura_households`, `monura_household_memberships`, `monura_household_modules`, `monura_household_audit`, `monura_legacy_household` |
 | Pantry | `/api/items/**`, `/api/zones/**`, `/api/pantry-standard-items/**`, `/api/overview` | `items`, `zones`, `pantry_standard_items` |
-| Planning | `/api/shopping-lists/**`, `/api/shopping-items/**`, `/api/planning/ingredients/**`, `/api/planning/recipes/**`, `/api/planning/meals/**`, `/api/planning/procurement-runs/**` | `shopping_lists`, `shopping_list_items`, `planning_ingredients`, `planning_recipes`, `planning_recipe_ingredients`, `planning_meals`, `planning_meal_ingredients`, `planning_procurement_runs` |
+| Planning | `/api/shopping-lists/**`, `/api/shopping-items/**`, `/api/planning/ingredients/**`, `/api/planning/recipes/**`, `/api/planning/meals/**`, `/api/planning/procurement-runs/**` | `shopping_lists`, `shopping_list_items`, `planning_ingredients`, `planning_recipes`, `planning_recipe_ingredients`, `planning_meals`, `planning_meal_ingredients`, `planning_procurement_runs`, `planning_procurement_previews` |
 | Budget | `/api/budget/**` and the `/budget` page compatibility entry | all 13 `budget_*` tables |
 | Vehicles | `/api/vehicles/**` | `vehicles`, `vehicle_mileage_entries`, `vehicle_energy_entries`, `vehicle_events`, `vehicle_event_items`, `vehicle_service_schedules`, `vehicle_event_documents`, `vehicle_technical_profiles`, `vehicle_technical_attributes`, `vehicle_tire_sets`, `vehicle_tire_mounts`, `vehicle_documents`, `vehicle_vignettes`, `vehicle_leases`, `vehicle_ocr_drafts`, `vehicle_ocr_draft_items` |
 
@@ -50,12 +50,19 @@ only pure quantity/calendar runtime helpers and shared types. It receives checke
 reads, performs no I/O and grants no module/household authority. Its results and expiry
 decisions do not replace #75's private server proof or #77's fresh-read confirmation.
 
+[#77](planning-procurement.md) persists Planning-owned previews and receipts and synchronizes
+generated shopping rows atomically under the run lock. The two preview/confirm POST routes
+are explicit additional integration exceptions to ordinary single-loader routes: they use
+separate completed owner transactions and #75's proof, with both grants checked in every step.
+No shared context or cross-module SQL is introduced. Required selected-module table privileges
+are verified before exposing the restricted executor, including missing/partial grants on new tables.
+
 ## Migration lifecycle
 
 Core creates the existing module ledger and runs its separate checksummed chain tracked in
 `monura_core_migrations`. Core version 1 adds the six household/identity data tables listed above,
 without changing existing domain rows or assigning access. Enabled modules then run their own contiguous,
-forward-only chain in deterministic manifest order. The current heads are Pantry 4, Planning 4,
+forward-only chain in deterministic manifest order. The current heads are Pantry 4, Planning 5,
 Budget 5, and Vehicles 10. Vehicles version 2 adds mileage and fuel/charging history; version 3 adds
 service, repair, cleaning, modification events, and their cost items without changing existing records.
 Planning v3 appends the household recipe/ingredient schema, with UUIDs, quantity checks,

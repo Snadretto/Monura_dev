@@ -17,7 +17,7 @@ represent explicit, already checked position/date decisions. Public types live i
 
 The caller must supply the **complete run**, not only the visible week, from consistent,
 authorized Planning reads and the [authorized Pantry integration](planning-pantry-stock.md).
-For the future #77 orchestration, read meals for `run.startOn` through `run.endOn` using
+The [#77 orchestration](planning-procurement.md) reads meals for `run.startOn` through `run.endOn` using
 the existing `fetchPlannedMeals`, read current ingredients, acquire the separate Pantry
 snapshot, and revalidate the scope/run/ingredient revisions before publication. At
 confirmation, reread and recalculate. The existing private stock proof remains a
@@ -32,7 +32,7 @@ omitted by its caller or authenticate household ownership.
 
 No new API, database schema, role, migration, route or UI is introduced by #76.
 Stored previews, browser acknowledgements, checked-purchase decisions, idempotent
-confirmation and generated shopping positions belong to #77. The current single-date
+confirmation and generated shopping positions are implemented separately by #77. The current single-date
 `/api/planning/pantry-stock` review DTO remains unchanged; it is not a whole-run
 allocation input. The calculation uses the original positions and each meal's date.
 
@@ -136,5 +136,5 @@ Verified on 2026-10-18 with Node 24.14.0:
 
 PostgreSQL reruns and browser/device checks are not required by this change: no SQL, migration, lock, RLS,
 API or UI behavior is modified. The [#75 database/UI evidence](planning-pantry-stock.md#verification-and-remaining-work)
-is retained; integrated execution and human acceptance remain in #77/#78. No application
+is retained; [#77's integration evidence](planning-procurement.md) is separate and human acceptance remains in #78. No application
 data or deployment is used.

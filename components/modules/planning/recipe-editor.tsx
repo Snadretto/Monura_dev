@@ -7,13 +7,14 @@ import { emptyRecipeLine, recipeDraft, recipeDraftPayload, RECIPE_UNITS, type Re
 import { areQuantityUnitsCompatible, type QuantityUnit } from "@/lib/quantities";
 import type { PlanningIngredient, Recipe } from "@/lib/types";
 
-export function RecipeEditor({ recipe, open, apiClient, onClose, onSaved, onDiscard }: {
+export function RecipeEditor({ recipe, open, apiClient, onClose, onSaved, onDiscard, onIngredientsChanged }: {
   recipe: Recipe | null;
   open: boolean;
   apiClient: typeof requestJson;
   onClose: () => void;
   onSaved: (recipe: Recipe) => void;
   onDiscard: () => void;
+  onIngredientsChanged?: () => void;
 }) {
   const [draft, setDraft] = useState(() => recipeDraft(recipe));
   const [ingredients, setIngredients] = useState<PlanningIngredient[]>([]);
@@ -114,7 +115,7 @@ export function RecipeEditor({ recipe, open, apiClient, onClose, onSaved, onDisc
     const signal = lifetime.current!.signal;
     try {
       const payload = await apiClient<{ ingredient: PlanningIngredient }>(`/api/planning/ingredients/${ingredient.id}/pantry-link`, { method: "DELETE", signal, body: JSON.stringify({ expected_revision: ingredient.revision }) });
-      if (!signal.aborted) { setIngredients(current => current.map(entry => entry.id === ingredient.id ? payload.ingredient : entry)); setIngredientNotice("Saved stock link removed. Recipe quantities are unchanged."); }
+      if (!signal.aborted) { setIngredients(current => current.map(entry => entry.id === ingredient.id ? payload.ingredient : entry)); setIngredientNotice("Saved stock link removed. Recipe quantities are unchanged."); onIngredientsChanged?.(); }
     } catch (error) { if (!signal.aborted) report(error); }
     finally { busy.current = false; if (!signal.aborted) setPending(false); }
   }

@@ -101,7 +101,8 @@ describe("module backend boundaries", () => {
       const source = readProjectFile(routeFile);
       const loaderName = loaderNames[owner];
       expect(source, routeFile).not.toMatch(/from "@\/lib\/server\/modules\/.+\/service"/);
-      const integrationRoute = routeFile === "app/api/planning/ingredients/[id]/pantry-link/route.ts" || routeFile === "app/api/planning/pantry-stock/route.ts";
+      const procurementRoute = ["app/api/planning/procurement-runs/[id]/preview/route.ts", "app/api/planning/procurement-runs/[id]/confirm/route.ts"].includes(routeFile);
+      const integrationRoute = procurementRoute || routeFile === "app/api/planning/ingredients/[id]/pantry-link/route.ts" || routeFile === "app/api/planning/pantry-stock/route.ts";
       if (integrationRoute) {
         expect(source, routeFile).toContain('import { loadPantryBackend, loadPlanningBackend } from "@/lib/server/module-backend-loader";');
         expect(source, routeFile).toContain('from "@/lib/server/integrations/pantry-planning"');
@@ -110,7 +111,7 @@ describe("module backend boundaries", () => {
       }
 
       for (const segment of handlerSegments(source)) {
-        const integrated = (routeFile === "app/api/planning/ingredients/[id]/pantry-link/route.ts" && segment.startsWith("export async function PUT(")) || routeFile === "app/api/planning/pantry-stock/route.ts";
+        const integrated = (procurementRoute && segment.startsWith("export async function POST(")) || (routeFile === "app/api/planning/ingredients/[id]/pantry-link/route.ts" && segment.startsWith("export async function PUT(")) || routeFile === "app/api/planning/pantry-stock/route.ts";
         const guard = integrated ? "withPantryPlanningIntegration(request," : `withHouseholdApiTransaction(request, "${owner}"`;
         const guardPosition = segment.indexOf(guard);
         const loaderPosition = segment.indexOf(`await ${loaderName}()`);
@@ -146,6 +147,7 @@ describe("module backend boundaries", () => {
       "planning_ingredients",
       "planning_meal_ingredients",
       "planning_meals",
+      "planning_procurement_previews",
       "planning_procurement_runs",
       "planning_recipe_ingredients",
       "planning_recipes",

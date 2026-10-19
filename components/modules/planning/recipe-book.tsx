@@ -39,7 +39,7 @@ function RecipeDetail({ recipe, pending, hasDraft, onEdit, onArchive }: {
   </article>;
 }
 
-export function RecipeBook({ apiClient = requestJson }: { apiClient?: typeof requestJson }) {
+export function RecipeBook({ apiClient = requestJson, onChanged }: { apiClient?: typeof requestJson; onChanged?: () => void }) {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [search, setSearch] = useState("");
   const [archived, setArchived] = useState("false");
@@ -94,6 +94,7 @@ export function RecipeBook({ apiClient = requestJson }: { apiClient?: typeof req
       if (signal.aborted) return;
       setNotice(recipe.archived ? "Recipe restored." : "Recipe archived.");
       setReload(value => value + 1);
+      onChanged?.();
     } catch (reason) { if (!signal.aborted) setNotice(reason instanceof Error ? reason.message : "Could not update recipe. Refresh the recipe book and try again."); }
     finally { busy.current = false; if (!signal.aborted) setPending(false); }
   }
@@ -116,9 +117,10 @@ export function RecipeBook({ apiClient = requestJson }: { apiClient?: typeof req
     </div>}
     {editorRecipe !== undefined ? <RecipeEditor recipe={editorRecipe} open={editorOpen} apiClient={apiClient} onClose={() => setEditorOpen(false)}
       onDiscard={() => { setEditorOpen(false); setEditorRecipe(undefined); }}
+      onIngredientsChanged={onChanged}
       onSaved={recipe => {
         setEditorOpen(false); setEditorRecipe(undefined); setSelectedId(recipe.id);
-        setNotice("Recipe saved."); setSearch(""); setArchived(recipe.archived ? "true" : "false"); setReload(value => value + 1);
+        setNotice("Recipe saved."); setSearch(""); setArchived(recipe.archived ? "true" : "false"); setReload(value => value + 1); onChanged?.();
       }} /> : null}
   </section>;
 }

@@ -142,4 +142,4 @@ Verified with Node 24.14.0 on 2026-10-18:
 
 Human acceptance, physical Android/WebView and Safari remain unverified. No application
 database or deployment was used. [#76 implements pure whole-run demand, allocation and shortages](planning-demand.md);
-#77 owns persisted previews, explicit review decisions and shopping-list synchronization.
+[#77 implements persisted previews, explicit review decisions and confirmed shopping-list synchronization](planning-procurement.md).

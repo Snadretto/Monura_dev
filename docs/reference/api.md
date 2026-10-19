@@ -17,7 +17,8 @@ The recipe/meal/procurement APIs for #68 are specified in the
 [Meal and run APIs](../planning-meals.md) are implemented by #74;
 [authorized stock reads and ingredient links](../planning-pantry-stock.md) by #75.
 [Whole-run calculation](../planning-demand.md) is implemented by #76 as pure code;
-stored shortage previews and confirmation endpoints follow in #77. The table describes the current runtime.
+[stored shortage previews and confirmation endpoints](../planning-procurement.md) are implemented by #77.
+The table describes the current runtime.
 
 All data APIs except `/api/health` and `/api/auth-config` require `requireApiSession(request)`.
 
@@ -51,6 +52,8 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/planning/meals/[id]/refresh-recipe` | `POST` | `refreshPlannedMeal`; requires `expected_revision` and reviewed `expected_recipe_revision`. |
 | `/api/planning/procurement-runs` | `GET`, `POST` | `fetchProcurementRuns`, `createProcurementRun`; one active run per household, range and target list. |
 | `/api/planning/procurement-runs/[id]` | `PATCH` | `updateProcurementRun`; active only, expected revision. |
+| `/api/planning/procurement-runs/[id]/preview` | `POST` | Separately authorized Planning/Pantry reads; `{expected_revision,expiry_decisions?,purchase_decisions?}` → 201 `{preview}` with immutable inputs, choices and 15-minute expiry. |
+| `/api/planning/procurement-runs/[id]/confirm` | `POST` | Preview ID/revision, complete acknowledgements and saved decisions; fresh reads, atomic generated-position updates and immutable receipt, idempotent replay. |
 | `/api/planning/procurement-runs/[id]/close`, `/cancel` | `POST` | `finishProcurementRun`; expected revision and explicit `inventory_reconciled` / `remove_open_generated` confirmation. |
 | `/api/shopping-lists/[id]/items` | `POST` | `createShoppingListItem(listId, body)`. |
 | `/api/shopping-items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateShoppingListItem(id, body)`, `deleteShoppingListItem(id)`. |

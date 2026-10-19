@@ -77,6 +77,14 @@ remove a saved stock link from the recipe editor without a Pantry request. See
 
 ## Editors and login
 
+The [shopping-review drawer (#77)](planning-procurement.md) is an optional Week plan area
+with both modules. It names the target list, shows full-run demands/allocations/shortages,
+exact final rounding, MHD exceptions and separate checked-purchase/surplus decisions.
+Each review is acknowledged before explicit confirmation; changed decisions require an
+updated preview. One sticky primary action area keeps update/confirm reachable on mobile.
+Closing retains guarded choices; conflicts never retry silently. Generated shopping entries
+show meal origins and protect amount/unit editing while retaining explicit metadata editing.
+
 Pantry, Vehicles, and Budget's transaction, salary, and receipt editors share a
 native modal drawer. It has an opaque background, moves focus into the form,
 contains Tab navigation, closes with Escape, restores the opener's focus, and

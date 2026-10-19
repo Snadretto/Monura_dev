@@ -59,6 +59,8 @@ const MODULE_ROUTE_INVENTORY = {
     "app/api/planning/meals/route.ts",
     "app/api/planning/procurement-runs/[id]/cancel/route.ts",
     "app/api/planning/procurement-runs/[id]/close/route.ts",
+    "app/api/planning/procurement-runs/[id]/preview/route.ts",
+    "app/api/planning/procurement-runs/[id]/confirm/route.ts",
     "app/api/planning/procurement-runs/[id]/route.ts",
     "app/api/planning/procurement-runs/route.ts",
     "app/api/planning/recipes/[id]/route.ts",
@@ -208,7 +210,7 @@ describe("module route inventory", () => {
         expect(source).toContain('from "@/lib/server/households/http"');
 
         for (const { method, segment } of handlers) {
-          const integration = (routeFile === "app/api/planning/ingredients/[id]/pantry-link/route.ts" && method === "PUT") || (routeFile === "app/api/planning/pantry-stock/route.ts" && method === "GET");
+          const integration = (routeFile === "app/api/planning/ingredients/[id]/pantry-link/route.ts" && method === "PUT") || (routeFile === "app/api/planning/pantry-stock/route.ts" && method === "GET") || (["app/api/planning/procurement-runs/[id]/preview/route.ts", "app/api/planning/procurement-runs/[id]/confirm/route.ts"].includes(routeFile) && method === "POST");
           const guard = integration ? "withPantryPlanningIntegration(request," : expectedGuard;
           const guardPosition = segment.indexOf(guard);
           const firstTryStatement = segment.match(/try\s*{\s*([^\r\n]+)/)?.[1] || "";
