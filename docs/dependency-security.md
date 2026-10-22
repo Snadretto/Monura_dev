@@ -30,6 +30,20 @@ The separate [browser fixture repair](household-acceptance.md#browser-fixture-al
 already passed the complete 48-case local Chromium/HTTP suite. This remains technical
 evidence; human/device acceptance and production deployment are separate.
 
+## Next.js patch before local deployment (2026-10-22)
+
+A later fresh audit on the same day reported one critical affected package, `next`
+15.5.27, through the [SVG image-optimization advisory](https://github.com/advisories/GHSA-2464-fhr4-w9xw)
+and [Server Actions denial-of-service advisory](https://github.com/advisories/GHSA-p3m5-59mp-jv5r).
+The application does not use `next/image` or application Server Actions, but the
+findings are patched rather than suppressed. Next and its matching `@next/env`/SWC
+packages move to **15.5.28**, preserving unrelated lockfile entries and existing
+major versions. See the [maintainer release](https://github.com/vercel/next.js/releases/tag/v15.5.28).
+
+The lockfile audit returns zero findings. Deployment verification and tested revisions
+are recorded with the local deployment; this dated result does not replace a fresh
+audit before future releases.
+
 ## Baseline and selected fixes
 
 On 2026-10-11, Node 24.21.0 and a clean `npm ci` reproduced the 2026-10-10 findings:
