@@ -354,7 +354,7 @@ test("logout clears the browser session and rejects old API calls", async ({ pag
 });
 
 for (const family of [
-  { name: "Pantry definitions", url: "/api/pantry-standard-items", single: "item", collection: "items", payload: { category: "Pantry", unit: "kg" }, update: { unit: "bag" } },
+  { name: "Pantry definitions", url: "/api/pantry-standard-items", single: "item", collection: "items", payload: { category: "Pantry", unit: "kg" }, update: { unit: "g" } },
   { name: "Pantry zones", url: "/api/zones", single: "zone", collection: "zones", payload: { floor: "", room: "", details: "", acceptance_mode: "universal" }, update: { details: "Updated A" } },
   { name: "Planning lists", url: "/api/shopping-lists", single: "list", collection: "lists", payload: { notes: "" }, update: { notes: "Updated A" } },
   { name: "Budget categories", url: "/api/budget/categories", single: "category", collection: "categories", payload: { kind: "expense", parent_id: null, monthly_budget: 100, target_monthly_budget: 200 }, update: { monthly_budget: 50 } },
@@ -387,9 +387,19 @@ for (const family of [
         expect(denied.status()).toBe(404);
         expect(await denied.text()).not.toContain(name);
       }
-      expect((await api(shared.request, `${family.url}/${aId}`, "PATCH", family.update)).status()).toBe(200);
+      if (family.name === "Pantry definitions") {
+        const before = (await aList.json())[family.collection].find((row: { id: number }) => row.id === aId);
+        const incompatible = await api(shared.request, `${family.url}/${aId}`, "PATCH", { unit: "bag" });
+        expect(incompatible.status()).toBe(400);
+        const unchanged = (await (await api(shared.request, family.url)).json())[family.collection];
+        expect(unchanged.find((row: { id: number }) => row.id === aId)).toEqual(before);
+      }
+      const updated = await api(shared.request, `${family.url}/${aId}`, "PATCH", family.update);
+      expect(updated.status()).toBe(200);
+      if (family.name === "Pantry definitions") expect((await updated.json()).item.unit).toBe("g");
       const bRows = (await (await api(b.request, family.url)).json())[family.collection];
       expect(bRows.find((row: { id: number }) => row.id === bId).name).toBe(name);
+      if (family.name === "Pantry definitions") expect(bRows.find((row: { id: number }) => row.id === bId).unit).toBe("kg");
       if (family.name === "Vehicles") {
         const documents: number[] = [];
         for (const [owner, id] of [[page, aId], [b, bId]] as const) {

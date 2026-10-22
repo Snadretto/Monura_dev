@@ -30,6 +30,29 @@ independently verified by this record. The individual unchecked items below pres
 those evidence limits; closure must not be interpreted as every item being executed.
 The final pushed commit, remote CI result and PR are recorded in the GitHub handover.
 
+## Browser fixture alignment for recipe planning (2026-10-22)
+
+The shared-access Pantry browser scenario now uses the supported `kg → g` catalog
+conversion. The previous `kg → bag` success expectation predates #71's exact-unit
+contract. The scenario explicitly verifies that this incompatible change returns 400,
+preserves the complete original definition, and that a successful conversion in A
+leaves the equal-name definition in B at kg. The HTTP denial inventory also includes
+all `/api/planning/` recipe, ingredient, meal and procurement routes alongside the
+existing shopping routes.
+
+With Node 24.14.0, `npm run check` passed TypeScript and all 685 regular tests in
+63 files. The focused command below passed all three Chromium cases: desktop/mobile
+Pantry shared access and the expanded Planning HTTP denial inventory.
+
+```sh
+npm run test:e2e -- --grep 'Pantry definitions|planning: every domain'
+```
+
+Full browser and remote CI results are recorded in the #78 handover. This correction
+prepares that issue; the complete recipe-to-shopping walkthrough and human/device
+acceptance remain separate. It changes test fixtures and coverage, with no domain
+runtime or migration change.
+
 ## Reproduce the isolated browser checks
 
 Use Node 24, Docker and locked dependencies. Install the browser once:
