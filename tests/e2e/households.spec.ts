@@ -269,7 +269,7 @@ test("slow old household responses cannot populate the new workspace", async ({ 
     .filter({ has: page.getByRole("heading", { name: "Planning", exact: true }) })
     .getByRole("button", { name: "Open module", exact: true }).click();
   await intercepted;
-  try { await select(page, fixture.households.b); } finally { release(); await page.unroute("**/api/shopping-lists"); }
+  try { await select(page, fixture.households.b); } finally { release(); await page.unrouteAll({ behavior: "wait" }); }
   await expect(page.getByText("LATE A SECRET")).toHaveCount(0);
 });
 
