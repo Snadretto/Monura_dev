@@ -255,11 +255,13 @@ test("real tabs invalidate old forms and stale requests cannot write in the new 
 test("slow old household responses cannot populate the new workspace", async ({ page }) => {
   await login(page, "both", "Household A");
   await workspace(page);
+  const originalRevision = (await session(page.request)).contextRevision;
   let release!: () => void;
   let entered!: () => void;
   const blocked = new Promise<void>(resolve => { release = resolve; });
   const intercepted = new Promise<void>(resolve => { entered = resolve; });
   await page.route("**/api/shopping-lists", async route => {
+    if (route.request().headers()["x-monura-context"] !== originalRevision) return route.continue();
     const response = await route.fetch();
     entered();
     await blocked;
