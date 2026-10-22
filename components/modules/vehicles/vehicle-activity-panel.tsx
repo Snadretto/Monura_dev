@@ -102,12 +102,11 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
 
   const energyRelevant = vehicle.energyType !== "none" && vehicle.energyType !== "human";
   const initialOdometer = mileage?.initialOdometer;
-  const hasInitialOdometer = (initialOdometer?.occurredOn != null && initialOdometer.odometerKm != null) || mileage?.entries.some(
-    (entry) => entry.source === "manual" && entry.entryType === "odometer"
-  ) || false;
+  const hasInitialOdometer = (initialOdometer?.occurredOn != null && initialOdometer.odometerKm != null);
 
   function prefillInitialOdometer(summary: VehicleMileageSummary): void {
-    if (energyRelevant && summary.initialOdometer?.source !== "manual") {
+    if (energyRelevant && summary.initialOdometer?.source !== "manual" &&
+        (summary.initialOdometer?.occurredOn == null || summary.initialOdometer.odometerKm == null)) {
       setMileageForm((current) => ({
         ...current,
         entry_type: "odometer",
@@ -307,9 +306,9 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
       occurred_on: entry.occurredOn,
       odometer_km: entry.odometerKm?.toString() || "",
       energy_type: entry.energyType,
-      quantity: entry.quantity.toString(),
+      quantity: entry.quantity?.toString() ?? "",
       unit: entry.unit,
-      total_cost: (entry.totalCostRappen / 100).toFixed(2),
+      total_cost: entry.totalCostRappen == null ? "" : (entry.totalCostRappen / 100).toFixed(2),
       is_full: entry.isFull,
       notes: entry.notes
     });
@@ -349,10 +348,11 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
 
       {notice ? <p className="vehicles-notice" role="status">{notice}</p> : null}
       {!loading && costs ? <section className="vehicle-cost-overview vehicle-section-accent vehicle-section-accent--costs" aria-label="Vehicle cost per kilometre">
-        <div><span>Total vehicle costs</span><strong>{CHF.format(costs.totalCostRappen / 100)}</strong></div>
+        <div><span>{costs.unknownEnergyCostCount ? "Recorded vehicle costs" : "Total vehicle costs"}</span><strong>{CHF.format(costs.totalCostRappen / 100)}</strong></div>
         <div><span>Cost per kilometre</span><strong>{costs.costPerKmRappen == null ? "—" : CHF.format(costs.costPerKmRappen / 100)}</strong></div>
         <div><span>Calculation distance</span><strong>{costs.trackedDistanceKm.toLocaleString("en-CH")} km</strong></div>
         <small>Purchase {CHF.format(costs.acquisitionCostRappen / 100)} · Energy {CHF.format(costs.energyCostRappen / 100)} · Events {CHF.format(costs.eventCostRappen / 100)} · Tires {CHF.format(costs.tireCostRappen / 100)} · Vignettes {CHF.format(costs.vignetteCostRappen / 100)} · Leasing paid {CHF.format((costs.leaseCostRappen || 0) / 100)} · Distance uses the initial odometer or recorded distance entries.</small>
+        {costs.unknownEnergyCostCount ? <p>{costs.unknownEnergyCostCount} energy entries have unknown costs. The sum includes known amounts only; cost per kilometre is unavailable.</p> : null}
       </section> : null}
       {loading ? <article className="empty-state"><strong>Loading vehicle history...</strong></article> : (
         <div className="vehicle-activity-columns">
@@ -366,19 +366,20 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
                 <h3>Initial odometer recorded</h3>
                 {initialOdometer?.odometerKm != null ? <p>{initialOdometer.odometerKm.toLocaleString("en-CH")} km · {initialOdometer.occurredOn} · {initialOdometer.source === "lease" ? "From lease contract" : initialOdometer.source === "acquisition" ? "From acquisition details" : "Manual initial reading"}</p> : null}
                 {initialOdometer && initialOdometer.source !== "manual" ? <small>No separate initial entry is needed. To correct the starting values, edit the {initialOdometer.source === "lease" ? "lease contract" : "vehicle acquisition details"}.</small> : null}
-                <p>Further mileage progress is recorded with the odometer reading on each fuel or charging entry.</p>
+                <p>Add later odometer readings below, independently of fuel or charging entries.</p>
               </article>
-            ) : <form className="vehicle-activity-form" onSubmit={(event) => void addMileage(event)}>
+            ) : null}
+            <form className="vehicle-activity-form" aria-label="Add mileage" onSubmit={(event) => void addMileage(event)}>
               <h3>Add mileage</h3>
-              {energyRelevant ? <p>Complete the starting date and odometer. Known acquisition or lease values are prefilled; an unknown reading stays empty.</p> : null}
+              {energyRelevant && !hasInitialOdometer ? <p>Complete the starting date and odometer. Known acquisition or lease values are prefilled; an unknown reading stays empty.</p> : null}
               <div className="form-grid">
                 <label><span>Date</span><input type="date" required value={mileageForm.occurred_on} onChange={(event) => setMileageForm((current) => ({ ...current, occurred_on: event.target.value }))} /></label>
-                {energyRelevant ? <label><span>Tracking mode</span><input value="Initial odometer reading" disabled /></label> : <label><span>Tracking mode</span><select disabled={mileage?.mode != null} value={mileage?.mode || mileageForm.entry_type} onChange={(event) => setMileageForm((current) => ({ ...current, entry_type: event.target.value as VehicleMileageMode, odometer_km: "", distance_km: "" }))}><option value="odometer">Odometer reading</option><option value="distance">Driven distance</option></select></label>}
+                {energyRelevant ? <label><span>Tracking mode</span><input value={hasInitialOdometer ? "Odometer reading" : "Initial odometer reading"} disabled /></label> : <label><span>Tracking mode</span><select disabled={mileage?.mode != null} value={mileage?.mode || mileageForm.entry_type} onChange={(event) => setMileageForm((current) => ({ ...current, entry_type: event.target.value as VehicleMileageMode, odometer_km: "", distance_km: "" }))}><option value="odometer">Odometer reading</option><option value="distance">Driven distance</option></select></label>}
                 {(mileage?.mode || mileageForm.entry_type) === "odometer" ? <label><span>Odometer reading (km)</span><input key="odometer" type="number" min="0" step="0.001" required value={mileageForm.odometer_km} onChange={(event) => setMileageForm((current) => ({ ...current, odometer_km: event.target.value }))} /></label> : <label><span>Driven distance (km)</span><input key="distance" type="number" min="0.001" step="0.001" required value={mileageForm.distance_km} onChange={(event) => setMileageForm((current) => ({ ...current, distance_km: event.target.value }))} /></label>}
               </div>
               <label><span>Notes</span><input value={mileageForm.notes} onChange={(event) => setMileageForm((current) => ({ ...current, notes: event.target.value }))} /></label>
-              <button className="button button-primary" type="submit" disabled={pending}>{energyRelevant ? "Save initial odometer" : "Add mileage"}</button>
-            </form>}
+              <button className="button button-primary" type="submit" disabled={pending}>{energyRelevant && !hasInitialOdometer ? "Save initial odometer" : "Add mileage"}</button>
+            </form>
             <form className="vehicle-activity-form vehicle-feature-card--analysis" onSubmit={(event) => { event.preventDefault(); void loadAnalysis().catch((error) => setNotice(errorMessage(error))); }}>
               <h3>Mileage analysis</h3>
               <div className="form-grid">
@@ -400,7 +401,7 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
               {analysis?.ownershipStartOn ? <small>Analysis starts no earlier than ownership/lease start: {analysis.ownershipStartOn}.</small> : null}
             </form>
             <div className="vehicle-history-list">
-              {mileage?.entries.length ? mileage.entries.map((entry) => editingMileageId === entry.id ? <form className="vehicle-activity-form" key={`edit-${entry.id}`} onSubmit={(event) => void saveMileageEdit(event)}>
+              {mileage?.entries.length ? mileage.entries.map((entry) => entry.source === "manual" && editingMileageId === entry.id ? <form className="vehicle-activity-form" key={`edit-${entry.id}`} onSubmit={(event) => void saveMileageEdit(event)}>
                 <h3>Edit mileage entry</h3>
                 <div className="form-grid">
                   <label><span>Date</span><input required type="date" value={mileageEditForm.occurred_on} onChange={(event) => setMileageEditForm((current) => ({ ...current, occurred_on: event.target.value }))} /></label>
@@ -408,23 +409,26 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
                 </div>
                 <label><span>Notes</span><input value={mileageEditForm.notes} onChange={(event) => setMileageEditForm((current) => ({ ...current, notes: event.target.value }))} /></label>
                 <div className="vehicle-actions"><button className="button button-primary" disabled={pending}>Save mileage entry</button><button className="action-chip" type="button" onClick={() => setEditingMileageId(null)}>Cancel</button></div>
-              </form> : <article className="vehicle-history-entry" key={`${entry.source}-${entry.id}`}><div><strong>{entry.entryType === "odometer" ? `${entry.odometerKm?.toLocaleString("en-CH")} km` : `${entry.distanceKm?.toLocaleString("en-CH")} km`}</strong><span>{entry.occurredOn} · +{entry.deltaKm.toLocaleString("en-CH")} km · {entry.source === "energy" ? "Fuel/charge entry" : "Manual entry"}</span>{entry.notes ? <p>{entry.notes}</p> : null}</div>{entry.source === "manual" ? <div className="vehicle-actions"><button className="action-chip" type="button" disabled={pending} onClick={() => startMileageEdit(entry)}>Edit</button>{!mileage.entries.some((candidate) => candidate.source === "energy") ? <button className="action-chip" type="button" disabled={pending} onClick={() => void removeMileage(entry.id)}>Delete</button> : null}</div> : null}</article>) : <p className="vehicle-empty-copy">No mileage entries yet.</p>}
+              </form> : <article className="vehicle-history-entry" key={`${entry.source}-${entry.id}`}><div><strong>{entry.entryType === "odometer" ? `${entry.odometerKm?.toLocaleString("en-CH")} km` : `${entry.distanceKm?.toLocaleString("en-CH")} km`}</strong><span>{entry.occurredOn} · +{entry.deltaKm.toLocaleString("en-CH")} km · {entry.source === "energy" ? "Fuel/charge entry" : "Manual entry"}</span>{entry.notes ? <p>{entry.notes}</p> : null}</div>{entry.source === "manual" ? <div className="vehicle-actions"><button className="action-chip" type="button" disabled={pending} onClick={() => startMileageEdit(entry)}>Edit</button>{!(energyRelevant && entry.isInitial && mileage.entries.length > 1) ? <button className="action-chip" type="button" disabled={pending} onClick={() => void removeMileage(entry.id)}>Delete</button> : null}</div> : null}</article>) : <p className="vehicle-empty-copy">No mileage entries yet.</p>}
             </div>
           </section>
 
           <section className="vehicle-activity-section vehicle-section-accent vehicle-section-accent--energy" aria-label="Energy history">
             <div className="vehicle-activity-summary">
-              <div><span>Energy costs</span><strong>{CHF.format((energy?.totalCostRappen || 0) / 100)}</strong></div>
+              <div><span>{energy?.unknownCostCount ? "Known energy costs" : "Energy costs"}</span><strong>{CHF.format((energy?.totalCostRappen || 0) / 100)}</strong></div>
               <div><span>Latest consumption</span><strong>{energy?.latestConsumptionPer100Km == null ? "—" : `${energy.latestConsumptionPer100Km.toLocaleString("en-CH")} / 100 km`}</strong></div>
             </div>
+            {energy?.entries.some((entry) => entry.quantity == null) ? <p className="vehicle-empty-copy">Some energy quantities are unknown. Consumption is unavailable for affected intervals until a complete interval between full tanks or charges is recorded.</p> : null}
+            {energy?.unknownCostCount ? <p className="vehicle-empty-copy">Unknown costs are excluded from the recorded sum. Enter 0 only for known free energy.</p> : null}
             {energy?.hasPeriodicElectricity ? <p className="vehicle-empty-copy">Electricity consumption per 100 km is unavailable while period totals are used: free charging or other energy may be missing. Recorded costs are included once; mileage is unchanged.</p> : null}
             {energyRelevant && hasInitialOdometer ? <form className="vehicle-activity-form" onSubmit={(event) => void addEnergy(event)}>
               <h3>Add fuel or charge</h3>
+              <small>Leave quantity or cost empty when unknown. Enter 0 CHF for known free energy.</small>
               <div className="form-grid">
                 <label><span>Date</span><input type="date" required value={energyForm.occurred_on} onChange={(event) => setEnergyForm((current) => ({ ...current, occurred_on: event.target.value }))} /></label>
                 <label><span>Energy</span><select value={energyForm.energy_type} onChange={(event) => { const type = event.target.value as VehicleEnergyEntryType; setEnergyForm((current) => ({ ...current, energy_type: type, unit: unitForEnergy(type) })); }}><option value="petrol">Petrol</option><option value="diesel">Diesel</option><option value="electric">Electricity</option><option value="lpg">LPG</option><option value="cng">CNG</option><option value="hydrogen">Hydrogen</option><option value="other">Other</option></select></label>
                 <label><span>Odometer reading (km)</span><input type="number" min="0" step="0.001" required value={energyForm.odometer_km} onChange={(event) => setEnergyForm((current) => ({ ...current, odometer_km: event.target.value }))} /></label>
-                <label><span>Quantity ({energyForm.unit})</span><input type="number" min="0.001" step="0.001" required value={energyForm.quantity} onChange={(event) => setEnergyForm((current) => ({ ...current, quantity: event.target.value }))} /></label>
+                <label><span>Quantity ({energyForm.unit})</span><input type="number" min="0.001" step="0.001" value={energyForm.quantity} onChange={(event) => setEnergyForm((current) => ({ ...current, quantity: event.target.value }))} /></label>
                 <label><span>Total cost (CHF)</span><input type="number" min="0" step="0.01" value={energyForm.total_cost} onChange={(event) => setEnergyForm((current) => ({ ...current, total_cost: event.target.value }))} /></label>
                 <label className="vehicle-checkbox"><input type="checkbox" checked={energyForm.is_full} onChange={(event) => setEnergyForm((current) => ({ ...current, is_full: event.target.checked }))} /><span>Full tank / full charge</span></label>
               </div>
@@ -435,17 +439,18 @@ export function VehicleActivityPanel({ vehicle, onClose }: VehicleActivityPanelP
             <div className="vehicle-history-list">
               {energy?.entries.length ? energy.entries.map((entry) => editingEnergyId === entry.id ? entry.entryKind === "periodic" ? <VehiclePeriodicEnergyForm key={`period-${entry.id}`} vehicleId={vehicle.id} entry={entry} onSaved={saveElectricityPeriod} onCancel={() => setEditingEnergyId(null)} /> : <form className="vehicle-activity-form" key={`edit-${entry.id}`} onSubmit={(event) => void saveEnergyEdit(event)}>
                 <h3>Edit fuel or charge</h3>
+                <small>Leave quantity or cost empty when unknown. Enter 0 CHF for known free energy.</small>
                 <div className="form-grid">
                   <label><span>Date</span><input required type="date" value={energyEditForm.occurred_on} onChange={(event) => setEnergyEditForm((current) => ({ ...current, occurred_on: event.target.value }))} /></label>
                   <label><span>Energy</span><select value={energyEditForm.energy_type} onChange={(event) => { const type = event.target.value as VehicleEnergyEntryType; setEnergyEditForm((current) => ({ ...current, energy_type: type, unit: unitForEnergy(type) })); }}><option value="petrol">Petrol</option><option value="diesel">Diesel</option><option value="electric">Electricity</option><option value="lpg">LPG</option><option value="cng">CNG</option><option value="hydrogen">Hydrogen</option><option value="other">Other</option></select></label>
                   <label><span>Odometer reading (km)</span><input type="number" min="0" step="0.001" required={energyRelevant} value={energyEditForm.odometer_km} onChange={(event) => setEnergyEditForm((current) => ({ ...current, odometer_km: event.target.value }))} /></label>
-                  <label><span>Quantity ({energyEditForm.unit})</span><input required type="number" min="0.001" step="0.001" value={energyEditForm.quantity} onChange={(event) => setEnergyEditForm((current) => ({ ...current, quantity: event.target.value }))} /></label>
+                  <label><span>Quantity ({energyEditForm.unit})</span><input type="number" min="0.001" step="0.001" value={energyEditForm.quantity} onChange={(event) => setEnergyEditForm((current) => ({ ...current, quantity: event.target.value }))} /></label>
                   <label><span>Total cost (CHF)</span><input type="number" min="0" step="0.01" value={energyEditForm.total_cost} onChange={(event) => setEnergyEditForm((current) => ({ ...current, total_cost: event.target.value }))} /></label>
                   <label className="vehicle-checkbox"><input type="checkbox" checked={energyEditForm.is_full} onChange={(event) => setEnergyEditForm((current) => ({ ...current, is_full: event.target.checked }))} /><span>Full tank / full charge</span></label>
                 </div>
                 <label><span>Notes</span><input value={energyEditForm.notes} onChange={(event) => setEnergyEditForm((current) => ({ ...current, notes: event.target.value }))} /></label>
                 <div className="vehicle-actions"><button className="button button-primary" disabled={pending}>Save energy entry</button><button className="action-chip" type="button" onClick={() => setEditingEnergyId(null)}>Cancel</button></div>
-              </form> : <article className="vehicle-history-entry" key={entry.id}><div><strong>{entry.entryKind === "periodic" ? "Electricity period · " : ""}{entry.quantity.toLocaleString("en-CH")} {entry.unit} · {CHF.format(entry.totalCostRappen / 100)}</strong><span>{entry.entryKind === "periodic" ? `${entry.periodStart} – ${entry.periodEnd} · No mileage or consumption calculation` : `${entry.occurredOn}${entry.odometerKm == null ? "" : ` · ${entry.odometerKm.toLocaleString("en-CH")} km`}`}</span>{entry.consumptionPer100Km != null ? <p>{entry.consumptionPer100Km.toLocaleString("en-CH")} {entry.unit}/100 km</p> : null}{entry.notes ? <p>{entry.notes}</p> : null}</div><div className="vehicle-actions"><button className="action-chip" type="button" disabled={pending} onClick={() => startEnergyEdit(entry)}>Edit</button><button className="action-chip" type="button" disabled={pending} onClick={() => void removeEnergy(entry.id)}>Delete</button></div></article>) : <p className="vehicle-empty-copy">No energy entries yet.</p>}
+              </form> : <article className="vehicle-history-entry" key={entry.id}><div><strong>{entry.entryKind === "periodic" ? "Electricity period · " : ""}{entry.quantity == null ? "Quantity unknown" : `${entry.quantity.toLocaleString("en-CH")} ${entry.unit}`} · {entry.totalCostRappen == null ? "Cost unknown" : CHF.format(entry.totalCostRappen / 100)}</strong><span>{entry.entryKind === "periodic" ? `${entry.periodStart} – ${entry.periodEnd} · No mileage or consumption calculation` : `${entry.occurredOn}${entry.odometerKm == null ? "" : ` · ${entry.odometerKm.toLocaleString("en-CH")} km`}`}</span>{entry.consumptionPer100Km != null ? <p>{entry.consumptionPer100Km.toLocaleString("en-CH")} {entry.unit}/100 km</p> : null}{entry.notes ? <p>{entry.notes}</p> : null}</div><div className="vehicle-actions"><button className="action-chip" type="button" disabled={pending} onClick={() => startEnergyEdit(entry)}>Edit</button><button className="action-chip" type="button" disabled={pending} onClick={() => void removeEnergy(entry.id)}>Delete</button></div></article>) : <p className="vehicle-empty-copy">No energy entries yet.</p>}
             </div>
           </section>
         </div>

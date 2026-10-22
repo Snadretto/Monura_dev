@@ -136,19 +136,21 @@ describe("Periodic electricity UI (#45)", () => {
     expect(saved).not.toHaveBeenCalled();
   });
 
-  it("requires both quantity and explicit cost, but accepts known zero cost", async () => {
+  it("accepts unknown quantity/cost and preserves explicitly free electricity", async () => {
     const user = userEvent.setup();
     const energy = { vehicleId: 7, entries: [], totalCostRappen: 0, hasPeriodicElectricity: true, latestConsumptionPer100Km: null };
-    const fetchMock = vi.fn(async () => Response.json({ energy }));
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => Response.json({ energy }));
     vi.stubGlobal("fetch", fetchMock);
     const saved = vi.fn(async () => {});
     render(<VehiclePeriodicEnergyForm vehicleId={7} onSaved={saved} />);
-    await user.type(screen.getByLabelText("Vehicle electricity (kWh)"), "600");
-    await user.click(screen.getByRole("button", { name: "Add electricity period" }));
-    expect(fetchMock).not.toHaveBeenCalled();
-    await user.type(screen.getByLabelText("Period cost (CHF)"), "0");
     await user.click(screen.getByRole("button", { name: "Add electricity period" }));
     await waitFor(() => expect(saved).toHaveBeenCalledWith(energy));
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({ quantity: "", total_cost: "" });
+    await user.type(screen.getByLabelText("Vehicle electricity (kWh)"), "600");
+    await user.type(screen.getByLabelText("Period cost (CHF)"), "0");
+    await user.click(screen.getByRole("button", { name: "Add electricity period" }));
+    await waitFor(() => expect(saved).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toMatchObject({ quantity: "600", total_cost: "0" });
     expect(screen.getByLabelText("Vehicle electricity (kWh)")).toHaveValue(null);
     expect(screen.getByLabelText("Period cost (CHF)")).toHaveValue(null);
   });
@@ -215,6 +217,98 @@ describe("Periodic electricity UI (#45)", () => {
 });
 
 describe("Vehicles activity UI", () => {
+  it("creates and edits unknown energy values without displaying them as free energy", async () => {
+    const user = userEvent.setup();
+    const baseFetch = mockBaselineHistories(baselineMileage({ source: "acquisition", occurredOn: "2026-01-01", odometerKm: 1000 }));
+    let energy: VehicleEnergySummary = { vehicleId: 7, hasPeriodicElectricity: false, totalCostRappen: 0, unknownCostCount: 0, latestConsumptionPer100Km: null, entries: [] };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
+      if (/\/energy(?:\/99)?$/.test(path)) {
+        if (init?.method === "POST" || init?.method === "PUT") {
+          const body = JSON.parse(String(init.body));
+          const cost = body.total_cost === "" ? null : Math.round(Number(body.total_cost) * 100);
+          energy = { ...energy, unknownCostCount: cost == null ? 1 : 0, totalCostRappen: cost ?? 0, entries: [{
+            id: 99, vehicleId: 7, entryKind: "single", periodStart: null, periodEnd: null,
+            occurredOn: body.occurred_on, odometerKm: Number(body.odometer_km), energyType: "petrol", unit: "l",
+            quantity: body.quantity === "" ? null : Number(body.quantity), totalCostRappen: cost, unitPriceRappen: null,
+            isFull: false, consumptionPer100Km: null, notes: "", createdAt: "now", updatedAt: "now"
+          }] };
+        }
+        return Response.json({ energy });
+      }
+      if (path.endsWith("/costs")) return Response.json({ costs: {
+        vehicleId: 7, acquisitionCostRappen: 0, energyCostRappen: energy.totalCostRappen, eventCostRappen: 0,
+        tireCostRappen: 0, vignetteCostRappen: 0, leaseCostRappen: 0, totalCostRappen: energy.totalCostRappen,
+        trackedDistanceKm: 100, costPerKmRappen: energy.unknownCostCount ? null : 0, unknownEnergyCostCount: energy.unknownCostCount
+      } });
+      return baseFetch(input, init);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<VehicleActivityPanel vehicle={VEHICLE} onClose={vi.fn()} />);
+    const region = await screen.findByRole("region", { name: "Energy history" });
+    await user.type(within(region).getByLabelText("Odometer reading (km)"), "1100");
+    await user.click(within(region).getByRole("button", { name: "Add energy entry" }));
+    expect(await within(region).findByText("Quantity unknown · Cost unknown")).toBeInTheDocument();
+    expect(await screen.findByText(/1 energy entries have unknown costs/)).toBeInTheDocument();
+    await user.click(within(region).getByRole("button", { name: "Edit" }));
+    let edit = within(region).getByRole("heading", { name: "Edit fuel or charge" }).closest("form")!;
+    expect(within(edit).getByLabelText("Quantity (l)")).toHaveValue(null);
+    expect(within(edit).getByLabelText("Total cost (CHF)")).toHaveValue(null);
+    await user.type(within(edit).getByLabelText("Total cost (CHF)"), "0");
+    await user.click(within(edit).getByRole("button", { name: "Save energy entry" }));
+    expect(await within(region).findByText(/Quantity unknown · CHF/)).toHaveTextContent("0.00");
+    await user.click(within(region).getByRole("button", { name: "Edit" }));
+    edit = within(region).getByRole("heading", { name: "Edit fuel or charge" }).closest("form")!;
+    expect(within(edit).getByLabelText("Total cost (CHF)")).toHaveValue(0);
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+  });
+
+  it("adds, edits and deletes independent mileage with an existing energy history", async () => {
+    const user = userEvent.setup();
+    const initial = { source: "acquisition" as const, occurredOn: "2026-01-01", odometerKm: 1000 };
+    let mileage: VehicleMileageSummary = { ...baselineMileage(initial), mode: "odometer", currentOdometerKm: 1100, trackedDistanceKm: 100,
+      entries: [{ id: 1, vehicleId: 7, source: "energy", isInitial: false, occurredOn: "2026-01-02", entryType: "odometer",
+        odometerKm: 1100, distanceKm: null, deltaKm: 100, cumulativeDistanceKm: 100, notes: "", createdAt: "now", updatedAt: "now" }] };
+    const baseFetch = mockBaselineHistories(mileage);
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
+      if (/\/mileage(?:\/1)?$/.test(path)) {
+        if (init?.method === "DELETE") mileage = { ...mileage, entries: mileage.entries.filter(e => e.source === "energy") };
+        else if (init?.method === "POST" || init?.method === "PUT") {
+          const body = JSON.parse(String(init.body));
+          // Both owning tables can legitimately have the same numeric ID.
+          mileage = { ...mileage, entries: [{ ...mileage.entries.at(-1)!, source: "manual", isInitial: false,
+            occurredOn: body.occurred_on, odometerKm: Number(body.odometer_km), deltaKm: Number(body.odometer_km) - 1100 },
+            ...mileage.entries.filter(e => e.source === "energy")] };
+        }
+        mileage = { ...mileage, currentOdometerKm: mileage.entries[0]!.odometerKm,
+          trackedDistanceKm: mileage.entries[0]!.odometerKm! - 1000 };
+        return Response.json({ mileage });
+      }
+      if (path.endsWith("/analysis")) return Response.json({ analysis: mileageAnalysis(mileage) });
+      return baseFetch(input, init);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    render(<VehicleActivityPanel vehicle={VEHICLE} onClose={vi.fn()} />);
+    const region = await screen.findByRole("region", { name: "Mileage history" });
+    await user.type(within(region).getByLabelText("Odometer reading (km)"), "1200");
+    await user.click(within(region).getByRole("button", { name: "Add mileage" }));
+    await user.click(await within(region).findByRole("button", { name: "Edit" }));
+    expect(within(region).getAllByRole("heading", { name: "Edit mileage entry" })).toHaveLength(1);
+    const edit = within(region).getByRole("heading", { name: "Edit mileage entry" }).closest("form")!;
+    await user.clear(within(edit).getByLabelText("Odometer reading (km)"));
+    await user.type(within(edit).getByLabelText("Odometer reading (km)"), "1250");
+    await user.click(within(edit).getByRole("button", { name: "Save mileage entry" }));
+    expect(await screen.findByText("Mileage entry updated.")).toBeInTheDocument();
+    await user.click(within(region).getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("Mileage entry deleted.")).toBeInTheDocument();
+    const writes = fetchMock.mock.calls.filter(([, init]) => init?.method && init.method !== "GET");
+    expect(writes.map(([path, init]) => [String(path), init?.method])).toEqual([
+      ["/api/vehicles/7/mileage", "POST"], ["/api/vehicles/7/mileage/1", "PUT"], ["/api/vehicles/7/mileage/1", "DELETE"]
+    ]);
+  });
+
   it.each(["acquisition", "lease"] as const)("enables energy entry directly from the %s baseline", async (source) => {
     const fetchMock = mockBaselineHistories(baselineMileage({ source, occurredOn: "2026-01-01", odometerKm: 1000 }));
     render(<VehicleActivityPanel vehicle={{ ...VEHICLE, ownershipType: source === "lease" ? "leased" : "owned" }} onClose={vi.fn()} />);

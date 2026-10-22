@@ -1,3 +1,4 @@
+import { VEHICLES_INCOMPLETE_ENTRIES_MIGRATION } from "@/lib/server/modules/vehicles/incomplete-entries-migration";
 import { VEHICLES_HOUSEHOLD_MIGRATION } from "@/lib/server/modules/vehicles/household-migration";
 import { defineSqlMigration } from "@/lib/server/module-migration";
 import { withSchemaVerification } from "@/lib/server/migration-schema";
@@ -283,5 +284,6 @@ export const VEHICLES_MIGRATIONS = [
     "vehicles@9",
     VEHICLES_SCHEMA_V9
   ),
-  VEHICLES_HOUSEHOLD_MIGRATION
+  VEHICLES_HOUSEHOLD_MIGRATION,
+  VEHICLES_INCOMPLETE_ENTRIES_MIGRATION
 ] as const;

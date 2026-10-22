@@ -38,6 +38,13 @@ export function memoryMigrationPool(): DatabasePool {
       // day count. Its schema/ledger fixtures omit only this check term; real PG
       // suites verify the inclusive 366-day CHECK and reject catalog drift.
       sql = sql.replace(" AND end_on - start_on <= 365", "");
+      if (sql.includes("SELECT DISTINCT ON (household_id, vehicle_id)")) {
+        // pg-mem cannot parse this v11 backfill. These fresh-schema fixtures
+        // contain no mileage; populated upgrades are verified on PostgreSQL.
+        const existing = await query("SELECT id FROM vehicle_mileage_entries LIMIT 1");
+        if (existing.rows.length) throw new Error("Mileage backfill fixtures require real PostgreSQL.");
+        return { rows: [], rowCount: 0 };
+      }
       return query<Row>(sql, params);
     };
     return executor;

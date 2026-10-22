@@ -102,8 +102,8 @@ function parseScaledDecimal(
   return scaled;
 }
 
-function parseMoney(value: unknown, fieldName: string): number {
-  if (value === null || value === undefined || String(value).trim() === "") return 0;
+function parseMoney(value: unknown, fieldName: string): number | null {
+  if (value === null || value === undefined || String(value).trim() === "") return null;
   const raw = String(value).trim();
   if (!/^\d+(?:[.,]\d{1,2})?$/.test(raw)) {
     throw new ValidationError(`${fieldName} must be a non-negative CHF amount with at most two decimals.`);
@@ -259,6 +259,7 @@ function mileageRowsToSummary(
       id: asNumber(row.id),
       vehicleId,
       source: String(row.source || "manual") as "manual" | "energy",
+      isInitial: Boolean(row.is_initial),
       occurredOn: String(row.occurred_on),
       entryType,
       odometerKm: odometerMeters == null ? null : odometerMeters / 1000,
@@ -310,14 +311,28 @@ async function buildMileageSummary(context: HouseholdContext,
   rows.sort((left, right) => {
     const byDate = String(left.occurred_on).localeCompare(String(right.occurred_on));
     if (byDate) return byDate;
+    const byOdometer = asNumber(left.odometer_meters) - asNumber(right.odometer_meters);
+    if (byOdometer) return byOdometer;
     const bySource = (left.source === "manual" ? 0 : 1) - (right.source === "manual" ? 0 : 1);
     return bySource || asNumber(left.id) - asNumber(right.id);
   });
-  const manualInitial = mileageRows.rows.find((row) => row.entry_type === "odometer");
+  const manualInitial = mileageRows.rows.find((row) => row.is_initial) ??
+    (!usesEnergyMileage(baseline.energyType) ? mileageRows.rows.find((row) => row.entry_type === "odometer") : undefined);
   const initialOdometer = manualInitial
     ? { source: "manual" as const, occurredOn: String(manualInitial.occurred_on), odometerKm: asNumber(manualInitial.odometer_meters) / 1000 }
     : baseline.initialOdometer;
   const automaticInitial = !manualInitial && initialOdometer.occurredOn != null && initialOdometer.odometerKm != null;
+  if (usesEnergyMileage(baseline.energyType) && rows.length) {
+    if (initialOdometer.occurredOn == null || initialOdometer.odometerKm == null) {
+      throw new ValidationError("Record the initial odometer reading before adding mileage progress.");
+    }
+    for (const row of rows) {
+      if (String(row.occurred_on) < initialOdometer.occurredOn ||
+          asNumber(row.odometer_meters) < initialOdometer.odometerKm * 1000) {
+        throw new ValidationError("Mileage progress cannot precede or fall below the initial odometer reading.");
+      }
+    }
+  }
   // Keep stored histories and their existing deltas intact. Metadata supplies a
   // baseline only when no manual initial reading exists; it is not a new entry.
   const summary = mileageRowsToSummary(
@@ -404,6 +419,7 @@ export async function createVehicleMileageEntry(context: HouseholdContext,
 
   const entry = normalizeMileagePayload(requireObject(payload), { partial: false });
   return withVehiclesTransaction(context, async (connection) => {
+    await connection.query("SELECT id FROM vehicles WHERE id = $1 FOR UPDATE", [vehicleId]);
     const baseline = await vehicleBaseline(context, connection, vehicleId);
     if (!baseline) return null;
     const existingMode = await connection.query<{ entry_type: string }>(
@@ -415,18 +431,18 @@ export async function createVehicleMileageEntry(context: HouseholdContext,
     }
     if (usesEnergyMileage(baseline.energyType)) {
       if (entry.entry_type !== "odometer") {
-        throw new ValidationError("Motorized vehicles require one initial odometer reading; later progress comes from energy entries.");
-      }
-      if (existingMode.rows[0]) {
-        throw new ValidationError("The initial odometer reading can only be recorded once. Add later odometer readings through energy entries.");
+        throw new ValidationError("Motorized vehicles require odometer readings rather than distance entries.");
       }
     }
+    const isInitial = entry.entry_type === "odometer" && (usesEnergyMileage(baseline.energyType)
+      ? !(await initialOdometerReading(context, connection, vehicleId, baseline))
+      : !existingMode.rows[0]);
     const now = timestamp();
     await connection.query(
       `INSERT INTO vehicle_mileage_entries
-         (vehicle_id, occurred_on, entry_type, odometer_meters, distance_meters, notes, created_at, updated_at, household_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8)`,
-      [vehicleId, entry.occurred_on, entry.entry_type, entry.odometer_meters, entry.distance_meters, entry.notes, now, context.householdId]
+         (vehicle_id, occurred_on, entry_type, odometer_meters, distance_meters, notes, created_at, updated_at, household_id, is_initial)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8, $9)`,
+      [vehicleId, entry.occurred_on, entry.entry_type, entry.odometer_meters, entry.distance_meters, entry.notes, now, context.householdId, isInitial]
     );
     const summary = await buildMileageSummary(context, connection, vehicleId);
     await touchVehicle(context, connection, vehicleId, now);
@@ -442,6 +458,7 @@ export async function updateVehicleMileageEntry(context: HouseholdContext,
   await lockVehiclesHousehold(context);
 
   return withVehiclesTransaction(context, async (connection) => {
+    await connection.query("SELECT id FROM vehicles WHERE id = $1 FOR UPDATE", [vehicleId]);
     const current = await connection.query<{ entry_type: VehicleMileageMode }>(
       "SELECT entry_type FROM vehicle_mileage_entries WHERE id = $1 AND vehicle_id = $2",
       [entryId, vehicleId]
@@ -472,19 +489,22 @@ export async function deleteVehicleMileageEntry(context: HouseholdContext, vehic
   await lockVehiclesHousehold(context);
 
   return withVehiclesTransaction(context, async (connection) => {
+    await connection.query("SELECT id FROM vehicles WHERE id = $1 FOR UPDATE", [vehicleId]);
     const existing = await connection.query(
-      "SELECT id FROM vehicle_mileage_entries WHERE id = $1 AND vehicle_id = $2",
+      "SELECT id, is_initial FROM vehicle_mileage_entries WHERE id = $1 AND vehicle_id = $2",
       [entryId, vehicleId]
     );
     if (!existing.rows[0]) return false;
-    const energyProgress = await connection.query(
-      `SELECT 1 FROM vehicle_energy_entries
-       WHERE vehicle_id = $1 AND odometer_meters IS NOT NULL
-       LIMIT 1`,
-      [vehicleId]
-    );
-    if (energyProgress.rows[0]) {
-      throw new ValidationError("The initial odometer reading cannot be deleted while energy entries use it as their baseline.");
+    const baseline = await vehicleBaseline(context, connection, vehicleId);
+    if (existing.rows[0].is_initial && baseline && usesEnergyMileage(baseline.energyType)) {
+      const progress = await connection.query(
+        `SELECT 1 FROM vehicle_energy_entries WHERE vehicle_id = $1 AND odometer_meters IS NOT NULL
+         UNION ALL SELECT 1 FROM vehicle_mileage_entries WHERE vehicle_id = $1 AND id <> $2 LIMIT 1`,
+        [vehicleId, entryId]
+      );
+      if (progress.rows[0]) {
+        throw new ValidationError("The initial odometer reading cannot be deleted while mileage or energy entries use it as their baseline.");
+      }
     }
     const deleted = await connection.query(
       "DELETE FROM vehicle_mileage_entries WHERE id = $1 AND vehicle_id = $2",
@@ -501,9 +521,9 @@ type EnergyStoragePayload = {
   period_end?: string | null;
   odometer_meters?: number | null;
   energy_type?: VehicleEnergyEntryType;
-  quantity_milliunits?: number;
+  quantity_milliunits?: number | null;
   unit?: VehicleEnergyUnit;
-  total_cost_rappen?: number;
+  total_cost_rappen?: number | null;
   is_full?: boolean;
   notes?: string;
 };
@@ -516,7 +536,7 @@ async function initialOdometerReading(context: HouseholdContext,
   const result = await database.query<{ occurred_on: string; odometer_meters: number }>(
     `SELECT occurred_on, odometer_meters
      FROM vehicle_mileage_entries
-     WHERE vehicle_id = $1 AND entry_type = 'odometer' AND odometer_meters IS NOT NULL
+     WHERE vehicle_id = $1 AND is_initial = TRUE
      ORDER BY occurred_on ASC, id ASC
      LIMIT 1`,
     [vehicleId]
@@ -566,11 +586,8 @@ function normalizePeriodicEnergyPayload(payload: Record<string, unknown>, partia
     result.period_end = parseDate(payload.period_end, "period_end");
     result.occurred_on = result.period_end;
   }
-  if (!partial || "quantity" in payload) result.quantity_milliunits = parseScaledDecimal(payload.quantity, "quantity")!;
+  if (!partial || "quantity" in payload) result.quantity_milliunits = parseScaledDecimal(payload.quantity, "quantity", { optional: true });
   if (!partial || "total_cost" in payload) {
-    if (payload.total_cost == null || String(payload.total_cost).trim() === "") {
-      throw new ValidationError("total_cost is required for period totals; enter 0 for a known zero cost.");
-    }
     result.total_cost_rappen = parseMoney(payload.total_cost, "total_cost");
   }
   if (!partial || "notes" in payload) result.notes = cleanText(payload.notes, "notes");
@@ -596,7 +613,7 @@ function normalizeEnergyPayload(
     result.energy_type = parseEnum(payload.energy_type, "energy_type", ENERGY_ENTRY_TYPES);
   }
   if (!partial || "quantity" in payload) {
-    result.quantity_milliunits = parseScaledDecimal(payload.quantity, "quantity")!;
+    result.quantity_milliunits = parseScaledDecimal(payload.quantity, "quantity", { optional: true });
   }
   if (!partial || "unit" in payload) result.unit = parseEnum(payload.unit, "unit", ENERGY_UNITS);
   if (!partial || "total_cost" in payload) result.total_cost_rappen = parseMoney(payload.total_cost, "total_cost");
@@ -641,7 +658,8 @@ function energyRowsToSummary(
   rows: DatabaseRow[],
   acquisitionOdometerMeters: number | null
 ): VehicleEnergySummary {
-  const previousFull = new Map<string, number>();
+  const intervals = new Map<string, { odometer: number; quantity: number; complete: boolean }>();
+  let latestConsumption: number | null = null;
   const hasPeriodicElectricity = rows.some((row) => row.period_start != null);
   let previousObservedOdometer = acquisitionOdometerMeters;
   const entries: VehicleEnergyEntry[] = [];
@@ -659,17 +677,27 @@ function energyRowsToSummary(
       }
       previousObservedOdometer = odometerMeters;
     }
-    const quantityMilliunits = asNumber(row.quantity_milliunits);
-    const totalCostRappen = asNumber(row.total_cost_rappen);
+    const quantityMilliunits = row.quantity_milliunits == null ? null : asNumber(row.quantity_milliunits);
+    const totalCostRappen = row.total_cost_rappen == null ? null : asNumber(row.total_cost_rappen);
     const full = Boolean(row.is_full);
     let consumption: number | null = null;
     const intervalKey = `${type}:${unit}`;
-    if (full && odometerMeters != null && !(type === "electric" && hasPeriodicElectricity)) {
-      const previous = previousFull.get(intervalKey);
-      if (previous != null && odometerMeters > previous) {
-        consumption = Math.round(((quantityMilliunits / 1000) / ((odometerMeters - previous) / 1000)) * 100_000) / 1000;
+    if (row.period_start == null && !(type === "electric" && hasPeriodicElectricity)) {
+      const interval = intervals.get(intervalKey);
+      if (interval) {
+        if (quantityMilliunits == null) interval.complete = false;
+        else interval.quantity += quantityMilliunits;
       }
-      previousFull.set(intervalKey, odometerMeters);
+      if (quantityMilliunits == null) latestConsumption = null;
+      if (full && odometerMeters != null) {
+        if (interval?.complete && odometerMeters > interval.odometer) {
+          consumption = Math.round((interval.quantity / (odometerMeters - interval.odometer)) * 100_000) / 1000;
+        }
+        latestConsumption = consumption;
+        // A full tank/charge establishes a fresh boundary even when its quantity
+        // is unknown. The preceding interval remains incomplete.
+        intervals.set(intervalKey, { odometer: odometerMeters, quantity: 0, complete: true });
+      }
     }
     entries.push({
       id: asNumber(row.id),
@@ -680,10 +708,11 @@ function energyRowsToSummary(
       occurredOn: String(row.occurred_on),
       odometerKm: odometerMeters == null ? null : odometerMeters / 1000,
       energyType: type,
-      quantity: quantityMilliunits / 1000,
+      quantity: quantityMilliunits == null ? null : quantityMilliunits / 1000,
       unit,
       totalCostRappen,
-      unitPriceRappen: Math.round((totalCostRappen * 1000) / quantityMilliunits),
+      unitPriceRappen: totalCostRappen == null || quantityMilliunits == null
+        ? null : Math.round((totalCostRappen * 1000) / quantityMilliunits),
       isFull: full,
       consumptionPer100Km: consumption,
       notes: String(row.notes),
@@ -691,11 +720,11 @@ function energyRowsToSummary(
       updatedAt: String(row.updated_at)
     });
   }
-  const latestConsumption = [...entries].reverse().find((entry) => entry.consumptionPer100Km != null)?.consumptionPer100Km ?? null;
   return {
     vehicleId,
     hasPeriodicElectricity,
-    totalCostRappen: entries.reduce((sum, entry) => sum + entry.totalCostRappen, 0),
+    totalCostRappen: entries.reduce((sum, entry) => sum + (entry.totalCostRappen ?? 0), 0),
+    unknownCostCount: entries.filter((entry) => entry.totalCostRappen == null).length,
     latestConsumptionPer100Km: latestConsumption,
     entries: entries.reverse()
   };
@@ -708,7 +737,7 @@ async function buildEnergySummary(context: HouseholdContext, database: DatabaseE
     ? await initialOdometerReading(context, database, vehicleId, baseline)
     : null;
   const rows = await database.query(
-    `SELECT * FROM vehicle_energy_entries WHERE vehicle_id = $1 ORDER BY occurred_on ASC, id ASC`,
+    `SELECT * FROM vehicle_energy_entries WHERE vehicle_id = $1 ORDER BY occurred_on ASC, odometer_meters ASC NULLS LAST, id ASC`,
     [vehicleId]
   );
   return energyRowsToSummary(
@@ -743,6 +772,7 @@ export async function createVehicleEnergyEntry(context: HouseholdContext, vehicl
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10, $11, $12, $13)`,
       [vehicleId, entry.occurred_on, entry.odometer_meters, entry.energy_type, entry.quantity_milliunits, entry.unit, entry.total_cost_rappen, entry.is_full, entry.notes, now, entry.period_start ?? null, entry.period_end ?? null, context.householdId]
     );
+    await buildMileageSummary(context, connection, vehicleId);
     const summary = await buildEnergySummary(context, connection, vehicleId);
     await touchVehicle(context, connection, vehicleId, now);
     return summary;
@@ -788,6 +818,7 @@ export async function updateVehicleEnergyEntry(context: HouseholdContext,
        WHERE id = $${nextColumns.length + 1} AND vehicle_id = $${nextColumns.length + 2}`,
       [...nextColumns.map((column) => next[column as keyof typeof next]), entryId, vehicleId]
     );
+    await buildMileageSummary(context, connection, vehicleId);
     const summary = await buildEnergySummary(context, connection, vehicleId);
     await touchVehicle(context, connection, vehicleId, now);
     return summary;
