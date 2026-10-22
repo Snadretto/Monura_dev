@@ -48,7 +48,11 @@ Pantry shared access and the expanded Planning HTTP denial inventory.
 npm run test:e2e -- --grep 'Pantry definitions|planning: every domain'
 ```
 
-Full browser and remote CI results are recorded in the #78 handover. This correction
+The complete local `npm run test:e2e` also passed all **48 browser/HTTP cases** with
+the repaired fixtures (commit `71d1df1`), using isolated PostgreSQL 16 and Keycloak
+26.6.3. Both desktop light and mobile dark scenarios passed; the runner removed its
+test containers afterward. The subsequent audit-tooling patch and remote CI results
+are recorded in the #78 handover. This correction
 prepares that issue; the complete recipe-to-shopping walkthrough and human/device
 acceptance remain separate. It changes test fixtures and coverage, with no domain
 runtime or migration change.

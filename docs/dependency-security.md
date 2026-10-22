@@ -5,6 +5,31 @@ This records the root application's npm dependency remediation for
 dependency gate in #64 and #55; it does not complete their human/device, route-coverage
 or operational acceptance. **Noch nicht durch einen Benutzer getestet.**
 
+## Test-tooling patch follow-up (2026-10-22)
+
+The [first fixture-repair CI](https://github.com/Snadretto/Monura_dev/actions/runs/39820499031)
+passed its production audit but stopped at the complete audit: three affected
+development packages (two moderate, one high). Registry advisory changes made the
+previously clean Vitest/Vite lockfile fail the existing gate.
+
+Vitest and its matching internal packages move from 4.1.11 to **4.1.12**; the Vite
+override moves from 7.3.6 to **7.3.7**. These patch releases address the
+[manual-mock injection](https://github.com/advisories/GHSA-qxg6-89mg-rqv8),
+[Windows redirect-mock bypass](https://github.com/advisories/GHSA-xp26-3454-mjgp)
+and the reported Vite findings; see the
+[Vite patch release](https://github.com/vitejs/vite/releases/tag/v7.3.7).
+Unrelated packages, including Rollup, production dependencies and native-platform
+metadata, retain their prior lockfile entries. No audit suppression or severity
+threshold change is used.
+
+Node 24.14.0 verification: clean `npm ci`, both exact CI audit commands (zero findings
+at every severity), and `npm ls vitest @vitest/mocker vite rollup --all` passed.
+`npm run check` passed TypeScript and all **685 regular tests in 63 files** on
+Vitest 4.1.12. Remote CI results are recorded in the #78 handover.
+The separate [browser fixture repair](household-acceptance.md#browser-fixture-alignment-for-recipe-planning-2026-10-22)
+already passed the complete 48-case local Chromium/HTTP suite. This remains technical
+evidence; human/device acceptance and production deployment are separate.
+
 ## Baseline and selected fixes
 
 On 2026-10-11, Node 24.21.0 and a clean `npm ci` reproduced the 2026-10-10 findings:
@@ -12,7 +37,7 @@ the full audit reported 13 affected packages (3 critical, 6 high, 4 moderate), i
 5 production packages (1 critical, 4 high). These are affected-package counts, including
 propagated findings, not independent exploit counts or evidence of exploitation.
 
-The following versions are recorded in `package-lock.json`. No audit exclusions or
+The following versions were recorded in the 2026-10-11 lockfile. No audit exclusions or
 advisory suppressions were added. The full original advisory list is retained in #65.
 
 | Package | Previous | Updated/disposition | Dependency path |
