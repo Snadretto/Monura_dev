@@ -2,6 +2,7 @@ import { defineSqlMigration } from "@/lib/server/module-migration";
 import { defineSchemaTable, withSchemaVerification } from "@/lib/server/migration-schema";
 import { verifyHouseholdTables } from "@/lib/server/households/migration-v1";
 import { householdPolicyStatements } from "@/lib/server/households/policy-sql";
+import { PLANNING_PROCUREMENT_MIGRATION } from "./procurement-migration";
 
 const tables = ["planning_starter_recipe_imports", "planning_starter_ingredient_links"];
 const references = tables.map((table, index) => ({ table, columns: ["household_id", index ? "ingredient_id" : "recipe_id"],
@@ -24,6 +25,7 @@ const statements = [
 export const PLANNING_STARTER_MIGRATION = withSchemaVerification({
   ...defineSqlMigration({ version: 6, name: "add-swiss-starter-import-identities", checksum: "41529af50f6c582e958f9876d8a468c3c343d0b731bdc6cd128bbf5046e30108", statements }),
   async verify(database, options) {
+    await PLANNING_PROCUREMENT_MIGRATION.verify?.(database, options);
     if (!options.schemaValidation) return;
     await verifyHouseholdTables(database, "planning", tables, references);
     const checks = (await database.query<{ valid: boolean; definition: string }>(`SELECT convalidated AS valid,
