@@ -27,6 +27,7 @@ export {
   fetchProcurementRuns, createProcurementRun, updateProcurementRun, finishProcurementRun
 } from "./meal-service";
 export { setPlanningPantryLink, validatePantryLink } from "./pantry-link-service";
+export { fetchStarterCatalog, importStarterRecipes } from "./starter-service";
 export { prepareProcurementPreview, saveProcurementPreview, prepareProcurementConfirmation, confirmProcurementPreview } from "./procurement-service";
 
 type ShoppingListPayload = {

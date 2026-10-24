@@ -184,3 +184,13 @@ recorded in the issue handover.
   and [Vitest 4 migration](https://v4.vitest.dev/guide/migration.html).
 - [PostCSS incomplete-fix advisory](https://github.com/advisories/GHSA-fxqj-rqcc-2cmp).
 - [sharp native librsvg advisory](https://github.com/advisories/GHSA-wq5f-xc86-pv6w).
+
+## Test dependency patch before Swiss starter deployment (2026-10-25)
+
+A fresh full audit reported `undici` 7.30.0 through jsdom. The lockfile moves only this
+transitive development dependency to 7.30.1, within its existing compatible range,
+addressing the EventSource memory, integrity-token and excessive content-encoding
+advisories. See the [maintainer release](https://github.com/nodejs/undici/releases/tag/v7.30.1)
+and [reviewed advisory](https://github.com/advisories/GHSA-4qv8-2p9j-2685). Both production
+and full lockfile audits return zero findings on this date. No major upgrade or override
+was needed, and unrelated lockfile platform metadata is preserved.

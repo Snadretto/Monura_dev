@@ -16,6 +16,7 @@ import { GET as getPantryItems, POST as createPantryItem } from "@/app/api/items
 import { PATCH as updateShoppingItem } from "@/app/api/shopping-items/[id]/route";
 import { GET as getShoppingLists } from "@/app/api/shopping-lists/route";
 import { GET as getRecipes } from "@/app/api/planning/recipes/route";
+import { GET as getStarters, POST as importStarters } from "@/app/api/planning/starter-recipes/route";
 import { GET as getIngredients } from "@/app/api/planning/ingredients/route";
 import { GET as getMeals } from "@/app/api/planning/meals/route";
 import { GET as getRuns } from "@/app/api/planning/procurement-runs/route";
@@ -64,6 +65,8 @@ describe("disabled module route enforcement", () => {
         getPantryItems(new NextRequest("http://localhost/api/items")),
         getShoppingLists(new NextRequest("http://localhost/api/shopping-lists")),
         getRecipes(new NextRequest("http://localhost/api/planning/recipes")),
+        getStarters(new NextRequest("http://localhost/api/planning/starter-recipes")),
+        importStarters(new NextRequest("http://localhost/api/planning/starter-recipes", { method: "POST" })),
         getIngredients(new NextRequest("http://localhost/api/planning/ingredients")),
         getMeals(new NextRequest("http://localhost/api/planning/meals?from=2026-10-19&to=2026-10-25")),
         getRuns(new NextRequest("http://localhost/api/planning/procurement-runs")),
@@ -91,6 +94,7 @@ describe("disabled module route enforcement", () => {
   it.each([
     ["pantry", "planning", "http://localhost/api/shopping-lists", getShoppingLists],
     ["pantry", "planning", "http://localhost/api/planning/recipes", getRecipes],
+    ["pantry", "planning", "http://localhost/api/planning/starter-recipes", getStarters],
     ["budget", "planning", "http://localhost/api/planning/ingredients", getIngredients],
     ["pantry", "planning", "http://localhost/api/planning/meals?from=2026-10-19&to=2026-10-25", getMeals],
     ["budget", "planning", "http://localhost/api/planning/procurement-runs", getRuns],

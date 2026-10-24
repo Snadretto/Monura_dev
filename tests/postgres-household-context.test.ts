@@ -17,6 +17,7 @@ import { createSession, getActiveSession, removeSession, selectSessionHousehold 
 import { withHouseholdApiTransaction } from "@/lib/server/households/http";
 import { PLANNING_RECIPE_MIGRATION } from "@/lib/server/modules/planning/recipe-migration";
 import { PLANNING_MEAL_MIGRATION } from "@/lib/server/modules/planning/meal-migration";
+import { PLANNING_STARTER_MIGRATION } from "@/lib/server/modules/planning/starter-migration";
 
 const postgresUrl = process.env.MONURA_TEST_DATABASE_URL;
 const describeWithPostgres = postgresUrl ? describe.sequential : describe.skip;
@@ -104,6 +105,8 @@ describeWithPostgres("PostgreSQL household access boundary", () => {
     }
     await PLANNING_RECIPE_MIGRATION.up(pool as unknown as DatabasePool);
     await PLANNING_MEAL_MIGRATION.up(pool as unknown as DatabasePool);
+    await PLANNING_STARTER_MIGRATION.up(pool as unknown as DatabasePool);
+    await pool.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON planning_starter_recipe_imports,planning_starter_ingredient_links TO ${role}`);
     await pool.query(`CREATE TABLE planning_procurement_previews (
       id UUID PRIMARY KEY, household_id UUID NOT NULL REFERENCES monura_households(id),
       run_id UUID NOT NULL,

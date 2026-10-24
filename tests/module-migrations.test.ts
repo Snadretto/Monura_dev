@@ -34,7 +34,7 @@ const originalEnabledModules = process.env.MONURA_ENABLED_MODULES;
 
 const OWNED_TABLES: Record<ModuleId, readonly string[]> = {
   pantry: ["items", "pantry_standard_items", "zones"],
-  planning: ["shopping_list_items", "planning_procurement_previews", "planning_procurement_runs", "planning_meal_ingredients", "planning_meals", "planning_recipe_ingredients", "planning_recipes", "planning_ingredients", "shopping_lists"],
+  planning: ["planning_starter_recipe_imports", "planning_starter_ingredient_links", "shopping_list_items", "planning_procurement_previews", "planning_procurement_runs", "planning_meal_ingredients", "planning_meals", "planning_recipe_ingredients", "planning_recipes", "planning_ingredients", "shopping_lists"],
   budget: [
     "budget_accounts",
     "budget_categories",
@@ -55,7 +55,7 @@ const OWNED_TABLES: Record<ModuleId, readonly string[]> = {
 
 const MIGRATION_HEADS: Record<ModuleId, number> = {
   pantry: 4,
-  planning: 5,
+  planning: 6,
   budget: 5,
   vehicles: 11
 };
@@ -270,6 +270,8 @@ describe("module-owned migrations", () => {
     process.env.MONURA_ENABLED_MODULES = "budget";
     const plan = await planModuleDataPurge("planning");
     expect(plan.tables).toEqual([
+      { name: "planning_starter_recipe_imports", exists: true, rowCount: 0 },
+      { name: "planning_starter_ingredient_links", exists: true, rowCount: 0 },
       { name: "shopping_list_items", exists: true, rowCount: 0 },
       { name: "planning_procurement_previews", exists: true, rowCount: 0 },
       { name: "planning_procurement_runs", exists: true, rowCount: 0 },
@@ -280,7 +282,7 @@ describe("module-owned migrations", () => {
       { name: "planning_ingredients", exists: true, rowCount: 0 },
       { name: "shopping_lists", exists: true, rowCount: 1 }
     ]);
-    expect(plan.appliedMigrationVersions).toEqual([1, 2, 3, 4, 5]);
+    expect(plan.appliedMigrationVersions).toEqual([1, 2, 3, 4, 5, 6]);
 
     await expect(purgeModuleData("planning", "0".repeat(64))).rejects.toThrow(
       "changed after the purge plan"
