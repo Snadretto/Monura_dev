@@ -4,6 +4,7 @@ import { ensureDatabase, resetModuleDatabaseReadinessForTesting } from "@/lib/se
 import { planModuleDataPurge, purgeModuleData } from "@/lib/server/module-data";
 import { provisionHouseholdDatabaseRole, verifyHouseholdDatabaseRole } from "@/lib/server/households/database-role";
 import { PLANNING_MIGRATIONS, PLANNING_OWNED_TABLES } from "@/lib/server/modules/planning/migrations";
+import { dropProcurementSchema } from "./helpers/procurement-schema";
 import { postgresPantryPlanningFixture } from "./helpers/postgres-pantry-planning-fixture";
 const describePg = process.env.MONURA_TEST_DATABASE_URL ? describe.sequential : describe.skip;
 describePg("Planning v5 preview/origin migration", () => {
@@ -12,9 +13,7 @@ describePg("Planning v5 preview/origin migration", () => {
   beforeEach(async () => { await f.reset(); });
   afterAll(async () => { await f?.close(); });
   async function downgrade() {
-    await f.pool.query("DROP TABLE planning_procurement_previews");
-    await f.pool.query("ALTER TABLE shopping_list_items DROP COLUMN source, DROP COLUMN run_id, DROP COLUMN ingredient_id, DROP COLUMN structured_quantity, DROP COLUMN provenance, DROP COLUMN purchase_generation");
-    await f.pool.query("DELETE FROM monura_module_migrations WHERE module_id='planning' AND version=5");
+    await dropProcurementSchema(f.pool);
     resetModuleDatabaseReadinessForTesting("planning");
   }
   it("preserves arbitrary legacy text, checked flags, IDs and prior migration payloads", async () => {

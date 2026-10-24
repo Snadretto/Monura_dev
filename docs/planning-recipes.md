@@ -154,3 +154,9 @@ were removed after each run; no application database or production grant was use
 The work stays on `feat/68-recipe-meal-planning`. Human acceptance of the recipe editor
 and physical mobile/WebView behavior remains part of #73/#78; this work provides the
 backend contract and does not connect a recipe editor yet.
+
+## Swiss starter catalog (#82)
+
+The [50 Swiss starter recipes](planning-swiss-starter-recipes.md) add an explicit, offline
+selection and household copy import through additive Planning v6. Existing recipes and
+archived copies are preserved. Planning-only is supported; no automatic seeding occurs.

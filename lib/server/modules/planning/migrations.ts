@@ -5,8 +5,11 @@ import { PLANNING_MEAL_MIGRATION } from "@/lib/server/modules/planning/meal-migr
 import { PLANNING_PROCUREMENT_MIGRATION } from "@/lib/server/modules/planning/procurement-migration";
 import { withSchemaVerification } from "@/lib/server/migration-schema";
 import { PLANNING_SCHEMA_V1 } from "@/lib/server/modules/planning/schema-contracts";
+import { PLANNING_STARTER_MIGRATION } from "./starter-migration";
 
 export const PLANNING_OWNED_TABLES = [
+  "planning_starter_recipe_imports",
+  "planning_starter_ingredient_links",
   "shopping_list_items",
   "planning_procurement_previews",
   "planning_procurement_runs",
@@ -60,5 +63,6 @@ export const PLANNING_MIGRATIONS = [
   PLANNING_HOUSEHOLD_MIGRATION,
   PLANNING_RECIPE_MIGRATION,
   PLANNING_MEAL_MIGRATION,
-  PLANNING_PROCUREMENT_MIGRATION
+  PLANNING_PROCUREMENT_MIGRATION,
+  PLANNING_STARTER_MIGRATION
 ] as const;

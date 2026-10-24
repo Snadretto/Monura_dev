@@ -347,6 +347,8 @@ wird durch Wiederholen derselben Bestätigung aufgefangen.
 | Pantry: `pantry_standard_items.reference_id` | Nicht leere unveränderliche UUID, Unique-Index; keine Planning-Referenz. |
 | Planning: `planning_ingredients` | ID, Name, bevorzugte Einheit, Revision, optionales Pantry-ID/UUID-Paar; beide Referenzwerte zusammen gesetzt oder null. |
 | `planning_recipes` | ID, Titel, Basisportionen, Zubereitung, Quellenlink, Archivierung, Revision, Zeitstempel. |
+| `planning_starter_recipe_imports` (#82, v6) | Stabile Vorlagen-ID und übernommene Version je Haushalt, zusammengesetzte Referenz auf die editierbare Rezeptkopie; Archivierung oder Umbenennung entfernt die Herkunft nicht. |
+| `planning_starter_ingredient_links` (#82, v6) | Stabile Katalog-Zutatenidentität je Haushalt mit zusammengesetzter Referenz auf die bewusst erstellte oder zugeordnete Haushaltszutat; keine Pantry-Zuordnung. |
 | `planning_recipe_ingredients` | ID, Rezept, Zutat, gespeicherter Zutatenname und Dimension, Sortierung, optionale Menge/Einheit, Hinweis; Rezeptlöschung kaskadiert nur eigene Zeilen, Zutatenlöschung/Dimensionswechsel sind RESTRICT. |
 | `planning_meals` | ID, Rezeptreferenz (RESTRICT), Datum, Zielportionen, Rezeptrevision, Snapshot von Titel/Basisportionen/Zubereitung/Quelle, eigene Revision. |
 | `planning_meal_ingredients` | Geordnete unveränderliche Snapshotzeilen mit Zutatenreferenz (RESTRICT), Name, Menge/Einheit, Hinweis; Mahlzeitenlöschung kaskadiert. |
@@ -370,8 +372,8 @@ Bestehende Einkaufspositionen werden ausschliesslich als `manual` ergänzt; ihr
 Freitext, Abhakzustand und ihre IDs bleiben erhalten. Keine bisherige Menge wird aus
 Freitext abgeleitet. Schema-/Grant-Drift muss weiterhin vor Domänenzugriff scheitern.
 
-Die Planning-Purge-Reihenfolge lautet: `shopping_list_items`,
-`planning_procurement_previews`, `planning_procurement_runs`,
+Die Planning-Purge-Reihenfolge lautet: `planning_starter_recipe_imports`, `planning_starter_ingredient_links`,
+`shopping_list_items`, `planning_procurement_previews`, `planning_procurement_runs`,
 `planning_meal_ingredients`, `planning_meals`, `planning_recipe_ingredients`,
 `planning_recipes`, `planning_ingredients`, `shopping_lists`. Dadurch werden Kinder
 vor Eltern entfernt; es gibt keinen Verweis auf Pantry als Voraussetzung.

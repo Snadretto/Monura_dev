@@ -151,6 +151,8 @@ describe("module backend boundaries", () => {
       "planning_procurement_runs",
       "planning_recipe_ingredients",
       "planning_recipes",
+      "planning_starter_ingredient_links",
+      "planning_starter_recipe_imports",
       "shopping_list_items",
       "shopping_lists",
       "vehicle_documents",

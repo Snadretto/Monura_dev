@@ -13,7 +13,7 @@ describeWithPostgres("Pantry and Planning household migration safety", () => {
   beforeEach(async () => { await f.reset(); });
   afterAll(async () => { await f?.close(); });
   async function legacy() {
-    await f.pool.query("DROP TABLE items, zones, pantry_standard_items, shopping_list_items, shopping_lists, planning_procurement_previews, planning_procurement_runs, planning_meal_ingredients, planning_meals, planning_recipe_ingredients, planning_recipes, planning_ingredients");
+    await f.pool.query("DROP TABLE planning_starter_recipe_imports, planning_starter_ingredient_links, items, zones, pantry_standard_items, shopping_list_items, shopping_lists, planning_procurement_previews, planning_procurement_runs, planning_meal_ingredients, planning_meals, planning_recipe_ingredients, planning_recipes, planning_ingredients");
     await f.pool.query("DELETE FROM monura_module_migrations WHERE module_id IN ('pantry', 'planning')");
     for (const [owner, migrations] of [["pantry", PANTRY_MIGRATIONS.slice(0, 2)], ["planning", PLANNING_MIGRATIONS.slice(0, 1)]] as const) {
       for (const migration of migrations) {

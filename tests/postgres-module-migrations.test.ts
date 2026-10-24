@@ -152,6 +152,7 @@ describeWithPostgres("PostgreSQL module migration integration", () => {
       { module_id: "planning" },
       { module_id: "planning" },
       { module_id: "planning" },
+      { module_id: "planning" },
       { module_id: "planning" }
     ]);
 
@@ -372,7 +373,7 @@ describeWithPostgres("PostgreSQL module migration integration", () => {
        FROM monura_module_migrations
        ORDER BY module_id, version`
     );
-    expect(ledger.rows).toEqual([{ module_id: "planning", version: 1 }, { module_id: "planning", version: 2 }, { module_id: "planning", version: 3 }, { module_id: "planning", version: 4 }, { module_id: "planning", version: 5 }]);
+    expect(ledger.rows).toEqual([{ module_id: "planning", version: 1 }, { module_id: "planning", version: 2 }, { module_id: "planning", version: 3 }, { module_id: "planning", version: 4 }, { module_id: "planning", version: 5 }, { module_id: "planning", version: 6 }]);
     expect(await tableNames()).toEqual([
       ...CORE_OWNED_TABLES,
       ...getModuleOwnedTables("planning")

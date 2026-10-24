@@ -108,3 +108,12 @@ Vehicles v10 adds non-null `household_id` and forced RLS to all sixteen tables. 
 references pair household IDs, and vehicle/event primary keys in the three singleton/link
 tables also include the owner. Legacy document metadata retains flat storage (`storage_layout=legacy`);
 new documents use private household directories (`household`). See [the file/migration contract](../vehicles-households.md).
+
+## Swiss starter provenance (Planning v6)
+
+`planning_starter_recipe_imports` records `(household_id, template_id)` as its primary key,
+plus the imported positive `template_version` and a composite household/recipe reference.
+`planning_starter_ingredient_links` maps the same household/template key to a composite
+household/ingredient reference. Both force Planning household RLS and purge before their
+parents. No existing table or migration payload changes. See
+[Swiss starter recipes](../planning-swiss-starter-recipes.md) for import/version semantics.

@@ -1,0 +1,4012 @@
+{
+  "version": 1,
+  "ingredients": [
+    {
+      "id": "ch-ingredient-kartoffeln",
+      "name": "Kartoffeln",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-magronen",
+      "name": "Magronen",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-bergkaese",
+      "name": "Bergkäse",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-vollrahm",
+      "name": "Vollrahm",
+      "unit": "ml"
+    },
+    {
+      "id": "ch-ingredient-zwiebeln",
+      "name": "Zwiebeln",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-butter",
+      "name": "Butter",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-aepfel",
+      "name": "Äpfel",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-wasser",
+      "name": "Wasser",
+      "unit": "ml"
+    },
+    {
+      "id": "ch-ingredient-zucker",
+      "name": "Zucker",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-salz",
+      "name": "Salz",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-pfeffer",
+      "name": "Pfeffer",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-muskat",
+      "name": "Muskat",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-rindshackfleisch",
+      "name": "Rindshackfleisch",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-hoernli",
+      "name": "Hörnli",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-rueebli",
+      "name": "Rüebli",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-tomatenpueree",
+      "name": "Tomatenpüree",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-rindsbouillon-zubereitet",
+      "name": "Rindsbouillon, zubereitet",
+      "unit": "ml"
+    },
+    {
+      "id": "ch-ingredient-rapsoel",
+      "name": "Rapsöl",
+      "unit": "ml"
+    },
+    {
+      "id": "ch-ingredient-kalbsgeschnetzeltes",
+      "name": "Kalbsgeschnetzeltes",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-champignons",
+      "name": "Champignons",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-weisswein",
+      "name": "Weisswein",
+      "unit": "ml"
+    },
+    {
+      "id": "ch-ingredient-weissmehl",
+      "name": "Weissmehl",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-bratbutter",
+      "name": "Bratbutter",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-eier",
+      "name": "Eier",
+      "unit": "pcs"
+    },
+    {
+      "id": "ch-ingredient-kalbsbratwuerste",
+      "name": "Kalbsbratwürste",
+      "unit": "pcs"
+    },
+    {
+      "id": "ch-ingredient-senf",
+      "name": "Senf",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-schweinsschnitzel",
+      "name": "Schweinsschnitzel",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-schinken",
+      "name": "Schinken",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-gruyere",
+      "name": "Gruyère",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-paniermehl",
+      "name": "Paniermehl",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-zitronen",
+      "name": "Zitronen",
+      "unit": "pcs"
+    },
+    {
+      "id": "ch-ingredient-pouletbrust",
+      "name": "Pouletbrust",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-langkornreis",
+      "name": "Langkornreis",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-currypulver",
+      "name": "Currypulver",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-gemuesebouillon-zubereitet",
+      "name": "Gemüsebouillon, zubereitet",
+      "unit": "ml"
+    },
+    {
+      "id": "ch-ingredient-bananen",
+      "name": "Bananen",
+      "unit": "pcs"
+    },
+    {
+      "id": "ch-ingredient-ananasfruchtfleisch",
+      "name": "Ananasfruchtfleisch",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-milch",
+      "name": "Milch",
+      "unit": "ml"
+    },
+    {
+      "id": "ch-ingredient-kartoffeln-mehligkochend",
+      "name": "Kartoffeln, mehligkochend",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-kuchenteig-ausgewallt",
+      "name": "Kuchenteig, ausgewallt",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-emmentaler",
+      "name": "Emmentaler",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-blattspinat",
+      "name": "Blattspinat",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-blaetterteig-ausgewallt",
+      "name": "Blätterteig, ausgewallt",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-lauch",
+      "name": "Lauch",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-birnen",
+      "name": "Birnen",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-raclettekaese",
+      "name": "Raclettekäse",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-salsiz",
+      "name": "Salsiz",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-mangoldblaetter",
+      "name": "Mangoldblätter",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-petersilie",
+      "name": "Petersilie",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-wirz",
+      "name": "Wirz",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-rollgerste",
+      "name": "Rollgerste",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-knollensellerie",
+      "name": "Knollensellerie",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-speckwuerfel",
+      "name": "Speckwürfel",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-saucisson-vaudois",
+      "name": "Saucisson vaudois",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-weissweinessig",
+      "name": "Weissweinessig",
+      "unit": "ml"
+    },
+    {
+      "id": "ch-ingredient-risottoreis",
+      "name": "Risottoreis",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-safranfaeden",
+      "name": "Safranfäden",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-sbrinz",
+      "name": "Sbrinz",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-maisgriess-grob",
+      "name": "Maisgriess, grob",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-pilze-gemischt",
+      "name": "Pilze, gemischt",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-knoblauch",
+      "name": "Knoblauch",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-vacherin-fribourgeois",
+      "name": "Vacherin fribourgeois",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-maisstaerke",
+      "name": "Maisstärke",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-kirsch",
+      "name": "Kirsch",
+      "unit": "ml"
+    },
+    {
+      "id": "ch-ingredient-brot",
+      "name": "Brot",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-essiggurken-abgetropft",
+      "name": "Essiggurken, abgetropft",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-silberzwiebeln-abgetropft",
+      "name": "Silberzwiebeln, abgetropft",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-paprika",
+      "name": "Paprika",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-rotwein",
+      "name": "Rotwein",
+      "unit": "ml"
+    },
+    {
+      "id": "ch-ingredient-haferflocken",
+      "name": "Haferflocken",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-naturjoghurt",
+      "name": "Naturjoghurt",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-zitronensaft",
+      "name": "Zitronensaft",
+      "unit": "ml"
+    },
+    {
+      "id": "ch-ingredient-beeren",
+      "name": "Beeren",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-haselnuesse-gemahlen",
+      "name": "Haselnüsse, gemahlen",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-honig",
+      "name": "Honig",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-hefe-frisch",
+      "name": "Hefe, frisch",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-zimt",
+      "name": "Zimt",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-mandeln-gemahlen",
+      "name": "Mandeln, gemahlen",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-backpulver",
+      "name": "Backpulver",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-puderzucker",
+      "name": "Puderzucker",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-baumnuesse",
+      "name": "Baumnüsse",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-sauerkraut",
+      "name": "Sauerkraut",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-doerrbohnen",
+      "name": "Dörrbohnen",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-siedfleisch-vom-rind",
+      "name": "Siedfleisch vom Rind",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-speck-geraeuchert",
+      "name": "Speck, geräuchert",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-blaetterteigpastetli-gross",
+      "name": "Blätterteigpastetli, gross",
+      "unit": "pcs"
+    },
+    {
+      "id": "ch-ingredient-kalbfleisch-gewuerfelt",
+      "name": "Kalbfleisch, gewürfelt",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-kalbsbraetkuegeli",
+      "name": "Kalbsbrätkügeli",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-rosinen",
+      "name": "Rosinen",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-rindsbraten",
+      "name": "Rindsbraten",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-rotweinessig",
+      "name": "Rotweinessig",
+      "unit": "ml"
+    },
+    {
+      "id": "ch-ingredient-lorbeerblaetter",
+      "name": "Lorbeerblätter",
+      "unit": "pcs"
+    },
+    {
+      "id": "ch-ingredient-rindsschnitzel-duenn",
+      "name": "Rindsschnitzel, dünn",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-eglifilets",
+      "name": "Eglifilets",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-felchenfilets",
+      "name": "Felchenfilets",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-maisgriess-fein",
+      "name": "Maisgriess, fein",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-pizzoccheri-getrocknet",
+      "name": "Pizzoccheri, getrocknet",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-salbei",
+      "name": "Salbei",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-schabziger",
+      "name": "Schabziger",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-ribelmais",
+      "name": "Ribelmais",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-ruchmehl",
+      "name": "Ruchmehl",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-roggenmehl",
+      "name": "Roggenmehl",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-roggensauerteig-aktiv",
+      "name": "Roggensauerteig, aktiv",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-eiweiss",
+      "name": "Eiweiss",
+      "unit": "pcs"
+    },
+    {
+      "id": "ch-ingredient-mandeln-gehobelt",
+      "name": "Mandeln, gehobelt",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-doerrpflaumen-entsteint",
+      "name": "Dörrpflaumen, entsteint",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-mandeln",
+      "name": "Mandeln",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-orangeat",
+      "name": "Orangeat",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-zitronat",
+      "name": "Zitronat",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-nelken-gemahlen",
+      "name": "Nelken, gemahlen",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-marroni-gekocht-und-geschaelt",
+      "name": "Marroni, gekocht und geschält",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-vanillepaste",
+      "name": "Vanillepaste",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-meringueschalen-fertig",
+      "name": "Meringueschalen, fertig",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-doppelrahm",
+      "name": "Doppelrahm",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-brot-altbacken",
+      "name": "Brot, altbacken",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-kakaopulver-ungesuesst",
+      "name": "Kakaopulver, ungesüsst",
+      "unit": "g"
+    },
+    {
+      "id": "ch-ingredient-pinienkerne",
+      "name": "Pinienkerne",
+      "unit": "g"
+    }
+  ],
+  "recipes": [
+    {
+      "id": "ch-aelplermagronen-mit-apfelmus",
+      "version": 1,
+      "title": "Älplermagronen mit Apfelmus",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. Äpfel schälen, entkernen und klein schneiden. Mit Wasser und Zucker zugedeckt etwa 15 Minuten weich dünsten und zerdrücken.\n\n2. Kartoffeln schälen und in kleine Würfel schneiden. In Salzwasser 5 Minuten vorkochen, Magronen dazugeben und nach deren Packungszeit fertig garen. Abgiessen.\n\n3. Zwiebeln in Streifen schneiden und in der Butter bei mittlerer Hitze etwa 15 Minuten goldbraun braten. Käse reiben.\n\n4. Rahm in der Teigwarenpfanne erwärmen, Kartoffeln, Magronen und Käse unterrühren. Mit Salz, Pfeffer und Muskat abschmecken. Mit Zwiebeln und Apfelmus anrichten.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/rezept/alplermagronen-mit-apfelmus-10002109/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-kartoffeln",
+          "quantity": "500",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-magronen",
+          "quantity": "300",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-bergkaese",
+          "quantity": "200",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-vollrahm",
+          "quantity": "200",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zwiebeln",
+          "quantity": "200",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "30",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-aepfel",
+          "quantity": "600",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-wasser",
+          "quantity": "100",
+          "unit": "ml",
+          "note": "für das Apfelmus"
+        },
+        {
+          "ingredientId": "ch-ingredient-zucker",
+          "quantity": "20",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-muskat",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-ghackets-mit-hoernli-und-apfelmus",
+      "version": 1,
+      "title": "Ghackets mit Hörnli und Apfelmus",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. Äpfel schälen und ohne Kerngehäuse würfeln. Mit Wasser und Zucker zugedeckt 15 Minuten dünsten und zu Mus zerdrücken.\n\n2. Zwiebeln und Rüebli fein würfeln. Hackfleisch im Öl in zwei Durchgängen kräftig anbraten. Gemüse und Tomatenpüree kurz mitrösten.\n\n3. Bouillon dazugeben und offen etwa 20 Minuten leise köcheln lassen. Mit Salz und Pfeffer würzen.\n\n4. Hörnli nach Packungsangabe in Salzwasser garen und abgiessen. Mit Fleischsauce und Apfelmus servieren.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-rindshackfleisch",
+          "quantity": "500",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-hoernli",
+          "quantity": "350",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zwiebeln",
+          "quantity": "150",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rueebli",
+          "quantity": "150",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-tomatenpueree",
+          "quantity": "30",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rindsbouillon-zubereitet",
+          "quantity": "300",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rapsoel",
+          "quantity": "20",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-aepfel",
+          "quantity": "600",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-wasser",
+          "quantity": "100",
+          "unit": "ml",
+          "note": "für das Apfelmus"
+        },
+        {
+          "ingredientId": "ch-ingredient-zucker",
+          "quantity": "20",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-zuercher-geschnetzeltes-mit-roesti",
+      "version": 1,
+      "title": "Zürcher Geschnetzeltes mit Rösti",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. Kartoffeln am Vortag in der Schale knapp weich kochen, auskühlen und über Nacht kühl stellen. Schälen und grob raffeln.\n\n2. Die Hälfte der Bratbutter in einer weiten Pfanne erhitzen. Kartoffeln salzen und zu einer Rösti formen. Bei mittlerer Hitze 15 Minuten braten, mit einem Teller wenden und weitere 15 Minuten knusprig braten.\n\n3. Fleisch trocken tupfen und in der übrigen Bratbutter portionsweise kurz anbraten. Herausnehmen. Zwiebeln fein schneiden, Pilze in Scheiben schneiden und im Bratensatz 5 Minuten braten.\n\n4. Mehl einrühren, mit Wein ablöschen und fast einkochen. Bouillon und Rahm zugeben, 5 Minuten köcheln. Fleisch samt Saft kurz darin fertig garen, würzen und sofort zur Rösti geben.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-kalbsgeschnetzeltes",
+          "quantity": "600",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-champignons",
+          "quantity": "250",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zwiebeln",
+          "quantity": "100",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-weisswein",
+          "quantity": "100",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-vollrahm",
+          "quantity": "200",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rindsbouillon-zubereitet",
+          "quantity": "100",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-weissmehl",
+          "quantity": "10",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-kartoffeln",
+          "quantity": "1000",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-bratbutter",
+          "quantity": "60",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-roesti-mit-spiegelei",
+      "version": 1,
+      "title": "Rösti mit Spiegelei",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. Kartoffeln am Vortag ungeschält knapp weich kochen, abkühlen und über Nacht kühl stellen. Schälen, grob raffeln und salzen.\n\n2. 40 g Bratbutter in einer weiten beschichteten Pfanne erwärmen. Kartoffeln einfüllen und flach drücken. Bei mittlerer Hitze rund 15 Minuten braten.\n\n3. Mit einem grossen Teller wenden und die zweite Seite weitere 15 Minuten bräunen.\n\n4. In einer zweiten Pfanne die restlichen 10 g Bratbutter erhitzen. Eier einzeln hineinschlagen und braten, bis das Eiweiss fest ist. Mit Salz und Pfeffer würzen und auf der Rösti servieren.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-kartoffeln",
+          "quantity": "1000",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-bratbutter",
+          "quantity": "50",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-eier",
+          "quantity": "4",
+          "unit": "pcs",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-bratwurst-an-zwiebelsauce-mit-roesti",
+      "version": 1,
+      "title": "Bratwurst an Zwiebelsauce mit Rösti",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. Kartoffeln am Vortag ungeschält knapp weich kochen, auskühlen und kühlen. Schälen und raffeln. Mit Salz und 40 g Bratbutter in einer weiten Pfanne pro Seite etwa 15 Minuten zu einer Rösti braten.\n\n2. Bratwürste in den übrigen 20 g Bratbutter bei mittlerer Hitze rundum etwa 15 Minuten durchbraten. Warm halten.\n\n3. Zwiebeln in Ringe schneiden und im Bratensatz 10 Minuten langsam bräunen. Mehl unterrühren, Bouillon schrittweise aufgiessen und gut verrühren.\n\n4. Sauce 10 Minuten köcheln lassen, Senf einrühren und abschmecken. Würste darin kurz erwärmen und mit der Rösti servieren.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-kalbsbratwuerste",
+          "quantity": "4",
+          "unit": "pcs",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-kartoffeln",
+          "quantity": "1000",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zwiebeln",
+          "quantity": "350",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-bratbutter",
+          "quantity": "60",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-weissmehl",
+          "quantity": "15",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rindsbouillon-zubereitet",
+          "quantity": "400",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-senf",
+          "quantity": "15",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-schweizer-cordon-bleu-mit-kartoffeln",
+      "version": 1,
+      "title": "Schweizer Cordon bleu mit Kartoffeln",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. Kartoffeln schälen, in Stücke schneiden und in Salzwasser 20 Minuten weich kochen. Abgiessen und zugedeckt warm halten.\n\n2. Schnitzel zwischen Backpapier dünn klopfen. Jeweils mit einem Viertel Schinken und Käse belegen, zusammenklappen und die Ränder festdrücken; bei Bedarf mit Zahnstochern sichern. Aussen würzen.\n\n3. Mehl, verquirlte Eier und Paniermehl auf drei Teller verteilen. Fleisch nacheinander darin wenden; die Panade leicht andrücken.\n\n4. In Bratbutter bei mittlerer Hitze je Seite etwa 5–6 Minuten braten, bis das Fleisch durchgegart und der Käse geschmolzen ist. Zahnstocher entfernen. Mit Kartoffeln und Zitronenschnitzen servieren.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-schweinsschnitzel",
+          "quantity": "600",
+          "unit": "g",
+          "note": "4 dünne grosse Schnitzel"
+        },
+        {
+          "ingredientId": "ch-ingredient-schinken",
+          "quantity": "100",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-gruyere",
+          "quantity": "120",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-weissmehl",
+          "quantity": "40",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-eier",
+          "quantity": "2",
+          "unit": "pcs",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-paniermehl",
+          "quantity": "100",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-bratbutter",
+          "quantity": "60",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-kartoffeln",
+          "quantity": "800",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zitronen",
+          "quantity": "1",
+          "unit": "pcs",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-riz-casimir",
+      "version": 1,
+      "title": "Riz Casimir",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. Reis nach Packungsangabe garen. Poulet in mundgerechte Stücke schneiden. Zwiebel fein hacken und Früchte in Stücke schneiden.\n\n2. Poulet im Öl portionsweise rundum anbraten, herausnehmen. Zwiebel im Bratensatz dünsten. Curry und Mehl kurz mitrühren, Bouillon und Rahm unter Rühren zugeben.\n\n3. Poulet in der Sauce bei kleiner Hitze etwa 8 Minuten vollständig durchgaren. Abschmecken.\n\n4. Früchte in Butter 2–3 Minuten erwärmen. Reis mit Sauce und Früchten anrichten.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-pouletbrust",
+          "quantity": "600",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-langkornreis",
+          "quantity": "300",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zwiebeln",
+          "quantity": "100",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rapsoel",
+          "quantity": "20",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-currypulver",
+          "quantity": "12",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-weissmehl",
+          "quantity": "20",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-gemuesebouillon-zubereitet",
+          "quantity": "300",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-vollrahm",
+          "quantity": "200",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-bananen",
+          "quantity": "2",
+          "unit": "pcs",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-ananasfruchtfleisch",
+          "quantity": "250",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "15",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-hackbraten-mit-kartoffelstock",
+      "version": 1,
+      "title": "Hackbraten mit Kartoffelstock",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. Ofen auf 180 °C Ober-/Unterhitze vorheizen. Fein gehackte Zwiebel in 20 g Butter dünsten und etwas abkühlen lassen. Paniermehl mit 50 ml Milch quellen lassen.\n\n2. Fleisch, Zwiebel, Ei, eingeweichtes Paniermehl, Senf, Salz und Pfeffer gründlich verkneten. Einen kompakten Laib formen und in einen Bräter legen. Bouillon angiessen.\n\n3. Etwa 50–60 Minuten backen und zwischendurch mit Bratensaft übergiessen. Der Kern soll mindestens 72 °C erreichen. Vor dem Schneiden 5 Minuten ruhen lassen.\n\n4. Kartoffeln schälen, würfeln, in Salzwasser rund 20 Minuten weich kochen und gut ausdampfen lassen. Durch eine Presse drücken. 300 ml heisse Milch und 40 g Butter einarbeiten, mit Muskat und Salz würzen. Mit Braten und Bratensaft servieren.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-rindshackfleisch",
+          "quantity": "600",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zwiebeln",
+          "quantity": "150",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-eier",
+          "quantity": "1",
+          "unit": "pcs",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-paniermehl",
+          "quantity": "60",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-milch",
+          "quantity": "350",
+          "unit": "ml",
+          "note": "50 ml für den Braten, 300 ml für den Stock"
+        },
+        {
+          "ingredientId": "ch-ingredient-senf",
+          "quantity": "20",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rindsbouillon-zubereitet",
+          "quantity": "300",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-kartoffeln-mehligkochend",
+          "quantity": "1000",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "60",
+          "unit": "g",
+          "note": "20 g für den Braten, 40 g für den Stock"
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-muskat",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-kaesewaehe",
+      "version": 1,
+      "title": "Käsewähe",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "1 Wähe von 28 cm Durchmesser, in 4 Hauptportionen geteilt.",
+      "instructions": "1 Wähe von 28 cm Durchmesser, in 4 Hauptportionen geteilt.\n\n1. Ofen auf 200 °C Ober-/Unterhitze vorheizen. Teig mit Backpapier in ein rundes Blech von 28 cm Durchmesser legen, Rand hochziehen und Boden mit einer Gabel einstechen.\n\n2. Käse grob reiben und auf dem Teig verteilen. Eier, Milch, Rahm und Mehl glatt verrühren und mit Pfeffer und Muskat würzen.\n\n3. Guss über den Käse verteilen. Auf der untersten Schiene etwa 35–40 Minuten backen, bis Oberfläche und Boden goldbraun sind und der Guss fest ist.\n\n4. Vor dem Schneiden 5 Minuten stehen lassen.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-kuchenteig-ausgewallt",
+          "quantity": "270",
+          "unit": "g",
+          "note": "für ein Blech von 28 cm Durchmesser"
+        },
+        {
+          "ingredientId": "ch-ingredient-gruyere",
+          "quantity": "250",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-emmentaler",
+          "quantity": "150",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-eier",
+          "quantity": "3",
+          "unit": "pcs",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-milch",
+          "quantity": "200",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-vollrahm",
+          "quantity": "100",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-weissmehl",
+          "quantity": "20",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-muskat",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-spinatwaehe",
+      "version": 1,
+      "title": "Spinatwähe",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "1 Wähe von 28 cm Durchmesser, in 4 Hauptportionen geteilt.",
+      "instructions": "1 Wähe von 28 cm Durchmesser, in 4 Hauptportionen geteilt.\n\n1. Ofen auf 200 °C Ober-/Unterhitze vorheizen. Fein gehackte Zwiebel in Butter dünsten. Gewaschenen Spinat dazugeben und zusammenfallen lassen. Abkühlen lassen, sehr gut ausdrücken und grob hacken.\n\n2. Teig samt Backpapier in ein Blech von 28 cm Durchmesser legen. Rand formen und Boden einstechen. Spinat und geriebenen Käse darauf verteilen.\n\n3. Eier, Milch und Rahm verrühren, mit Salz, Pfeffer und Muskat würzen und darübergiessen.\n\n4. Auf der untersten Schiene 35–40 Minuten backen, bis der Guss fest und der Boden gebräunt ist. Vor dem Anschneiden kurz ruhen lassen.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-kuchenteig-ausgewallt",
+          "quantity": "270",
+          "unit": "g",
+          "note": "für ein Blech von 28 cm Durchmesser"
+        },
+        {
+          "ingredientId": "ch-ingredient-blattspinat",
+          "quantity": "600",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zwiebeln",
+          "quantity": "100",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "20",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-gruyere",
+          "quantity": "120",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-eier",
+          "quantity": "3",
+          "unit": "pcs",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-milch",
+          "quantity": "200",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-vollrahm",
+          "quantity": "100",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-muskat",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-walliser-cholera",
+      "version": 1,
+      "title": "Walliser Cholera",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "1 gedeckter Kuchen von 26 cm Durchmesser, 4 Hauptportionen.",
+      "instructions": "1 gedeckter Kuchen von 26 cm Durchmesser, 4 Hauptportionen.\n\n1. Kartoffeln in der Schale weich kochen, abkühlen, schälen und in Scheiben schneiden. Lauch gründlich waschen, in Ringe schneiden und in Butter 8 Minuten dünsten. Früchte entkernen und fein schneiden, Käse würfeln.\n\n2. Ofen auf 200 °C Ober-/Unterhitze vorheizen. Mit etwa zwei Dritteln des Teigs ein rundes Blech von 26 cm Durchmesser samt Rand auskleiden; Backpapier unterlegen und den Boden einstechen.\n\n3. Kartoffeln, Lauch, Früchte und Käse mischen, würzen und einfüllen. Aus dem restlichen Teig einen Deckel bilden. Ränder zusammendrücken, mittig ein Dampfloch einschneiden und mit verquirltem Ei bestreichen.\n\n4. Auf der unteren Schiene etwa 40–45 Minuten goldbraun backen. Vor dem Schneiden 10 Minuten ruhen lassen.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/rezept/cholera-10003022/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-blaetterteig-ausgewallt",
+          "quantity": "500",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-kartoffeln",
+          "quantity": "400",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-lauch",
+          "quantity": "300",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-aepfel",
+          "quantity": "250",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-birnen",
+          "quantity": "200",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-raclettekaese",
+          "quantity": "250",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "20",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-eier",
+          "quantity": "1",
+          "unit": "pcs",
+          "note": "zum Bestreichen"
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-capuns-mit-salsiz",
+      "version": 1,
+      "title": "Capuns mit Salsiz",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. Mehl, Eier und Milch zu einem zähen Teig schlagen. Fein gewürfelten Salsiz und gehackte Petersilie untermischen; sparsam salzen und pfeffern. 20 Minuten ruhen lassen.\n\n2. Mangoldblätter waschen, dicke Stielansätze entfernen und die Blätter in siedendem Wasser 1 Minute blanchieren. Kalt abschrecken und trocken tupfen.\n\n3. Je einen kleinen Löffel Teig auf ein Blatt geben, Seiten einklappen und aufrollen. In eine weite Pfanne legen.\n\n4. Bouillon und Rahm angiessen. Zugedeckt knapp unter dem Siedepunkt 20–25 Minuten gar ziehen lassen, bis der Teig auch im Innern fest ist. Mit geriebenem Bergkäse und etwas Kochsud anrichten.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-weissmehl",
+          "quantity": "250",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-eier",
+          "quantity": "3",
+          "unit": "pcs",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-milch",
+          "quantity": "100",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salsiz",
+          "quantity": "120",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-mangoldblaetter",
+          "quantity": "400",
+          "unit": "g",
+          "note": "etwa 20 grosse Blätter"
+        },
+        {
+          "ingredientId": "ch-ingredient-petersilie",
+          "quantity": "15",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-gemuesebouillon-zubereitet",
+          "quantity": "400",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-vollrahm",
+          "quantity": "200",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-bergkaese",
+          "quantity": "80",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-pizokel-mit-gemuese-und-bergkaese",
+      "version": 1,
+      "title": "Pizokel mit Gemüse und Bergkäse",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. Mehl, Eier, Milch und etwas Salz zu einem dickflüssigen Teig schlagen, bis er Blasen wirft. 30 Minuten ruhen lassen.\n\n2. Gemüse waschen und klein schneiden. In der Hälfte der Butter bei kleiner Hitze etwa 12 Minuten weich dünsten, bei Bedarf etwas Wasser zugeben.\n\n3. Teig portionsweise auf ein nasses Brett streichen und mit einem Messer kurze Streifen in knapp siedendes Salzwasser schaben. Sobald sie oben schwimmen, noch 2 Minuten ziehen lassen und mit einer Schaumkelle herausheben.\n\n4. Pizokel mit der übrigen Butter und dem Gemüse schwenken. Käse reiben, unterheben und mit Salz und Pfeffer abschmecken.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-weissmehl",
+          "quantity": "350",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-eier",
+          "quantity": "3",
+          "unit": "pcs",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-milch",
+          "quantity": "200",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-lauch",
+          "quantity": "250",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rueebli",
+          "quantity": "200",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-wirz",
+          "quantity": "250",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "40",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-bergkaese",
+          "quantity": "180",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-buendner-gerstensuppe",
+      "version": 1,
+      "title": "Bündner Gerstensuppe",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. Gerste in einem Sieb abspülen. Gemüse waschen, bei Bedarf schälen und in kleine Würfel beziehungsweise Ringe schneiden.\n\n2. Speck und Gemüse ohne Kartoffeln in Butter 5 Minuten anschwitzen. Gerste und Bouillon zugeben.\n\n3. Zugedeckt bei kleiner Hitze etwa 50 Minuten köcheln lassen. Kartoffeln zufügen und weitere 20 Minuten garen, bis Gerste und Gemüse weich sind; bei Bedarf Wasser ergänzen.\n\n4. Rahm einrühren, nochmals erhitzen und mit Salz und Pfeffer abschmecken.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-rollgerste",
+          "quantity": "120",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rueebli",
+          "quantity": "200",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-knollensellerie",
+          "quantity": "150",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-lauch",
+          "quantity": "200",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-kartoffeln",
+          "quantity": "200",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-speckwuerfel",
+          "quantity": "120",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "20",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-gemuesebouillon-zubereitet",
+          "quantity": "1500",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-vollrahm",
+          "quantity": "100",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-papet-vaudois-mit-saucisson",
+      "version": 1,
+      "title": "Papet vaudois mit Saucisson",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. Lauch längs öffnen, gründlich waschen und in breite Streifen schneiden. Kartoffeln schälen und würfeln.\n\n2. Lauch in Butter 5 Minuten dünsten. Mit Wein ablöschen und Bouillon zugeben. Zugedeckt 15 Minuten leise köcheln lassen, Kartoffeln dazugeben und weitere 20 Minuten garen.\n\n3. Saucissons ungeöffnet in eine separate Pfanne mit heissem Wasser legen. Unter dem Siedepunkt nach Packungsangabe, gewöhnlich 35–45 Minuten, vollständig gar ziehen lassen; nicht sprudelnd kochen.\n\n4. Gemüse leicht zerdrücken, Rahm und Essig einrühren und abschmecken. Würste erst nach dem Garen aufschneiden und auf dem Lauch-Kartoffel-Gemüse anrichten.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/rezept/papet-vaudois-10004245/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-lauch",
+          "quantity": "1200",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-kartoffeln",
+          "quantity": "600",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-saucisson-vaudois",
+          "quantity": "700",
+          "unit": "g",
+          "note": "2 ganze Würste"
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "30",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-weisswein",
+          "quantity": "150",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-gemuesebouillon-zubereitet",
+          "quantity": "300",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-vollrahm",
+          "quantity": "100",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-weissweinessig",
+          "quantity": "10",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-tessiner-safranrisotto",
+      "version": 1,
+      "title": "Tessiner Safranrisotto",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. Bouillon erhitzen und warm halten. Safran in einer kleinen Schale mit etwas heisser Bouillon ziehen lassen. Zwiebel fein hacken, Sbrinz reiben.\n\n2. Zwiebel in 25 g Butter glasig dünsten. Reis dazugeben und 2 Minuten rühren. Mit Wein ablöschen und einkochen lassen.\n\n3. Safran und nach und nach warme Bouillon zugeben. Unter häufigem Rühren etwa 18–20 Minuten garen; immer erst nachgiessen, wenn die Flüssigkeit weitgehend aufgenommen ist.\n\n4. Wenn die Reiskörner noch einen leichten Biss haben, restliche Butter und Sbrinz einrühren. Abschmecken, 2 Minuten zugedeckt ruhen lassen und cremig servieren.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/rezept/risotto-milanese-safranrisotto-10001854/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-risottoreis",
+          "quantity": "320",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zwiebeln",
+          "quantity": "100",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "50",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-weisswein",
+          "quantity": "150",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-gemuesebouillon-zubereitet",
+          "quantity": "1000",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-safranfaeden",
+          "quantity": "0.1",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-sbrinz",
+          "quantity": "80",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-polenta-mit-pilzragout",
+      "version": 1,
+      "title": "Polenta mit Pilzragout",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. 1000 ml Bouillon mit der Milch aufkochen. Maisgriess unter Rühren einrieseln lassen. Bei kleiner Hitze entsprechend der Packungsangabe etwa 40 Minuten garen und regelmässig rühren.\n\n2. Pilze putzen und schneiden. Zwiebel und Knoblauch hacken. Pilze im Öl portionsweise kräftig anbraten; Zwiebel und Knoblauch kurz mitbraten.\n\n3. 200 ml Bouillon und Rahm zu den Pilzen geben und 10 Minuten köcheln lassen. Mit gehackter Petersilie, Salz und Pfeffer abschmecken.\n\n4. Butter und geriebenen Sbrinz unter die Polenta rühren. Bei Bedarf mit Wasser geschmeidig machen und mit dem Ragout anrichten.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-maisgriess-grob",
+          "quantity": "300",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-gemuesebouillon-zubereitet",
+          "quantity": "1200",
+          "unit": "ml",
+          "note": "1000 ml für Polenta, 200 ml für Ragout"
+        },
+        {
+          "ingredientId": "ch-ingredient-milch",
+          "quantity": "300",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "40",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-sbrinz",
+          "quantity": "80",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-pilze-gemischt",
+          "quantity": "600",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zwiebeln",
+          "quantity": "100",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-knoblauch",
+          "quantity": "10",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rapsoel",
+          "quantity": "20",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-vollrahm",
+          "quantity": "150",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-petersilie",
+          "quantity": "15",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-fondue-moitie-moitie",
+      "version": 1,
+      "title": "Fondue moitié-moitié",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. Käse grob reiben und Brot in mundgerechte Stücke schneiden. Knoblauch halbieren und das Caquelon damit ausreiben, Knoblauch anschliessend fein hacken.\n\n2. Wein mit Knoblauch im Caquelon erwärmen. Käse bei kleiner bis mittlerer Hitze portionsweise unter stetigem Rühren schmelzen lassen.\n\n3. Stärke mit Kirsch glatt rühren, in den Käse geben und kurz bis zur Bindung erhitzen. Mit Pfeffer und Muskat würzen.\n\n4. Auf einem Rechaud bei sanfter Hitze warm halten. Brot eintauchen und regelmässig bis zum Boden rühren; das Fondue soll nicht stark kochen.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-gruyere",
+          "quantity": "400",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-vacherin-fribourgeois",
+          "quantity": "400",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-weisswein",
+          "quantity": "300",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-knoblauch",
+          "quantity": "5",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-maisstaerke",
+          "quantity": "15",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-kirsch",
+          "quantity": "30",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-brot",
+          "quantity": "600",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-muskat",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-raclette-mit-gschwellti",
+      "version": 1,
+      "title": "Raclette mit Gschwellti",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. Kartoffeln waschen und ungeschält in Wasser je nach Grösse 20–30 Minuten weich kochen. Abgiessen und zugedeckt warm halten.\n\n2. Käse in pfännchengerechte Scheiben schneiden. Gurken und Silberzwiebeln abtropfen lassen und bereitstellen.\n\n3. Raclettegerät vorheizen. Käse portionsweise in den Pfännchen schmelzen, bis er leicht bräunt.\n\n4. Über die frisch geschälten Kartoffeln geben und nach Wunsch mit Pfeffer oder Paprika würzen. Eingelegtes Gemüse dazu reichen.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-kartoffeln",
+          "quantity": "1000",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-raclettekaese",
+          "quantity": "800",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-essiggurken-abgetropft",
+          "quantity": "200",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-silberzwiebeln-abgetropft",
+          "quantity": "150",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-paprika",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-basler-mehlsuppe",
+      "version": 1,
+      "title": "Basler Mehlsuppe",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 grosse Suppenportionen.",
+      "instructions": "4 grosse Suppenportionen.\n\n1. Mehl in einer trockenen, weiten Pfanne unter ständigem Rühren bei mittlerer Hitze haselnussbraun rösten. Sofort in eine Schüssel umfüllen, damit es nicht verbrennt.\n\n2. Zwiebel fein schneiden und in Butter langsam goldbraun dünsten. Geröstetes Mehl einrühren und etwas abkühlen lassen.\n\n3. Bouillon nach und nach mit dem Schwingbesen einarbeiten, bis keine Klümpchen mehr sichtbar sind. Wein zugeben und aufkochen.\n\n4. Bei kleiner Hitze 40 Minuten köcheln, gelegentlich umrühren. Abschmecken und mit frisch geriebenem Gruyère servieren.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/rezept/basler-mehlsuppe-10003127/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-weissmehl",
+          "quantity": "80",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "50",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zwiebeln",
+          "quantity": "150",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rindsbouillon-zubereitet",
+          "quantity": "1400",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rotwein",
+          "quantity": "100",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-gruyere",
+          "quantity": "100",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-birchermueesli",
+      "version": 1,
+      "title": "Birchermüesli",
+      "category": "Breakfast and bread",
+      "baseServings": "4",
+      "yieldNote": "4 Frühstücksportionen.",
+      "instructions": "4 Frühstücksportionen.\n\n1. Haferflocken mit Milch verrühren und zugedeckt mindestens 30 Minuten im Kühlschrank quellen lassen; über Nacht ist ebenfalls möglich.\n\n2. Äpfel waschen, entkernen und direkt in die Flockenmischung raffeln. Zitronensaft und Joghurt sofort unterrühren.\n\n3. Beeren verlesen und bei Bedarf zerkleinern. Mit Nüssen und Honig unterheben.\n\n4. Bis zum Essen kühl stellen und frisch servieren.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-haferflocken",
+          "quantity": "160",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-milch",
+          "quantity": "250",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-naturjoghurt",
+          "quantity": "400",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-aepfel",
+          "quantity": "400",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zitronensaft",
+          "quantity": "20",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-beeren",
+          "quantity": "200",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-haselnuesse-gemahlen",
+          "quantity": "50",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-honig",
+          "quantity": "30",
+          "unit": "g",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "ch-butterzopf",
+      "version": 1,
+      "title": "Butterzopf",
+      "category": "Breakfast and bread",
+      "baseServings": "12",
+      "yieldNote": "1 Zopf von etwa 850 g, in 12 Scheibenportionen geteilt. Beim Skalieren Backzeit und Laibgrösse prüfen.",
+      "instructions": "1 Zopf von etwa 850 g, in 12 Scheibenportionen geteilt. Beim Skalieren Backzeit und Laibgrösse prüfen.\n\n1. Mehl, Zucker und Salz mischen. Hefe in der lauwarmen Milch auflösen und zugeben. Weiche Butter in Stücken einarbeiten und alles 10 Minuten zu einem glatten, elastischen Teig kneten.\n\n2. Zugedeckt bei Raumtemperatur etwa 90 Minuten auf das doppelte Volumen aufgehen lassen.\n\n3. Teig halbieren, zwei gleich lange Stränge formen und zu einem Zopf flechten. Auf Backpapier legen und weitere 30 Minuten aufgehen lassen.\n\n4. Ofen auf 200 °C Ober-/Unterhitze vorheizen. Zopf mit verquirltem Ei bestreichen und 30–35 Minuten backen. Auf einem Gitter vollständig auskühlen lassen.",
+      "sourceUrl": "https://www.bettybossi.ch/de/magazin/artikel/fur-mehr-brotgenuss/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-weissmehl",
+          "quantity": "500",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-hefe-frisch",
+          "quantity": "20",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-milch",
+          "quantity": "300",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "80",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zucker",
+          "quantity": "10",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": "10",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-eier",
+          "quantity": "1",
+          "unit": "pcs",
+          "note": "zum Bestreichen"
+        }
+      ]
+    },
+    {
+      "id": "ch-apfelwaehe",
+      "version": 1,
+      "title": "Apfelwähe",
+      "category": "Sweets",
+      "baseServings": "8",
+      "yieldNote": "1 Wähe von 28 cm Durchmesser, 8 Dessertstücke.",
+      "instructions": "1 Wähe von 28 cm Durchmesser, 8 Dessertstücke.\n\n1. Ofen auf 200 °C Ober-/Unterhitze vorheizen. Teig mit Backpapier in ein Blech von 28 cm Durchmesser legen, Rand formen und Boden einstechen. Nüsse darauf verteilen.\n\n2. Äpfel entkernen, in feine Schnitze schneiden und dicht auf dem Boden verteilen.\n\n3. Eier, Milch, Rahm, Zucker und Zimt verrühren. Gleichmässig über die Äpfel giessen.\n\n4. Auf der untersten Schiene 35–40 Minuten backen, bis Boden und Äpfel gebräunt sind und der Guss fest ist. Vor dem Schneiden abkühlen lassen.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-kuchenteig-ausgewallt",
+          "quantity": "270",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-aepfel",
+          "quantity": "700",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-haselnuesse-gemahlen",
+          "quantity": "40",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-eier",
+          "quantity": "2",
+          "unit": "pcs",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-milch",
+          "quantity": "150",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-vollrahm",
+          "quantity": "100",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zucker",
+          "quantity": "60",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zimt",
+          "quantity": "2",
+          "unit": "g",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "ch-aargauer-rueeblitorte",
+      "version": 1,
+      "title": "Aargauer Rüeblitorte",
+      "category": "Sweets",
+      "baseServings": "12",
+      "yieldNote": "1 Torte von 24 cm Durchmesser, 12 Stücke.",
+      "instructions": "1 Torte von 24 cm Durchmesser, 12 Stücke.\n\n1. Eine Springform von 24 cm Durchmesser mit Backpapier auslegen. Ofen auf 180 °C Ober-/Unterhitze vorheizen. Rüebli schälen und fein raffeln. Eier trennen.\n\n2. Eigelb mit Zucker hell aufschlagen. Rüebli, Mandeln und 15 ml Zitronensaft einrühren. Mehl und Backpulver mischen und dazugeben.\n\n3. Eiweiss mit einer Prise Salz steif schlagen und behutsam unterheben. Teig in die Form füllen und etwa 50–55 Minuten backen. Eine Holzstäbchenprobe machen, dann vollständig auskühlen lassen.\n\n4. Puderzucker mit den übrigen 15 ml Zitronensaft glatt rühren und auf dem kalten Kuchen verteilen. Fest werden lassen.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-rueebli",
+          "quantity": "300",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-mandeln-gemahlen",
+          "quantity": "250",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-eier",
+          "quantity": "5",
+          "unit": "pcs",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zucker",
+          "quantity": "220",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-weissmehl",
+          "quantity": "80",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-backpulver",
+          "quantity": "8",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zitronensaft",
+          "quantity": "30",
+          "unit": "ml",
+          "note": "15 ml im Teig, 15 ml für den Guss"
+        },
+        {
+          "ingredientId": "ch-ingredient-puderzucker",
+          "quantity": "150",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "eine Prise"
+        }
+      ]
+    },
+    {
+      "id": "ch-buendner-nusstorte",
+      "version": 1,
+      "title": "Bündner Nusstorte",
+      "category": "Sweets",
+      "baseServings": "12",
+      "yieldNote": "1 gedeckte Torte von 24 cm Durchmesser, 12 Stücke.",
+      "instructions": "1 gedeckte Torte von 24 cm Durchmesser, 12 Stücke.\n\n1. Mehl, 100 g Zucker und Salz mischen. Kalte Butter einreiben, Ei zugeben und rasch zu einem Teig zusammenfügen. Eingepackt 45 Minuten kühlen.\n\n2. 160 g Zucker in einer weiten Pfanne bei mittlerer Hitze goldbraun schmelzen. Pfanne vom Herd nehmen. Rahm vorsichtig in kleinen Portionen zufügen: Die Mischung schäumt stark. Bei kleiner Hitze glatt rühren, Honig und grob gehackte Nüsse einrühren und auskühlen lassen.\n\n3. Ofen auf 180 °C Ober-/Unterhitze vorheizen. Zwei Drittel des Teigs ausrollen und eine Springform von 24 cm Durchmesser mit Boden und etwa 3 cm hohem Rand auslegen. Füllung hineingeben.\n\n4. Restlichen Teig als Deckel ausrollen, auflegen und die Ränder fest verschliessen. Mit einer Gabel einige Dampflöcher einstechen. Etwa 40–45 Minuten backen. Vor dem Anschneiden vollständig abkühlen lassen.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-weissmehl",
+          "quantity": "300",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "150",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zucker",
+          "quantity": "260",
+          "unit": "g",
+          "note": "100 g im Teig, 160 g in der Füllung"
+        },
+        {
+          "ingredientId": "ch-ingredient-eier",
+          "quantity": "1",
+          "unit": "pcs",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-baumnuesse",
+          "quantity": "250",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-vollrahm",
+          "quantity": "200",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-honig",
+          "quantity": "30",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "eine Prise"
+        }
+      ]
+    },
+    {
+      "id": "ch-berner-platte",
+      "version": 1,
+      "title": "Berner Platte",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 grosszügige Hauptportionen. Dörrbohnen benötigen eine Nacht Einweichzeit.",
+      "instructions": "4 grosszügige Hauptportionen. Dörrbohnen benötigen eine Nacht Einweichzeit.\n\n1. Dörrbohnen über Nacht in reichlich kaltem Wasser einweichen, danach abgiessen. Siedfleisch mit 1000 ml Bouillon und bei Bedarf zusätzlichem Wasser bedecken. Knapp unter dem Siedepunkt etwa 2 Stunden weich garen; Speck für die letzten 60 Minuten mitgaren.\n\n2. Zwiebeln hacken. Die Hälfte in 15 g Butter dünsten, Sauerkraut, Wein und 200 ml Bouillon zugeben. Zugedeckt 45–60 Minuten weich schmoren.\n\n3. Übrige Zwiebeln in den restlichen 15 g Butter dünsten. Bohnen und Wasser zum knappen Bedecken zugeben und 40–50 Minuten weich kochen. Kartoffeln separat in Salzwasser 20 Minuten garen.\n\n4. Saucisson nach Packungsangabe in einer separaten Pfanne unter dem Siedepunkt etwa 35–45 Minuten vollständig gar ziehen lassen.\n\n5. Alles abschmecken. Fleisch und Wurst aufschneiden und mit Kraut, Bohnen und Kartoffeln auf einer grossen Platte anrichten.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-sauerkraut",
+          "quantity": "800",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-kartoffeln",
+          "quantity": "700",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-doerrbohnen",
+          "quantity": "100",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-siedfleisch-vom-rind",
+          "quantity": "400",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-speck-geraeuchert",
+          "quantity": "300",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-saucisson-vaudois",
+          "quantity": "350",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zwiebeln",
+          "quantity": "150",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "30",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-weisswein",
+          "quantity": "150",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rindsbouillon-zubereitet",
+          "quantity": "1200",
+          "unit": "ml",
+          "note": "1000 ml für Fleisch, 200 ml für Kraut"
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-luzerner-chuegelipastete",
+      "version": 1,
+      "title": "Luzerner Chügelipastete",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. Zwiebel fein hacken, Pilze putzen und vierteln. Kalbfleisch in der Hälfte der Butter portionsweise anbraten und herausnehmen.\n\n2. Restliche Butter zugeben, Zwiebel und Pilze 5 Minuten dünsten. Mehl einrühren, mit Wein und Bouillon ablöschen und glatt rühren. Kalbfleisch wieder zugeben.\n\n3. Zugedeckt bei kleiner Hitze etwa 45 Minuten weich schmoren; bei Bedarf etwas Wasser nachgiessen. Brätkügeli, Rosinen und Rahm zugeben und weitere 10–15 Minuten garen, bis auch die Kügeli vollständig durchgegart sind.\n\n4. Pastetli nach Packungsangabe im Ofen erwärmen. Füllung abschmecken und erst unmittelbar vor dem Servieren in die heissen Hüllen geben.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-blaetterteigpastetli-gross",
+          "quantity": "4",
+          "unit": "pcs",
+          "note": "fertig gebackene Hüllen"
+        },
+        {
+          "ingredientId": "ch-ingredient-kalbfleisch-gewuerfelt",
+          "quantity": "400",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-kalbsbraetkuegeli",
+          "quantity": "250",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-champignons",
+          "quantity": "250",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zwiebeln",
+          "quantity": "100",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "30",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-weissmehl",
+          "quantity": "25",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-weisswein",
+          "quantity": "100",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rindsbouillon-zubereitet",
+          "quantity": "350",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-vollrahm",
+          "quantity": "150",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rosinen",
+          "quantity": "40",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-suure-mocke-mit-spaetzli",
+      "version": 1,
+      "title": "Suure Mocke mit Spätzli",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen. Zusätzlich 3 Tage Marinierzeit im Kühlschrank einplanen.",
+      "instructions": "4 Hauptportionen. Zusätzlich 3 Tage Marinierzeit im Kühlschrank einplanen.\n\n1. Braten mit grob geschnittenem Gemüse, Lorbeer, Wein und Essig in ein nichtmetallisches Gefäss geben. Zugedeckt 3 Tage im Kühlschrank bei höchstens 5 °C marinieren und täglich wenden.\n\n2. Fleisch herausheben und trocken tupfen. Marinade absieben und Gemüse auffangen. Fleisch im Öl rundum anbraten, herausnehmen. Gemüse und Tomatenpüree im Bratensatz rösten. Marinade zugeben, aufkochen und 10 Minuten kräftig kochen lassen.\n\n3. Fleisch und Bouillon zugeben. Zugedeckt bei kleiner Hitze etwa 2½–3 Stunden weich schmoren und gelegentlich wenden. Fleisch herausnehmen, Sauce durchsieben und nach Wunsch einkochen; abschmecken.\n\n4. Für die Spätzli Mehl, Eier, Milch und Salz zu einem zähen Teig schlagen. 30 Minuten ruhen lassen. Durch ein Spätzlisieb portionsweise in siedendes Salzwasser streichen. Nach dem Aufschwimmen noch 2 Minuten ziehen lassen.\n\n5. Spätzli abtropfen und in Butter schwenken. Braten quer zur Faser aufschneiden und mit Sauce und Spätzli servieren.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/rezept/suure-mocke-10004957/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-rindsbraten",
+          "quantity": "1000",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rotwein",
+          "quantity": "750",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rotweinessig",
+          "quantity": "150",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rueebli",
+          "quantity": "250",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-knollensellerie",
+          "quantity": "200",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zwiebeln",
+          "quantity": "200",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-lorbeerblaetter",
+          "quantity": "2",
+          "unit": "pcs",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rapsoel",
+          "quantity": "30",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-tomatenpueree",
+          "quantity": "30",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rindsbouillon-zubereitet",
+          "quantity": "300",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-weissmehl",
+          "quantity": "350",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-eier",
+          "quantity": "4",
+          "unit": "pcs",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-milch",
+          "quantity": "150",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "30",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-siedfleisch-mit-bouillongemuese",
+      "version": 1,
+      "title": "Siedfleisch mit Bouillongemüse",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. Bouillon mit halbierter Zwiebel und Lorbeer erhitzen. Fleisch einlegen; es soll bedeckt sein. Bei Bedarf Wasser ergänzen. Knapp unter dem Siedepunkt etwa 2–2½ Stunden weich ziehen lassen und auftretenden Schaum abschöpfen.\n\n2. Übriges Gemüse waschen, bei Bedarf schälen und in grobe Stücke schneiden. Kartoffeln schälen und halbieren.\n\n3. Rüebli, Sellerie und Kartoffeln während der letzten 25 Minuten zum Fleisch geben. Lauch für die letzten 15 Minuten mitgaren.\n\n4. Fleisch kurz ruhen lassen und quer zur Faser aufschneiden. Mit dem Gemüse und etwas abgeschmeckter Bouillon in tiefen Tellern servieren.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-siedfleisch-vom-rind",
+          "quantity": "900",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rindsbouillon-zubereitet",
+          "quantity": "2000",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rueebli",
+          "quantity": "400",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-knollensellerie",
+          "quantity": "300",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-lauch",
+          "quantity": "300",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-kartoffeln",
+          "quantity": "600",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zwiebeln",
+          "quantity": "150",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-lorbeerblaetter",
+          "quantity": "2",
+          "unit": "pcs",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-fleischvoegel-mit-kartoffelstock",
+      "version": 1,
+      "title": "Fleischvögel mit Kartoffelstock",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. Schnitzel flach klopfen und mit Senf bestreichen. Speck und Gurken in Streifen schneiden. Mit der Hälfte der fein gehackten Zwiebel auf dem Fleisch verteilen, einrollen und mit Küchengarn binden.\n\n2. Rollen würzen und im Öl rundum anbraten. Übrige Zwiebel und Tomatenpüree mitrösten. Bouillon angiessen und zugedeckt 75–90 Minuten weich schmoren; bei Bedarf Wasser nachgeben.\n\n3. Kartoffeln schälen, würfeln und in Salzwasser etwa 20 Minuten weich kochen. Abgiessen, ausdampfen und durchpressen. Heisse Milch und Butter einarbeiten und mit Salz und Muskat abschmecken.\n\n4. Garn entfernen. Sauce bei Bedarf offen einkochen und abschmecken. Fleischvögel mit Sauce und Kartoffelstock servieren.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-rindsschnitzel-duenn",
+          "quantity": "600",
+          "unit": "g",
+          "note": "4 grosse Schnitzel"
+        },
+        {
+          "ingredientId": "ch-ingredient-speck-geraeuchert",
+          "quantity": "100",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-essiggurken-abgetropft",
+          "quantity": "100",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zwiebeln",
+          "quantity": "150",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-senf",
+          "quantity": "30",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rapsoel",
+          "quantity": "25",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-tomatenpueree",
+          "quantity": "25",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rindsbouillon-zubereitet",
+          "quantity": "400",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-kartoffeln-mehligkochend",
+          "quantity": "1000",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-milch",
+          "quantity": "300",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "50",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-muskat",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-eglifilets-nach-muellerinart",
+      "version": 1,
+      "title": "Eglifilets nach Müllerinart",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. Kartoffeln schälen, in Stücke schneiden und in Salzwasser etwa 20 Minuten weich kochen. Abgiessen und warm halten. Petersilie hacken, die Hälfte der Zitrone auspressen und die andere Hälfte in Schnitze schneiden.\n\n2. Fisch trocken tupfen, auf Gräten prüfen und würzen. Dünn im Mehl wenden und überschüssiges Mehl abklopfen.\n\n3. Öl mit 30 g Butter in einer weiten Pfanne erhitzen. Filets portionsweise bei mittlerer Hitze je nach Dicke 2–3 Minuten pro Seite braten, bis sie innen opak sind. Warm halten.\n\n4. Restliche Butter in der Pfanne leicht nussbraun werden lassen. Zitronensaft und Petersilie zugeben. Sofort über den Fisch geben und mit Kartoffeln und Zitronenschnitzen servieren.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-eglifilets",
+          "quantity": "700",
+          "unit": "g",
+          "note": "küchenfertig, auf Gräten prüfen"
+        },
+        {
+          "ingredientId": "ch-ingredient-weissmehl",
+          "quantity": "50",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "70",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rapsoel",
+          "quantity": "20",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zitronen",
+          "quantity": "1",
+          "unit": "pcs",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-petersilie",
+          "quantity": "15",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-kartoffeln",
+          "quantity": "800",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-felchenfilets-an-weissweinsauce",
+      "version": 1,
+      "title": "Felchenfilets an Weissweinsauce",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. Kartoffeln schälen und in Salzwasser etwa 20 Minuten weich kochen. Zwiebel fein hacken und in Butter in einer weiten Pfanne glasig dünsten.\n\n2. Wein und Bouillon angiessen, aufkochen und 5 Minuten offen einkochen. Fisch auf Gräten prüfen, trocken tupfen und würzen.\n\n3. Filets in den Sud legen und zugedeckt knapp unter dem Siedepunkt 6–8 Minuten gar ziehen lassen, bis sie opak sind. Vorsichtig herausheben und warm halten.\n\n4. Stärke mit etwas kaltem Rahm glatt rühren. Mit dem restlichen Rahm in den Sud geben, unter Rühren kurz aufkochen und 2 Minuten köcheln lassen. Mit Zitronensaft, Salz und Pfeffer abschmecken. Fisch mit Sauce und abgetropften Kartoffeln anrichten.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-felchenfilets",
+          "quantity": "700",
+          "unit": "g",
+          "note": "küchenfertig, auf Gräten prüfen"
+        },
+        {
+          "ingredientId": "ch-ingredient-kartoffeln",
+          "quantity": "800",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zwiebeln",
+          "quantity": "100",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "30",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-weisswein",
+          "quantity": "200",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-gemuesebouillon-zubereitet",
+          "quantity": "200",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-vollrahm",
+          "quantity": "150",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-maisstaerke",
+          "quantity": "10",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zitronensaft",
+          "quantity": "15",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-maluns-mit-apfelmus",
+      "version": 1,
+      "title": "Maluns mit Apfelmus",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. Kartoffeln am Vortag in der Schale weich kochen, auskühlen und über Nacht kühl stellen. Schälen, grob raffeln und mit Mehl und Salz von Hand zu lockeren Krümeln reiben.\n\n2. Äpfel schälen, entkernen und würfeln. Mit Wasser und Zucker zugedeckt etwa 15 Minuten weich dünsten und zerdrücken.\n\n3. Die Hälfte der Butter in einer grossen Pfanne schmelzen. Kartoffelkrümel zugeben und bei mittlerer Hitze unter häufigem Wenden 30–40 Minuten rösten. Restliche Butter nach und nach in kleinen Stücken einarbeiten.\n\n4. Wenn die Krümel goldbraun und knusprig sind, abschmecken und mit dem Apfelmus servieren.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-kartoffeln-mehligkochend",
+          "quantity": "1000",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-weissmehl",
+          "quantity": "250",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "100",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-aepfel",
+          "quantity": "700",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-wasser",
+          "quantity": "100",
+          "unit": "ml",
+          "note": "für das Mus"
+        },
+        {
+          "ingredientId": "ch-ingredient-zucker",
+          "quantity": "20",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-plain-in-pigna",
+      "version": 1,
+      "title": "Plain in Pigna",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. Ofen auf 200 °C Ober-/Unterhitze vorheizen. Eine flache Gratinform von etwa 25 × 35 cm mit 10 g Butter fetten.\n\n2. Kartoffeln schälen und grob raffeln. Zwiebeln fein hacken und Salsiz klein würfeln.\n\n3. Kartoffeln mit Mehl, Maisgriess, Speck, Salsiz, Zwiebeln und Milch gut vermischen. Zurückhaltend salzen und pfeffern.\n\n4. Masse höchstens 3 cm hoch in der Form verstreichen und die übrige Butter darauf verteilen. Auf der unteren Schiene rund 50–60 Minuten backen, bis die Kartoffeln weich und die Oberfläche kräftig gebräunt sind.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/rezept/plain-in-pigna-10001392/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-kartoffeln",
+          "quantity": "1000",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-weissmehl",
+          "quantity": "100",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-maisgriess-fein",
+          "quantity": "100",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-speckwuerfel",
+          "quantity": "180",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salsiz",
+          "quantity": "100",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zwiebeln",
+          "quantity": "150",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-milch",
+          "quantity": "250",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "30",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-pizzoccheri-aus-dem-puschlav",
+      "version": 1,
+      "title": "Pizzoccheri aus dem Puschlav",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. Kartoffeln schälen und in kleine Würfel schneiden. Wirz waschen und in Streifen schneiden. Käse reiben.\n\n2. Kartoffeln in reichlich Salzwasser 5 Minuten vorkochen. Pizzoccheri nach ihrer Packungszeit dazugeben; Wirz während der letzten 5 Minuten mitkochen. Alles weich beziehungsweise bissfest garen und abgiessen.\n\n3. Knoblauch in feine Scheiben schneiden und mit Salbei in Butter langsam goldgelb rösten.\n\n4. Die heisse Nudelmischung in einer vorgewärmten Schüssel lagenweise mit Bergkäse und Sbrinz einschichten. Salbeibutter darübergiessen, pfeffern und sofort servieren.",
+      "sourceUrl": "https://www.myswitzerland.com/de-ch/erlebnisse/essen-trinken/pizzoccheri/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-pizzoccheri-getrocknet",
+          "quantity": "350",
+          "unit": "g",
+          "note": "Buchweizennudeln"
+        },
+        {
+          "ingredientId": "ch-ingredient-kartoffeln",
+          "quantity": "400",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-wirz",
+          "quantity": "400",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "80",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-knoblauch",
+          "quantity": "15",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salbei",
+          "quantity": "5",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-bergkaese",
+          "quantity": "200",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-sbrinz",
+          "quantity": "60",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-glarner-schabzigerhoernli",
+      "version": 1,
+      "title": "Glarner Schabzigerhörnli",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. Zwiebeln in feine Ringe schneiden. In 30 g Butter bei mittlerer Hitze 15–20 Minuten langsam goldbraun braten.\n\n2. Hörnli in Salzwasser nach Packungsangabe garen, vor dem Abgiessen eine kleine Tasse Kochwasser auffangen.\n\n3. Rahm und restliche Butter in der warmen Teigwarenpfanne erhitzen. Schabziger fein reiben und unterrühren.\n\n4. Hörnli dazugeben und schwenken, bei Bedarf mit etwas Kochwasser lockern. Mit Pfeffer und vorsichtig mit Salz abschmecken. Röstzwiebeln darüber verteilen.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-hoernli",
+          "quantity": "400",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zwiebeln",
+          "quantity": "250",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "50",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-vollrahm",
+          "quantity": "150",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-schabziger",
+          "quantity": "70",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-soupe-de-chalet-freiburger-huettensuppe",
+      "version": 1,
+      "title": "Soupe de chalet (Freiburger Hüttensuppe)",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 sättigende Suppenportionen.",
+      "instructions": "4 sättigende Suppenportionen.\n\n1. Kartoffeln und Rüebli schälen und würfeln. Lauch gründlich waschen und in Ringe schneiden. Spinat waschen und grob hacken.\n\n2. Lauch und Rüebli in Butter andünsten. Kartoffeln und Bouillon zugeben und 15 Minuten köcheln lassen.\n\n3. Hörnli und Milch zufügen und nach der Packungszeit der Teigwaren weitergaren. Spinat in den letzten 3 Minuten unterrühren.\n\n4. Rahm zugeben und erhitzen. Mit Salz und Pfeffer abschmecken. Gruyère reiben und erst beim Servieren über die Suppe geben.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-kartoffeln",
+          "quantity": "400",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-lauch",
+          "quantity": "250",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rueebli",
+          "quantity": "200",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-blattspinat",
+          "quantity": "200",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-hoernli",
+          "quantity": "120",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-gemuesebouillon-zubereitet",
+          "quantity": "1200",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-milch",
+          "quantity": "300",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-vollrahm",
+          "quantity": "150",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-gruyere",
+          "quantity": "150",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "20",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        },
+        {
+          "ingredientId": "ch-ingredient-pfeffer",
+          "quantity": null,
+          "unit": null,
+          "note": "nach Bedarf"
+        }
+      ]
+    },
+    {
+      "id": "ch-rheintaler-ribel-mit-apfelmus",
+      "version": 1,
+      "title": "Rheintaler Ribel mit Apfelmus",
+      "category": "Meals and soups",
+      "baseServings": "4",
+      "yieldNote": "4 Hauptportionen.",
+      "instructions": "4 Hauptportionen.\n\n1. 400 ml Wasser mit Milch und Salz aufkochen. Ribelmais einrühren, Pfanne vom Herd nehmen und zugedeckt 3 Stunden quellen lassen.\n\n2. Äpfel schälen, entkernen und würfeln. Mit 100 ml Wasser und Zucker 15 Minuten weich dünsten und zu Mus zerdrücken.\n\n3. Die Hälfte der Butter in einer weiten Pfanne erhitzen. Gequollenen Mais hineingeben und mit zwei Bratschaufeln in lockere Krümel teilen.\n\n4. Bei mittlerer Hitze unter häufigem Wenden etwa 25–35 Minuten goldgelb rösten. Übrige Butter nach und nach einarbeiten. Mit Apfelmus servieren.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/rezept/rheintaler-ribel-10002387/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-ribelmais",
+          "quantity": "350",
+          "unit": "g",
+          "note": "regionaler feiner Ribelmais, kein grober Polentamais"
+        },
+        {
+          "ingredientId": "ch-ingredient-milch",
+          "quantity": "400",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-wasser",
+          "quantity": "500",
+          "unit": "ml",
+          "note": "400 ml für den Ribel, 100 ml für das Mus"
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "80",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-aepfel",
+          "quantity": "700",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zucker",
+          "quantity": "20",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": "6",
+          "unit": "g",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "ch-st-galler-brot",
+      "version": 1,
+      "title": "St. Galler Brot",
+      "category": "Breakfast and bread",
+      "baseServings": "12",
+      "yieldNote": "1 Laib von etwa 750 g, 12 Scheibenportionen. Bei geänderter Laibgrösse Backzeit prüfen.",
+      "instructions": "1 Laib von etwa 750 g, 12 Scheibenportionen. Bei geänderter Laibgrösse Backzeit prüfen.\n\n1. Hefe im Wasser auflösen. Mit Mehl und Salz 10 Minuten zu einem glatten Teig kneten. Zugedeckt 90 Minuten aufgehen lassen; nach 45 Minuten einmal von allen Seiten zur Mitte falten.\n\n2. Auf wenig Mehl länglich formen. An einem Ende eine kurze Teiglasche herausziehen und über den oberen Laibteil schlagen, sodass die typische Nase entsteht. Mit dem Schluss nach unten auf Backpapier legen und 40 Minuten aufgehen lassen.\n\n3. Ofen mit einem Blech auf 240 °C Ober-/Unterhitze vorheizen. Brot auf das heisse Blech ziehen und 15 Minuten backen. Temperatur auf 200 °C senken und weitere 30 Minuten backen.\n\n4. Der Laib soll beim Klopfen auf die Unterseite hohl klingen. Auf einem Gitter auskühlen lassen.",
+      "sourceUrl": "https://www.bettybossi.ch/de/magazin/artikel/fur-mehr-brotgenuss/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-ruchmehl",
+          "quantity": "500",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-wasser",
+          "quantity": "350",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-hefe-frisch",
+          "quantity": "15",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": "10",
+          "unit": "g",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "ch-tessiner-brot",
+      "version": 1,
+      "title": "Tessiner Brot",
+      "category": "Breakfast and bread",
+      "baseServings": "12",
+      "yieldNote": "1 Brot aus 6 verbundenen Brötchen; jedes Brötchen ergibt 2 Portionen, insgesamt 12.",
+      "instructions": "1 Brot aus 6 verbundenen Brötchen; jedes Brötchen ergibt 2 Portionen, insgesamt 12.\n\n1. Hefe im lauwarmen Wasser auflösen. Mehl, Salz und Öl dazugeben und 10 Minuten zu einem elastischen Teig kneten. Zugedeckt 90 Minuten aufgehen lassen.\n\n2. Teig in sechs gleiche Teile teilen. Jedes Stück länglich rund wirken und die Stücke dicht nebeneinander zu einem Laib auf Backpapier setzen.\n\n3. Zugedeckt 40 Minuten aufgehen lassen. Ofen auf 220 °C Ober-/Unterhitze vorheizen. Den Laib längs über alle sechs Teigteile etwa 1 cm tief einschneiden.\n\n4. 15 Minuten backen, dann auf 200 °C reduzieren und weitere 20–25 Minuten fertig backen. Auf einem Gitter auskühlen lassen.",
+      "sourceUrl": "https://www.bettybossi.ch/de/magazin/artikel/fur-mehr-brotgenuss/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-weissmehl",
+          "quantity": "500",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-wasser",
+          "quantity": "300",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-hefe-frisch",
+          "quantity": "15",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rapsoel",
+          "quantity": "25",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": "10",
+          "unit": "g",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "ch-cuchaule-freiburger-safranbrot",
+      "version": 1,
+      "title": "Cuchaule (Freiburger Safranbrot)",
+      "category": "Breakfast and bread",
+      "baseServings": "12",
+      "yieldNote": "1 runder Laib, 12 Scheibenportionen.",
+      "instructions": "1 runder Laib, 12 Scheibenportionen.\n\n1. Milch lauwarm erwärmen und Safran 10 Minuten darin ziehen lassen. Hefe darin auflösen. Mehl, Zucker und Salz mischen.\n\n2. Safranmilch und weiche Butter zum Mehl geben und 10 Minuten kneten. Zugedeckt etwa 90 Minuten aufgehen lassen.\n\n3. Einen runden Laib formen, auf Backpapier legen und 40 Minuten aufgehen lassen. Ofen auf 180 °C Ober-/Unterhitze vorheizen.\n\n4. Mit verquirltem Ei bestreichen und die Oberfläche mit einem scharfen Messer rautenförmig einschneiden. Etwa 35–40 Minuten goldbraun backen und auf einem Gitter auskühlen lassen.",
+      "sourceUrl": "https://www.bettybossi.ch/de/magazin/artikel/fur-mehr-brotgenuss/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-weissmehl",
+          "quantity": "500",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-milch",
+          "quantity": "300",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-hefe-frisch",
+          "quantity": "20",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "60",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zucker",
+          "quantity": "60",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": "8",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-safranfaeden",
+          "quantity": "0.1",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-eier",
+          "quantity": "1",
+          "unit": "pcs",
+          "note": "zum Bestreichen"
+        }
+      ]
+    },
+    {
+      "id": "ch-walliser-roggenbrot",
+      "version": 1,
+      "title": "Walliser Roggenbrot",
+      "category": "Breakfast and bread",
+      "baseServings": "14",
+      "yieldNote": "1 Laib von etwa 900 g, 14 Scheibenportionen. Reifer, aktiver Sauerteig wird vorausgesetzt.",
+      "instructions": "1 Laib von etwa 900 g, 14 Scheibenportionen. Reifer, aktiver Sauerteig wird vorausgesetzt.\n\n1. Aktiven Sauerteig mit Wasser und Hefe verrühren. Beide Mehle und Salz zugeben und etwa 5 Minuten mischen. Der roggenreiche Teig bleibt klebrig; kein zusätzliches Mehl einkneten.\n\n2. Zugedeckt bei Raumtemperatur etwa 2 Stunden gehen lassen, bis er sich deutlich vergrössert hat. Mit nassen Händen rund formen und mit Roggenmehl bestäuben.\n\n3. Mit dem Schluss nach unten auf Backpapier setzen und weitere 60–90 Minuten aufgehen lassen, bis sich feine Risse zeigen. Ofen mit Blech auf 240 °C Ober-/Unterhitze vorheizen.\n\n4. Brot auf das heisse Blech ziehen und 15 Minuten backen. Auf 200 °C reduzieren und weitere 40–45 Minuten backen. Vor dem Anschneiden mindestens 12 Stunden auf einem Gitter auskühlen lassen.",
+      "sourceUrl": "https://www.bettybossi.ch/de/magazin/artikel/fur-mehr-brotgenuss/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-roggenmehl",
+          "quantity": "350",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-ruchmehl",
+          "quantity": "150",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-roggensauerteig-aktiv",
+          "quantity": "150",
+          "unit": "g",
+          "note": "reifer Sauerteig mit gleichen Gewichten Mehl und Wasser"
+        },
+        {
+          "ingredientId": "ch-ingredient-wasser",
+          "quantity": "350",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-hefe-frisch",
+          "quantity": "5",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": "11",
+          "unit": "g",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "ch-grittibaenz",
+      "version": 1,
+      "title": "Grittibänz",
+      "category": "Breakfast and bread",
+      "baseServings": "4",
+      "yieldNote": "4 Grittibänze; eine Portion entspricht einer Figur.",
+      "instructions": "4 Grittibänze; eine Portion entspricht einer Figur.\n\n1. Hefe in der lauwarmen Milch auflösen. Mit Mehl, Zucker, Salz und weicher Butter 10 Minuten zu einem glatten Teig kneten. Zugedeckt 90 Minuten aufgehen lassen.\n\n2. Teig vierteln. Von jedem Viertel wenig Teig für Schmuck abnehmen. Den Rest zu einer länglichen Figur formen, oben einen Kopf absetzen und mit einem Messer Beine und Arme einschneiden.\n\n3. Auf Backpapier legen. Mit Rosinen und Teigschmuck verzieren; Rosinen gut eindrücken. Weitere 30 Minuten gehen lassen und mit verquirltem Ei bestreichen.\n\n4. Im auf 180 °C Ober-/Unterhitze vorgeheizten Ofen etwa 25–30 Minuten goldbraun backen. Auf einem Gitter abkühlen lassen.",
+      "sourceUrl": "https://www.bettybossi.ch/de/magazin/artikel/fur-mehr-brotgenuss/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-weissmehl",
+          "quantity": "500",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-milch",
+          "quantity": "280",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-hefe-frisch",
+          "quantity": "20",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "70",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zucker",
+          "quantity": "40",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": "8",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-eier",
+          "quantity": "1",
+          "unit": "pcs",
+          "note": "zum Bestreichen"
+        },
+        {
+          "ingredientId": "ch-ingredient-rosinen",
+          "quantity": "20",
+          "unit": "g",
+          "note": "für Augen und Knöpfe"
+        }
+      ]
+    },
+    {
+      "id": "ch-zuger-kirschtorte",
+      "version": 1,
+      "title": "Zuger Kirschtorte",
+      "category": "Sweets",
+      "baseServings": "12",
+      "yieldNote": "1 Torte von 24 cm Durchmesser, 12 Stücke. Enthält nicht erhitzten Kirsch.",
+      "instructions": "1 Torte von 24 cm Durchmesser, 12 Stücke. Enthält nicht erhitzten Kirsch.\n\n1. Für den Biskuit 4 Eier mit 100 g Zucker 8 Minuten sehr schaumig schlagen. Mehl und Stärke sieben und vorsichtig unterheben. In einer mit Backpapier ausgelegten 24-cm-Springform bei 180 °C Ober-/Unterhitze 25–30 Minuten backen. Vollständig auskühlen lassen.\n\n2. Für zwei Japonaisböden 3 Eiweiss mit Salz steif schlagen, 100 g Zucker nach und nach einarbeiten und Nüsse unterheben. Auf Backpapier zwei Kreise von je 24 cm Durchmesser streichen. Nacheinander bei 160 °C Ober-/Unterhitze je etwa 25 Minuten trocken backen. Abkühlen und Papier vorsichtig abziehen.\n\n3. 60 g Zucker mit 100 ml Wasser aufkochen, abkühlen lassen und 80 ml Kirsch einrühren. Weiche Butter mit Puderzucker hell aufschlagen und 40 ml Kirsch langsam zimmerwarm unterrühren.\n\n4. Einen Japonaisboden mit knapp einem Drittel der Creme bestreichen. Biskuit darauflegen und gleichmässig mit dem Sirup tränken. Mit einem weiteren Drittel Creme bestreichen und zweiten Japonaisboden auflegen.\n\n5. Mit übriger Creme dünn überziehen. Mandelblättchen trocken rösten, auskühlen und an den Rand drücken. Mindestens 3 Stunden kühlen; vor dem Servieren 20 Minuten temperieren.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-eier",
+          "quantity": "4",
+          "unit": "pcs",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zucker",
+          "quantity": "260",
+          "unit": "g",
+          "note": "100 g Biskuit, 100 g Japonais, 60 g Sirup"
+        },
+        {
+          "ingredientId": "ch-ingredient-weissmehl",
+          "quantity": "100",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-maisstaerke",
+          "quantity": "30",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-eiweiss",
+          "quantity": "3",
+          "unit": "pcs",
+          "note": "zusätzlich zu den 4 ganzen Eiern"
+        },
+        {
+          "ingredientId": "ch-ingredient-haselnuesse-gemahlen",
+          "quantity": "100",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "200",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-puderzucker",
+          "quantity": "120",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-kirsch",
+          "quantity": "120",
+          "unit": "ml",
+          "note": "80 ml Sirup, 40 ml Creme"
+        },
+        {
+          "ingredientId": "ch-ingredient-wasser",
+          "quantity": "100",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-mandeln-gehobelt",
+          "quantity": "40",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": null,
+          "unit": null,
+          "note": "eine Prise"
+        }
+      ]
+    },
+    {
+      "id": "ch-glarner-pastete",
+      "version": 1,
+      "title": "Glarner Pastete",
+      "category": "Sweets",
+      "baseServings": "10",
+      "yieldNote": "1 Pastete von etwa 28 cm Durchmesser mit zwei getrennten Füllungen, 10 Stücke.",
+      "instructions": "1 Pastete von etwa 28 cm Durchmesser mit zwei getrennten Füllungen, 10 Stücke.\n\n1. Pflaumen mit 150 ml Wasser und 20 g Zucker zugedeckt 10 Minuten weich kochen, pürieren und auskühlen lassen. Mandeln mit 80 g Zucker, Zitronensaft und 50 ml Wasser zu einer streichfähigen Füllung verrühren.\n\n2. Ofen auf 200 °C Ober-/Unterhitze vorheizen. Zwei gleich grosse Kreise von etwa 28 cm Durchmesser aus dem Teig schneiden. Ersten Kreis auf Backpapier legen.\n\n3. Eine Hälfte des Bodens mit Pflaumenfüllung, die andere mit Mandelfüllung bestreichen. Rundum einen 2 cm breiten Rand frei lassen und mit etwas Ei bestreichen.\n\n4. Zweiten Teigkreis auflegen und Ränder mit einer Gabel fest zusammendrücken. Einige Dampfschlitze einschneiden, mit Ei bestreichen und 30–35 Minuten backen. Abkühlen lassen und mit Puderzucker bestäuben.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-blaetterteig-ausgewallt",
+          "quantity": "500",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-doerrpflaumen-entsteint",
+          "quantity": "200",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-wasser",
+          "quantity": "200",
+          "unit": "ml",
+          "note": "150 ml für Pflaumen, 50 ml für Mandelfüllung"
+        },
+        {
+          "ingredientId": "ch-ingredient-mandeln-gemahlen",
+          "quantity": "150",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zucker",
+          "quantity": "100",
+          "unit": "g",
+          "note": "20 g Pflaumen, 80 g Mandelfüllung"
+        },
+        {
+          "ingredientId": "ch-ingredient-zitronensaft",
+          "quantity": "15",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-eier",
+          "quantity": "1",
+          "unit": "pcs",
+          "note": "zum Bestreichen"
+        },
+        {
+          "ingredientId": "ch-ingredient-puderzucker",
+          "quantity": "20",
+          "unit": "g",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "ch-basler-laeckerli",
+      "version": 1,
+      "title": "Basler Läckerli",
+      "category": "Sweets",
+      "baseServings": "20",
+      "yieldNote": "Etwa 40 kleine Läckerli; eine Portion entspricht 2 Stück. Der Teig wird in Originalgrösse gebacken.",
+      "instructions": "Etwa 40 kleine Läckerli; eine Portion entspricht 2 Stück. Der Teig wird in Originalgrösse gebacken.\n\n1. Honig und Zucker in einer Pfanne sanft erwärmen, bis sich der Zucker weitgehend löst; nicht kochen. Mandeln grob hacken, Orangeat und Zitronat fein hacken.\n\n2. Nüsse, kandierte Früchte, Gewürze und Kirsch unter die lauwarme Honigmasse rühren. Mehl und Backpulver mischen und einarbeiten.\n\n3. Noch warm zwischen zwei Backpapieren zu einem etwa 30 × 35 cm grossen, knapp 1 cm dicken Rechteck ausrollen. Oberes Papier abziehen. Im auf 180 °C Ober-/Unterhitze vorgeheizten Ofen 18–22 Minuten backen.\n\n4. Puderzucker mit Wasser glatt rühren und auf das heisse Gebäck streichen. Noch warm in 40 Rechtecke schneiden. Vollständig auskühlen lassen und luftdicht lagern; die Läckerli werden nach einigen Tagen weicher.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-honig",
+          "quantity": "250",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zucker",
+          "quantity": "150",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-mandeln",
+          "quantity": "150",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-orangeat",
+          "quantity": "80",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zitronat",
+          "quantity": "80",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-weissmehl",
+          "quantity": "350",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-backpulver",
+          "quantity": "8",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zimt",
+          "quantity": "6",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-nelken-gemahlen",
+          "quantity": "1",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-kirsch",
+          "quantity": "40",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-puderzucker",
+          "quantity": "120",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-wasser",
+          "quantity": "25",
+          "unit": "ml",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "ch-vermicelles",
+      "version": 1,
+      "title": "Vermicelles",
+      "category": "Sweets",
+      "baseServings": "4",
+      "yieldNote": "4 Dessertportionen. Enthält nicht erhitzten Kirsch.",
+      "instructions": "4 Dessertportionen. Enthält nicht erhitzten Kirsch.\n\n1. Marroni mit Milch, Zucker und Vanille 10 Minuten zugedeckt sanft köcheln lassen, bis sie sehr weich sind. Bei Bedarf wenig Wasser ergänzen.\n\n2. Sehr fein pürieren und durch ein Sieb streichen. Kirsch einrühren und zugedeckt vollständig im Kühlschrank auskühlen lassen. Die Masse soll weich, aber formbar sein.\n\n3. Rahm steif schlagen. Meringueschalen auf vier Teller verteilen.\n\n4. Marronimasse durch eine Vermicellespresse auf die Meringues drücken und mit Schlagrahm garnieren. Bis zum Servieren kühl halten.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-marroni-gekocht-und-geschaelt",
+          "quantity": "500",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-milch",
+          "quantity": "200",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zucker",
+          "quantity": "80",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-vanillepaste",
+          "quantity": "5",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-kirsch",
+          "quantity": "20",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-vollrahm",
+          "quantity": "200",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-meringueschalen-fertig",
+          "quantity": "80",
+          "unit": "g",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "ch-meringues-mit-doppelrahm",
+      "version": 1,
+      "title": "Meringues mit Doppelrahm",
+      "category": "Sweets",
+      "baseServings": "4",
+      "yieldNote": "8 kleine Meringues; 4 Dessertportionen mit je 2 Stück und Doppelrahm.",
+      "instructions": "8 kleine Meringues; 4 Dessertportionen mit je 2 Stück und Doppelrahm.\n\n1. Ofen auf 100 °C Umluft vorheizen. Ein Blech mit Backpapier auslegen. Saubere, fettfreie Schüssel und Rührbesen verwenden.\n\n2. Eiweiss mit Zitronensaft schaumig schlagen. Zucker langsam einrieseln lassen und weiterschlagen, bis die Masse sehr fest glänzt und sich zwischen zwei Fingern keine Zuckerkörner mehr spüren lassen.\n\n3. Acht kleine ovale Häufchen auf das Blech spritzen oder löffeln. Rund 90–120 Minuten trocknen, bis sie sich leicht vom Papier lösen. Ofen ausschalten und bei leicht geöffneter Tür auskühlen lassen.\n\n4. Je zwei Meringues mit einem Viertel des kalten Doppelrahms servieren. Rahm erst kurz vor dem Essen dazugeben.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/kategorie/schweizer-rezeptklassiker/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-eiweiss",
+          "quantity": "3",
+          "unit": "pcs",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zucker",
+          "quantity": "180",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zitronensaft",
+          "quantity": "5",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-doppelrahm",
+          "quantity": "250",
+          "unit": "g",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "ch-torta-di-pane-tessiner-brotkuchen",
+      "version": 1,
+      "title": "Torta di pane (Tessiner Brotkuchen)",
+      "category": "Sweets",
+      "baseServings": "12",
+      "yieldNote": "1 Kuchen von 24 cm Durchmesser, 12 Stücke. Nur einwandfreies, schimmelfreies Altbrot verwenden.",
+      "instructions": "1 Kuchen von 24 cm Durchmesser, 12 Stücke. Nur einwandfreies, schimmelfreies Altbrot verwenden.\n\n1. Brot in kleine Stücke schneiden. Milch erhitzen, darübergiessen und zugedeckt 1 Stunde einweichen lassen. Mit einer Gabel oder einem Kartoffelstampfer fein zerdrücken.\n\n2. Ofen auf 180 °C Ober-/Unterhitze vorheizen. Eine 24-cm-Springform mit Backpapier auslegen und den Rand mit 10 g Butter fetten.\n\n3. Eier, Zucker, Kakao, Rosinen, Mandeln und Zitronensaft unter die Brotmasse rühren. In die Form füllen, Pinienkerne und übrige Butter in Flöckchen darüber verteilen.\n\n4. Etwa 60–70 Minuten backen, bis die Mitte fest ist. Vollständig auskühlen lassen, danach kühl aufbewahren.",
+      "sourceUrl": "https://www.bettybossi.ch/de/rezepte/rezept/torta-di-pane-10010391/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-brot-altbacken",
+          "quantity": "300",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-milch",
+          "quantity": "700",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-eier",
+          "quantity": "3",
+          "unit": "pcs",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zucker",
+          "quantity": "120",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-kakaopulver-ungesuesst",
+          "quantity": "25",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-rosinen",
+          "quantity": "80",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-mandeln-gemahlen",
+          "quantity": "80",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-pinienkerne",
+          "quantity": "40",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "40",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zitronensaft",
+          "quantity": "15",
+          "unit": "ml",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "ch-murtner-nidelkuchen",
+      "version": 1,
+      "title": "Murtner Nidelkuchen",
+      "category": "Sweets",
+      "baseServings": "10",
+      "yieldNote": "1 Nidelkuchen von 28 cm Durchmesser, 10 Stücke. Rahm und Zucker werden in drei Etappen aufgetragen.",
+      "instructions": "1 Nidelkuchen von 28 cm Durchmesser, 10 Stücke. Rahm und Zucker werden in drei Etappen aufgetragen.\n\n1. Hefe in der lauwarmen Milch auflösen. Mehl, 30 g Zucker, Salz und weiche Butter dazugeben. 10 Minuten kneten und zugedeckt etwa 90 Minuten aufgehen lassen.\n\n2. Ein rundes Blech von 28 cm Durchmesser mit Backpapier auslegen. Teig darin flach drücken und einen kleinen Rand formen. 30 Minuten aufgehen lassen. Mit den Fingerspitzen flache Mulden in den Boden drücken.\n\n3. Ofen auf 200 °C Ober-/Unterhitze vorheizen. 120 ml Rahm und 30 g Zucker auf dem Teig verteilen. Auf der unteren Schiene 15 Minuten backen.\n\n4. Weitere 120 ml Rahm und 25 g Zucker auftragen und 10 Minuten weiterbacken. Restliche 110 ml Rahm und 25 g Zucker verteilen und nochmals 10–15 Minuten backen, bis der Rand goldbraun und der Belag sämig ist.\n\n5. Im Blech auskühlen lassen, damit sich die Rahmschicht setzt. In Stücke schneiden.",
+      "sourceUrl": "https://fribourg.ch/de/regionmurtensee/unsere-regionalen-rezepte/",
+      "ingredients": [
+        {
+          "ingredientId": "ch-ingredient-weissmehl",
+          "quantity": "300",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-hefe-frisch",
+          "quantity": "15",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-milch",
+          "quantity": "150",
+          "unit": "ml",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-butter",
+          "quantity": "40",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-zucker",
+          "quantity": "110",
+          "unit": "g",
+          "note": "30 g Teig, 80 g Belag"
+        },
+        {
+          "ingredientId": "ch-ingredient-salz",
+          "quantity": "5",
+          "unit": "g",
+          "note": ""
+        },
+        {
+          "ingredientId": "ch-ingredient-vollrahm",
+          "quantity": "350",
+          "unit": "ml",
+          "note": "in 3 Portionen für den Belag"
+        }
+      ]
+    }
+  ]
+}
