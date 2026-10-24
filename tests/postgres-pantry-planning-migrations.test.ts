@@ -55,7 +55,8 @@ describeWithPostgres("Pantry and Planning household migration safety", () => {
     expect(await f.run(f.b, "pantry", context => pantry.fetchItems(context))).toEqual([]);
     expect(await f.run(f.b, "planning", context => planning.fetchShoppingLists(context))).toEqual([]);
     resetModuleDatabaseReadinessForTesting(); await ensureDatabase(["pantry", "planning"]);
-    expect((await f.pool.query("SELECT COUNT(*)::int AS total FROM monura_module_migrations")).rows).toEqual([{ total: 9 }]);
+    expect((await f.pool.query("SELECT COUNT(*)::int AS total FROM monura_module_migrations")).rows)
+      .toEqual([{ total: PANTRY_MIGRATIONS.length + PLANNING_MIGRATIONS.length }]);
     await f.run(f.b, "pantry", context => pantry.createZone(context, { name: "Kitchen" }));
     await f.run(f.b, "pantry", context => pantry.createStandardItem(context, { name: "Rice", category: "Pantry", unit: "kg" }));
   });
