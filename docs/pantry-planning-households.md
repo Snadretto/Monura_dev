@@ -1,9 +1,28 @@
 # Pantry and Planning household conversion (#59)
 
+Current status (2026-10-25): the household implementation was user-approved and
+merged via PR #67; the evidence below records its earlier owner-specific checkpoint.
+See [the current checkpoint](feature-checkpoint.md) and
+[Planning acceptance](planning-acceptance.md) for subsequent approval and remaining limits.
+
+The recipe/meal/procurement extension in #68 starts with the
+[RP-01 implementation contract](planning/recipe-meal-planning-contract.md).
+It specifies separate authorized module transactions and their snapshot limit;
+the [recipe UI](planning-recipe-editor.md) and [meal/run foundation](planning-meals.md)
+are implemented by #73/#74. [Confirmed Pantry links and authorized stock reads](planning-pantry-stock.md)
+are implemented by #75; procurement previews remain subsequent work.
+
+#71 adds [exact quantities and safe Pantry unit changes](pantry-quantity-conversion.md)
+inside the existing household transaction, without new tables or changed RLS policies.
+
+#72 appends [Planning v3 recipe/ingredient APIs](planning-recipes.md) with three owning
+RLS tables, revision checks and readable versioned snapshots. Planning-only needs no
+Pantry schema; existing shopping endpoints and data remain unchanged.
+
 Pantry and Planning services and API routes now run inside the authenticated household
 transaction. #62 connects Home through the [household navigation controller](household-navigation.md),
 including draft disposal, response lifetimes and household switching. This checkpoint does not complete #55 or
-replace the [operator upgrade/provisioning workflow from #63](household-operations.md). **Noch nicht durch einen Benutzer getestet.**
+replace the [operator upgrade/provisioning workflow from #63](household-operations.md). The original owner-only checks did not establish independent user/device acceptance.
 
 All service entry points require a live `HouseholdContext`. Their database executors use
 `queryHouseholdDatabase` on the admitted transaction's restricted role, never a global

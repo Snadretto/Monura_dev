@@ -1,8 +1,11 @@
 # Monura Android
 
 This is a small, stateless Android shell for the public Monura web application. It renders Monura
-inside an Android `WebView`, so pantry, budget, and Keycloak behavior continue to come from the
-selected server.
+inside an Android `WebView`, so Pantry, Planning (including recipes and weekly meals),
+Budget, Vehicles and Keycloak behavior come from the selected server. Recipe planning
+requires no native database or app-specific migration. Desktop/mobile Chromium checks
+do not establish physical Android/WebView acceptance; see
+[the release handover](../docs/planning-acceptance.md).
 
 ## Privacy behavior
 

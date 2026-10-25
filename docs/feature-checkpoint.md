@@ -1,4 +1,17 @@
-# Household tenancy implementation checkpoint
+# Monura implementation and release checkpoint
+
+## Current status (2026-10-25)
+
+All four domain modules use authenticated household contexts and the connected
+workspace. The household foundation was accepted and merged through PR #67;
+#55–#65 are closed. Recipe planning (#68, #70–#78) and the 50 Swiss starter recipes
+(#82) are implemented and locally available. The user explicitly accepted the
+functions they tested and requested a PR on 2026-10-25. See
+[the Planning acceptance and upgrade handover](planning-acceptance.md) for the
+exact PR scope, technical evidence and separate production/device limits.
+URL import/search and confirmed stock receipt/consumption remain in #69/#79–#81.
+
+## Household foundation record (2026-10-11)
 
 This describes the `feat/55-household-tenancy` implementation accepted by the user for
 merge review on 2026-10-11. Update this page when an issue changes the connected entry flow.

@@ -33,10 +33,15 @@ revision. An already admitted server transaction retains its original household,
 specified by the [session contract](household-authentication.md). Browser cancellation
 cannot undo that transaction. Context/access errors close the workspace and require
 explicit reopening; a missing record can therefore also require reopening.
+Planning record conflicts introduced by #72 carry the structured code
+`planning_conflict` with HTTP 409. The client surfaces these to the editor without
+closing the workspace or retrying the write. Untagged 409 responses and all 403/404
+access failures retain the conservative invalidation behavior.
 
 Draft detection is scoped to the mounted DOM: inputs/selects/textareas in forms and
 explicit `data-household-draft` editors are compared with their pre-edit values.
-Filters outside those editors are excluded. OCR, event cost-item and technical-specification add/remove-row actions explicitly
+Filters outside those editors are excluded. Recipe row/mode/ingredient-creation actions,
+OCR, event cost-item and technical-specification add/remove-row actions explicitly
 mark structural edits. Baselines track lazy editor insertion and removed editor nodes;
 untouched asynchronous population does not create a draft. Unknown persistence remains
 conservative: an edited form still showing changed values may require confirmation even
@@ -77,7 +82,8 @@ CLI bundles. `git diff --check` passed. This issue changes no SQL, migration,
 server admission rule, RLS or lock; the PostgreSQL suites were not rerun for this frontend
 integration. The #61 PostgreSQL verification remains the preceding server baseline.
 
-**Noch nicht durch einen Benutzer getestet.** Real-Keycloak desktop/mobile/Android tests,
-native keyboard/select behavior, multiple actual browser tabs and leave-page dialogs
-remain manual checks. Operator rollout #63 and integrated acceptance #64 are separate;
-this branch is not ready for deployment and #55 remains open.
+The original #62 handover preceded the real-Keycloak/browser work and user approval
+in #64/#55, subsequently merged via PR #67. The isolated runner now covers desktop/mobile,
+actual tabs, native selection and draft dialogs. Physical devices and production operations
+remain separately scoped in [household acceptance](household-acceptance.md) and the
+[recipe-planning handover](planning-acceptance.md).

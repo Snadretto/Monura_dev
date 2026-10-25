@@ -255,11 +255,13 @@ test("real tabs invalidate old forms and stale requests cannot write in the new 
 test("slow old household responses cannot populate the new workspace", async ({ page }) => {
   await login(page, "both", "Household A");
   await workspace(page);
+  const originalRevision = (await session(page.request)).contextRevision;
   let release!: () => void;
   let entered!: () => void;
   const blocked = new Promise<void>(resolve => { release = resolve; });
   const intercepted = new Promise<void>(resolve => { entered = resolve; });
   await page.route("**/api/shopping-lists", async route => {
+    if (route.request().headers()["x-monura-context"] !== originalRevision) return route.continue();
     const response = await route.fetch();
     entered();
     await blocked;
@@ -269,7 +271,7 @@ test("slow old household responses cannot populate the new workspace", async ({ 
     .filter({ has: page.getByRole("heading", { name: "Planning", exact: true }) })
     .getByRole("button", { name: "Open module", exact: true }).click();
   await intercepted;
-  try { await select(page, fixture.households.b); } finally { release(); await page.unroute("**/api/shopping-lists"); }
+  try { await select(page, fixture.households.b); } finally { release(); await page.unrouteAll({ behavior: "wait" }); }
   await expect(page.getByText("LATE A SECRET")).toHaveCount(0);
 });
 
@@ -354,7 +356,7 @@ test("logout clears the browser session and rejects old API calls", async ({ pag
 });
 
 for (const family of [
-  { name: "Pantry definitions", url: "/api/pantry-standard-items", single: "item", collection: "items", payload: { category: "Pantry", unit: "kg" }, update: { unit: "bag" } },
+  { name: "Pantry definitions", url: "/api/pantry-standard-items", single: "item", collection: "items", payload: { category: "Pantry", unit: "kg" }, update: { unit: "g" } },
   { name: "Pantry zones", url: "/api/zones", single: "zone", collection: "zones", payload: { floor: "", room: "", details: "", acceptance_mode: "universal" }, update: { details: "Updated A" } },
   { name: "Planning lists", url: "/api/shopping-lists", single: "list", collection: "lists", payload: { notes: "" }, update: { notes: "Updated A" } },
   { name: "Budget categories", url: "/api/budget/categories", single: "category", collection: "categories", payload: { kind: "expense", parent_id: null, monthly_budget: 100, target_monthly_budget: 200 }, update: { monthly_budget: 50 } },
@@ -387,9 +389,19 @@ for (const family of [
         expect(denied.status()).toBe(404);
         expect(await denied.text()).not.toContain(name);
       }
-      expect((await api(shared.request, `${family.url}/${aId}`, "PATCH", family.update)).status()).toBe(200);
+      if (family.name === "Pantry definitions") {
+        const before = (await aList.json())[family.collection].find((row: { id: number }) => row.id === aId);
+        const incompatible = await api(shared.request, `${family.url}/${aId}`, "PATCH", { unit: "bag" });
+        expect(incompatible.status()).toBe(400);
+        const unchanged = (await (await api(shared.request, family.url)).json())[family.collection];
+        expect(unchanged.find((row: { id: number }) => row.id === aId)).toEqual(before);
+      }
+      const updated = await api(shared.request, `${family.url}/${aId}`, "PATCH", family.update);
+      expect(updated.status()).toBe(200);
+      if (family.name === "Pantry definitions") expect((await updated.json()).item.unit).toBe("g");
       const bRows = (await (await api(b.request, family.url)).json())[family.collection];
       expect(bRows.find((row: { id: number }) => row.id === bId).name).toBe(name);
+      if (family.name === "Pantry definitions") expect(bRows.find((row: { id: number }) => row.id === bId).unit).toBe("kg");
       if (family.name === "Vehicles") {
         const documents: number[] = [];
         for (const [owner, id] of [[page, aId], [b, bId]] as const) {

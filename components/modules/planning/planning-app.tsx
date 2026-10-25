@@ -4,10 +4,15 @@ import React, { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { requestJson } from "@/lib/client/api-client";
 import type { ShoppingList, ShoppingListItem } from "@/lib/types";
+import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
+import { RecipeBook } from "@/components/modules/planning/recipe-book";
+import { WeeklyPlanner, type ProcurementExtensionProps } from "@/components/modules/planning/weekly-planner";
 
 export type PlanningAppProps = {
   apiClient?: typeof requestJson;
   extension?: React.ReactNode;
+  stockExtension?: (scheduledOn: string, onLinkChange: () => void) => React.ReactNode;
+  procurementExtension?: (props: ProcurementExtensionProps) => React.ReactNode;
 };
 
 type ShoppingListFormState = {
@@ -98,7 +103,11 @@ function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-export function PlanningApp({ extension, apiClient = requestJson }: PlanningAppProps) {
+export function PlanningApp({ extension, stockExtension, procurementExtension, apiClient = requestJson }: PlanningAppProps) {
+  const [planningRevision, setPlanningRevision] = useState(0);
+  const [view, setView] = useState<"shopping" | "recipes" | "week">("shopping");
+  const [recipesOpened, setRecipesOpened] = useState(false);
+  const [weekOpened, setWeekOpened] = useState(false);
   const [shoppingLists, setShoppingLists] = useState<ShoppingList[]>([]);
   const [activeShoppingListId, setActiveShoppingListId] = useState<number | null>(null);
   const [listForm, setListForm] = useState<ShoppingListFormState>(EMPTY_LIST_FORM);
@@ -225,7 +234,7 @@ export function PlanningApp({ extension, apiClient = requestJson }: PlanningAppP
         notify(errorMessage(error, "Request failed."));
       }
     } finally {
-      if (!signal?.aborted) setMutationPending(false);
+      if (!signal?.aborted) { setPlanningRevision(value => value + 1); setMutationPending(false); }
     }
   }
 
@@ -294,7 +303,8 @@ export function PlanningApp({ extension, apiClient = requestJson }: PlanningAppP
           itemId ? `/api/shopping-items/${itemId}` : `/api/shopping-lists/${listId}/items`,
           {
             method: itemId ? "PATCH" : "POST",
-            body: JSON.stringify(itemForm),
+            body: JSON.stringify(itemId && activeShoppingList.items.find(item => item.id === itemId)?.source === "recipe_run"
+              ? { name: itemForm.name, details: itemForm.details, notes: itemForm.notes } : itemForm),
             signal
           }
         );
@@ -347,6 +357,14 @@ export function PlanningApp({ extension, apiClient = requestJson }: PlanningAppP
         </div>
       </header>
 
+      <WorkspaceTabs id="planning" label="Planning sections" tabs={[{ id: "shopping", label: "Shopping lists" }, { id: "recipes", label: "Recipes" }, { id: "week", label: "Week plan" }]} value={view} onChange={next => { setView(next); if (next === "recipes") setRecipesOpened(true); if (next === "week") setWeekOpened(true); }} />
+      <div role="tabpanel" id="planning-panel-week" aria-labelledby="planning-tab-week" hidden={view !== "week"}>
+        {weekOpened ? <WeeklyPlanner apiClient={apiClient} shoppingLists={shoppingLists} stockExtension={stockExtension} procurementExtension={procurementExtension} externalRevision={planningRevision} externalPending={mutationPending} onPlanChanged={() => startLoad()} /> : null}
+      </div>
+      <div role="tabpanel" id="planning-panel-recipes" aria-labelledby="planning-tab-recipes" hidden={view !== "recipes"}>
+        {recipesOpened ? <RecipeBook apiClient={apiClient} onChanged={() => setPlanningRevision(value => value + 1)} /> : null}
+      </div>
+      <div role="tabpanel" id="planning-panel-shopping" aria-labelledby="planning-tab-shopping" hidden={view !== "shopping"}>
       <section className="inventory-panel shopping-panel">
         <div className="panel-heading inventory-heading">
           <div>
@@ -521,7 +539,7 @@ export function PlanningApp({ extension, apiClient = requestJson }: PlanningAppP
                       <input
                         type="text"
                         maxLength={40}
-                        disabled={mutationPending}
+                        disabled={mutationPending || activeShoppingList?.items.find(item => item.id === editingItemId)?.source === "recipe_run"}
                         placeholder="500 or 2-3"
                         value={itemForm.amount}
                         onChange={(event) =>
@@ -535,7 +553,7 @@ export function PlanningApp({ extension, apiClient = requestJson }: PlanningAppP
                       <input
                         type="text"
                         maxLength={30}
-                        disabled={mutationPending}
+                        disabled={mutationPending || activeShoppingList?.items.find(item => item.id === editingItemId)?.source === "recipe_run"}
                         placeholder="g, pcs, kg"
                         value={itemForm.unit}
                         onChange={(event) =>
@@ -615,6 +633,7 @@ export function PlanningApp({ extension, apiClient = requestJson }: PlanningAppP
                             </span>
                           </div>
                           <p>{buildShoppingItemDetail(shoppingItem)}</p>
+                          {shoppingItem.source === "recipe_run" ? <><p>From meal planning · {shoppingItem.structuredQuantity} {shoppingItem.unit}. Recalculate amounts through the shopping preview.</p>{shoppingItem.isChecked ? <p>Picked does not mean stocked. Record it separately in Pantry and review purchase handling before recalculating.</p> : null}<details><summary>Meal origins</summary><ul>{shoppingItem.provenance?.map(source => <li key={`${source.mealId}:${source.recipeLineId}`}>{source.scheduledOn} · {source.recipeTitle} · {source.demand?.display ?? source.note}</li>)}</ul></details></> : null}
                           <div className="planning-meta">
                             {meta.map((entry) => (
                               <span key={entry}>{entry}</span>
@@ -640,7 +659,7 @@ export function PlanningApp({ extension, apiClient = requestJson }: PlanningAppP
                             <button
                               className="action-chip"
                               type="button"
-                              disabled={mutationPending}
+                              disabled={mutationPending || (shoppingItem.source === "recipe_run" && shoppingItem.runStatus === "active")}
                               onClick={() => void deleteShoppingItem(shoppingItem)}
                             >
                               Delete
@@ -668,6 +687,7 @@ export function PlanningApp({ extension, apiClient = requestJson }: PlanningAppP
       </section>
 
       {extension ? extension : null}
+      </div>
 
       {toastMessage ? (
         <div className="toast" role="status" aria-live="polite">

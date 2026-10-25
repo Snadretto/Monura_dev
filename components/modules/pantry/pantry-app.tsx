@@ -21,7 +21,9 @@ import {
 } from "@/lib/client/pantry-helpers";
 import { requestJson } from "@/lib/client/api-client";
 import {
+  convertPantryQuantity,
   isStandardPantryUnit,
+  normalizePantryUnit,
   PANTRY_UNIT_OPTIONS,
   pantryQuantityInputStep
 } from "@/lib/pantry-units";
@@ -170,6 +172,9 @@ export function PantryApp({
   const [editingStandardItem, setEditingStandardItem] = useState<PantryStandardItem | null>(null);
   const [itemEntryType, setItemEntryType] = useState<"standardized" | "freeform">("freeform");
   const [itemForm, setItemForm] = useState<ItemFormState>(DEFAULT_ITEM_FORM);
+  const [unitChangeMessage, setUnitChangeMessage] = useState<string | null>(null);
+  const [unitChangeNeedsConfirmation, setUnitChangeNeedsConfirmation] = useState(false);
+  const [unitChangeConfirmed, setUnitChangeConfirmed] = useState(false);
   const [zoneForm, setZoneForm] = useState<ZoneFormState>(DEFAULT_ZONE_FORM);
   const [standardItemForm, setStandardItemForm] = useState<StandardItemFormState>(
     DEFAULT_STANDARD_ITEM_FORM
@@ -293,6 +298,9 @@ export function PantryApp({
     }
 
     setEditingItem(item);
+    setUnitChangeMessage(null);
+    setUnitChangeNeedsConfirmation(false);
+    setUnitChangeConfirmed(false);
 
     if (item) {
       setItemEntryType(item.standardItemId ? "standardized" : "freeform");
@@ -302,7 +310,7 @@ export function PantryApp({
         standard_item_id: item.standardItemId ? String(item.standardItemId) : "",
         storage_zone: item.storageZone,
         quantity: String(item.quantity),
-        unit: item.unit,
+        unit: normalizePantryUnit(item.unit),
         minimum_quantity: String(item.minimumQuantity),
         best_before: item.bestBefore || "",
         notes: item.notes || ""
@@ -324,6 +332,28 @@ export function PantryApp({
   function closeEditor() {
     setEditingItem(null);
     setDrawerOpen(false);
+  }
+
+  function changeItemUnit(unit: string, fields: Partial<ItemFormState> = {}) {
+    let quantities: Partial<ItemFormState> = {};
+    if (editingItem && unit.trim().toLowerCase() !== itemForm.unit.trim().toLowerCase()) {
+      setUnitChangeConfirmed(false);
+      try {
+        if (!itemForm.quantity.trim() || !itemForm.minimum_quantity.trim()) {
+          throw new Error("Enter both quantities.");
+        }
+        quantities = {
+          quantity: String(convertPantryQuantity(Number(itemForm.quantity), itemForm.unit, unit)),
+          minimum_quantity: String(convertPantryQuantity(Number(itemForm.minimum_quantity), itemForm.unit, unit))
+        };
+        setUnitChangeMessage(`Quantities converted from ${itemForm.unit} to ${unit}. Review both amounts before saving.`);
+      } catch {
+        quantities = { quantity: "", minimum_quantity: "" };
+        setUnitChangeNeedsConfirmation(true);
+        setUnitChangeMessage(`No exact conversion from ${itemForm.unit} to ${unit}. Enter the quantity and reserve target in ${unit}, then confirm both amounts.`);
+      }
+    }
+    setItemForm(current => ({ ...current, ...fields, ...quantities, unit }));
   }
 
   function resetZoneForm() {
@@ -349,7 +379,7 @@ export function PantryApp({
 
   function startStandardItemEdit(item: PantryStandardItem) {
     setEditingStandardItem(item);
-    setStandardItemForm({ name: item.name, category: item.category, unit: item.unit });
+    setStandardItemForm({ name: item.name, category: item.category, unit: normalizePantryUnit(item.unit) });
   }
 
   async function saveItem(event: FormEvent<HTMLFormElement>) {
@@ -366,6 +396,10 @@ export function PantryApp({
       showToast("Name is required.");
       return;
     }
+    if (unitChangeNeedsConfirmation && !unitChangeConfirmed) {
+      showToast("Confirm the new quantity and reserve target before saving.");
+      return;
+    }
 
     const signal = currentLifecycleSignal();
     if (!signal) return;
@@ -374,7 +408,9 @@ export function PantryApp({
       const payload = {
         ...itemForm,
         standard_item_id:
-          itemEntryType === "standardized" ? Number(itemForm.standard_item_id) : null
+          itemEntryType === "standardized" ? Number(itemForm.standard_item_id) : null,
+        ...(editingItem && (unitChangeNeedsConfirmation || itemForm.unit.trim().toLowerCase() !== editingItem.unit.trim().toLowerCase())
+          ? { confirm_unit_change: true } : {})
       };
       if (editingItem) {
         await fetchJson(`/api/items/${editingItem.id}`, {
@@ -467,14 +503,14 @@ export function PantryApp({
     }
   }
 
-  async function adjustItem(id: number, delta: number) {
+  async function adjustItem(id: number, delta: number, unit: string) {
     const signal = currentLifecycleSignal();
     if (!signal) return;
 
     try {
       await fetchJson(`/api/items/${id}/adjust`, {
         method: "POST",
-        body: JSON.stringify({ delta }),
+        body: JSON.stringify({ delta, expected_unit: unit }),
         signal
       });
       if (!canCommit(signal)) return;
@@ -862,10 +898,10 @@ export function PantryApp({
                         <p>{item.notes || "No notes recorded."}</p>
 
                         <div className="item-actions">
-                          <button className="action-chip" type="button" onClick={() => void adjustItem(item.id, -step)}>
+                          <button className="action-chip" type="button" onClick={() => void adjustItem(item.id, -step, item.unit)}>
                             Use {step}
                           </button>
-                          <button className="action-chip" type="button" onClick={() => void adjustItem(item.id, step)}>
+                          <button className="action-chip" type="button" onClick={() => void adjustItem(item.id, step, item.unit)}>
                             Restock {step}
                           </button>
                           <button className="action-chip" type="button" onClick={() => openEditor(item)}>
@@ -971,11 +1007,20 @@ export function PantryApp({
                         setStandardItemForm((current) => ({ ...current, unit: event.target.value }))
                       }
                     >
+                      {!isStandardPantryUnit(standardItemForm.unit) && standardItemForm.unit ? (
+                        <option value={standardItemForm.unit}>{standardItemForm.unit} (legacy unit)</option>
+                      ) : null}
                       {PANTRY_UNIT_OPTIONS.map((option) => (
                         <option key={option.value} value={option.value}>{option.label}</option>
                       ))}
                     </select>
                   </label>
+                  {editingStandardItem ? (
+                    <p className="notes-field zone-editor-copy">
+                      Compatible unit changes convert all linked quantities and reserve targets.
+                      Package sizes and different dimensions cannot be converted automatically.
+                    </p>
+                  ) : null}
                 </div>
                 <div className="drawer-actions">
                   {editingStandardItem ? (
@@ -1300,13 +1345,11 @@ export function PantryApp({
                   onChange={(event) => {
                     const standardItemId = event.target.value;
                     const standardItem = standardItems.find((item) => item.id === Number(standardItemId));
-                    setItemForm((current) => ({
-                      ...current,
+                    changeItemUnit(standardItem?.unit || itemForm.unit, {
                       standard_item_id: standardItemId,
                       name: standardItem?.name || "",
-                      category: standardItem?.category || "",
-                      unit: standardItem?.unit || "pcs"
-                    }));
+                      category: standardItem?.category || ""
+                    });
                   }}
                 >
                   <option value="">Select catalog item</option>
@@ -1364,7 +1407,7 @@ export function PantryApp({
                 required
                 disabled={itemEntryType === "standardized"}
                 value={itemForm.unit}
-                onChange={(event) => setItemForm((current) => ({ ...current, unit: event.target.value }))}
+                onChange={(event) => changeItemUnit(event.target.value)}
               >
                 {!isStandardPantryUnit(itemForm.unit) && itemForm.unit ? (
                   <option value={itemForm.unit}>{itemForm.unit} (legacy unit)</option>
@@ -1384,12 +1427,24 @@ export function PantryApp({
                 data-form-type="other"
                 min="0"
                 step={pantryQuantityInputStep(itemForm.unit)}
+                required={unitChangeNeedsConfirmation}
                 value={itemForm.minimum_quantity}
                 onChange={(event) =>
                   setItemForm((current) => ({ ...current, minimum_quantity: event.target.value }))
                 }
               />
             </label>
+
+            {unitChangeMessage ? (
+              <p className="notes-field" role="status">{unitChangeMessage}</p>
+            ) : null}
+            {unitChangeNeedsConfirmation ? (
+              <label className="notes-field">
+                <input type="checkbox" required checked={unitChangeConfirmed}
+                  onChange={event => setUnitChangeConfirmed(event.target.checked)} />
+                <span>I confirm the quantity and reserve target in {itemForm.unit}.</span>
+              </label>
+            ) : null}
 
             <label>
               <span>Best before</span>

@@ -22,7 +22,7 @@ export async function POST(request: NextRequest, context: RouteContext): Promise
       const payload = await readJsonBody(request);
       const { id } = await context.params;
       const item = await adjustQuantity(household, parsePositiveInteger(id, "Item id"),
-        parseNumber(payload.delta, "delta")
+        parseNumber(payload.delta, "delta"), payload.expected_unit
       );
 
       if (!item) {

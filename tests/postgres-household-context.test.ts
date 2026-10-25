@@ -15,6 +15,9 @@ import { setHouseholdActive, setHouseholdMembership, setHouseholdModules } from 
 import { getHouseholdAdministration } from "@/lib/server/core/household-administration";
 import { createSession, getActiveSession, removeSession, selectSessionHousehold } from "@/lib/server/auth";
 import { withHouseholdApiTransaction } from "@/lib/server/households/http";
+import { PLANNING_RECIPE_MIGRATION } from "@/lib/server/modules/planning/recipe-migration";
+import { PLANNING_MEAL_MIGRATION } from "@/lib/server/modules/planning/meal-migration";
+import { PLANNING_STARTER_MIGRATION } from "@/lib/server/modules/planning/starter-migration";
 
 const postgresUrl = process.env.MONURA_TEST_DATABASE_URL;
 const describeWithPostgres = postgresUrl ? describe.sequential : describe.skip;
@@ -100,6 +103,19 @@ describeWithPostgres("PostgreSQL household access boundary", () => {
       for (const statement of householdRowSecurityStatements(owner, table)) await pool.query(statement);
       await pool.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${table} TO ${role}`);
     }
+    await PLANNING_RECIPE_MIGRATION.up(pool as unknown as DatabasePool);
+    await PLANNING_MEAL_MIGRATION.up(pool as unknown as DatabasePool);
+    await PLANNING_STARTER_MIGRATION.up(pool as unknown as DatabasePool);
+    await pool.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON planning_starter_recipe_imports,planning_starter_ingredient_links TO ${role}`);
+    await pool.query(`CREATE TABLE planning_procurement_previews (
+      id UUID PRIMARY KEY, household_id UUID NOT NULL REFERENCES monura_households(id),
+      run_id UUID NOT NULL,
+      FOREIGN KEY (household_id, run_id) REFERENCES planning_procurement_runs(household_id, id)
+    )`);
+    for (const statement of householdRowSecurityStatements("planning", "planning_procurement_previews")) await pool.query(statement);
+    await pool.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON planning_procurement_previews TO ${role}`);
+    await pool.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON planning_ingredients, planning_recipes, planning_recipe_ingredients TO ${role}`);
+    await pool.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON planning_meals,planning_meal_ingredients,planning_procurement_runs TO ${role}`);
     await pool.query("INSERT INTO shopping_lists (id, household_id, name) VALUES (1, $1, 'Groceries'), (2, $2, 'Groceries')", [a, b]);
     await pool.query("INSERT INTO budget_accounts (id, household_id, name) VALUES (1, $1, 'Private budget')", [a]);
   });

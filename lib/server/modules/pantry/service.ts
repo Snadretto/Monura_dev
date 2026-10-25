@@ -21,7 +21,9 @@ import type {
   Zone,
   ZoneAcceptanceMode
 } from "@/lib/types";
-import { roundPantryQuantity } from "@/lib/pantry-units";
+import { convertPantryQuantity, normalizePantryUnit, roundPantryQuantity } from "@/lib/pantry-units";
+import { normalizeQuantityUnit, parseDecimalQuantity, QuantityError, toBaseQuantity } from "@/lib/quantities";
+export { readPantryStock } from "./stock-service";
 
 type ItemFilters = {
   search?: string;
@@ -69,11 +71,39 @@ function queryDatabase<T extends DatabaseRow = DatabaseRow>(
   return queryHouseholdDatabase<T>(context, "pantry", text, params);
 }
 
-// Reuse the admitted connection; the household callback owns COMMIT/ROLLBACK.
-function withPantryDatabase<T>(
+// Serialize mutations within a household before any catalog, zone or item row
+// locks. This also protects new associations during catalog unit propagation.
+// The admitted household callback owns the connection and COMMIT/ROLLBACK.
+async function withPantryDatabase<T>(
   context: HouseholdContext, callback: (connection: DatabaseExecutor) => Promise<T>
 ): Promise<T> {
+  await queryDatabase(context, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+    `monura:pantry:mutation:${context.householdId}`
+  ]);
   return callback({ query: (text, params) => queryDatabase(context, text, params) });
+}
+
+function convertStoredQuantity(quantity: number, from: string, to: string): number {
+  try { return convertPantryQuantity(quantity, from, to); }
+  catch (error) {
+    if (error instanceof QuantityError) throw new ValidationError(error.message);
+    throw error;
+  }
+}
+
+function validateReplacementQuantity(value: unknown, unit: string): void {
+  try {
+    if (typeof value !== "string" && typeof value !== "number") throw new QuantityError("Enter a numeric target quantity.");
+    const amount = parseDecimalQuantity(String(value), { allowZero: true });
+    if (normalizeQuantityUnit(unit)) toBaseQuantity(amount, unit);
+  } catch (error) {
+    if (error instanceof QuantityError) throw new ValidationError(error.message);
+    throw error;
+  }
+}
+
+function hasDifferentUnit(from: string, to: string): boolean {
+  return from.trim().toLowerCase() !== to.trim().toLowerCase();
 }
 
 function currentTimestamp(): string {
@@ -164,12 +194,17 @@ function normalizePayload(payload: Record<string, unknown>, partial = false): Pa
     "unit",
     "minimum_quantity",
     "best_before",
-    "notes"
+    "notes",
+    "confirm_unit_change"
   ]);
 
   const unexpected = Object.keys(payload).filter((key) => !allowedFields.has(key)).sort();
   if (unexpected.length) {
     throw new ValidationError(`Unexpected field(s): ${unexpected.join(", ")}.`);
+  }
+
+  if ("confirm_unit_change" in payload && (!partial || typeof payload.confirm_unit_change !== "boolean")) {
+    throw new ValidationError("confirm_unit_change must be a boolean on an existing item update.");
   }
 
   const normalized: Partial<ItemPayload> = {};
@@ -206,7 +241,7 @@ function normalizePayload(payload: Record<string, unknown>, partial = false): Pa
   }
   if (!partial || "unit" in payload) {
     const unit = cleanText(payload.unit || "pcs", "unit", { maxLength: 20 });
-    normalized.unit = unit || "pcs";
+    normalized.unit = normalizePantryUnit(unit || "pcs");
   }
   if (!partial || "minimum_quantity" in payload) {
     normalized.minimum_quantity = parsePositiveNumber(
@@ -286,7 +321,7 @@ function normalizeStandardItemPayload(
   }
   if (!partial || "unit" in payload) {
     const unit = cleanText(payload.unit || "pcs", "unit", { maxLength: 20 });
-    normalized.unit = unit || "pcs";
+    normalized.unit = normalizePantryUnit(unit || "pcs");
   }
   return normalized;
 }
@@ -317,6 +352,7 @@ function rowToZone(row: DatabaseRow): Zone {
 function rowToStandardItem(row: DatabaseRow): PantryStandardItem {
   return {
     id: asNumber(row.id),
+    referenceId: String(row.reference_id),
     name: String(row.name),
     category: String(row.category),
     unit: String(row.unit),
@@ -537,7 +573,8 @@ export async function fetchItems(context: HouseholdContext, filters: ItemFilters
 }
 
 export async function createItem(context: HouseholdContext, payload: unknown): Promise<PantryItem> {
-  const item = normalizePayload(requireObjectPayload(payload)) as ItemPayload;
+  const input = requireObjectPayload(payload);
+  const item = normalizePayload(input) as ItemPayload;
   const now = currentTimestamp();
 
   return withPantryDatabase(context, async (connection) => {
@@ -546,6 +583,12 @@ export async function createItem(context: HouseholdContext, payload: unknown): P
     validateZoneItemPolicy(zone.acceptanceMode, standardItem);
     item.storage_zone = zone.name;
     if (standardItem) {
+      // An omitted unit means the catalog unit; an explicit unit describes the
+      // submitted numbers and must never be silently replaced by the catalog.
+      if ("unit" in input) {
+        item.quantity = convertStoredQuantity(item.quantity, item.unit, standardItem.unit);
+        item.minimum_quantity = convertStoredQuantity(item.minimum_quantity, item.unit, standardItem.unit);
+      }
       item.name = standardItem.name;
       item.category = standardItem.category;
       item.unit = standardItem.unit;
@@ -594,14 +637,15 @@ export async function createItem(context: HouseholdContext, payload: unknown): P
 }
 
 export async function updateItem(context: HouseholdContext, itemId: number, payload: unknown): Promise<PantryItem | null> {
-  const updates = normalizePayload(requireObjectPayload(payload), true);
+  const input = requireObjectPayload(payload);
+  const updates = normalizePayload(input, true);
   const columns = Object.keys(updates);
   if (!columns.length) {
     throw new ValidationError("Provide at least one field to update.");
   }
 
   return withPantryDatabase(context, async (connection) => {
-    const currentResult = await connection.query("SELECT * FROM items WHERE id = $1", [itemId]);
+    const currentResult = await connection.query("SELECT * FROM items WHERE id = $1 FOR UPDATE", [itemId]);
     const current = currentResult.rows[0];
     if (!current) {
       return null;
@@ -621,6 +665,40 @@ export async function updateItem(context: HouseholdContext, itemId: number, payl
     if (typeof updates.storage_zone === "string") {
       updates.storage_zone = targetZone.name;
     }
+    const previousUnit = String(current.unit);
+    const targetUnit = standardItem?.unit ?? updates.unit ?? previousUnit;
+    const inputUnit = updates.unit ?? targetUnit;
+    const changedUnit = hasDifferentUnit(previousUnit, targetUnit);
+    const confirmedReplacement = input.confirm_unit_change === true;
+    if (confirmedReplacement) {
+      if (!("quantity" in input) || !("minimum_quantity" in input) || hasDifferentUnit(inputUnit, targetUnit)) {
+        throw new ValidationError("Confirm both quantity and minimum_quantity in the target unit.");
+      }
+      validateReplacementQuantity(input.quantity, targetUnit);
+      validateReplacementQuantity(input.minimum_quantity, targetUnit);
+    }
+    if (changedUnit && !confirmedReplacement) {
+      const quantity = convertStoredQuantity(asNumber(current.quantity), previousUnit, targetUnit);
+      const minimum = convertStoredQuantity(asNumber(current.minimum_quantity), previousUnit, targetUnit);
+      if ((updates.quantity !== undefined && !hasDifferentUnit(inputUnit, targetUnit) && updates.quantity !== quantity) ||
+          (updates.minimum_quantity !== undefined && !hasDifferentUnit(inputUnit, targetUnit) && updates.minimum_quantity !== minimum)) {
+        throw new ValidationError("Unit change converts stored quantities. To replace them, confirm both target quantities with confirm_unit_change.");
+      }
+      updates.quantity ??= quantity;
+      updates.minimum_quantity ??= minimum;
+    }
+    // A stale catalog editor may submit kg after the catalog changed to g.
+    // Convert only the explicitly submitted amounts; stored amounts already use
+    // the current unit. Incompatible hints fail instead of relabelling numbers.
+    if (hasDifferentUnit(inputUnit, targetUnit)) {
+      if (updates.quantity !== undefined && "quantity" in input) {
+        updates.quantity = convertStoredQuantity(updates.quantity, inputUnit, targetUnit);
+      }
+      if (updates.minimum_quantity !== undefined && "minimum_quantity" in input) {
+        updates.minimum_quantity = convertStoredQuantity(updates.minimum_quantity, inputUnit, targetUnit);
+      }
+    }
+    updates.unit = targetUnit;
     if (standardItem) {
       updates.name = standardItem.name;
       updates.category = standardItem.category;
@@ -640,18 +718,27 @@ export async function updateItem(context: HouseholdContext, itemId: number, payl
 }
 
 export async function deleteItem(context: HouseholdContext, itemId: number): Promise<boolean> {
-  const result = await queryDatabase(context, "DELETE FROM items WHERE id = $1", [itemId]);
-  return (result.rowCount || 0) > 0;
+  return withPantryDatabase(context, async connection => {
+    const result = await connection.query("DELETE FROM items WHERE id = $1", [itemId]);
+    return (result.rowCount || 0) > 0;
+  });
 }
 
-export async function adjustQuantity(context: HouseholdContext, itemId: number, delta: number): Promise<PantryItem | null> {
+export async function adjustQuantity(context: HouseholdContext, itemId: number, delta: number, expectedUnit?: unknown): Promise<PantryItem | null> {
+  if (!Number.isFinite(delta)) throw new ValidationError("delta must be a finite number.");
+  if (expectedUnit !== undefined && (typeof expectedUnit !== "string" || !expectedUnit.trim())) {
+    throw new ValidationError("expected_unit must be a non-empty unit string.");
+  }
   return withPantryDatabase(context, async (connection) => {
-    const current = await connection.query<{ quantity: number }>(
-      "SELECT quantity FROM items WHERE id = $1 FOR UPDATE",
+    const current = await connection.query<{ quantity: number; unit: string }>(
+      "SELECT quantity, unit FROM items WHERE id = $1 FOR UPDATE",
       [itemId]
     );
     if (!current.rows[0]) {
       return null;
+    }
+    if (typeof expectedUnit === "string" && hasDifferentUnit(expectedUnit, current.rows[0].unit)) {
+      throw new ValidationError("Item unit changed. Reload Pantry before adjusting its quantity.");
     }
 
     const nextQuantity = Math.max(
@@ -703,7 +790,7 @@ export async function updateStandardItem(context: HouseholdContext, standardItem
 
   return withPantryDatabase(context, async (connection) => {
     const current = await connection.query(
-      "SELECT * FROM pantry_standard_items WHERE id = $1",
+      "SELECT * FROM pantry_standard_items WHERE id = $1 FOR UPDATE",
       [standardItemId]
     );
     if (!current.rows[0]) {
@@ -718,6 +805,22 @@ export async function updateStandardItem(context: HouseholdContext, standardItem
       throw new ValidationError("Standardized item name already exists.");
     }
 
+    const targetUnit = updates.unit ?? String(current.rows[0].unit);
+    if (hasDifferentUnit(String(current.rows[0].unit), targetUnit)) {
+      // Validate the dimensions even for an unused catalog definition.
+      convertStoredQuantity(0, String(current.rows[0].unit), targetUnit);
+    }
+    const linked = await connection.query(
+      "SELECT id, quantity, minimum_quantity, unit FROM items WHERE standard_item_id = $1 ORDER BY id FOR UPDATE",
+      [standardItemId]
+    );
+    // Validate every conversion before writing any metadata or quantities.
+    const converted = linked.rows.map(row => ({
+      id: asNumber(row.id),
+      quantity: convertStoredQuantity(asNumber(row.quantity), String(row.unit), targetUnit),
+      minimum: convertStoredQuantity(asNumber(row.minimum_quantity), String(row.unit), targetUnit)
+    }));
+
     const updatedAt = currentTimestamp();
     const nextUpdates = { ...updates, updated_at: updatedAt };
     const nextColumns = Object.keys(nextUpdates);
@@ -726,14 +829,13 @@ export async function updateStandardItem(context: HouseholdContext, standardItem
       [...nextColumns.map((column) => nextUpdates[column as keyof typeof nextUpdates]), standardItemId]
     );
     const standardItem = rowToStandardItem(updated.rows[0]);
-    await connection.query(
-      `
-        UPDATE items
-        SET name = $1, category = $2, unit = $3, updated_at = $4
-        WHERE standard_item_id = $5
-      `,
-      [standardItem.name, standardItem.category, standardItem.unit, updatedAt, standardItemId]
-    );
+    for (const item of converted) {
+      await connection.query(
+        `UPDATE items SET name = $1, category = $2, unit = $3, updated_at = $4,
+         quantity = $5, minimum_quantity = $6 WHERE id = $7`,
+        [standardItem.name, standardItem.category, standardItem.unit, updatedAt, item.quantity, item.minimum, item.id]
+      );
+    }
     return standardItem;
   });
 }

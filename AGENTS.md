@@ -7,7 +7,8 @@
 - Start with the task's row below. Read detailed references only for the affected
   contract; `CODEX_CONTEXT.md` is an optional index, not a required full-repository read.
 - Read `docs/feature-checkpoint.md` before household/module integration or deployment:
-  this branch deliberately blocks unconverted domain APIs and mounts a Core-only Home.
+  all four domain modules use validated household contexts; login/selection and Home
+  remain Core-owned. See `docs/planning-acceptance.md` for the recipe-planning release.
 - `backend/` and `frontend/` are retained legacy implementations. Work in the root
   application unless a task explicitly asks for legacy parity. Android is a WebView client.
 
@@ -18,7 +19,7 @@
 | Household login/session/access | `lib/server/auth.ts`, `oidc.ts`, `households/`, `components/household-access.tsx` | `npm run test:core`; `docs/household-authentication.md`, `docs/household-access-boundary.md` |
 | Instance/household administration | `lib/server/core/`, `app/api/admin/`, `components/household-administration.tsx` | `npm run test:core`; `docs/instance-administration.md`, `docs/household-administration-ui.md` |
 | Pantry | `lib/server/modules/pantry/`, `components/modules/pantry/`, `lib/client/pantry-helpers.ts` | `npm run test:pantry` |
-| Planning | `lib/server/modules/planning/`, `components/modules/planning/` | `npm run test:planning` |
+| Planning / recipes / procurement | `lib/server/modules/planning/`, `components/modules/planning/`, `lib/quantities.ts` | `npm run test:planning`; `docs/planning/recipe-meal-planning-contract.md`, `docs/planning-acceptance.md` |
 | Budget | `lib/server/modules/budget/`, `components/modules/budget/` | `npm run test:budget`; `docs/reference/budget.md` |
 | Vehicles | `lib/server/modules/vehicles/`, `components/modules/vehicles/` | `npm run test:vehicles` |
 | Shared module shell/configuration | `lib/modules/`, `scripts/module-config.mjs`, `components/modules/module-host.tsx`, `components/monura-app.tsx` | Module boundary/network tests; `docs/module-frontend-boundaries.md`, `docs/module-backend-boundaries.md` |
@@ -47,7 +48,11 @@
 - Converted domain work must use `withHouseholdApiTransaction` and context-bound DB/file
   access. Never unblock global services or bypass RLS/session revision/CSRF checks.
 - Existing migration names, payloads and checksums are immutable. Append an owning
-  migration for persistence changes; keep compatibility routes and DTOs stable.
+  migration for persistence changes; retain prior schema-verification contracts in
+  the latest verifier and keep compatibility routes and DTOs stable.
+- Planning quantities use exact decimal/rational arithmetic. Aggregate the complete
+  procurement run before purchase rounding. Pantry stock needs an explicit identity
+  link; names, singular/plural and matching labels never establish one automatically.
 - Real credentials, tokens and local tester accounts belong outside tracked files.
   Tests use synthetic identities and disposable fixtures.
 - Preserve request cancellation, draft state, accessible editors and module error isolation.

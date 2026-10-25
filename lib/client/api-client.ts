@@ -140,7 +140,12 @@ export function createHouseholdApiClient(
       return result;
     } catch (error) {
       if (!controller.signal.aborted && error instanceof ApiRequestError && [403, 404, 409].includes(error.status)) {
-        lifetime?.onContextError?.(error);
+        const payload = error.payload;
+        const planningConflict = error.status === 409 && payload !== null && typeof payload === "object" &&
+          !Array.isArray(payload) && (payload as Record<string, unknown>).code === "planning_conflict";
+        // A record revision/validation conflict is recoverable within the editor.
+        // Untagged/context conflicts and all access failures still dispose it.
+        if (!planningConflict) lifetime?.onContextError?.(error);
       }
       throw error;
     } finally {

@@ -41,8 +41,12 @@ export async function postgresPantryPlanningFixture(enabledModuleIds: ModuleId[]
     await admin.query(`GRANT USAGE ON SCHEMA ${schema} TO ${role}`);
     const tables = enabledModuleIds.flatMap(getModuleOwnedTables);
     await pool.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${tables.join(", ")} TO ${role}`);
-    const sequences = tables.filter(table => !["budget_settings", "vehicle_technical_profiles", "vehicle_service_schedules", "vehicle_event_documents"].includes(table)).map(table => `${table}_id_seq`);
-    await pool.query(`GRANT USAGE ON SEQUENCE ${sequences.join(", ")} TO ${role}`);
+    const sequences = (await pool.query<{ name: string }>(
+      `SELECT DISTINCT s.relname AS name FROM pg_class s JOIN pg_depend d ON d.objid=s.oid AND d.classid='pg_class'::regclass
+       JOIN pg_class t ON t.oid=d.refobjid WHERE s.relkind='S' AND s.relnamespace=current_schema()::regnamespace
+       AND t.relnamespace=s.relnamespace AND t.relname=ANY($1::text[]) AND d.deptype IN ('a','i')`, [tables]
+    )).rows;
+    if (sequences.length) await pool.query(`GRANT USAGE ON SEQUENCE ${sequences.map(row => row.name).join(", ")} TO ${role}`);
   }
   async function run<T>(householdId: string, moduleId: ModuleId, callback: (context: HouseholdContext) => Promise<T>, subject = "both") {
     const revision = `synthetic-${householdId}`;

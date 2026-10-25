@@ -21,7 +21,7 @@ Modules:
 | --- | --- |
 | `home` | Launcher cards for the other workspaces. |
 | `pantry` | Inventory and Zones subviews. Inventory contains stats, filters, the prioritized expired/expiring/low-stock alert rail, item cards, a zone-policy-aware add/edit drawer, and consume/restock actions. Zones contains zone create/edit/delete, summary cards, acceptance-mode controls, and the standardized item catalog. |
-| `planning` | Standalone shopping-list and item CRUD. It only requests Planning APIs. When both Pantry and Planning plus `pantry-planning` are enabled, its optional extension slot mounts the Pantry-owned restock pressure and expiry timeline. |
+| `planning` | Shopping lists, household recipes, 50 Swiss starter templates, weekly meals and cross-week procurement runs. Standalone paths use only Planning APIs. With both modules effective, separate Pantry-owned extensions provide explicit ingredient links, stock/expiry review and confirmed shopping updates. |
 | `budget` | Standalone `BudgetApp`: monthly current/target plan, category setup, separate cost/revenue entry, dated automatic rules, category progress, goals, creditors, exports, and receipt drafts. |
 
 `lib/client/api-client.ts` provides the shared JSON fetch behavior: a `401` redirects to
@@ -35,7 +35,7 @@ same module. The Pantry/Planning extension similarly refreshes only its Pantry p
   menu below `900px`; it is in normal document flow on small screens. Account, sign-out, and theme
   controls are grouped in a profile menu. The optional shell Pantry action appears only in Pantry.
 - `components/ui/editor-drawer.tsx` provides native modal dialogs for Pantry, Vehicles, and Budget
-  entry/salary/receipt forms, including focus management, Escape, focus restoration, and scroll locking.
+  entry/salary/receipt forms and Planning recipe, starter-selection, meal, stock-link and shopping-review flows, including focus management, Escape, focus restoration, and scroll locking.
   Vehicle identity/acquisition details are optional expandable groups; save/cancel actions stay reachable.
 - Pantry uses one inventory search with zone/category filters, compact statistics, and expandable
   priority details after the stock list. An unconfigured pantry prioritizes creating its first zone.

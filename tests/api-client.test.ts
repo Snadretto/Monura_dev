@@ -88,6 +88,23 @@ describe("household-bound client", () => {
     expect(invalidated).toHaveBeenCalledOnce(); expect(fetch).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    [409, "planning_conflict", false], [409, "unknown_conflict", true],
+    [403, "planning_conflict", true], [404, "planning_conflict", true]
+  ])("handles a %s/%s response without confusing record and context failures", async (status, code, invalidates) => {
+    const fetchMock = vi.fn(async () => Response.json({ error: "Conflict", code }, { status }));
+    vi.stubGlobal("fetch", fetchMock);
+    const invalidated = vi.fn(), mutations = vi.fn(), controller = new AbortController();
+    const client = createHouseholdApiClient({ contextRevision: "current", csrfToken: "synthetic" }, {
+      signal: controller.signal, onContextError: invalidated, onMutationChange: mutations
+    });
+    await expect(client("/api/planning/recipes/example", { method: "PATCH", body: "{}" })).rejects.toMatchObject({ status });
+    expect(invalidated).toHaveBeenCalledTimes(invalidates ? 1 : 0);
+    expect(mutations.mock.calls).toEqual([[1], [-1]]);
+    expect(controller.signal.aborted).toBe(false);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
 });
 
 describe("requestJson", () => {

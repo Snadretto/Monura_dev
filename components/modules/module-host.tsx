@@ -36,6 +36,15 @@ const BudgetApp = dynamic(
   { loading: () => <ModuleLoading label="Budget" /> }
 );
 
+const PlanningStockExtension = dynamic(
+  () => import("@/components/modules/pantry/planning-stock-extension").then(module => module.PlanningStockExtension),
+  { loading: () => <ExtensionLoading /> }
+);
+const PlanningProcurementExtension = dynamic(
+  () => import("@/components/modules/pantry/planning-procurement-extension").then(module => module.PlanningProcurementExtension),
+  { loading: () => <ExtensionLoading /> }
+);
+
 const VehiclesApp = dynamic(
   () =>
     import("@/components/modules/vehicles/vehicles-app").then(
@@ -111,6 +120,16 @@ export function ModuleHost({
       entry = (
         <PlanningApp
           apiClient={apiClient}
+          procurementExtension={extensionEnabled ? props => (
+            <ModuleErrorBoundary moduleLabel="Shopping preview" resetKey={`planning-procurement:${manifest.schemaVersion}`}>
+              <PlanningProcurementExtension {...props} apiClient={apiClient} />
+            </ModuleErrorBoundary>
+          ) : undefined}
+          stockExtension={extensionEnabled ? (scheduledOn, onLinkChange) => (
+            <ModuleErrorBoundary moduleLabel="Ingredient stock" resetKey={`planning-stock:${manifest.schemaVersion}`}>
+              <PlanningStockExtension apiClient={apiClient} scheduledOn={scheduledOn} onLinkChange={onLinkChange} />
+            </ModuleErrorBoundary>
+          ) : undefined}
           extension={
             extensionEnabled ? (
               <ModuleErrorBoundary

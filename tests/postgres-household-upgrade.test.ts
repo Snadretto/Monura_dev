@@ -24,8 +24,13 @@ import { PANTRY_MIGRATIONS } from "@/lib/server/modules/pantry/migrations";
 import { PLANNING_MIGRATIONS } from "@/lib/server/modules/planning/migrations";
 import { BUDGET_MIGRATIONS } from "@/lib/server/modules/budget/migrations";
 import { VEHICLES_MIGRATIONS } from "@/lib/server/modules/vehicles/migrations";
-import { fetchItems } from "@/lib/server/modules/pantry/service";
+import { fetchItems, readPantryStock } from "@/lib/server/modules/pantry/service";
+import * as planning from "@/lib/server/modules/planning/service";
 import { getVehicleDocumentFile } from "@/lib/server/modules/vehicles/service";
+
+// These two cases migrate/reverify all modules repeatedly; archive restore also
+// invokes real pg_dump/pg_restore. Keep their CI budget local, not the global 30 s limit.
+const COMPLETE_UPGRADE_TIMEOUT = 60_000;
 
 (process.env.MONURA_TEST_DATABASE_URL ? describe.sequential : describe.skip)("PostgreSQL first-household operator upgrade and lifecycle", () => {
   const suffix = randomUUID().replaceAll("-", "");
@@ -143,7 +148,7 @@ import { getVehicleDocumentFile } from "@/lib/server/modules/vehicles/service";
     await confirm(); await expect(run(a,"pantry",fetchItems)).rejects.toThrow();
     expect((await pool.query("SELECT COUNT(*)::int AS n FROM monura_household_audit WHERE action='operator.household-upgrade.confirmed'")).rows[0].n).toBe(1);
     await expect(planHouseholdUpgrade({ ...request, householdId:b })).rejects.toThrow(/confirmed legacy owner/);
-  });
+  }, COMPLETE_UPGRADE_TIMEOUT);
   it("rolls back all first-household metadata if auditing fails",async()=>{
     await legacy(); const plan = await planHouseholdUpgrade(request);
     await pool.query(`CREATE FUNCTION fail_upgrade_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic audit failure'; END; $$;
@@ -228,8 +233,24 @@ import { getVehicleDocumentFile } from "@/lib/server/modules/vehicles/service";
   it.skipIf(!process.env.MONURA_TEST_POSTGRES_TOOLS_CONTAINER)("restores real PostgreSQL archives, stable identities, different grants and legacy document bytes",async()=>{
     await legacy(); await confirm(); process.env.MONURA_ENABLED_MODULES=MODULE_IDS.join(","); await verify();
     await assign(a,[...MODULE_IDS]); const b=await secondHousehold(["vehicles"]);
+    const ingredient=await run(a,"planning",c=>planning.createPlanningIngredient(c,{name:"Archive rice",unit:"g"}));
+    const linkStock=await run(a,"pantry",readPantryStock), standard=linkStock.catalog[0];
+    await run(a,"planning",c=>planning.setPlanningPantryLink(c,ingredient.id,{expected_revision:1,standard_item_id:standard.id,reference_id:standard.referenceId},linkStock));
+    const recipe=await run(a,"planning",c=>planning.createRecipe(c,{title:"Archived procurement recipe",base_servings:"1",ingredients:[{ingredient_id:ingredient.id,quantity:"2000",unit:"g"}]}));
+    await run(a,"planning",c=>planning.createPlannedMeal(c,{recipe_id:recipe.id,scheduled_on:"2026-10-19",target_servings:"1"}));
+    const procurement=await run(a,"planning",c=>planning.createProcurementRun(c,{start_on:"2026-10-19",end_on:"2026-11-01",shopping_list_id:41}));
+    const prepared=await run(a,"planning",c=>planning.prepareProcurementPreview(c,procurement.id,{expected_revision:1}));
+    const stock=await run(a,"pantry",readPantryStock);
+    const preview=await run(a,"planning",c=>planning.saveProcurementPreview(c,prepared!.input,stock,prepared!.decisions));
+    const confirmPayload={preview_id:preview.id,expected_revision:1,acknowledgements:preview.result.requiredAcknowledgements,expiry_decisions:[],purchase_decisions:[]};
+    const pending=await run(a,"planning",c=>planning.prepareProcurementConfirmation(c,procurement.id,confirmPayload));
+    const confirmStock=await run(a,"pantry",readPantryStock);
+    const receipt=await run(a,"planning",c=>planning.confirmProcurementPreview(c,pending!.input!,confirmStock,pending!.payload));
+    const generated=(await pool.query("SELECT * FROM shopping_list_items WHERE source='recipe_run' ORDER BY id")).rows;
+    expect(generated).toHaveLength(1);
     const identities=(await pool.query("SELECT * FROM monura_identities ORDER BY id")).rows;
     const grants=(await pool.query("SELECT * FROM monura_household_modules ORDER BY household_id,module_id")).rows;
+    const pantryReferences=(await pool.query("SELECT household_id,id,reference_id FROM pantry_standard_items ORDER BY household_id,id")).rows;
     const container=process.env.MONURA_TEST_POSTGRES_TOOLS_CONTAINER!;
     if(!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/.test(container)) throw new Error("Invalid disposable tools container.");
     const url=new URL(process.env.MONURA_TEST_DATABASE_URL!);
@@ -254,10 +275,14 @@ import { getVehicleDocumentFile } from "@/lib/server/modules/vehicles/service";
     setDatabasePoolForTesting(pool as unknown as DatabasePool,{advisoryLocks:true,schemaValidation:true}); await verify();
     expect((await pool.query("SELECT * FROM monura_identities ORDER BY id")).rows).toEqual(identities);
     expect((await pool.query("SELECT * FROM monura_household_modules ORDER BY household_id,module_id")).rows).toEqual(grants);
+    expect((await pool.query("SELECT household_id,id,reference_id FROM pantry_standard_items ORDER BY household_id,id")).rows).toEqual(pantryReferences);
+    expect((await pool.query("SELECT * FROM shopping_list_items WHERE source='recipe_run' ORDER BY id")).rows).toEqual(generated);
+    expect((await run(a,"planning",c=>planning.prepareProcurementConfirmation(c,procurement.id,confirmPayload)))!.replay).toEqual(receipt);
+    await expect(pool.query("UPDATE planning_procurement_previews SET confirmation='{}'::jsonb WHERE id=$1",[preview.id])).rejects.toThrow("immutable");
     expect((await run(a,"vehicles",c=>getVehicleDocumentFile(c,10,11)))!.bytes).toEqual(documentBytes);
     expect(await run(b,"vehicles",c=>getVehicleDocumentFile(c,10,11))).toBeNull();
     await expect(run(b,"pantry",fetchItems)).rejects.toThrow();
     resetModuleDatabaseReadinessForTesting(); await verify(); await confirm();
     expect((await pool.query("SELECT * FROM monura_household_modules ORDER BY household_id,module_id")).rows).toEqual(grants);
-  });
+  }, COMPLETE_UPGRADE_TIMEOUT);
 });

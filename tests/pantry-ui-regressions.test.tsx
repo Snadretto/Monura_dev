@@ -205,7 +205,7 @@ describe("Pantry UI lifecycle regressions", () => {
 
         if (request.path === "/api/items/11/adjust" && request.method === "POST") {
           mutationStarted = true;
-          expect(request.body).toEqual({ delta: 1 });
+          expect(request.body).toEqual({ delta: 1, expected_unit: "pcs" });
           return jsonResponse({ item: { ...ITEM, quantity: 2, isLowStock: false } });
         }
 

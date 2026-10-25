@@ -1,3 +1,8 @@
+import {
+  convertQuantity, parseDecimalQuantity,
+  quantityDecimal, toBaseQuantity
+} from "@/lib/quantities";
+
 export const PANTRY_QUANTITY_DECIMAL_PLACES = 3;
 
 export const PANTRY_UNIT_OPTIONS = [
@@ -33,4 +38,19 @@ export function pantryQuantityAdjustmentStep(unit: string): number {
 export function roundPantryQuantity(quantity: number): number {
   const factor = 10 ** PANTRY_QUANTITY_DECIMAL_PLACES;
   return Math.round((quantity + Number.EPSILON) * factor) / factor;
+}
+
+export function normalizePantryUnit(unit: string): string {
+  return isStandardPantryUnit(unit) ? unit.trim().toLowerCase() : unit.trim();
+}
+
+// Preserve untouched legacy quantities/units. A changed unit needs exact, bounded
+// conversion; neither an unknown package size nor a rounding loss can be inferred.
+export function convertPantryQuantity(quantity: number, from: string, to: string): number {
+  if (from.trim().toLowerCase() === to.trim().toLowerCase()) return quantity;
+  const amount = parseDecimalQuantity(String(quantity), { allowZero: true });
+  toBaseQuantity(amount, from);
+  const converted = convertQuantity(amount, from, to);
+  toBaseQuantity(converted, to);
+  return Number(quantityDecimal(converted));
 }
