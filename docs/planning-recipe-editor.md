@@ -1,5 +1,10 @@
 # Household recipe book and editor (#73)
 
+Current acceptance (2026-10-25): the user approved the locally tested recipe-planning
+functions for PR review. The dated implementation evidence below is retained; later
+verification, upgrade guidance and remaining device/production checks are consolidated
+in [the #78 handover](planning-acceptance.md).
+
 Planning now offers **Shopping lists** and **Recipes** through the shared keyboard
 tabs. Shopping lists remain the initial view. Opening Recipes first loads the
 household recipe book; opening an editor additionally loads reusable ingredients.

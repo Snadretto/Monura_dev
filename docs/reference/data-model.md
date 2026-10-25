@@ -14,7 +14,8 @@ generated shopping origin/quantity fields; historical/manual rows are preserved.
 
 Read only the reference needed for the task. Paths are repository-relative.
 The [household feature checkpoint](../feature-checkpoint.md) describes the connected
-runtime. All domain ownership and module Home integration are connected; [operator rollout](../household-operations.md) is implemented; integrated acceptance #64 remains pending. See [Pantry/Planning households](../pantry-planning-households.md) and
+runtime. All domain ownership and module Home integration are connected; [operator rollout](../household-operations.md) is implemented; household acceptance #64 was completed and merged via PR #67. Current recipe-planning
+acceptance and additive upgrade requirements are in [#78](../planning-acceptance.md). See [Pantry/Planning households](../pantry-planning-households.md) and
 [Budget households](../budget-households.md) and [Vehicles households](../vehicles-households.md).
 
 

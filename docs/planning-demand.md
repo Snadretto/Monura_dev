@@ -1,5 +1,10 @@
 # Whole-run demand and stock allocation (#76)
 
+Current acceptance (2026-10-25): the user approved the locally tested recipe-planning
+functions for PR review. The dated implementation evidence below is retained; later
+verification, upgrade guidance and remaining device/production checks are consolidated
+in [the #78 handover](planning-acceptance.md).
+
 `calculatePlanningDemand` in `lib/planning-demand.ts` implements RP-07 of
 [Epic #68](https://github.com/Snadretto/Monura_dev/issues/68), following the
 [RP-01 contract](planning/recipe-meal-planning-contract.md). It is synchronous pure

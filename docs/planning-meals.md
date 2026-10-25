@@ -1,5 +1,10 @@
 # Weekly meals, recipe snapshots and procurement runs (#74)
 
+Current acceptance (2026-10-25): the user approved the locally tested recipe-planning
+functions for PR review. The dated implementation evidence below is retained; later
+verification, upgrade guidance and remaining device/production checks are consolidated
+in [the #78 handover](planning-acceptance.md).
+
 Planning adds a lazily opened **Week plan** tab alongside Shopping lists and Recipes.
 Members can plan several recipes on the same date, set target servings, move meals,
 remove them, and explicitly replace their saved recipe version. Planning-only needs

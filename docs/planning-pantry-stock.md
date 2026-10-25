@@ -1,5 +1,10 @@
 # Confirmed ingredient links and authorized Pantry snapshots (#75)
 
+Current acceptance (2026-10-25): the user approved the locally tested recipe-planning
+functions for PR review. The dated implementation evidence below is retained; later
+verification, upgrade guidance and remaining device/production checks are consolidated
+in [the #78 handover](planning-acceptance.md).
+
 RP-06 connects the [recipe book](planning-recipes.md) and [meal plan](planning-meals.md)
 to optional Pantry stock under the [RP-01 contract](planning/recipe-meal-planning-contract.md).
 Names are never an identity match. A member explicitly links one Planning ingredient

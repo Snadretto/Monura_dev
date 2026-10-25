@@ -82,7 +82,8 @@ CLI bundles. `git diff --check` passed. This issue changes no SQL, migration,
 server admission rule, RLS or lock; the PostgreSQL suites were not rerun for this frontend
 integration. The #61 PostgreSQL verification remains the preceding server baseline.
 
-**Noch nicht durch einen Benutzer getestet.** Real-Keycloak desktop/mobile/Android tests,
-native keyboard/select behavior, multiple actual browser tabs and leave-page dialogs
-remain manual checks. Operator rollout #63 and integrated acceptance #64 are separate;
-this branch is not ready for deployment and #55 remains open.
+The original #62 handover preceded the real-Keycloak/browser work and user approval
+in #64/#55, subsequently merged via PR #67. The isolated runner now covers desktop/mobile,
+actual tabs, native selection and draft dialogs. Physical devices and production operations
+remain separately scoped in [household acceptance](household-acceptance.md) and the
+[recipe-planning handover](planning-acceptance.md).

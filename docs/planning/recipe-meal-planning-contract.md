@@ -12,8 +12,11 @@ sind ebenfalls implementiert. [Beständige Pantry-Zuordnung und autorisierte
 Bestandssnapshots (#75)](../planning-pantry-stock.md) sind angeschlossen.
 Die [reine Gesamtbedarfs- und Bestandszuteilung (#76)](../planning-demand.md) ist implementiert;
 [gespeicherte Einkaufsvorschauen und bestätigte Listensynchronisierung (#77)](../planning-procurement.md)
-sind ebenfalls implementiert. Der integrierte Gesamtnachweis folgt in #78.
-Eine menschliche Abnahme des Features steht aus. Änderungen an diesen Entscheidungen
+sind ebenfalls implementiert. Die [50 Schweizer Starterrezepte (#82)](../planning-swiss-starter-recipes.md)
+ergänzen die bewusste Katalogübernahme. Der Benutzer hat am 25.10.2026 die von ihm
+geprüften Funktionen für einen Pull Request freigegeben. Integrierte Nachweise,
+Bestandsupgrade und verbleibende Geräte-/Produktionsprüfungen stehen im
+[Abnahmeprotokoll #78](../planning-acceptance.md). Änderungen an diesen Entscheidungen
 müssen vor davon abhängigen Implementierungen hier dokumentiert werden.
 
 ## 1. Ownership und Unabhängigkeit

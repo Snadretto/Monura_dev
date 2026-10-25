@@ -9,7 +9,8 @@
 - Preserve lazy module mounting, unmount/request cancellation and stale-response guards.
   Tab/component extraction must preserve the existing lifetime of unsaved drafts.
 - Reuse `components/ui/editor-drawer.tsx` and `workspace-tabs.tsx`; retain keyboard,
-  focus restoration and autofill semantics. Product copy is English.
+  focus restoration and autofill semantics. Product copy is English; the shipped Swiss
+  recipe content is intentionally Swiss High German. Starter imports are explicit.
 - CSS loads `app/globals.css` before `app/workspace.css`; later overrides are intentional.
   Keycloak login styling has its own theme. Preserve selectors and cascade order.
 - Run owning UI tests and relevant workspace/autofill tests. Changes to shared module

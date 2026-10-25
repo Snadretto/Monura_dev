@@ -14,7 +14,11 @@ Read the [household feature checkpoint](docs/feature-checkpoint.md) before conti
 household/module integration or deployment. All four modules and the shell use validated
 household contexts, revision-bound clients and confirmed workspace switching. #63 adds
 explicit legacy ownership, restricted-role provisioning, consistent backups and recoverable
-operator upgrades. Integrated acceptance #64 and the production release decision remain open.
+operator upgrades. The household foundation was accepted and merged through #67; #55/#64
+are closed. Recipe planning (#68, #70–#78) and 50 Swiss starter recipes (#82) are implemented
+and user-accepted for PR review on 2026-10-25. See the
+[recipe-planning handover](docs/planning-acceptance.md) for verification and upgrade details.
+Production/device validation remains separate from that approval.
 
 ## Read the relevant contract
 
@@ -31,6 +35,8 @@ operator upgrades. Integrated acceptance #64 and the production release decision
 | Design, editors and accessibility | [Workspace design](docs/workspace-design.md) |
 | Detailed route, schema or input contract | [API](docs/reference/api.md), [data model](docs/reference/data-model.md), [validation](docs/reference/validation.md) |
 | Budget calculations/recurrence/reserves | [Budget behavior](docs/reference/budget.md) |
+| Recipe planning, stock allocation and shopping confirmation | [Planning contract](docs/planning/recipe-meal-planning-contract.md), [acceptance](docs/planning-acceptance.md) |
+| Starter recipes and existing ingredient names | [Swiss catalog](docs/planning-swiss-starter-recipes.md), [Pantry links](docs/planning-pantry-stock.md) |
 | Retained module UI details | [UI reference](docs/reference/ui.md) |
 | Environment defaults/Keycloak/Docker | [Runtime configuration](docs/reference/runtime-configuration.md) |
 | Installation, backups and recovery | [Installer guide](installation/README.md) |

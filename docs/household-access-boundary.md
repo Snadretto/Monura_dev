@@ -4,9 +4,11 @@ Status: 2026-10-10. The Core execution boundary, administrative services, operat
 [authentication/session handoff (#57)](household-authentication.md) are implemented and tested.
 The [administrative web checkpoint (#58)](household-administration-ui.md) now adds creation/rename,
 directory lookup, explicit membership management and approved activation/module editing.
-[Pantry/Planning (#59)](pantry-planning-households.md) and [Budget (#60)](budget-households.md) are converted. [Vehicles (#61)](vehicles-households.md) is converted; shell integration (#62) and [operator upgrades (#63)](household-operations.md) are implemented. Integrated acceptance (#64) remains outstanding. This is **not** an enabled multi-household
-release. See [the foundation checkpoint](household-tenancy-foundation.md) for schema ownership and
-the overall handover. **Noch nicht durch einen Benutzer getestet.**
+[Pantry/Planning (#59)](pantry-planning-households.md) and [Budget (#60)](budget-households.md) are converted. [Vehicles (#61)](vehicles-households.md) is converted; shell integration (#62) and [operator upgrades (#63)](household-operations.md) are implemented. The household implementation and #64 user acceptance were merged via PR #67.
+Current recipe-planning approval and remaining production/device checks are recorded in
+[the release handover](planning-acceptance.md). See [the foundation checkpoint](household-tenancy-foundation.md) for schema ownership and
+the dated foundation handover; later user approval is recorded in
+[household acceptance](household-acceptance.md).
 
 ## Entry and service contracts
 
@@ -172,5 +174,6 @@ The Core administration/bootstrap completion and its additional tests are descri
 [instance administration](instance-administration.md). The authenticated session contract now follows in
 [#57's handover](household-authentication.md); #58's administration now includes approved activation
 and module editing. #59–#63 convert all modules, connect navigation and implement operations.
-Existing data ownership requires the explicit legacy anchor; integrated acceptance remains #64. Completion of
-Core does not activate multi-household operation or replace the integrated acceptance in #64.
+Existing data ownership requires the explicit legacy anchor; the completed #64 acceptance is recorded in
+[household acceptance](household-acceptance.md). Later recipe-planning evidence is
+recorded separately in [#78](planning-acceptance.md).

@@ -3,12 +3,12 @@
 Status: 2026-09-28, Core foundation, transaction boundary and administration for [#56](https://github.com/Snadretto/Monura_dev/issues/56)
 under [#55](https://github.com/Snadretto/Monura_dev/issues/55).
 
-**This is not a tenant-isolated release.** Pantry/Planning are now [converted](pantry-planning-households.md);
-Budget is [converted](budget-households.md) by #60; Vehicles and private files are [converted](vehicles-households.md) by #61. The subsequent [#57 authentication checkpoint](household-authentication.md)
-connects household-aware sessions but blocks legacy domain routes and client mounting. Core completion
-does not complete the parent issue. Do not enable or advertise production
-multi-household operation until the Core boundary and the dependent module/lifecycle work are done.
-No user acceptance test has been performed: **Noch nicht durch einen Benutzer getestet.**
+Current status (2026-10-25): Pantry/Planning are [converted](pantry-planning-households.md),
+Budget is [converted](budget-households.md), and Vehicles/private files are
+[converted](vehicles-households.md). Household-aware sessions, navigation and operator
+lifecycle are connected; #55/#64 were accepted and merged via PR #67. This file retains
+the dated Core foundation contract. See [the checkpoint](feature-checkpoint.md) for
+current implementation, acceptance and separate production/device limits.
 
 ## What this checkpoint implements
 
@@ -154,12 +154,12 @@ anchor before application start without being initialized. Later activation alwa
 persisted original owner. Backup/restore and restricted-role provisioning are verified before
 traffic release; a retry never replays revoked access or retargets legacy data.
 
-Continue in the agreed issue order: #56 Core, #57 login/session, #58 administration, #59
-Pantry/Planning, #60 Budget, #61 Vehicles/files/OCR, #62 navigation/switching, #63 operational rollout,
-#64 integrated security and acceptance. Keep #55 as the parent tracker. The Core scope now includes
+The original implementation order was #56 Core, #57 login/session, #58 administration,
+#59 Pantry/Planning, #60 Budget, #61 Vehicles/files/OCR, #62 navigation/switching,
+#63 operator rollout and #64 integrated acceptance under #55; these are complete. The Core scope now includes
 the confirmed admin rule and operator recovery in addition to schema, RLS and authorization services.
 The subsequent #57 implementation provides verified sessions and blocks unsafe legacy domain routes;
-The #58–#63 implementations are retained; next is the separately requested #64 acceptance.
+The #58–#64 implementations and user-approved closure were subsequently merged via PR #67.
 No partially isolated multi-household operation may be released.
 Empty-module household creation is explicitly confirmed and implemented in #58, not inferred
 silently from the Core policy. Later module editing and household activation were explicitly approved

@@ -2,8 +2,10 @@
 
 This records the root application's npm dependency remediation for
 [#65](https://github.com/Snadretto/Monura_dev/issues/65). It contributes to the
-dependency gate in #64 and #55; it does not complete their human/device, route-coverage
-or operational acceptance. **Noch nicht durch einen Benutzer getestet.**
+dependency gate in #64 and #55, which were subsequently user-approved and merged via
+PR #67. Security audit results remain dated observations; they do not establish physical
+device or production operational validation. Current Planning approval and checks are
+recorded in [the #78 handover](planning-acceptance.md).
 
 ## Test-tooling patch follow-up (2026-10-22)
 

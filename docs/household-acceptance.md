@@ -1,5 +1,8 @@
 # Integrated household acceptance (#64)
 
+For the later recipe-planning release (#68/#78) and its 2026-10-25 user approval,
+see [Planning acceptance and upgrade notes](planning-acceptance.md).
+
 This is the acceptance record for #56–#63. Automated PostgreSQL/HTTP/browser
 evidence and actual user acceptance are separate. On 2026-10-11 the user reported
 that the implementation looked good and explicitly requested GitHub closure and a
@@ -183,8 +186,9 @@ user acceptance and explicit closure decision are recorded above.
   browser clients, without changing production security requirements.
 - [ ] Fresh installation and legacy upgrade including disabled modules, documents and
   repeated start, then full application/Keycloak/document backup and restore rehearsal.
-- [ ] Review all #64 criteria, remaining route CRUD/browser coverage and dependency
-  findings, then record the overall release decision in #55. Any security gap blocks it.
+- [ ] Record any additional physical-device, production-proxy or operational walkthrough
+  against its exact environment and revision. #55/#64 user approval and closure are already
+  recorded above; fresh dependency audits remain required for each release.
 
 Automated results and commit references are recorded in the issue handover. Never
 check the human items based solely on Playwright or unit/PostgreSQL results.

@@ -1,5 +1,10 @@
 # Budget household conversion (#60)
 
+Current status (2026-10-25): the household implementation was user-approved and
+merged via PR #67; the evidence below records its earlier owner-specific checkpoint.
+See [the current checkpoint](feature-checkpoint.md) and
+[Planning acceptance](planning-acceptance.md) for subsequent approval and remaining limits.
+
 Budget services and all `/api/budget/**` routes require an authenticated, current
 household transaction. A live `HouseholdContext` supplies the restricted database
 connection; there is no global database or maintenance fallback. Session revision,
@@ -78,4 +83,4 @@ Verified for this change: `npm run check` (498 tests plus TypeScript),
 `npm run test:postgres` (121 tests on a separate disposable PostgreSQL 16 database),
 and `npm run build` including both maintenance/operator CLI bundles.
 
-Noch nicht durch einen Benutzer getestet.
+The original owner-only checks did not establish independent user/device acceptance.

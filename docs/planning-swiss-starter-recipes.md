@@ -134,6 +134,8 @@ switch. Isolated Keycloak/PostgreSQL browser acceptance covers the all-50 flow, 
 and focus restoration, editable/archivable copies and scaled meal planning on desktop/light and
 mobile/dark. The domain HTTP inventory includes both new methods.
 
-Technical plausibility/contract review does not establish kitchen testing or human taste and
-usability acceptance. No human cook-through of all 50 recipes or physical Android/WebView
-acceptance is claimed. These remain explicit follow-up acceptance; #78 is separate.
+On 2026-10-25 the user accepted the locally tested functions and explicitly requested
+a PR. That functional approval includes the starter catalog and supersedes the earlier
+pending user-acceptance status. It does not establish a cook-through or taste validation
+of every recipe, or physical Android/WebView acceptance. See the consolidated
+[acceptance and upgrade handover](planning-acceptance.md) for evidence and remaining limits.

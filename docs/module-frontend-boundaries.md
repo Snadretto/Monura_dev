@@ -15,7 +15,7 @@ mutate Pantry, Planning, Budget, or Vehicles data.
 | Core context | `components/household-workspace.tsx` | `/api/session`, revision-bound `/api/modules`, `/api/households/select` |
 | Core presentation | `components/monura-app.tsx` | None; receives the validated session, manifest and client |
 | Pantry | `components/modules/pantry/pantry-app.tsx` | `/api/overview`, `/api/zones`, `/api/pantry-standard-items`, `/api/items/**` |
-| Planning | `components/modules/planning/planning-app.tsx` | `/api/shopping-lists/**`, `/api/shopping-items/**`, `/api/planning/recipes/**`, `/api/planning/ingredients/**`, `/api/planning/meals/**`, `/api/planning/procurement-runs/**` |
+| Planning | `components/modules/planning/planning-app.tsx` | `/api/shopping-lists/**`, `/api/shopping-items/**`, `/api/planning/recipes/**`, `/api/planning/starter-recipes`, `/api/planning/ingredients/**`, `/api/planning/meals/**`, `/api/planning/procurement-runs/**` |
 | Budget | `components/modules/budget/budget-app.tsx` | `/api/budget/**` |
 | Vehicles | `components/modules/vehicles/vehicles-app.tsx` | `/api/vehicles/**` |
 | Pantry-to-Planning extension | `components/modules/pantry/pantry-planning-extension.tsx` | `/api/items`, `/api/items/:id/adjust` |
@@ -39,6 +39,11 @@ unknown or disabled hash resolves to `#home`; the historic `#alerts` and `#zones
 Pantry only when Pantry is enabled.
 
 ## Standalone behavior
+
+The [Swiss starter chooser](planning-swiss-starter-recipes.md) loads only when opened,
+uses the captured Planning client and offers explicit subset/all import. Closed
+selection drafts remain guarded; household unmount aborts requests and ignores late
+results. The catalog/import path has no Pantry dependency.
 
 - Planning initially loads shopping lists and supports create, read, edit, check/reopen, and delete
   for lists and their items. The Recipes tab lazily loads its household recipe book; editors

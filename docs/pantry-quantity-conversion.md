@@ -1,5 +1,10 @@
 # Exact quantities and safe Pantry unit changes (#71)
 
+Current acceptance (2026-10-25): the user approved the locally tested recipe-planning
+functions for PR review. The dated implementation evidence below is retained; later
+verification, upgrade guidance and remaining device/production checks are consolidated
+in [the #78 handover](planning-acceptance.md).
+
 This implements RP-02 of [Epic #68](https://github.com/Snadretto/Monura_dev/issues/68)
 under the [RP-01 contract](planning/recipe-meal-planning-contract.md).
 Recipes, meal planning and procurement APIs remain subsequent work.

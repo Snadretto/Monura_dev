@@ -190,4 +190,7 @@ Regular/UI/network tests cover exact calculations, strict payloads, fingerprinti
 both-module gating, captured context/CSRF, draft guarding and explicit retry.
 Chromium component checks use synthetic data at 1280/390/320 CSS pixels in light/dark;
 they do not establish real-Keycloak, physical Android/WebView, Safari or human acceptance.
-Those remain explicit work for #78. No production/application database or deployment is used.
+Those were limits of the 2026-10-19 implementation checks. The subsequent isolated
+browser/HTTP evidence, separately authorized local deployment and explicit 2026-10-25
+user approval are recorded in [the #78 handover](planning-acceptance.md).
+Physical devices and production operations remain separately identified checks.
