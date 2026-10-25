@@ -74,6 +74,36 @@ describePg("procurement preview and atomic shopping confirmation", () => {
     await expect(f.pool.query("UPDATE planning_procurement_previews SET confirmation=NULL,confirmation_payload=NULL,confirmed_at=NULL WHERE id=$1", [view.id])).rejects.toThrow("immutable");
     await expect(f.pool.query("DELETE FROM planning_procurement_previews WHERE id=$1", [view.id])).rejects.toThrow("immutable");
   });
+  it("confirms two scaled recipes across weeks and stock zones without changing manual items or Pantry", async () => {
+    const v = await seed();
+    const originalStock = (await p(context => pantry.fetchItems(context)))[0];
+    await p(context => pantry.updateItem(context, originalStock.id, { quantity: 200 }));
+    await p(async context => {
+      await pantry.createZone(context, { name: "Other shelf" });
+      await pantry.createItem(context, { standard_item_id: v.standard.id, storage_zone: "Other shelf", quantity: 300 });
+    });
+    const second = await s(context => planning.createRecipe(context, { title: "Second rice dish", base_servings: "2",
+      ingredients: [{ ingredient_id: v.ingredient.id, quantity: "500", unit: "g" }] }));
+    await s(context => planning.createPlannedMeal(context, { recipe_id: second.id, scheduled_on: "2026-10-27", target_servings: "1" }));
+    const manual = await s(context => planning.createShoppingListItem(context, v.list.id, { name: "Rice", amount: "one bag", notes: "Keep my text", is_checked: true }));
+    const stock = await p(context => pantry.fetchItems(context));
+    const revision = (await s(context => planning.fetchProcurementRuns(context)))[0].revision;
+    const view = await getPreview(v, revision);
+    expect(view.result.lines).toHaveLength(1);
+    expect(view.result.lines[0]).toMatchObject({ name: "Rice", purchase: "350", shortage: { display: "350" } });
+    expect((await s(context => planning.getShoppingList(context, v.list.id)))!.items).toEqual([manual]);
+    const response = await confirm(v.session, view);
+    expect(response.status).toBe(200);
+    const receipt = (await response.json()).confirmation;
+    const items = (await s(context => planning.getShoppingList(context, v.list.id)))!.items;
+    expect(items.find(item => item.id === manual!.id)).toEqual(manual);
+    const generated = items.find(item => item.source === "recipe_run")!;
+    expect(generated).toMatchObject({ name: "Rice", amount: "350", unit: "g", structuredQuantity: "350", runId: v.run.id });
+    expect(new Set(generated.provenance!.map(source => source.mealId)).size).toBe(2);
+    expect(await p(context => pantry.fetchItems(context))).toEqual(stock);
+    expect((await (await confirm(v.session, view)).json()).confirmation).toEqual(receipt);
+    expect((await s(context => planning.getShoppingList(context, v.list.id)))!.items).toEqual(items);
+  });
   it("serializes simultaneous confirmation and replays the same receipt without restoring later list edits", async () => {
     const v = await seed(), view = await getPreview(v);
     const responses = await Promise.all([confirm(v.session, view), confirm(v.session, view)]);

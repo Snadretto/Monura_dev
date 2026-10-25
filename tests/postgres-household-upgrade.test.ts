@@ -28,6 +28,10 @@ import { fetchItems, readPantryStock } from "@/lib/server/modules/pantry/service
 import * as planning from "@/lib/server/modules/planning/service";
 import { getVehicleDocumentFile } from "@/lib/server/modules/vehicles/service";
 
+// These two cases migrate/reverify all modules repeatedly; archive restore also
+// invokes real pg_dump/pg_restore. Keep their CI budget local, not the global 30 s limit.
+const COMPLETE_UPGRADE_TIMEOUT = 60_000;
+
 (process.env.MONURA_TEST_DATABASE_URL ? describe.sequential : describe.skip)("PostgreSQL first-household operator upgrade and lifecycle", () => {
   const suffix = randomUUID().replaceAll("-", "");
   const schema = `monura_upgrade_${suffix}`, role = `monura_upgrade_role_${suffix}`;
@@ -144,7 +148,7 @@ import { getVehicleDocumentFile } from "@/lib/server/modules/vehicles/service";
     await confirm(); await expect(run(a,"pantry",fetchItems)).rejects.toThrow();
     expect((await pool.query("SELECT COUNT(*)::int AS n FROM monura_household_audit WHERE action='operator.household-upgrade.confirmed'")).rows[0].n).toBe(1);
     await expect(planHouseholdUpgrade({ ...request, householdId:b })).rejects.toThrow(/confirmed legacy owner/);
-  });
+  }, COMPLETE_UPGRADE_TIMEOUT);
   it("rolls back all first-household metadata if auditing fails",async()=>{
     await legacy(); const plan = await planHouseholdUpgrade(request);
     await pool.query(`CREATE FUNCTION fail_upgrade_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic audit failure'; END; $$;
@@ -280,5 +284,5 @@ import { getVehicleDocumentFile } from "@/lib/server/modules/vehicles/service";
     await expect(run(b,"pantry",fetchItems)).rejects.toThrow();
     resetModuleDatabaseReadinessForTesting(); await verify(); await confirm();
     expect((await pool.query("SELECT * FROM monura_household_modules ORDER BY household_id,module_id")).rows).toEqual(grants);
-  });
+  }, COMPLETE_UPGRADE_TIMEOUT);
 });
