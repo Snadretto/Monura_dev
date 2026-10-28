@@ -1,9 +1,10 @@
 # Household administration checkpoint (#58)
 
-Status: 2026-10-07. The Core administration UI, directory integration, later module changes and
-household deactivation/reactivation are implemented. **This is not a deployable multi-household
-release.** The unconverted domain APIs stay blocked as described in
-[the authentication contract](household-authentication.md). **Noch nicht durch einen Benutzer getestet.**
+Current status: 2026-10-25. The administration UI, directory integration, later module
+changes and household activation are implemented. All four domain modules have since
+been converted; #55/#64 were accepted and merged via PR #67. The earlier technical
+verification below is retained as dated evidence. See
+[current release status](feature-checkpoint.md) for subsequent acceptance and limits.
 
 ## Confirmed behavior
 
@@ -174,7 +175,7 @@ reactivation and module reassignment, concurrent editors, data/grant preservatio
 waiting for admitted writes. No real household database, Keycloak account or provider configuration
 was changed. Real Keycloak/browser and human acceptance remain #64.
 
-Continue with #59 after the #58 technical handover. Keep #55 open. Complete #59–#63
-and integrated security/browser/user acceptance in #64 before enabling a full household installation.
+The original #58 handover preceded #59–#64. Those follow-up issues are now complete
+and #55/#64 were accepted and merged; see [household acceptance](household-acceptance.md).
 The existing dependency security findings documented for #57 are not remediated by this change;
 no dependency versions were changed here.

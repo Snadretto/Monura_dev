@@ -26,6 +26,7 @@ type SecuredTable = {
   forced: boolean;
   owner_access: boolean;
   data_access: boolean;
+  required_access: boolean;
   unsafe_access: boolean;
   household_column: boolean;
   command: string | null;
@@ -66,6 +67,8 @@ export async function assertHouseholdDatabaseBoundary(
        pg_has_role(current_user, c.relowner, 'USAGE') AS owner_access,
        (has_table_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE,DELETE')
          OR has_any_column_privilege(current_user, c.oid, 'SELECT,INSERT,UPDATE')) AS data_access,
+       (has_table_privilege(current_user, c.oid, 'SELECT') AND has_table_privilege(current_user, c.oid, 'INSERT')
+         AND has_table_privilege(current_user, c.oid, 'UPDATE') AND has_table_privilege(current_user, c.oid, 'DELETE')) AS required_access,
        (has_table_privilege(current_user, c.oid, 'TRUNCATE,REFERENCES,TRIGGER')
          OR has_any_column_privilege(current_user, c.oid, 'REFERENCES')) AS unsafe_access,
        EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid
@@ -83,6 +86,9 @@ export async function assertHouseholdDatabaseBoundary(
   const protectedTables: string[] = [];
   for (const table of tables.rows) {
     const owner = inventory.get(table.name);
+    if (required.has(table.name) && !table.required_access) {
+      throw new Error(`Household database role lacks required data grants on ${table.name}.`);
+    }
     // No Core/admin/legacy/view access through the role handed to module code.
     if (!table.data_access && !table.unsafe_access && !table.owner_access && !required.has(table.name)) continue;
     const expected = owner ? normalizedExpression(boundaryExpression(owner)) : null;

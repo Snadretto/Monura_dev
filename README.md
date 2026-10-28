@@ -1,21 +1,24 @@
 # Monura
 
-Monura is a private household cockpit for pantry inventory, shopping lists, personal budgeting, and vehicle records.
+Monura is a private household cockpit for pantry inventory, recipes, meal planning,
+shopping lists, personal budgeting, and vehicle records.
 
 The application now runs as a single `Next.js` + `TypeScript` codebase:
 
 - Next.js App Router for the frontend and HTTP routes
 - Typed Node.js backend logic behind Next route handlers
-- PostgreSQL for pantry and planning data
+- PostgreSQL for household metadata and all four modules
 - Keycloak for login, callback, logout, and session bootstrapping
 - Docker Compose stack for Monura, PostgreSQL, Keycloak, and the Keycloak database
 
 For repository work, start with [AGENTS.md](AGENTS.md) and the focused commands in
-[Development and verification](docs/development.md). The household feature branch
-connects the household-bound modules and safe household switching; see
+[Development and verification](docs/development.md). All four modules use household-bound
+access and safe household switching; see
 [implementation status](docs/feature-checkpoint.md). Explicit operator upgrades and recovery
-are described in [Household operations](docs/household-operations.md). Integrated acceptance
-remains outstanding; this branch is not ready for deployment.
+are described in [Household operations](docs/household-operations.md).
+The user accepted the locally tested recipe-planning implementation for pull-request
+review on 2026-10-25. See [recipe-planning acceptance and upgrade notes](docs/planning-acceptance.md)
+for scope, evidence and remaining device/production checks. Production rollout is a separate operation.
 
 ## Features
 
@@ -24,6 +27,11 @@ remains outstanding; this branch is not ready for deployment.
 - Track reserve thresholds and best-before dates
 - Manage storage zones with floor, room, and details
 - Build shopping lists with optional flexible item metadata
+- Keep household recipes with reusable ingredients, exact quantities, serving previews and accessible editors
+- Plan weekly meals with saved recipe snapshots and procurement runs spanning multiple weeks
+- Explicitly link ingredients to Pantry, review stock/expiry and confirm only missing shopping quantities
+- Preserve manual shopping items and recorded purchases when recalculating; no automatic stock movements
+- Choose from 50 Swiss starter recipes and import editable household copies without overwriting existing recipes
 - Manage vehicle master data, a one-time starting odometer with fuel/charge-derived progress, or trip-distance history for vehicles without energy tracking
 - Track leased-vehicle contract rates and distance allowances with monthly availability, end-of-term projection, document links, and accrued costs per kilometre
 - Store typed and custom type-approval data, itemized service work, next-service thresholds, and protected invoice links
@@ -96,8 +104,11 @@ Pantry/Planning/Budget set remains enabled so an update never activates Vehicles
 
 The authenticated Core shell, health/session/module APIs, migration ledger, and Keycloak identity
 services are permanent parts of every deployment; they are not selectable modules or purge targets.
-Planning remains a complete shopping-list workspace without Pantry. Its reserve/expiry guidance and
-direct-restock controls are Pantry-owned additions that appear only while both modules are enabled.
+Planning offers recipes, the Swiss starter catalog, weekly meals, procurement-run management
+and manual shopping lists without Pantry. Stock/expiry review, shopping preview/confirmation
+and direct-restock controls require both effective module assignments. Pantry names such as
+“Ei” can be explicitly linked to a recipe ingredient named “Eier”; no inventory reset or
+automatic name-based match is needed. See [stock linking](docs/planning-pantry-stock.md).
 
 Backend table, route, migration, disable/reactivation, purge, and recovery ownership is documented in
 [`docs/module-backend-boundaries.md`](docs/module-backend-boundaries.md).

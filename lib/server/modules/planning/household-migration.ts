@@ -18,6 +18,10 @@ export const PLANNING_HOUSEHOLD_MIGRATION = defineHouseholdMigrationV1({
     "ALTER TABLE shopping_list_items ADD CONSTRAINT shopping_list_items_household_list_fkey FOREIGN KEY (household_id, shopping_list_id) REFERENCES shopping_lists(household_id, id) ON DELETE CASCADE"
   ],
   references: [{ table: "shopping_list_items", columns: ["household_id", "shopping_list_id"], parent: "shopping_lists", parentColumns: ["household_id", "id"], deleteRule: "c" }],
+  optionalReferences: [
+    { table: "shopping_list_items", columns: ["household_id", "run_id"], parent: "planning_procurement_runs", parentColumns: ["household_id", "id"], deleteRule: "r" },
+    { table: "shopping_list_items", columns: ["household_id", "ingredient_id"], parent: "planning_ingredients", parentColumns: ["household_id", "id"], deleteRule: "r" }
+  ],
   contract: {
     tables: PLANNING_SCHEMA_V1.tables.map(table => ({ ...table, columns: [...table.columns, ["household_id", "uuid", false] as const] })),
     indexes: [...PLANNING_SCHEMA_V1.indexes!, ...tables.map(table => ({ table, name: `idx_${table}_household`, unique: false, definitionIncludes: ["household_id"] }))]

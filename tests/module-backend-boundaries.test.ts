@@ -24,6 +24,7 @@ function routeOwner(routeFile: string): ModuleId | "core" {
   if (routeFile.startsWith("app/api/vehicles/")) return "vehicles";
   if (routeFile.startsWith("app/api/budget/")) return "budget";
   if (
+    routeFile.startsWith("app/api/planning/") ||
     routeFile.startsWith("app/api/shopping-lists/") ||
     routeFile.startsWith("app/api/shopping-items/") ||
     routeFile === "app/api/shopping-lists/route.ts"
@@ -100,12 +101,18 @@ describe("module backend boundaries", () => {
       const source = readProjectFile(routeFile);
       const loaderName = loaderNames[owner];
       expect(source, routeFile).not.toMatch(/from "@\/lib\/server\/modules\/.+\/service"/);
-      expect(source, routeFile).toContain(
-        `import { ${loaderName} } from "@/lib/server/module-backend-loader";`
-      );
+      const procurementRoute = ["app/api/planning/procurement-runs/[id]/preview/route.ts", "app/api/planning/procurement-runs/[id]/confirm/route.ts"].includes(routeFile);
+      const integrationRoute = procurementRoute || routeFile === "app/api/planning/ingredients/[id]/pantry-link/route.ts" || routeFile === "app/api/planning/pantry-stock/route.ts";
+      if (integrationRoute) {
+        expect(source, routeFile).toContain('import { loadPantryBackend, loadPlanningBackend } from "@/lib/server/module-backend-loader";');
+        expect(source, routeFile).toContain('from "@/lib/server/integrations/pantry-planning"');
+      } else {
+        expect(source, routeFile).toContain(`import { ${loaderName} } from "@/lib/server/module-backend-loader";`);
+      }
 
       for (const segment of handlerSegments(source)) {
-        const guard = `withHouseholdApiTransaction(request, "${owner}"`;
+        const integrated = (procurementRoute && segment.startsWith("export async function POST(")) || (routeFile === "app/api/planning/ingredients/[id]/pantry-link/route.ts" && segment.startsWith("export async function PUT(")) || routeFile === "app/api/planning/pantry-stock/route.ts";
+        const guard = integrated ? "withPantryPlanningIntegration(request," : `withHouseholdApiTransaction(request, "${owner}"`;
         const guardPosition = segment.indexOf(guard);
         const loaderPosition = segment.indexOf(`await ${loaderName}()`);
         expect(guardPosition, `${routeFile} must guard the handler`).toBeGreaterThan(-1);
@@ -137,6 +144,15 @@ describe("module backend boundaries", () => {
       "budget_transactions",
       "items",
       "pantry_standard_items",
+      "planning_ingredients",
+      "planning_meal_ingredients",
+      "planning_meals",
+      "planning_procurement_previews",
+      "planning_procurement_runs",
+      "planning_recipe_ingredients",
+      "planning_recipes",
+      "planning_starter_ingredient_links",
+      "planning_starter_recipe_imports",
       "shopping_list_items",
       "shopping_lists",
       "vehicle_documents",

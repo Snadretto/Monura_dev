@@ -241,7 +241,6 @@ describeWithPostgres("Pantry and Planning business rules through real household 
       standard_item_id: steak.id,
       storage_zone: "Freezer two",
       quantity: 1,
-      unit: "pcs",
       minimum_quantity: 0
     });
 
@@ -308,12 +307,12 @@ describeWithPostgres("Pantry and Planning business rules through real household 
     await updateStandardItem(standardItem.id, {
       name: "Plain yogurt",
       category: "Dairy",
-      unit: "pack"
+      unit: "jar"
     });
 
     expect(await getItem(inventoryItem.id)).toMatchObject({
       name: "Plain yogurt",
-      unit: "pack",
+      unit: "jar",
       standardItemId: standardItem.id
     });
     await expect(deleteStandardItem(standardItem.id)).rejects.toMatchObject({

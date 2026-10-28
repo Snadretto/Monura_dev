@@ -9,6 +9,8 @@
   Grants/revocations and their audit records commit or roll back together.
 - Migrations are forward-only and checksummed; preserve historical payloads, including
   Budget's frozen data-migration definitions. Current defaults may differ intentionally.
+  New latest verifiers must retain earlier schema checks as well as validate their
+  new tables. Verification fixes must not rewrite published SQL/checksums.
 - `scripts/module-config.mjs` is the shared Node/browser module catalog implementation;
   the TypeScript files are adapters, not a second catalog to maintain.
 - Preserve generic external 500 errors, cookie/no-store behavior and verified DB TLS.

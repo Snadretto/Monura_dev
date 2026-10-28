@@ -168,7 +168,7 @@ describe("Pantry-owned Planning extension", () => {
         }
 
         if (request.path === "/api/items/41/adjust" && request.method === "POST") {
-          expect(request.body).toEqual({ delta: quantityStep("kg") });
+          expect(request.body).toEqual({ delta: quantityStep("kg"), expected_unit: "kg" });
           pantryItems = pantryItems.map((item) =>
             item.id === 41
               ? {
@@ -208,7 +208,7 @@ describe("Pantry-owned Planning extension", () => {
       {
         method: "POST",
         path: "/api/items/41/adjust",
-        body: { delta: 0.25 }
+        body: { delta: 0.25, expected_unit: "kg" }
       },
       { method: "GET", path: "/api/items", body: null }
     ]);

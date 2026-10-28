@@ -1,3 +1,70 @@
+import type { BaseQuantityUnit, QuantityUnit } from "@/lib/quantities";
+
+export type PlanningIngredient = {
+  id: string;
+  name: string;
+  unit: QuantityUnit;
+  revision: number;
+  pantryStandardItemId: number | null;
+  pantryReferenceId: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type RecipeIngredient = {
+  id: string;
+  ingredientId: string;
+  ingredientName: string;
+  quantity: string | null;
+  unit: QuantityUnit | null;
+  note: string;
+};
+
+export type Recipe = {
+  id: string;
+  title: string;
+  baseServings: string;
+  instructions: string;
+  sourceUrl: string | null;
+  archived: boolean;
+  revision: number;
+  ingredients: RecipeIngredient[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type RecipeSnapshot = Readonly<{
+  schemaVersion: 1;
+  recipeId: string;
+  recipeRevision: number;
+  title: string;
+  baseServings: string;
+  instructions: string;
+  sourceUrl: string | null;
+  ingredients: readonly Readonly<RecipeIngredient>[];
+}>;
+
+export type PlannedMeal = {
+  id: string;
+  scheduledOn: string;
+  targetServings: string;
+  revision: number;
+  recipeSnapshot: RecipeSnapshot;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ProcurementRun = {
+  id: string;
+  startOn: string;
+  endOn: string;
+  shoppingListId: number | null;
+  status: "active" | "closed" | "cancelled";
+  revision: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type UserProfile = {
   username: string;
   displayName: string;
@@ -25,11 +92,143 @@ export type ZoneAcceptanceMode = "standardized_only" | "universal" | "freeform_o
 
 export type PantryStandardItem = {
   id: number;
+  referenceId: string;
   name: string;
   category: string;
   unit: string;
   createdAt: string;
   updatedAt: string;
+};
+
+export type StockReviewIssue = "unmapped" | "missing_reference" | "incompatible_unit" | "invalid_stock_quantity" | "invalid_best_before" | "expiry_review" | "unassigned";
+export type PantryStockPositionInput = Readonly<{ id: number; standardItemId: number | null; name: string; storageZone: string; quantity: string; unit: string; bestBefore: string | null }>;
+export type PantryStockPosition = PantryStockPositionInput & { issues: StockReviewIssue[]; baseQuantity: { numerator: string; denominator: string } | null };
+export type IngredientStock = {
+  ingredient: PlanningIngredient;
+  baseUnit: "g" | "ml" | "pcs";
+  eligibleQuantity: string | null;
+  exactEligibleQuantity: { numerator: string; denominator: string } | null;
+  issues: StockReviewIssue[];
+  positions: PantryStockPosition[];
+};
+export type PlanningStockSnapshot = {
+  schemaVersion: 1;
+  readAt: string;
+  scheduledOn: string;
+  contextRevision: string;
+  catalog: readonly PantryStandardItem[];
+  ingredients: IngredientStock[];
+  unassignedItems: PantryStockPosition[];
+};
+
+export type PlanningDemandQuantity = {
+  exact: { numerator: string; denominator: string };
+  display: string;
+};
+
+// These are calculation inputs, not authorization tokens. The server integration
+// must supply a fresh, authorized read and validate any preview-bound decisions.
+export type PlanningDemandStock = Readonly<{
+  readAt: string;
+  catalog: readonly Readonly<PantryStandardItem>[];
+  positions: readonly PantryStockPositionInput[];
+}>;
+export type PlanningExpiryApproval = Readonly<{
+  positionId: number;
+  standardItemId: number;
+  referenceId: string;
+  quantity: string;
+  unit: string;
+  bestBefore: string;
+  scheduledOn: string;
+}>;
+export type PlanningDemandReview = {
+  id: string;
+  code: StockReviewIssue | "unquantified" | "stock_unavailable";
+  ingredientId: string | null;
+  mealId: string | null;
+  recipeLineId: string | null;
+  positionId: number | null;
+  scheduledOn: string | null;
+  expiryApproved?: boolean;
+};
+export type PlanningDemandSource = {
+  mealId: string;
+  mealRevision: number;
+  scheduledOn: string;
+  recipeId: string;
+  recipeRevision: number;
+  recipeTitle: string;
+  recipeLineId: string;
+  ingredientName: string;
+  note: string;
+  baseServings: string;
+  targetServings: string;
+  demand: PlanningDemandQuantity | null;
+  allocatedStock: PlanningDemandQuantity | null;
+  shortage: PlanningDemandQuantity | null;
+  allocations: { positionId: number; quantity: PlanningDemandQuantity; expiryApproved: boolean }[];
+};
+export type PlanningDemandIngredient = {
+  ingredientId: string;
+  ingredientName: string;
+  baseUnit: BaseQuantityUnit;
+  totalDemand: PlanningDemandQuantity | null;
+  // Valid, compatible stock only. Invalid legacy rows remain explicit reviews.
+  readStock: PlanningDemandQuantity | null;
+  eligibleStock: PlanningDemandQuantity | null;
+  allocatedStock: PlanningDemandQuantity | null;
+  remainingStock: PlanningDemandQuantity | null;
+  remainingEligibleStock: PlanningDemandQuantity | null;
+  shortage: PlanningDemandQuantity | null;
+  purchase: PlanningDemandQuantity | null;
+  roundingExtra: PlanningDemandQuantity | null;
+  sources: PlanningDemandSource[];
+  positions: {
+    position: PantryStockPositionInput;
+    readQuantity: PlanningDemandQuantity | null;
+    eligibleQuantity: PlanningDemandQuantity | null;
+    allocatedQuantity: PlanningDemandQuantity | null;
+    remainingQuantity: PlanningDemandQuantity | null;
+  }[];
+  reviewIds: string[];
+};
+export type PlanningDemandResult = {
+  schemaVersion: 1;
+  run: Pick<ProcurementRun, "id" | "revision" | "startOn" | "endOn">;
+  stockReadAt: string | null;
+  stockUnavailable: boolean;
+  ingredients: PlanningDemandIngredient[];
+  reviews: PlanningDemandReview[];
+};
+
+export type ProcurementExpiryDecision = { item_id: number; scheduled_on: string; expected_item_fingerprint: string; include: boolean };
+export type ProcurementPurchaseDecision = { shopping_item_id: number; decision: "recorded_in_pantry" | "purchased_not_stocked"; quantity?: string; accept_surplus?: boolean };
+export type ProcurementDecisions = { expiryDecisions: ProcurementExpiryDecision[]; purchaseDecisions: ProcurementPurchaseDecision[] };
+export type ProcurementPurchase = { itemId: number; generationId: string; ingredientId: string; name: string; quantity: string; unit: BaseQuantityUnit; provenance: PlanningDemandSource[] };
+export type ProcurementPreviewResult = {
+  demand: PlanningDemandResult;
+  changes: { kind: "create" | "update" | "remove" | "keep"; itemId: number | null; ingredientId: string;
+    name: string; previousQuantity: string | null; quantity: string | null; unit: BaseQuantityUnit }[];
+  lines: { ingredientId: string; name: string; unit: BaseQuantityUnit; shortage: PlanningDemandQuantity | null;
+    purchased: PlanningDemandQuantity; surplus: PlanningDemandQuantity | null; openNeed: PlanningDemandQuantity | null;
+    purchase: string | null; roundingExtra: PlanningDemandQuantity | null }[];
+  purchases: ProcurementPurchase[];
+  expiryOptions: { itemId: number; scheduledOn: string; fingerprint: string; storageZone: string; quantity: string; unit: string; bestBefore: string; ingredientName: string }[];
+  reviews: { id: string; code: PlanningDemandReview["code"] | "checked_purchase_review" | "purchase_surplus"; detail: string; blocking: boolean }[];
+  requiredAcknowledgements: string[];
+  blocked: boolean;
+};
+export type ProcurementPreview = {
+  id: string; runId: string; runRevision: number; contextRevision: string; contractVersion: 1;
+  shoppingList: { id: number; name: string };
+  createdAt: string; expiresAt: string; decisions: ProcurementDecisions; result: ProcurementPreviewResult;
+};
+export type ProcurementConfirmation = {
+  previewId: string; runId: string; runRevision: number; shoppingListId: number; confirmedAt: string;
+  stockReadAt: string; stockFingerprint: string; inputFingerprint: string;
+  createdItemIds: number[]; updatedItemIds: number[]; removedItemIds: number[];
+  result: ProcurementPreviewResult; decisions: ProcurementDecisions;
 };
 
 export type PantryItem = {
@@ -73,6 +272,13 @@ export type ShoppingListItem = {
   isChecked: boolean;
   createdAt: string;
   updatedAt: string;
+  source?: "manual" | "recipe_run";
+  runId?: string | null;
+  ingredientId?: string | null;
+  structuredQuantity?: string | null;
+  provenance?: PlanningDemandSource[];
+  purchaseGenerationId?: string | null;
+  runStatus?: ProcurementRun["status"] | null;
 };
 
 export type ShoppingList = {

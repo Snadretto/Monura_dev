@@ -15,10 +15,11 @@ mutate Pantry, Planning, Budget, or Vehicles data.
 | Core context | `components/household-workspace.tsx` | `/api/session`, revision-bound `/api/modules`, `/api/households/select` |
 | Core presentation | `components/monura-app.tsx` | None; receives the validated session, manifest and client |
 | Pantry | `components/modules/pantry/pantry-app.tsx` | `/api/overview`, `/api/zones`, `/api/pantry-standard-items`, `/api/items/**` |
-| Planning | `components/modules/planning/planning-app.tsx` | `/api/shopping-lists/**`, `/api/shopping-items/**` |
+| Planning | `components/modules/planning/planning-app.tsx` | `/api/shopping-lists/**`, `/api/shopping-items/**`, `/api/planning/recipes/**`, `/api/planning/starter-recipes`, `/api/planning/ingredients/**`, `/api/planning/meals/**`, `/api/planning/procurement-runs/**` |
 | Budget | `components/modules/budget/budget-app.tsx` | `/api/budget/**` |
 | Vehicles | `components/modules/vehicles/vehicles-app.tsx` | `/api/vehicles/**` |
 | Pantry-to-Planning extension | `components/modules/pantry/pantry-planning-extension.tsx` | `/api/items`, `/api/items/:id/adjust` |
+| Ingredient-stock extension | `components/modules/pantry/planning-stock-extension.tsx` | `/api/planning/pantry-stock`, `/api/planning/ingredients/:id/pantry-link`; both modules required for reads/linking |
 
 `components/modules/module-host.tsx` dynamically imports only the active enabled module. Disabled
 modules are not mounted, and Home mounts no module entry. Changing the active hash unmounts the old
@@ -39,8 +40,18 @@ Pantry only when Pantry is enabled.
 
 ## Standalone behavior
 
-- Planning loads only shopping lists and supports create, read, edit, check/reopen, and delete for
-  lists and their items. It has no Pantry import, state, or request path.
+The [Swiss starter chooser](planning-swiss-starter-recipes.md) loads only when opened,
+uses the captured Planning client and offers explicit subset/all import. Closed
+selection drafts remain guarded; household unmount aborts requests and ignores late
+results. The catalog/import path has no Pantry dependency.
+
+- Planning initially loads shopping lists and supports create, read, edit, check/reopen, and delete
+  for lists and their items. The Recipes tab lazily loads its household recipe book; editors
+  additionally load reusable ingredients. Search, scaled preview, create/edit and archive/restore
+  use only Planning APIs. Week plan lazily loads meals and the household run; its editors create,
+  move/remove and explicitly refresh snapshots or manage the single run. All three tabs preserve
+  drafts; household unmount cancels/discards them. See [recipe editor](planning-recipe-editor.md)
+  and [meal planning](planning-meals.md). Planning has no Pantry import, state, or request path.
 - Pantry loads only inventory, overview, reusable catalog, and storage-zone data. Its mutations
   refresh only Pantry.
 - Budget loads only when `#budget` is active and never requests Pantry or Planning APIs.
@@ -64,6 +75,20 @@ Pantry -> enable Planning -> disable Pantry. In either order, the integration ex
 middle state and Planning shopping-list data remains available afterward.
 
 ## Request matrix
+
+The additional [ingredient-stock extension](planning-pantry-stock.md) mounts only in
+Week plan with both effective modules and reads only after explicit stock review.
+Its stock and link URLs are Planning-owned integrations; they never accept browser
+stock as authoritative. Errors stay in that extension. Planning-only can remove an
+existing link from its recipe editor through the Planning DELETE endpoint, without
+loading Pantry. Closed link drafts retain the existing household disposal guard.
+
+The additional [shopping-preview extension](planning-procurement.md) has the same effective
+two-module gate and lazy loading. Preview/confirm POST requests occur only after explicit
+actions, use the captured household client/CSRF and stay isolated from the rest of Planning.
+Closing keeps guarded decisions; local writes/revisions invalidate confirmation, late replies
+are ignored, and uncertain commits expose an explicit identical-body retry. Success refreshes
+run metadata and shopping lists. Planning-only mounts neither review extension.
 
 After the two core metadata requests, an active single-module workspace may issue only:
 

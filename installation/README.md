@@ -13,8 +13,9 @@ published to the host or proxy network.
 
 ## Before starting
 
-Read [the feature checkpoint](../docs/feature-checkpoint.md) before deployment. The #63 tooling
-is implemented; integrated acceptance #64 and the release decision remain open. Existing data
+Read [the feature checkpoint](../docs/feature-checkpoint.md) before deployment. The household foundation and #64 user acceptance were completed and merged via PR #67.
+Recipe planning is user-accepted for PR review; see [the #78 handover](../docs/planning-acceptance.md)
+for current scope and upgrade checks. A production rollout remains a separate operation. Existing data
 requires [explicit original-household confirmation](../docs/household-operations.md), including
 legacy data in globally disabled modules.
 

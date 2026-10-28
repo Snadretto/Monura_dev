@@ -11,6 +11,15 @@ Module Home and switching use the [household navigation controller](../household
 All domain requests require `X-Monura-Context` matching the selected session. Writes
 require `X-Monura-CSRF` and the configured external Origin. Household IDs are not domain DTO fields.
 
+The recipe/meal/procurement APIs for #68 are specified in the
+[RP-01 contract](../planning/recipe-meal-planning-contract.md#9-api-vertrag).
+[Recipe/ingredient APIs](../planning-recipes.md) are implemented by #72;
+[Meal and run APIs](../planning-meals.md) are implemented by #74;
+[authorized stock reads and ingredient links](../planning-pantry-stock.md) by #75.
+[Whole-run calculation](../planning-demand.md) is implemented by #76 as pure code;
+[stored shortage previews and confirmation endpoints](../planning-procurement.md) are implemented by #77.
+The table describes the current runtime.
+
 All data APIs except `/api/health` and `/api/auth-config` require `requireApiSession(request)`.
 
 | Route | Methods | Service functions |
@@ -30,16 +39,31 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/admin/households/[householdId]/memberships/[identityId]` | `DELETE` | Explicit revocation in that household only; independent of Keycloak availability, no provider account deletion. |
 | `/api/overview` | `GET` | `computeOverview(await fetchItems())`. |
 | `/api/items` | `GET`, `POST` | `fetchItems(filters)`, `createItem(body)`. Query filters: `search`, `category`, `location`, `status`. |
-| `/api/items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateItem(id, body)`, `deleteItem(id)`. |
-| `/api/items/[id]/adjust` | `POST` | `adjustQuantity(id, delta)`. Clamps quantity at zero. |
-| `/api/pantry-standard-items` | `GET`, `POST` | `fetchStandardItems()`, `createStandardItem(body)` for reusable Pantry definitions. |
-| `/api/pantry-standard-items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateStandardItem(id, body)`, `deleteStandardItem(id)`; updates propagate to linked inventory records and deletion is blocked while referenced. |
+| `/api/items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateItem(id, body)`, `deleteItem(id)`; unit changes convert quantities/minimums, explicit replacements require `confirm_unit_change=true` and both target amounts. See [unit conversion](../pantry-quantity-conversion.md). |
+| `/api/items/[id]/adjust` | `POST` | `adjustQuantity(id, delta, expected_unit?)`. Clamps quantity at zero; an optional stale unit hint rejects the adjustment with 400. Pantry and its Planning extension send the displayed unit. |
+| `/api/pantry-standard-items` | `GET`, `POST` | `fetchStandardItems()`, `createStandardItem(body)` for reusable Pantry definitions; server-generated immutable `referenceId` is additive in DTOs. |
+| `/api/pantry-standard-items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateStandardItem(id, body)`, `deleteStandardItem(id)`; compatible unit changes atomically convert linked quantities/minimums, incompatible/lossy changes fail. Deletion is blocked while referenced. |
 | `/api/zones` | `GET`, `POST` | `fetchZones()`, `createZone(body)`. |
 | `/api/zones/[id]` | `PATCH`, `PUT`, `DELETE` | `updateZone(id, body)`, `deleteZone(id)`. |
 | `/api/shopping-lists` | `GET`, `POST` | `fetchShoppingLists()`, `createShoppingList(body)`. |
 | `/api/shopping-lists/[id]` | `PATCH`, `PUT`, `DELETE` | `updateShoppingList(id, body)`, `deleteShoppingList(id)`. |
+| `/api/planning/meals` | `GET`, `POST` | `fetchPlannedMeals(from,to)`, `createPlannedMeal(body)`; local dates, decimal target servings, server-copied recipe snapshot. |
+| `/api/planning/meals/[id]` | `GET`, `PATCH`, `DELETE` | `getPlannedMeal`, `updatePlannedMeal`, `deletePlannedMeal`; writes require `expected_revision`. |
+| `/api/planning/meals/[id]/refresh-recipe` | `POST` | `refreshPlannedMeal`; requires `expected_revision` and reviewed `expected_recipe_revision`. |
+| `/api/planning/procurement-runs` | `GET`, `POST` | `fetchProcurementRuns`, `createProcurementRun`; one active run per household, range and target list. |
+| `/api/planning/procurement-runs/[id]` | `PATCH` | `updateProcurementRun`; active only, expected revision. |
+| `/api/planning/procurement-runs/[id]/preview` | `POST` | Separately authorized Planning/Pantry reads; `{expected_revision,expiry_decisions?,purchase_decisions?}` → 201 `{preview}` with immutable inputs, choices and 15-minute expiry. |
+| `/api/planning/procurement-runs/[id]/confirm` | `POST` | Preview ID/revision, complete acknowledgements and saved decisions; fresh reads, atomic generated-position updates and immutable receipt, idempotent replay. |
+| `/api/planning/procurement-runs/[id]/close`, `/cancel` | `POST` | `finishProcurementRun`; expected revision and explicit `inventory_reconciled` / `remove_open_generated` confirmation. |
 | `/api/shopping-lists/[id]/items` | `POST` | `createShoppingListItem(listId, body)`. |
 | `/api/shopping-items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateShoppingListItem(id, body)`, `deleteShoppingListItem(id)`. |
+| `/api/planning/ingredients` | `GET`, `POST` | `fetchPlanningIngredients(search?)`, `createPlanningIngredient(body)`; household-scoped reusable ingredient identities. |
+| `/api/planning/ingredients/[id]` | `GET`, `PATCH`, `DELETE` | Read/update/delete an ingredient UUID; mutations require `expected_revision`, deletion requires no recipe references. |
+| `/api/planning/ingredients/[id]/pantry-link` | `PUT`, `DELETE` | Confirm `{expected_revision,standard_item_id,reference_id}` using separate authorized owner transactions; DELETE needs only Planning and `{expected_revision}`. |
+| `/api/planning/pantry-stock` | `GET` | Required `scheduled_on=YYYY-MM-DD`; fresh server stock snapshot with exact eligible totals, zone/MHD/legacy review rows; both effective modules required. |
+| `/api/planning/recipes` | `GET`, `POST` | `fetchRecipes({search, archived})`, `createRecipe(body)`; archive filter `false` (default), `true` or `all`. |
+| `/api/planning/recipes/[id]` | `GET`, `PATCH` | Read/update a recipe UUID with `expected_revision`; ingredients replace the complete ordered array, `archived` archives/restores. |
+| `/api/planning/starter-recipes` | `GET`, `POST` | Read `{ catalog }` with 50 offline Swiss templates and household provenance; explicitly import `{ catalog_version, template_ids, resolutions }` → `{ result: { added, skipped, recipeIds } }`. Ingredient choices reuse a household UUID with `expected_revision`, or create a distinct name. Atomic, household-scoped and idempotent, including archived copies; see [starter recipes](../planning-swiss-starter-recipes.md). |
 | `/api/budget/dashboard` | `GET` | `getBudgetDashboard(month, scenario)`. Query: `month=YYYY-MM`, `scenario=current|target`. |
 | `/api/budget/yearly` | `GET`, `PATCH`, `PUT` | `getBudgetYearOverview(year, scenario, startMonth)` returns annual salary-cycle month summaries and category rollups. Query: `year=YYYY`, `scenario=current|target`, optional `startMonth=1..12`; without the query override it uses the persisted overview start and includes through December of the selected year. `updateBudgetOverviewStartMonth(body)` persists `start_month`. |
 | `/api/budget/period` | `GET`, `PATCH`, `PUT` | `getBudgetPeriod(month)`, `updateBudgetPeriod(month, body)` for salary-cycle month boundaries. |

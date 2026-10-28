@@ -3,9 +3,10 @@
 Authentication foundation: 2026-09-29; navigation integration: #62. Verified OIDC identity,
 login/selection, revisions and the authenticated database boundary remain in force.
 The Home now connects the converted modules through the
-[household navigation controller](household-navigation.md). **This branch is not a deployable
-multi-household release:** [operator rollout #63](household-operations.md) is implemented; integrated acceptance #64 remains outstanding.
-**Noch nicht durch einen Benutzer getestet.**
+[household navigation controller](household-navigation.md). Operator rollout #63 is
+implemented; the household implementation and #64 user acceptance were merged via
+PR #67. See [current release status](feature-checkpoint.md) and the
+[recipe-planning acceptance](planning-acceptance.md) for later evidence and production/device limits.
 
 ## Authentication, not JWT decoding
 
@@ -136,8 +137,9 @@ executed separately and all passed. TypeScript checking and the production build
 operator CLI bundles) passed. The initial full run encountered sandbox `spawnSync bash EPERM` in
 installer fixtures; rerun with subprocess permission was successful. PostgreSQL verification uses
 a separate temporary database, never the running app.
-These checks do not constitute a real-Keycloak browser or human acceptance; integrated acceptance
-remains #64 and #55 remains open. #58's admin UI/directory checkpoint is implemented; household
+Those 2026-09-29 checks did not constitute real-Keycloak/browser or user acceptance.
+The later #64 evidence and #55/#64 user-approved closure are recorded in
+[household acceptance](household-acceptance.md). #58's admin UI/directory checkpoint is implemented; household
 activation and later module editing were approved and implemented on 2026-10-07. The user confirmed empty-module
 creation: members can log in to Home and see an empty-module hint, without loading any domain data.
 

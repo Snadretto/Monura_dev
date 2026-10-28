@@ -11,7 +11,7 @@ function routes(directory = "app/api"): string[] {
 }
 const owners = {
   pantry: /^app\/api\/(items|zones|pantry-standard-items|overview)(\/|$)/,
-  planning: /^app\/api\/shopping-(lists|items)(\/|$)/,
+  planning: /^app\/api\/(shopping-(lists|items)(\/|$)|planning\/)/,
   budget: /^app\/api\/budget\//,
   vehicles: /^app\/api\/vehicles\//
 };

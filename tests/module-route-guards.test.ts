@@ -50,6 +50,22 @@ const MODULE_ROUTE_INVENTORY = {
     "app/api/zones/route.ts"
   ],
   planning: [
+    "app/api/planning/ingredients/[id]/route.ts",
+    "app/api/planning/ingredients/[id]/pantry-link/route.ts",
+    "app/api/planning/ingredients/route.ts",
+    "app/api/planning/pantry-stock/route.ts",
+    "app/api/planning/meals/[id]/refresh-recipe/route.ts",
+    "app/api/planning/meals/[id]/route.ts",
+    "app/api/planning/meals/route.ts",
+    "app/api/planning/procurement-runs/[id]/cancel/route.ts",
+    "app/api/planning/procurement-runs/[id]/close/route.ts",
+    "app/api/planning/procurement-runs/[id]/preview/route.ts",
+    "app/api/planning/procurement-runs/[id]/confirm/route.ts",
+    "app/api/planning/procurement-runs/[id]/route.ts",
+    "app/api/planning/procurement-runs/route.ts",
+    "app/api/planning/recipes/[id]/route.ts",
+    "app/api/planning/recipes/route.ts",
+    "app/api/planning/starter-recipes/route.ts",
     "app/api/shopping-items/[id]/route.ts",
     "app/api/shopping-lists/[id]/items/route.ts",
     "app/api/shopping-lists/[id]/route.ts",
@@ -195,12 +211,14 @@ describe("module route inventory", () => {
         expect(source).toContain('from "@/lib/server/households/http"');
 
         for (const { method, segment } of handlers) {
-          const guardPosition = segment.indexOf(expectedGuard);
+          const integration = (routeFile === "app/api/planning/ingredients/[id]/pantry-link/route.ts" && method === "PUT") || (routeFile === "app/api/planning/pantry-stock/route.ts" && method === "GET") || (["app/api/planning/procurement-runs/[id]/preview/route.ts", "app/api/planning/procurement-runs/[id]/confirm/route.ts"].includes(routeFile) && method === "POST");
+          const guard = integration ? "withPantryPlanningIntegration(request," : expectedGuard;
+          const guardPosition = segment.indexOf(guard);
           const firstTryStatement = segment.match(/try\s*{\s*([^\r\n]+)/)?.[1] || "";
 
           expect(guardPosition, `${routeFile} ${method} is missing its module guard`).toBeGreaterThan(-1);
           expect(firstTryStatement, `${routeFile} ${method} must guard before doing work`).toContain(
-            expectedGuard
+            guard
           );
         }
 

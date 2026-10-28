@@ -8,6 +8,8 @@
   verifies rollback, advisory locks, concurrent writes, catalogs and RLS; `pg-mem` does not.
 - Real DB fixtures create uniquely named schemas/roles and clean up their own targets.
   Never reset `public`, reuse real login credentials or use a production upload root.
+  Keep reconstructed legacy fixtures and expected migration counts aligned with the
+  published owning registries; exercise historical drift checks after new migrations.
 - Reuse `helpers/household-auth-fixture.ts` for synthetic session/membership fixtures.
   Keep unexpected and cross-module fetch requests failing in UI tests.
 - Prefer behavior assertions. Keep architecture assertions for ownership/security

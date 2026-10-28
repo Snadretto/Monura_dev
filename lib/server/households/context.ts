@@ -4,7 +4,7 @@ import {
   type DatabaseExecutor, type DatabaseQueryResult, type DatabaseRow
 } from "@/lib/server/db";
 import { HouseholdContextError, HouseholdUnavailableError, ModuleUnavailableError } from "@/lib/server/errors";
-import { assertHouseholdModuleAvailable } from "@/lib/server/households/module-policy";
+import { assertHouseholdModuleAvailable, resolveHouseholdModuleManifest } from "@/lib/server/households/module-policy";
 import { assertHouseholdDatabaseBoundary, quoteDatabaseIdentifier } from "@/lib/server/households/rls";
 import type { SubjectIdentity } from "@/lib/server/households/identity";
 import { assertOutsideHouseholdWork, runHouseholdWork } from "@/lib/server/households/execution-scope";
@@ -14,6 +14,7 @@ export type HouseholdContext = Readonly<{
   identityId: string;
   householdId: string;
   moduleId: ModuleId;
+  availableModuleIds: readonly ModuleId[];
   revision: string;
   [contextBrand]: true;
 }>;
@@ -155,7 +156,8 @@ export async function withHouseholdTransaction<T>(
     await connection.query(`SET LOCAL ROLE ${quotedRole}`);
     await assertHouseholdDatabaseBoundary(connection, role, schema, moduleId);
     context = Object.freeze({
-      identityId: access.rows[0].identity_id, householdId: householdId.toLowerCase(), moduleId, revision
+      identityId: access.rows[0].identity_id, householdId: householdId.toLowerCase(), moduleId, revision,
+      availableModuleIds: Object.freeze(resolveHouseholdModuleManifest(assignments.rows.map(row => row.module_id)).enabledModuleIds)
     }) as HouseholdContext;
     state = { database: connection, accepting: true, pending: new Set(), effects: [] };
     contexts.set(context, state);

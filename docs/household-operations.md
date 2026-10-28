@@ -1,7 +1,9 @@
 # Household upgrade and operations
 
 This is the #63 operator contract. Read [the checkpoint](feature-checkpoint.md) before
-deployment: integrated acceptance #64 and the release decision in #55 remain open.
+deployment. The household foundation and #55/#64 were accepted and merged via PR #67.
+For the accepted recipe-planning release and its upgrade notes, see
+[the #78 handover](planning-acceptance.md).
 Repository implementation and synthetic tests do not authorize a production migration.
 
 ## Confirming an existing single-household installation
@@ -179,5 +181,7 @@ the other real PostgreSQL cases still run with the disposable database URL.
 Installer tests execute synthetic Docker/Git workflows, including failure recovery and
 backup writer quiescence. They do not exercise a deployed Keycloak login or production
 service interruption. Run full checks, PostgreSQL, ShellCheck, Compose validation and the
-production build before handover. Human/browser/deployment acceptance remains separate:
-**Noch nicht durch einen Benutzer getestet.** Continue with #64 only when requested.
+production build before handover. The original operator handover preceded #64. Household user acceptance and its limits
+are now recorded in [household acceptance](household-acceptance.md); later Planning
+approval is in [#78](planning-acceptance.md). Real production interruption/restore
+and physical device checks remain separate from synthetic operations tests.

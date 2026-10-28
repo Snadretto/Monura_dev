@@ -28,6 +28,9 @@ Extra arguments are forwarded, for example `npm run test:budget -- -t "annual"` 
 `npm test -- tests/module-ui-network.test.tsx`. Owner commands are iteration shortcuts;
 run the shared boundary/network tests for changes to module loading or authorization.
 
+The current recipe-planning scope, expected migration/stock behavior and separate user
+approval are documented in [the #78 handover](planning-acceptance.md).
+
 Browser acceptance is separate from Vitest discovery. See
 [integrated household acceptance](household-acceptance.md) for setup, synthetic fixture
 isolation, private artifacts, coverage limits and remaining human acceptance. Never

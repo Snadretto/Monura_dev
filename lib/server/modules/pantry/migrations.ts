@@ -1,5 +1,6 @@
 import type { ModuleMigration } from "@/lib/server/db";
 import { PANTRY_HOUSEHOLD_MIGRATION } from "@/lib/server/modules/pantry/household-migration";
+import { PANTRY_REFERENCE_MIGRATION } from "./reference-migration";
 import {
   canonicalMigrationPayload,
   defineSqlMigration
@@ -133,5 +134,6 @@ export const PANTRY_MIGRATIONS = [
     PANTRY_SCHEMA_V1
   ),
   pantryPolicyMigration,
-  PANTRY_HOUSEHOLD_MIGRATION
+  PANTRY_HOUSEHOLD_MIGRATION,
+  PANTRY_REFERENCE_MIGRATION
 ] as const;

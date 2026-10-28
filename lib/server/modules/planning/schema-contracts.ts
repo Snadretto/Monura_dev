@@ -42,6 +42,8 @@ export const PLANNING_SCHEMA_V1: MigrationSchemaContract = {
           notes: "''::text",
           is_checked: "false"
         },
+        optionalColumns: [["source", "text", false], ["run_id", "uuid", true], ["ingredient_id", "uuid", true],
+          ["structured_quantity", "numeric", true], ["provenance", "jsonb", false], ["purchase_generation", "uuid", true]],
         primaryKey: ["id"]
       }
     )

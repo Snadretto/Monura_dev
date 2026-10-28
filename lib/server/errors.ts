@@ -5,6 +5,17 @@ export class ValidationError extends Error {
   }
 }
 
+export class PlanningConflictError extends Error {
+  constructor(message = "This Planning record changed. Reload it and review your changes before saving again.") {
+    super(message);
+    this.name = "PlanningConflictError";
+  }
+}
+
+export class PantrySnapshotUnavailableError extends Error {
+  constructor() { super("Pantry stock is temporarily unavailable. Try again; no stock has been assumed."); this.name = "PantrySnapshotUnavailableError"; }
+}
+
 export class AuthenticationError extends Error {
   constructor(message: string) {
     super(message);

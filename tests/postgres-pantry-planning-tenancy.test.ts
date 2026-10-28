@@ -85,9 +85,9 @@ describeWithPostgres("Pantry and Planning household isolation on PostgreSQL", ()
     const a = await seed(f.a), b = await seed(f.b, 5);
     await p(f.a, async context => {
       await pantry.updateZone(context, a.zone.id, { name: "New Kitchen" });
-      await pantry.updateStandardItem(context, a.standard.id, { name: "Brown rice", unit: "bag" });
+      await pantry.updateStandardItem(context, a.standard.id, { name: "Brown rice", unit: "g" });
       await pantry.adjustQuantity(context, a.item.id, 2);
-      expect(await pantry.getItem(context, a.item.id)).toMatchObject({ name: "Brown rice", unit: "bag", storageZone: "New Kitchen", quantity: 3 });
+      expect(await pantry.getItem(context, a.item.id)).toMatchObject({ name: "Brown rice", unit: "g", storageZone: "New Kitchen", quantity: 1002 });
       await pantry.deleteItem(context, a.item.id);
       expect(await pantry.deleteStandardItem(context, a.standard.id)).toBe(true);
       expect(await pantry.deleteZone(context, a.zone.id)).toBe(true);
@@ -208,6 +208,18 @@ describeWithPostgres("Pantry and Planning household isolation on PostgreSQL", ()
     }
     expect(await p(f.b, context => pantry.getItem(context, b.item.id))).toEqual(b.item);
     expect(await s(f.b, context => planning.getShoppingListItem(context, b.entry.id))).toEqual(b.entry);
+  });
+
+  it("rejects a quick adjustment made from a stale catalog unit through HTTP", async () => {
+    const a = await seed(f.a), id = await login("a-only");
+    await p(f.a, context => pantry.updateStandardItem(context, a.standard.id, { unit: "g" }));
+    const response = await adjustRoute(await request(id, `/api/items/${a.item.id}/adjust`, "POST", {
+      delta: 0.25, expected_unit: "kg"
+    }), params(a.item.id));
+    expect(response.status).toBe(400);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect((await response.json()).error).toContain("Item unit changed");
+    expect(await p(f.a, context => pantry.getItem(context, a.item.id))).toMatchObject({ quantity: 1000, unit: "g" });
   });
 
   it("rejects missing/stale context, CSRF and foreign origin before writes and pins household switching", async () => {

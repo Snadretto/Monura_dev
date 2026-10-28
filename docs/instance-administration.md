@@ -10,7 +10,9 @@ The Core contract and operator CLI are implemented. [#57](household-authenticati
 sessions and a household-independent admin guard. The [#58 UI/directory checkpoint](household-administration-ui.md)
 now exposes guarded household creation/rename, membership management, explicit household activation
 and later module editing (approved on 2026-10-07). Existing domain modules remain single-household until #59–#61; this is not a multi-tenant
-release. **Noch nicht durch einen Benutzer getestet.**
+release at that original Core checkpoint. Later module conversion and user approval
+are recorded in [household acceptance](household-acceptance.md); current status is in
+[the release checkpoint](feature-checkpoint.md).
 
 ## Core service contract
 
@@ -145,6 +147,5 @@ The user confirmed that a **new** household may start with zero selected modules
 Home with a clear empty-module hint. #58 now provides Core web administration with authentication,
 CSRF protection and administrative revision checks. Household activation and later module editing
 were approved on 2026-10-07 and are exposed through revision-protected, audited web operations.
-Disabling assignments or the household preserves data. Continue with #59 after the #58 handover.
-#55 stays open until the dependent modules,
-operations and integrated acceptance in #64 are complete. No push/deployment is implied by Core completion.
+Disabling assignments or the household preserves data. The original Core handover preceded #59–#64; those modules, operations and acceptance
+were subsequently completed and merged via PR #67. See [the checkpoint](feature-checkpoint.md). No push/deployment is implied by Core completion.

@@ -1,5 +1,8 @@
 # Integrated household acceptance (#64)
 
+For the later recipe-planning release (#68/#78) and its 2026-10-25 user approval,
+see [Planning acceptance and upgrade notes](planning-acceptance.md).
+
 This is the acceptance record for #56–#63. Automated PostgreSQL/HTTP/browser
 evidence and actual user acceptance are separate. On 2026-10-11 the user reported
 that the implementation looked good and explicitly requested GitHub closure and a
@@ -29,6 +32,33 @@ production HTTPS/proxy and the complete deployed backup/restore rehearsal are no
 independently verified by this record. The individual unchecked items below preserve
 those evidence limits; closure must not be interpreted as every item being executed.
 The final pushed commit, remote CI result and PR are recorded in the GitHub handover.
+
+## Browser fixture alignment for recipe planning (2026-10-22)
+
+The shared-access Pantry browser scenario now uses the supported `kg → g` catalog
+conversion. The previous `kg → bag` success expectation predates #71's exact-unit
+contract. The scenario explicitly verifies that this incompatible change returns 400,
+preserves the complete original definition, and that a successful conversion in A
+leaves the equal-name definition in B at kg. The HTTP denial inventory also includes
+all `/api/planning/` recipe, ingredient, meal and procurement routes alongside the
+existing shopping routes.
+
+With Node 24.14.0, `npm run check` passed TypeScript and all 685 regular tests in
+63 files. The focused command below passed all three Chromium cases: desktop/mobile
+Pantry shared access and the expanded Planning HTTP denial inventory.
+
+```sh
+npm run test:e2e -- --grep 'Pantry definitions|planning: every domain'
+```
+
+The complete local `npm run test:e2e` also passed all **48 browser/HTTP cases** with
+the repaired fixtures (commit `71d1df1`), using isolated PostgreSQL 16 and Keycloak
+26.6.3. Both desktop light and mobile dark scenarios passed; the runner removed its
+test containers afterward. The subsequent audit-tooling patch and remote CI results
+are recorded in the #78 handover. This correction
+prepares that issue; the complete recipe-to-shopping walkthrough and human/device
+acceptance remain separate. It changes test fixtures and coverage, with no domain
+runtime or migration change.
 
 ## Reproduce the isolated browser checks
 
@@ -156,8 +186,9 @@ user acceptance and explicit closure decision are recorded above.
   browser clients, without changing production security requirements.
 - [ ] Fresh installation and legacy upgrade including disabled modules, documents and
   repeated start, then full application/Keycloak/document backup and restore rehearsal.
-- [ ] Review all #64 criteria, remaining route CRUD/browser coverage and dependency
-  findings, then record the overall release decision in #55. Any security gap blocks it.
+- [ ] Record any additional physical-device, production-proxy or operational walkthrough
+  against its exact environment and revision. #55/#64 user approval and closure are already
+  recorded above; fresh dependency audits remain required for each release.
 
 Automated results and commit references are recorded in the issue handover. Never
 check the human items based solely on Playwright or unit/PostgreSQL results.
