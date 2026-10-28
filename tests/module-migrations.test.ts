@@ -57,7 +57,7 @@ const MIGRATION_HEADS: Record<ModuleId, number> = {
   pantry: 4,
   planning: 6,
   budget: 5,
-  vehicles: 10
+  vehicles: 11
 };
 
 let pool: (DatabasePool & { end?: () => Promise<void> }) | null = null;

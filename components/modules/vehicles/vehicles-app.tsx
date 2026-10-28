@@ -250,9 +250,9 @@ function VehiclesContent() {
           <p>registered vehicles</p>
         </article>
         <article className="stat-card">
-          <span>Total fleet costs</span>
+          <span>{fleetSummary?.unknownEnergyCostCount ? "Recorded fleet costs" : "Total fleet costs"}</span>
           <strong className="vehicles-money-stat">{CHF.format((fleetSummary?.totalCostRappen || 0) / 100)}</strong>
-          <p>all recorded cost sources</p>
+          <p>{fleetSummary?.unknownEnergyCostCount ? `${fleetSummary.unknownEnergyCostCount} energy entries have unknown costs; known amounts only` : "all recorded cost sources"}</p>
         </article>
         <article className="stat-card">
           <span>Tracked distance</span>
@@ -262,7 +262,7 @@ function VehiclesContent() {
         <article className="stat-card">
           <span>Fleet cost per kilometre</span>
           <strong className="vehicles-money-stat">{fleetSummary?.costPerKmRappen == null ? "—" : CHF.format(fleetSummary.costPerKmRappen / 100)}</strong>
-          <p>total costs divided by tracked distance</p>
+          <p>{fleetSummary?.unknownEnergyCostCount ? "unavailable while energy costs are unknown" : "total costs divided by tracked distance"}</p>
         </article>
         <article className={fleetSummary?.attentionCount ? "stat-card stat-card-warning" : "stat-card"}>
           <span>Attention required</span>
@@ -310,7 +310,7 @@ function VehiclesContent() {
                 const fleetEntry = fleetEntries.get(vehicle.id);
                 return <>
                   <div className="vehicle-cost-grid">
-                    <div><span>Total costs</span><strong>{CHF.format((fleetEntry?.totalCostRappen ?? vehicle.acquisitionCostRappen) / 100)}</strong></div>
+                    <div><span>{fleetEntry?.unknownEnergyCostCount ? "Recorded costs" : "Total costs"}</span><strong>{CHF.format((fleetEntry?.totalCostRappen ?? vehicle.acquisitionCostRappen) / 100)}</strong></div>
                     <div><span>Tracked distance</span><strong>{(fleetEntry?.trackedDistanceKm || 0).toLocaleString("en-CH")} km</strong></div>
                     <div><span>Cost / km</span><strong>{fleetEntry?.costPerKmRappen == null ? "—" : CHF.format(fleetEntry.costPerKmRappen / 100)}</strong></div>
                   </div>

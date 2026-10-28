@@ -28,7 +28,7 @@ import { seedVehicle } from "./helpers/vehicles-household-seed";
     const storageName = rows.vehicle_documents[0].storage_name as string;
     const flatFile = path.join(env.root, "vehicles", storageName);
     await rename(path.join(env.root, "vehicles", f.a, storageName), flatFile);
-    for (const records of Object.values(rows)) for (const row of records) { delete row.household_id; delete row.storage_layout; }
+    for (const records of Object.values(rows)) for (const row of records) { delete row.household_id; delete row.storage_layout; delete row.is_initial; }
     await f.pool.query(`DROP TABLE ${VEHICLES_OWNED_TABLES.join(", ")}`);
     await f.pool.query("DELETE FROM monura_module_migrations WHERE module_id='vehicles'");
     for (const m of VEHICLES_MIGRATIONS.slice(0, 9)) {
@@ -47,7 +47,7 @@ import { seedVehicle } from "./helpers/vehicles-household-seed";
   it("installs fresh with sixteen empty owner tables and no inferred legacy household", async () => {
     expect((await f.pool.query("SELECT * FROM monura_legacy_household")).rows).toEqual([]);
     for (const rows of Object.values(await snapshot())) expect(rows).toEqual([]);
-    expect((await f.pool.query("SELECT version FROM monura_module_migrations WHERE module_id='vehicles' ORDER BY version")).rows.map(r=>r.version)).toEqual([1,2,3,4,5,6,7,8,9,10]);
+    expect((await f.pool.query("SELECT version FROM monura_module_migrations WHERE module_id='vehicles' ORDER BY version")).rows.map(r=>r.version)).toEqual([1,2,3,4,5,6,7,8,9,10,11]);
   });
   it("rolls back unconfirmed ownership, then preserves all sixteen tables, keys, links and original file bytes", async () => {
     const before = await legacy();
@@ -58,7 +58,7 @@ import { seedVehicle } from "./helpers/vehicles-household-seed";
     await f.pool.query("INSERT INTO monura_legacy_household (singleton_id,household_id) VALUES (1,$1)", [f.a]);
     resetModuleDatabaseReadinessForTesting("vehicles"); await ensureDatabase(["vehicles"]); await f.grant();
     const after = await snapshot();
-    for (const table of VEHICLES_OWNED_TABLES) expect(after[table],table).toEqual(before.rows[table].map(row=>({ ...row, household_id:f.a, ...(table==='vehicle_documents'?{ storage_layout:'legacy' }:{}) })));
+    for (const table of VEHICLES_OWNED_TABLES) expect(after[table],table).toEqual(before.rows[table].map(row=>({ ...row, household_id:f.a, ...(table==='vehicle_documents'?{ storage_layout:'legacy' }:{}), ...(table==='vehicle_mileage_entries'?{ is_initial: row.entry_type === 'odometer' }:{}) })));
     const document = await f.run(f.a, "vehicles", c=>v.getVehicleDocumentFile(c,before.seeded.vehicle.id,before.seeded.documentId));
     expect(document!.bytes).toEqual(before.bytes);
     expect(await f.run(f.b,"vehicles",c=>v.getVehicleDocumentFile(c,before.seeded.vehicle.id,before.seeded.documentId))).toBeNull();

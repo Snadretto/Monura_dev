@@ -1,4 +1,6 @@
-import { defineHouseholdMigrationV1 } from "@/lib/server/households/migration-v1";
+import type { DatabaseExecutor } from "@/lib/server/db";
+import type { MigrationSchemaContract } from "@/lib/server/migration-schema";
+import { defineHouseholdMigrationV1, verifyHouseholdTables } from "@/lib/server/households/migration-v1";
 import { VEHICLES_SCHEMA_V9 } from "@/lib/server/modules/vehicles/schema-contracts";
 
 // Append-only v10. Existing flat attachments stay in place; metadata explicitly
@@ -10,6 +12,22 @@ const references = (schema.foreignKeys ?? []).map(key => ({
   parentColumns: ["household_id", key.referencedColumn],
   deleteRule: { CASCADE: "c", RESTRICT: "r", "SET NULL": "n", "NO ACTION": "a" }[key.deleteRule]
 }));
+export const VEHICLES_HOUSEHOLD_SCHEMA: MigrationSchemaContract = {
+  tables: schema.tables.map(table => ({ ...table,
+    columns: [...table.columns, ["household_id", "uuid", false] as const,
+      ...(table.name === "vehicle_documents" ? [["storage_layout", "text", false] as const] : [])],
+    primaryKey: table.primaryKey.includes("id") ? table.primaryKey : ["household_id", ...table.primaryKey],
+    ...(table.name === "vehicle_documents" ? { defaults: { ...table.defaults, storage_layout: "'legacy'::text" } } : {})
+  })),
+  indexes: [...(schema.indexes ?? []).map(index => index.name === "vehicle_leases_vehicle_id_key"
+    ? { ...index, definitionIncludes: ["household_id", ...index.definitionIncludes] } : index),
+    ...tables.map(table => ({ table, name: `idx_${table}_household`, unique: false, definitionIncludes: ["household_id"] }))]
+};
+
+export async function verifyVehiclesHouseholdBoundary(database: DatabaseExecutor): Promise<void> {
+  await verifyHouseholdTables(database, "vehicles", tables, references);
+}
+
 export const VEHICLES_HOUSEHOLD_MIGRATION = defineHouseholdMigrationV1({
   moduleId: "vehicles", version: 10, name: "isolate-vehicles-and-document-storage-by-household", checksum: "519c61a443cdcd27893500c124bb0914a36957c1cd9f42b69dcf5619d615c6fe",
   tables, references,
@@ -34,15 +52,5 @@ export const VEHICLES_HOUSEHOLD_MIGRATION = defineHouseholdMigrationV1({
       `ALTER TABLE ${key.table} ADD CONSTRAINT ${key.table}_${key.column}_household_fkey FOREIGN KEY (household_id, ${key.column}) REFERENCES ${key.referencedTable}(household_id, ${key.referencedColumn}) ON DELETE ${key.deleteRule}${key.deleteRule === "SET NULL" ? ` (${key.column})` : ""}`
     ])
   ],
-  contract: {
-    tables: schema.tables.map(table => ({ ...table,
-      columns: [...table.columns, ["household_id", "uuid", false] as const,
-        ...(table.name === "vehicle_documents" ? [["storage_layout", "text", false] as const] : [])],
-      primaryKey: table.primaryKey.includes("id") ? table.primaryKey : ["household_id", ...table.primaryKey],
-      ...(table.name === "vehicle_documents" ? { defaults: { ...table.defaults, storage_layout: "'legacy'::text" } } : {})
-    })),
-    indexes: [...(schema.indexes ?? []).map(index => index.name === "vehicle_leases_vehicle_id_key"
-      ? { ...index, definitionIncludes: ["household_id", ...index.definitionIncludes] } : index),
-      ...tables.map(table => ({ table, name: `idx_${table}_household`, unique: false, definitionIncludes: ["household_id"] }))]
-  }
+  contract: VEHICLES_HOUSEHOLD_SCHEMA
 });

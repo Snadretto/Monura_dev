@@ -58,8 +58,8 @@ preserving existing DTOs and historical migration chains.
 | `budget_creditors` / `budget_creditor_payments` | original/open amounts, optional payment, budget flag, status; dated payments | Payments reduce the open balance and create paid budget transactions in an explicitly selected category. |
 | `budget_receipts` / `budget_receipt_line_items` | parsed receipt header/raw text/status; extracted line details and category suggestions | A parsed receipt is a draft until the user explicitly confirms it. |
 | `vehicles` | identity, type, manufacturer/model/variant/year, VIN/frame number, registration, ownership, acquisition date/odometer/cost, energy type, notes, timestamps | Vehicles-owned master table. Acquisition costs use integer Rappen. |
-| `vehicle_mileage_entries` | vehicle/date, odometer-or-distance mode, optional odometer/distance in metres, notes, timestamps | Stores the one-time manual starting odometer for motorized vehicles or repeated distance entries for vehicles without energy tracking. Integer metres preserve kilometre inputs to three decimals; vehicle deletion cascades. |
-| `vehicle_energy_entries` | vehicle/date, nullable inclusive `period_start`/`period_end`, optional odometer in metres, energy type, quantity in milliunits, unit, total cost in Rappen, full-fill flag, notes, timestamps | Individual fuel/charging entries advance motorized mileage. Periodic electricity entries have no odometer/full-charge flag and use period end as their history date. Both use the same cost source exactly once. Vehicle deletion cascades. Vehicles migration 9 adds periods without rewriting existing values. |
+| `vehicle_mileage_entries` | vehicle/date, odometer-or-distance mode, optional odometer/distance in metres, notes, timestamps | Stores manual odometer readings independently of energy entries, or repeated distance entries for vehicles without energy tracking. `is_initial` distinguishes a manual baseline from later progress. Integer metres preserve kilometre inputs to three decimals; vehicle deletion cascades. |
+| `vehicle_energy_entries` | vehicle/date, nullable inclusive `period_start`/`period_end`, optional odometer in metres, energy type, nullable quantity in milliunits, unit, nullable total cost in Rappen, full-fill flag, notes, timestamps | Individual fuel/charging entries advance motorized mileage. Periodic electricity entries have no odometer/full-charge flag and use period end as their history date. Both use the same cost source exactly once. Vehicle deletion cascades. Vehicles migration 9 adds periods without rewriting existing values. |
 | `vehicle_events` | vehicle/date/type, optional odometer, provider, description, modification status, cleaning scope, timestamps | Histories for service, repair, cleaning, modifications, and insurance. Type-specific fields are normalized by the service; vehicle deletion cascades. |
 | `vehicle_event_items` | event, description, cost in Rappen | Itemized labour, parts, material, or cleaning costs; event deletion cascades and totals are derived. |
 | `vehicle_tire_sets` | identity/type, manufacturer/model/dimension, production date, expected distance, purchase cost, storage, notes | Vehicles-owned tire inventory; purchase costs contribute to cost/km. |
@@ -87,7 +87,7 @@ Derived DTO fields:
 | `VehicleMileageSummary` | tracking mode, total travelled kilometres, current odometer, and chronological manual/energy-sourced entry deltas and cumulative distance. |
 | `VehicleMileageAnalysis` | inclusive period bounds, summed distance, entry/recorded/calendar-day counts, average kilometres per day and average 30.4375-day month, plus date buckets. |
 | `VehicleEnergySummary` | total cost, per-entry quantity/unit price, `entryKind` (`single`/`periodic`) and nullable period dates, plus consumption between compatible full fills. `hasPeriodicElectricity` flags incomplete electricity tracking and suppresses electricity consumption estimates; fuel estimates remain available. |
-| `VehicleCostSummary` | acquisition/energy/event/tire/vignette/accrued-leasing cost breakdown, total cost, distance since the manual or acquisition/lease initial odometer, and Rappen per kilometre; price is null at zero distance. Non-energy distance mode uses its summed tracked distance. |
+| `VehicleCostSummary` | acquisition/energy/event/tire/vignette/accrued-leasing cost breakdown, total cost, distance since the manual or acquisition/lease initial odometer, and Rappen per kilometre; price is null at zero distance or while energy costs are unknown. `unknownEnergyCostCount` marks a sum of known costs only. Non-energy distance mode uses its summed tracked distance. |
 | `VehicleFleetSummary` | total cost and tracked distance across all vehicles, weighted fleet cost/km, per-vehicle cost/distance, and aggregated service/tire/vignette/lease attention counts. |
 | `VehicleTireSummary` | tire purchase total plus sets with mounting intervals, mounted distance, active state, age, and distance/age warnings. |
 | `VehicleDocumentsSummary` | protected document metadata, total vignette cost, validity status, due reminders, and optional document links. |
@@ -109,6 +109,12 @@ Vehicles v10 adds non-null `household_id` and forced RLS to all sixteen tables. 
 references pair household IDs, and vehicle/event primary keys in the three singleton/link
 tables also include the owner. Legacy document metadata retains flat storage (`storage_layout=legacy`);
 new documents use private household directories (`household`). See [the file/migration contract](../vehicles-households.md).
+
+Vehicles v11 makes energy quantity/cost nullable and removes the zero-cost default. Existing
+values, including zero, remain unchanged because historical empty costs cannot be distinguished
+from free energy. It marks each existing first manual odometer as `is_initial`, preserving
+legacy baselines. Later manual readings do not replace acquisition/lease start metadata.
+The latest migration continues to verify all household RLS policies and composite references.
 
 ## Swiss starter provenance (Planning v6)
 

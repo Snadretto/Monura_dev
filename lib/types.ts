@@ -600,6 +600,7 @@ export type VehicleMileageEntry = {
   id: number;
   vehicleId: number;
   source: "manual" | "energy";
+  isInitial?: boolean;
   occurredOn: string;
   entryType: VehicleMileageMode;
   odometerKm: number | null;
@@ -662,10 +663,10 @@ export type VehicleEnergyEntry = {
   occurredOn: string;
   odometerKm: number | null;
   energyType: VehicleEnergyEntryType;
-  quantity: number;
+  quantity: number | null;
   unit: VehicleEnergyUnit;
-  totalCostRappen: number;
-  unitPriceRappen: number;
+  totalCostRappen: number | null;
+  unitPriceRappen: number | null;
   isFull: boolean;
   consumptionPer100Km: number | null;
   notes: string;
@@ -676,6 +677,7 @@ export type VehicleEnergyEntry = {
 export type VehicleEnergySummary = {
   vehicleId: number;
   hasPeriodicElectricity: boolean;
+  unknownCostCount?: number;
   totalCostRappen: number;
   latestConsumptionPer100Km: number | null;
   entries: VehicleEnergyEntry[];
@@ -789,6 +791,7 @@ export type VehicleCostSummary = {
   vignetteCostRappen: number;
   leaseCostRappen: number;
   totalCostRappen: number;
+  unknownEnergyCostCount?: number;
   trackedDistanceKm: number;
   costPerKmRappen: number | null;
 };
@@ -797,6 +800,7 @@ export type VehicleFleetEntrySummary = {
   vehicleId: number;
   name: string;
   totalCostRappen: number;
+  unknownEnergyCostCount?: number;
   trackedDistanceKm: number;
   costPerKmRappen: number | null;
   serviceDue: boolean;
@@ -809,6 +813,7 @@ export type VehicleFleetEntrySummary = {
 export type VehicleFleetSummary = {
   vehicleCount: number;
   totalCostRappen: number;
+  unknownEnergyCostCount?: number;
   totalTrackedDistanceKm: number;
   costPerKmRappen: number | null;
   serviceDueCount: number;

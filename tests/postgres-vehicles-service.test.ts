@@ -311,7 +311,7 @@ import { postgresPantryPlanningFixture } from "./helpers/postgres-pantry-plannin
     ).rejects.toThrow("must not decrease");
   });
 
-  it("accepts one initial motor-vehicle odometer and requires later progress through energy entries", async () => {
+  it("accepts an initial motor-vehicle odometer and independent later readings alongside energy entries", async () => {
     const vehicle = await createVehicle({
       name: "Single baseline car",
       vehicle_type: "car",
@@ -334,11 +334,11 @@ import { postgresPantryPlanningFixture } from "./helpers/postgres-pantry-plannin
       entry_type: "odometer",
       odometer_km: 70_000
     });
-    await expect(createVehicleMileageEntry(vehicle.id, {
+    await createVehicleMileageEntry(vehicle.id, {
       occurred_on: "2026-07-02",
       entry_type: "odometer",
       odometer_km: 70_100
-    })).rejects.toThrow("only be recorded once");
+    });
 
     await createVehicleEnergyEntry(vehicle.id, {
       occurred_on: "2026-07-02",

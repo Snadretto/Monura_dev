@@ -62,8 +62,8 @@ const CHARGE = { occurred_on: "2024-01-31", odometer_km: 1100, energy_type: "ele
 
   it.each([
     { period_start: "2024-07-01" }, { period_end: "2024-02-30" }, { period_start: "" },
-    { quantity: "" }, { quantity: 0 }, { quantity: -1 }, { quantity: "1.1234" },
-    { total_cost: "" }, { total_cost: null }, { total_cost: -1 }, { total_cost: "1.001" },
+    { quantity: 0 }, { quantity: -1 }, { quantity: "1.1234" },
+    { total_cost: -1 }, { total_cost: "1.001" },
     { odometer_km: 1000 }, { is_full: true }, { energy_type: "petrol" }, { unit: "l" }
   ])("rejects invalid or single-entry-only values: %j", async (changes) => {
     const v = await vehicle();
