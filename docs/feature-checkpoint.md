@@ -4,9 +4,17 @@
 
 Epic #68/#70–#78 is merged through PR #83; the separate Vehicles #47 work is merged
 through PR #84. The [reviewed recipe URL import (#79)](planning-recipe-url-import.md)
-is implemented on its feature branch, pending user acceptance/merge. External search
+was accepted, merged through PR #85 and verified on the separately requested local
+Docker update. External search
 and confirmed stock movements remain separate #80/#81 work. #82's functional delivery
 is accepted; its all-recipe culinary content review remains separate.
+
+The user approved [Recipes extraction Epic #86](planning/recipes-module-extraction-plan.md),
+including the weekly meal plan. Work begins with #87's
+[ownership/integration contract and isolated PostgreSQL model](planning/recipes-module-contract.md).
+The runtime still has four modules; #88–#94 will implement the new module, migration,
+UI/integrations and acceptance. The existing local Docker release remains unchanged
+during repository-only extraction work.
 
 ## Recipe-planning acceptance record (2026-10-25)
 

@@ -31,6 +31,7 @@ Production/device validation remains separate from that approval.
 | Admin rights/operator bootstrap | [Instance administration](docs/instance-administration.md) |
 | Household administration/directory | [Admin UI](docs/household-administration-ui.md) |
 | Module route/table/migration ownership | [Backend boundaries](docs/module-backend-boundaries.md) |
+| Approved Recipes extraction (#86), ownership handover and coordination protocol | [Plan](docs/planning/recipes-module-extraction-plan.md), [RM-01 contract](docs/planning/recipes-module-contract.md) |
 | Module shell and cross-module requests | [Frontend boundaries](docs/module-frontend-boundaries.md) |
 | Design, editors and accessibility | [Workspace design](docs/workspace-design.md) |
 | Detailed route, schema or input contract | [API](docs/reference/api.md), [data model](docs/reference/data-model.md), [validation](docs/reference/validation.md) |

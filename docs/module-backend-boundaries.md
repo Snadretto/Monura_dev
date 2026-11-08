@@ -9,6 +9,12 @@ database; it does not delete its schema or data.
 
 ## Ownership
 
+The user-approved [Recipes extraction (#86)](planning/recipes-module-extraction-plan.md)
+has a separate [target contract (#87)](planning/recipes-module-contract.md). The
+ownership table below still describes the current four-module runtime. The new
+Recipes-owned schema, aliases and integration coordinator are not yet implemented;
+the isolated PostgreSQL protocol model is not a production access boundary.
+
 | Owner | Routes | Tables |
 | --- | --- | --- |
 | Core | `/api/auth-config`, `/api/health`, `/api/modules`, `/api/session`, `/api/households/**`, `/api/admin/**`, `/auth/**`, `/households`, `/admin` | `monura_module_migrations`, `monura_core_migrations`, `monura_identities`, `monura_households`, `monura_household_memberships`, `monura_household_modules`, `monura_household_audit`, `monura_legacy_household` |

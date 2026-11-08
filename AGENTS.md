@@ -55,6 +55,9 @@
   link; names, singular/plural and matching labels never establish one automatically.
 - Recipe URL imports follow `docs/planning-recipe-url-import.md`: bounded public-only
   pinned-DNS transport, text-only output and explicit review before atomic saving.
+- Recipes extraction (#86) follows `docs/planning/recipes-module-contract.md` and its
+  approved plan. The fifth module is a target contract until #88–#94 implement it;
+  keep the current runtime boundary and immutable migration history explicit.
 - Real credentials, tokens and local tester accounts belong outside tracked files.
   Tests use synthetic identities and disposable fixtures.
 - Preserve request cancellation, draft state, accessible editors and module error isolation.
