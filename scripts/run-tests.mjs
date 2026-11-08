@@ -9,6 +9,7 @@ const suites = {
   budget: ["tests/budget-"],
   pantry: ["tests/pantry-"],
   planning: ["tests/planning-", "tests/pantry-planning-extension.test.tsx"],
+  recipes: ["tests/recipes-"],
   vehicles: ["tests/vehicles-"],
   core: ["tests/core-", "tests/household-", "tests/oidc-", "tests/auth-", "tests/keycloak-",
     "tests/instance-admin-cli.test.ts", "tests/api-client.test.ts", "tests/modules-route.test.ts"]

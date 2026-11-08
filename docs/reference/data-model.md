@@ -1,5 +1,10 @@
 # Data model reference
 
+Core v2 registers `recipes` in the household-module CHECK and retains all Core-v1
+schema/security checks. It creates no Recipes tables, assignments or memberships.
+The [#88 registration checkpoint](../planning/recipes-module-registration.md)
+describes the explicit rollout gate; existing recipe tables remain Planning-owned.
+
 Reviewed [URL imports](../planning-recipe-url-import.md) reuse existing recipe and
 ingredient tables. Source attribution is preparation text; original ingredient
 lines start as editable notes. Preview drafts remain in browser memory. No table

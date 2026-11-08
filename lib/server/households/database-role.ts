@@ -50,6 +50,7 @@ export async function provisionHouseholdDatabaseRole(modules = getEnabledModuleI
     await database.query(`GRANT USAGE ON SCHEMA ${quote(location.schema)} TO ${quote(role)}`);
     for (const moduleId of modules) {
       const tables = getModuleOwnedTables(moduleId);
+      if (!tables.length) continue; // Registered modules behind the rollout gate have no schema yet.
       await database.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${tables.map(t => `${quote(location.schema)}.${quote(t)}`).join(", ")} TO ${quote(role)}`);
       const sequences = await database.query<{ name: string }>(
         `SELECT DISTINCT s.relname AS name FROM pg_class s JOIN pg_namespace n ON n.oid = s.relnamespace

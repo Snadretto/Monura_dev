@@ -7,7 +7,7 @@ import {
   purgeModuleData,
   type ModuleDataPurgePlan
 } from "@/lib/server/module-data";
-import { isKnownModuleId, type ModuleId } from "@/lib/modules";
+import { isKnownModuleId, isModuleRuntimeReady, type ModuleId } from "@/lib/modules";
 import { getEnabledModuleIds } from "@/lib/server/module-config";
 import { provisionHouseholdDatabaseRole } from "@/lib/server/households/database-role";
 import { assertLegacyOwnershipConfirmed } from "@/lib/server/households/legacy-ownership";
@@ -19,15 +19,15 @@ export type ModuleMaintenanceCommand =
 
 function usage(): never {
   throw new Error(
-    "Usage: module-maintenance.mjs plan <pantry|planning|budget|vehicles> | " +
-      "apply <pantry|planning|budget|vehicles> <64-character-plan-hash> | verify"
+    "Usage: module-maintenance.mjs plan <pantry|planning|budget|vehicles|recipes> | " +
+      "apply <pantry|planning|budget|vehicles|recipes> <64-character-plan-hash> | verify"
   );
 }
 
 function requireModuleId(value: string | undefined): ModuleId {
   if (!isKnownModuleId(value)) {
     throw new Error(
-      `Unknown module ${JSON.stringify(value || "")}. Expected pantry, planning, budget, or vehicles.`
+      `Unknown module ${JSON.stringify(value || "")}. Expected pantry, planning, budget, vehicles, or recipes.`
     );
   }
   return value;
@@ -79,8 +79,11 @@ async function main(command = parseMaintenanceCommand(process.argv.slice(2))): P
       await assertLegacyOwnershipConfirmed();
       await ensureDatabase(enabledModuleIds);
       await provisionHouseholdDatabaseRole(enabledModuleIds);
+      const pendingModuleIds = enabledModuleIds.filter(id => !isModuleRuntimeReady(id));
       process.stdout.write(
-        `${JSON.stringify({ verified: true, enabledModuleIds })}\n`
+        `${JSON.stringify({ verified: true, enabledModuleIds, ...(pendingModuleIds.length ? {
+          pendingModuleIds, runtimeModuleIds: enabledModuleIds.filter(isModuleRuntimeReady)
+        } : {}) })}\n`
       );
       return;
     }

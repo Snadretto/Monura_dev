@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { newDb } from "pg-mem";
+import { coreMemoryDatabase } from "./core-memory-database";
 import { KEYCLOAK_REALM, KEYCLOAK_URL } from "@/lib/server/config";
 import type { DatabasePool } from "@/lib/server/db";
 
 // Synthetic in-memory fixtures only. Never use an application's configured DB.
 export async function householdAuthFixture(memberships = 1) {
-  const adapter = newDb({ noAstCoverageCheck: true }).adapters.createPg();
+  const adapter = coreMemoryDatabase().adapters.createPg();
   const pool = new adapter.Pool() as DatabasePool;
   const database = await import("@/lib/server/db");
   database.setDatabasePoolForTesting(pool);

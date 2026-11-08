@@ -83,8 +83,15 @@ installer asks for `/srv/docker` as the Docker base directory and writes the dep
   status, module lifecycle, update, backup, and restore scripts can find the deployment.
 
 First installation accepts an interactive module selection or `--modules <csv>`. The authoritative
-`MONURA_ENABLED_MODULES` value is a canonical non-empty subset of `pantry,planning,budget,vehicles` stored in
-the private deployment `.env`; missing legacy configuration means the pre-Vehicles three-module set. `installation/modules.sh`
+`MONURA_ENABLED_MODULES` value is a canonical non-empty subset of
+`pantry,planning,budget,vehicles,recipes` stored in the private deployment `.env`.
+Fresh interactive installations default to the four established modules; missing legacy
+configuration means the pre-Vehicles three-module set. Recipes requires explicit selection
+and is registered but unavailable behind a code-controlled rollout gate. It is excluded from
+effective household manifests, while installer list output reports configured IDs. Maintenance
+verification identifies pending/runtime IDs when needed. See the
+[Recipes registration checkpoint](../planning/recipes-module-registration.md).
+`installation/modules.sh`
 lists, enables, disables, re-enables, and explicitly purges one disabled module. Enable/disable
 atomically persist the selection and recreate only the `monura` service; disable preserves schema,
 ledger entries, and rows. The Pantry/Planning extension is recomputed from the effective set and is

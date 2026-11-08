@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import type { ModuleId } from "@/lib/modules";
+import { isModuleRuntimeReady, type ModuleId } from "@/lib/modules";
 import {
   ensureCoreDatabase,
   getDatabasePool,
@@ -13,13 +13,15 @@ import { BUDGET_OWNED_TABLES } from "@/lib/server/modules/budget/migrations";
 import { PANTRY_OWNED_TABLES } from "@/lib/server/modules/pantry/migrations";
 import { PLANNING_OWNED_TABLES } from "@/lib/server/modules/planning/migrations";
 import { VEHICLES_OWNED_TABLES } from "@/lib/server/modules/vehicles/migrations";
+import { RECIPES_OWNED_TABLES } from "@/lib/server/modules/recipes/migrations";
 import { inspectModuleFiles, purgeModuleFiles, type ModuleFileStoreSummary } from "@/lib/server/module-files";
 
 const MODULE_OWNED_TABLES: Record<ModuleId, readonly string[]> = {
   pantry: PANTRY_OWNED_TABLES,
   planning: PLANNING_OWNED_TABLES,
   budget: BUDGET_OWNED_TABLES,
-  vehicles: VEHICLES_OWNED_TABLES
+  vehicles: VEHICLES_OWNED_TABLES,
+  recipes: RECIPES_OWNED_TABLES
 };
 
 export type ModuleDataTable = {
@@ -42,6 +44,7 @@ export function getModuleOwnedTables(moduleId: ModuleId): readonly string[] {
 }
 
 function assertModuleDisabled(moduleId: ModuleId): void {
+  if (!isModuleRuntimeReady(moduleId)) throw new Error("This module is registered but not available for data maintenance yet.");
   if (isModuleEnabled(moduleId)) {
     throw new Error(`Module ${moduleId} must be disabled before its data can be purged.`);
   }

@@ -1,12 +1,13 @@
 import { Pool, type PoolConfig, type QueryResultRow } from "pg";
 
-import type { ModuleId } from "@/lib/modules";
+import { isModuleRuntimeReady, type ModuleId } from "@/lib/modules";
 import { applyCoreMigrations } from "@/lib/server/core/migration-runner";
 import { assertOutsideHouseholdWork } from "@/lib/server/households/execution-scope";
 import { BUDGET_MIGRATIONS } from "@/lib/server/modules/budget/migrations";
 import { PANTRY_MIGRATIONS } from "@/lib/server/modules/pantry/migrations";
 import { PLANNING_MIGRATIONS } from "@/lib/server/modules/planning/migrations";
 import { VEHICLES_MIGRATIONS } from "@/lib/server/modules/vehicles/migrations";
+import { RECIPES_MIGRATIONS } from "@/lib/server/modules/recipes/migrations";
 import {
   DB_CONNECT_TIMEOUT,
   DB_DSN,
@@ -75,7 +76,8 @@ const MODULE_MIGRATIONS: Record<ModuleId, readonly ModuleMigration[]> = {
   pantry: PANTRY_MIGRATIONS,
   planning: PLANNING_MIGRATIONS,
   budget: BUDGET_MIGRATIONS,
-  vehicles: VEHICLES_MIGRATIONS
+  vehicles: VEHICLES_MIGRATIONS,
+  recipes: RECIPES_MIGRATIONS
 };
 
 let databasePoolOverride: DatabasePool | null = null;
@@ -460,7 +462,7 @@ export async function ensureModuleDatabase(
   moduleId: ModuleId,
   enabledModuleIds = getEnabledModuleIds()
 ): Promise<void> {
-  if (!enabledModuleIds.includes(moduleId)) {
+  if (!enabledModuleIds.includes(moduleId) || !isModuleRuntimeReady(moduleId)) {
     throw new ModuleUnavailableError();
   }
 
@@ -481,7 +483,7 @@ export async function ensureDatabase(
 ): Promise<void> {
   await ensureCoreDatabase();
   for (const moduleId of enabledModuleIds) {
-    await ensureModuleDatabase(moduleId, enabledModuleIds);
+    if (isModuleRuntimeReady(moduleId)) await ensureModuleDatabase(moduleId, enabledModuleIds);
   }
 }
 

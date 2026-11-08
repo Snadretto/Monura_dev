@@ -17,6 +17,7 @@ mutate Pantry, Planning, Budget, or Vehicles data.
 | Pantry | `components/modules/pantry/pantry-app.tsx` | `/api/overview`, `/api/zones`, `/api/pantry-standard-items`, `/api/items/**` |
 | Planning | `components/modules/planning/planning-app.tsx` | `/api/shopping-lists/**`, `/api/shopping-items/**`, `/api/planning/recipes/**`, `/api/planning/recipe-import/**`, `/api/planning/starter-recipes`, `/api/planning/ingredients/**`, `/api/planning/meals/**`, `/api/planning/procurement-runs/**` |
 | Budget | `components/modules/budget/budget-app.tsx` | `/api/budget/**` |
+| Recipes (registered, unavailable) | No mounted entry until extraction; guarded in `module-host.tsx` | None |
 | Vehicles | `components/modules/vehicles/vehicles-app.tsx` | `/api/vehicles/**` |
 | Pantry-to-Planning extension | `components/modules/pantry/pantry-planning-extension.tsx` | `/api/items`, `/api/items/:id/adjust` |
 | Ingredient-stock extension | `components/modules/pantry/planning-stock-extension.tsx` | `/api/planning/pantry-stock`, `/api/planning/ingredients/:id/pantry-link`; both modules required for reads/linking |
@@ -24,6 +25,12 @@ mutate Pantry, Planning, Budget, or Vehicles data.
 `components/modules/module-host.tsx` dynamically imports only the active enabled module. Disabled
 modules are not mounted, and Home mounts no module entry. Changing the active hash unmounts the old
 entry, so its loading, error, form, and mutation state cannot leak into another module.
+
+The [Recipes registration checkpoint (#88)](planning/recipes-module-registration.md)
+also filters rollout-blocked modules from navigation, hash normalization and mounting,
+including a forged client manifest. Administration permits explicit Recipes assignment
+and labels it **not available yet**; assignment does not lift the runtime gate. The
+existing Planning component continues to own recipe/meal/import UI until extraction.
 
 Each retained module accepts the same captured household API client. Vehicles provides it
 to all subpanels and uses its binary method for document/event downloads; panel unmount aborts

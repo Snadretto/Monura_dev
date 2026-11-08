@@ -1,4 +1,4 @@
-import { isKnownModuleId, type ModuleId } from "@/lib/modules";
+import { isKnownModuleId, isModuleRuntimeReady, type ModuleId } from "@/lib/modules";
 import {
   ensureCoreDatabase, getDatabasePool,
   type DatabaseExecutor, type DatabaseQueryResult, type DatabaseRow
@@ -111,7 +111,7 @@ export async function withHouseholdTransaction<T>(
       typeof expectedRevision !== "string" || session.revision !== expectedRevision) {
     throw new HouseholdContextError();
   }
-  if (!isKnownModuleId(moduleId)) throw new ModuleUnavailableError();
+  if (!isKnownModuleId(moduleId) || !isModuleRuntimeReady(moduleId)) throw new ModuleUnavailableError();
   // Capture before the first await: a later session switch must not retarget work.
   const { issuer, subject } = session.identity;
   const { householdId, revision } = session;

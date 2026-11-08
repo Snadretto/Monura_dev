@@ -2,7 +2,7 @@ import { memoryMigrationPool } from "./helpers/memory-migration-pool";
 import type { HouseholdContext } from "@/lib/server/households/context";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { MODULE_IDS, type ModuleId } from "@/lib/modules";
+import { MODULE_IDS, isModuleRuntimeReady, type ModuleId } from "@/lib/modules";
 import { CORE_OWNED_TABLES } from "@/lib/server/core/migrations";
 import {
   ensureCoreDatabase,
@@ -33,6 +33,7 @@ async function fixtureLists(database: DatabasePool) { return (await database.que
 const originalEnabledModules = process.env.MONURA_ENABLED_MODULES;
 
 const OWNED_TABLES: Record<ModuleId, readonly string[]> = {
+  recipes: [],
   pantry: ["items", "pantry_standard_items", "zones"],
   planning: ["planning_starter_recipe_imports", "planning_starter_ingredient_links", "shopping_list_items", "planning_procurement_previews", "planning_procurement_runs", "planning_meal_ingredients", "planning_meals", "planning_recipe_ingredients", "planning_recipes", "planning_ingredients", "shopping_lists"],
   budget: [
@@ -54,6 +55,7 @@ const OWNED_TABLES: Record<ModuleId, readonly string[]> = {
 };
 
 const MIGRATION_HEADS: Record<ModuleId, number> = {
+  recipes: 0,
   pantry: 4,
   planning: 6,
   budget: 5,
@@ -122,6 +124,7 @@ describe("module-owned migrations", () => {
     );
     expect(applied.rows).toEqual(
       [...enabledModuleIds]
+        .filter(isModuleRuntimeReady)
         .sort()
         .map((moduleId) => ({ module_id: moduleId, total: MIGRATION_HEADS[moduleId] }))
     );

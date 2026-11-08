@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { newDb } from "pg-mem";
+import { coreMemoryDatabase } from "./helpers/core-memory-database";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { CORE_MIGRATIONS, CORE_OWNED_TABLES } from "@/lib/server/core/migrations";
@@ -14,7 +14,7 @@ describe("Core household foundation migrations", () => {
     // pg-mem otherwise rejects a repeated CREATE TABLE IF NOT EXISTS because
     // its AST coverage checker sees the skipped constraints as unconsumed.
     // SQL constraints remain active; actual DDL/restarts are also tested on PG.
-    const adapter = newDb({ noAstCoverageCheck: true }).adapters.createPg();
+    const adapter = coreMemoryDatabase().adapters.createPg();
     pool = new adapter.Pool() as DatabasePool;
     setDatabasePoolForTesting(pool);
     await ensureCoreDatabase();
@@ -46,7 +46,7 @@ describe("Core household foundation migrations", () => {
     await ensureCoreDatabase();
     expect((await pool.query("SELECT * FROM monura_household_memberships")).rows).toHaveLength(2);
     expect((await pool.query("SELECT is_instance_admin FROM monura_identities")).rows).toEqual([{ is_instance_admin: false }]);
-    expect((await pool.query("SELECT version, name FROM monura_core_migrations")).rows).toEqual([{ version: 1, name: "create-household-foundation" }]);
+    expect((await pool.query("SELECT version, name FROM monura_core_migrations")).rows).toEqual(CORE_MIGRATIONS.map(({ version, name }) => ({ version, name })));
     await expect(pool.query("INSERT INTO monura_household_memberships (household_id, identity_id) VALUES ($1, $2)", [a, identity])).rejects.toThrow();
   });
 
@@ -96,9 +96,9 @@ describe("Core household foundation migrations", () => {
   });
 
   it("rejects unknown future migrations", async () => {
-    await pool.query("INSERT INTO monura_core_migrations (version, name, checksum) VALUES (2, 'future', $1)", ["f".repeat(64)]);
+    await pool.query("INSERT INTO monura_core_migrations (version, name, checksum) VALUES ($1, 'future', $2)", [CORE_MIGRATIONS.length + 1, "f".repeat(64)]);
     setDatabasePoolForTesting(pool);
-    await expect(ensureCoreDatabase()).rejects.toThrow("unknown version 2");
+    await expect(ensureCoreDatabase()).rejects.toThrow(`unknown version ${CORE_MIGRATIONS.length + 1}`);
   });
 
   it("detects missing schema columns even when the migration is already recorded", async () => {

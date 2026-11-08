@@ -4,6 +4,11 @@ Stand: 08.11.2026. **Vom Benutzer genehmigt und als Epic #86 beauftragt.**
 Basis: `origin/main` auf `e721b8d` nach dem Merge von PR #85.
 Die lokale Instanz läuft mit dem funktional gleichen Feature-Stand `d187427`.
 
+Umsetzungsstand: #87 legt den verbindlichen Vertrag fest; #88 registriert Recipes
+mit Core v2, expliziter Zuweisung und geschütztem Rollout. Der
+[Registrierungs-Checkpoint](recipes-module-registration.md) beschreibt den aktuellen
+Stand. Die Befunde in Abschnitt 3 dokumentieren den Ausgangszustand vor der Auslagerung.
+
 ## 1. Zielbild und genehmigter Umfang
 
 `recipes` wird ein reguläres fünftes Fachmodul mit dem englischen UI-Namen

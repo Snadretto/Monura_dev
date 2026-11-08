@@ -51,9 +51,7 @@ describeWithPostgres("PostgreSQL Core household foundation", () => {
   it("creates and verifies the exact Core schema without automatic data or access grants", async () => {
     await ensureCoreDatabase();
     expect(await tableNames()).toEqual([...CORE_OWNED_TABLES]);
-    expect((await pool.query("SELECT version, name FROM monura_core_migrations")).rows).toEqual([
-      { version: 1, name: "create-household-foundation" }
-    ]);
+    expect((await pool.query("SELECT version, name FROM monura_core_migrations ORDER BY version")).rows).toEqual(CORE_MIGRATIONS.map(({ version, name }) => ({ version, name })));
     for (const table of CORE_OWNED_TABLES.filter(table => !table.endsWith("migrations"))) {
       expect((await pool.query(`SELECT * FROM ${table}`)).rows).toEqual([]);
     }
@@ -73,13 +71,43 @@ describeWithPostgres("PostgreSQL Core household foundation", () => {
     }
     expect((await pool.query("SELECT * FROM monura_household_memberships")).rowCount).toBe(2);
     expect((await pool.query("SELECT is_instance_admin FROM monura_identities")).rows).toEqual([{ is_instance_admin: false }]);
-    expect((await pool.query("SELECT * FROM monura_core_migrations")).rowCount).toBe(1);
+    expect((await pool.query("SELECT * FROM monura_core_migrations")).rowCount).toBe(CORE_MIGRATIONS.length);
     expect((await pool.query("SELECT household_id FROM monura_legacy_household")).rows).toEqual([{ household_id: a }]);
     await expect(pool.query("INSERT INTO monura_identities (id, issuer, subject) VALUES ($1, 'https://issuer.example.test', 'subject-a')", [randomUUID()])).rejects.toMatchObject({ code: "23505" });
     await expect(pool.query("INSERT INTO monura_household_memberships (household_id, identity_id) VALUES ($1, $2)", [a, identity])).rejects.toMatchObject({ code: "23505" });
     await expect(pool.query("INSERT INTO monura_household_modules (household_id, module_id) VALUES ($1, 'invalid')", [a])).rejects.toMatchObject({ code: "23514" });
     await expect(pool.query("INSERT INTO monura_household_modules (household_id, module_id) VALUES ($1, 'planning')", [randomUUID()])).rejects.toMatchObject({ code: "23503" });
     await expect(pool.query("DELETE FROM monura_households WHERE id = $1", [a])).rejects.toMatchObject({ code: "23503" });
+  });
+
+  it("upgrades a populated published Core v1 without changing old rows or granting Recipes", async () => {
+    await pool.query("CREATE TABLE monura_core_migrations(version integer PRIMARY KEY,name text NOT NULL,checksum char(64) NOT NULL,applied_at timestamptz NOT NULL DEFAULT now())");
+    await CORE_MIGRATIONS[0].up(pool);
+    await pool.query("INSERT INTO monura_core_migrations(version,name,checksum,applied_at) VALUES($1,$2,$3,'2026-10-11T12:00:00Z')", [CORE_MIGRATIONS[0].version, CORE_MIGRATIONS[0].name, CORE_MIGRATIONS[0].checksum]);
+    const identity = randomUUID(), household = randomUUID();
+    await pool.query("INSERT INTO monura_identities(id,issuer,subject) VALUES($1,'https://issuer.example.invalid','synthetic-v1')", [identity]);
+    await pool.query("INSERT INTO monura_households(id,name) VALUES($1,'Retained v1')", [household]);
+    await pool.query("INSERT INTO monura_household_memberships(household_id,identity_id) VALUES($1,$2)", [household, identity]);
+    await pool.query("INSERT INTO monura_household_modules(household_id,module_id) VALUES($1,'planning')", [household]);
+    const tables = ["monura_identities", "monura_households", "monura_household_memberships", "monura_household_modules", "monura_household_audit"];
+    const before = await Promise.all(tables.map(table => pool.query(`SELECT * FROM ${table}`)));
+    const ledger = (await pool.query("SELECT * FROM monura_core_migrations WHERE version=1")).rows;
+    await ensureCoreDatabase();
+    for (const [index, table] of tables.entries()) expect((await pool.query(`SELECT * FROM ${table}`)).rows).toEqual(before[index].rows);
+    expect((await pool.query("SELECT * FROM monura_core_migrations WHERE version=1")).rows).toEqual(ledger);
+    expect((await pool.query("SELECT version FROM monura_core_migrations ORDER BY version")).rows).toEqual([{ version: 1 }, { version: 2 }]);
+    await pool.query("INSERT INTO monura_household_modules(household_id,module_id) VALUES($1,'recipes')", [household]);
+    await expect(pool.query("INSERT INTO monura_household_modules(household_id,module_id) VALUES($1,'core')", [household])).rejects.toMatchObject({ code: "23514" });
+  });
+
+  it.each([
+    "ALTER TABLE monura_household_modules DROP CONSTRAINT monura_household_modules_module_id_check",
+    "ALTER TABLE monura_identities DROP CONSTRAINT monura_identities_issuer_check",
+    "ALTER TABLE monura_legacy_household DROP CONSTRAINT monura_legacy_household_singleton_id_check"
+  ])("retains all Core check verification after registration: %s", async drift => {
+    await ensureCoreDatabase(); await pool.query(drift);
+    setDatabasePoolForTesting(pool as unknown as DatabasePool, testOptions);
+    await expect(ensureCoreDatabase()).rejects.toThrow("Schema drift detected");
   });
 
   it("rolls back the complete bootstrap if schema verification fails", async () => {
@@ -98,10 +126,10 @@ describeWithPostgres("PostgreSQL Core household foundation", () => {
     await pool.query("UPDATE monura_core_migrations SET checksum = $1", ["0".repeat(64)]);
     setDatabasePoolForTesting(pool as unknown as DatabasePool, testOptions);
     await expect(ensureCoreDatabase()).rejects.toThrow("immutable application migration");
-    await pool.query("UPDATE monura_core_migrations SET checksum = $1", [CORE_MIGRATIONS[0].checksum]);
-    await pool.query("INSERT INTO monura_core_migrations (version, name, checksum) VALUES (2, 'future', $1)", ["f".repeat(64)]);
+    for (const migration of CORE_MIGRATIONS) await pool.query("UPDATE monura_core_migrations SET checksum = $1 WHERE version=$2", [migration.checksum, migration.version]);
+    await pool.query("INSERT INTO monura_core_migrations (version, name, checksum) VALUES ($1, 'future', $2)", [CORE_MIGRATIONS.length + 1, "f".repeat(64)]);
     setDatabasePoolForTesting(pool as unknown as DatabasePool, testOptions);
-    await expect(ensureCoreDatabase()).rejects.toThrow("unknown version 2");
+    await expect(ensureCoreDatabase()).rejects.toThrow(`unknown version ${CORE_MIGRATIONS.length + 1}`);
     expect((await pool.query("SELECT name FROM monura_households WHERE id = $1", [household])).rows).toEqual([{ name: "Preserve" }]);
   });
 
@@ -114,7 +142,7 @@ describeWithPostgres("PostgreSQL Core household foundation", () => {
     try {
       await Promise.all([first.ensureCoreDatabase(), second.ensureCoreDatabase()]);
       expect(await tableNames()).toEqual([...CORE_OWNED_TABLES]);
-      expect((await pool.query("SELECT version FROM monura_core_migrations")).rows).toEqual([{ version: 1 }]);
+      expect((await pool.query("SELECT version FROM monura_core_migrations ORDER BY version")).rows).toEqual(CORE_MIGRATIONS.map(({ version }) => ({ version })));
     } finally {
       first.setDatabasePoolForTesting(null);
       second.setDatabasePoolForTesting(null);

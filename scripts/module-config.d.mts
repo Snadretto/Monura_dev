@@ -1,4 +1,4 @@
-export type ModuleId = "pantry" | "planning" | "budget" | "vehicles";
+export type ModuleId = "pantry" | "planning" | "budget" | "vehicles" | "recipes";
 
 export type ModuleCapability =
   | "pantry.inventory"
@@ -6,6 +6,10 @@ export type ModuleCapability =
   | "pantry.storage-zones"
   | "pantry.reusable-item-catalog"
   | "planning.shopping-lists"
+  | "recipes.recipe-book"
+  | "recipes.meal-planning"
+  | "recipes.url-import"
+  | "recipes.starter-recipes"
   | "budget.accounts"
   | "budget.periods"
   | "budget.transactions"
@@ -70,6 +74,8 @@ export type ModuleExtensionCatalogEntry = Omit<
 export class ModuleConfigError extends Error {}
 
 export const MODULE_IDS: readonly ModuleId[];
+export const MODULE_ROLLOUT_BLOCKED_IDS: readonly ModuleId[];
+export function isModuleRuntimeReady(moduleId: string): boolean;
 export const MODULE_CATALOG: readonly ModuleCatalogEntry[];
 export const MODULE_EXTENSION_CATALOG: readonly ModuleExtensionCatalogEntry[];
 

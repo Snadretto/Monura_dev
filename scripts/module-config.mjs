@@ -7,7 +7,16 @@ export class ModuleConfigError extends Error {
   }
 }
 
-export const MODULE_IDS = Object.freeze(["pantry", "planning", "budget", "vehicles"]);
+export const MODULE_IDS = Object.freeze(["pantry", "planning", "budget", "vehicles", "recipes"]);
+
+// #88 registers Recipes for explicit configuration/assignment. Remove this gate
+// only after #89–#93 deliver the ownership handover and complete runtime boundary.
+// Deliberately not environment-controlled: configuration cannot bypass the rollout.
+export const MODULE_ROLLOUT_BLOCKED_IDS = Object.freeze(["recipes"]);
+
+export function isModuleRuntimeReady(moduleId) {
+  return MODULE_IDS.includes(moduleId) && !MODULE_ROLLOUT_BLOCKED_IDS.includes(moduleId);
+}
 
 // Deployments created before Vehicles existed may not have an explicit module setting.
 // Keep that legacy fallback stable so updates never enable a new data-owning module silently.
@@ -72,6 +81,17 @@ export const MODULE_CATALOG = Object.freeze([
       "vehicles.fleet",
       "vehicles.records"
     ])
+  }),
+  Object.freeze({
+    id: "recipes",
+    label: "Recipes",
+    metadata: Object.freeze({
+      symbol: "RC",
+      caption: "Recipes and meal planning",
+      description: "Keep household recipes, import sources, and plan weekly meals.",
+      href: "/#recipes"
+    }),
+    capabilities: Object.freeze(["recipes.recipe-book", "recipes.meal-planning", "recipes.url-import", "recipes.starter-recipes"])
   })
 ]);
 
@@ -168,7 +188,7 @@ function cloneExtensionManifest(extensionManifest) {
 }
 
 export function resolveEffectiveModuleManifest(moduleIds = MODULE_IDS) {
-  const enabledModuleIds = canonicalizeModuleIds(moduleIds);
+  const enabledModuleIds = canonicalizeModuleIds(moduleIds).filter(isModuleRuntimeReady);
   const enabledModuleIdSet = new Set(enabledModuleIds);
   const modules = MODULE_CATALOG.filter((moduleManifest) =>
     enabledModuleIdSet.has(moduleManifest.id)

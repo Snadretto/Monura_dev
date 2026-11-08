@@ -4,6 +4,11 @@ Read only the reference needed for the task. Paths are repository-relative.
 The [household feature checkpoint](../feature-checkpoint.md) describes the connected
 runtime; domain APIs use the authenticated household transaction boundary.
 
+The registered module IDs are `pantry`, `planning`, `budget`, `vehicles`, `recipes`.
+Core v2 accepts an explicit Recipes household assignment without adding membership or
+enabling runtime access. The code-controlled rollout gate rejects Recipes before backend
+loading; configuration and assignment alone do not make it available. Legacy defaults
+remain unchanged. See the [registration checkpoint](../planning/recipes-module-registration.md).
 
 Payload validators reject unexpected fields. Empty bodies are allowed by `readJsonBody`, but service update functions reject empty update payloads.
 

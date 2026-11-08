@@ -13,11 +13,12 @@ INFO_FILE="${RUNTIME_DIR}/deployment-info.txt"
 CREDENTIALS_FILE="${RUNTIME_DIR}/initial-credentials.txt"
 COMPOSE_FILE=""
 PROJECT_NAME="monura-production"
-MONURA_ALL_MODULES="pantry,planning,budget,vehicles"
+MONURA_ALL_MODULES="pantry,planning,budget,vehicles,recipes"
+MONURA_INSTALL_DEFAULT_MODULES="pantry,planning,budget,vehicles"
 MONURA_LEGACY_DEFAULT_MODULES="pantry,planning,budget"
 MONURA_MODULE_CONFIG_WAS_MISSING=0
 
-declare -a MONURA_MODULE_IDS=(pantry planning budget vehicles)
+declare -a MONURA_MODULE_IDS=(pantry planning budget vehicles recipes)
 
 COMPOSE_ARGS=()
 MAINTENANCE_LOCK_FILE="${RUNTIME_DIR}/maintenance.lock"
@@ -61,7 +62,7 @@ normalize_enabled_modules() {
     fi
 
     case "${token}" in
-      pantry | planning | budget | vehicles)
+      pantry | planning | budget | vehicles | recipes)
         selected["${token}"]=1
         ;;
       *)

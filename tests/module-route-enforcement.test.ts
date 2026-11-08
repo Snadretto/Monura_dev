@@ -5,7 +5,8 @@ const backendLoaderMocks = vi.hoisted(() => ({
   loadBudgetBackend: vi.fn(),
   loadPantryBackend: vi.fn(),
   loadPlanningBackend: vi.fn(),
-  loadVehiclesBackend: vi.fn()
+  loadVehiclesBackend: vi.fn(),
+  loadRecipesBackend: vi.fn()
 }));
 
 vi.mock("@/lib/server/module-backend-loader", () => backendLoaderMocks);
@@ -24,6 +25,7 @@ import { GET as getMeals } from "@/app/api/planning/meals/route";
 import { GET as getRuns } from "@/app/api/planning/procurement-runs/route";
 import { GET as getStock } from "@/app/api/planning/pantry-stock/route";
 import { GET as getVehicles } from "@/app/api/vehicles/route";
+import { GET as getStandaloneRecipes } from "@/app/api/recipes/route";
 import { householdAuthFixture } from "./helpers/household-auth-fixture";
 
 const originalEnabledModules = process.env.MONURA_ENABLED_MODULES;
@@ -58,6 +60,14 @@ async function authenticatedRequest(
 }
 
 describe("disabled module route enforcement", () => {
+  it.each(["planning", "recipes", "recipes,planning"])("keeps Recipes rollout blocked with configuration %s", async enabled => {
+    process.env.MONURA_ENABLED_MODULES = enabled;
+    const result = await getStandaloneRecipes(await authenticatedRequest("http://localhost/api/recipes"));
+    expect(result.status).toBe(404);
+    expect(result.headers.get("cache-control")).toBe("private, no-store");
+    expect(await result.json()).toEqual({ error: "Not found." });
+    expect(backendLoaderMocks.loadRecipesBackend).not.toHaveBeenCalled();
+  });
   it.each(["planning", "pantry,planning,budget"])(
     "keeps authentication ahead of every module under %s",
     async (enabled) => {
@@ -67,6 +77,7 @@ describe("disabled module route enforcement", () => {
         getPantryItems(new NextRequest("http://localhost/api/items")),
         getShoppingLists(new NextRequest("http://localhost/api/shopping-lists")),
         getRecipes(new NextRequest("http://localhost/api/planning/recipes")),
+        getStandaloneRecipes(new NextRequest("http://localhost/api/recipes")),
         previewImport(new NextRequest("http://localhost/api/planning/recipe-import", { method: "POST" })),
         confirmImport(new NextRequest("http://localhost/api/planning/recipe-import/confirm", { method: "POST" })),
         getStarters(new NextRequest("http://localhost/api/planning/starter-recipes")),
@@ -92,6 +103,7 @@ describe("disabled module route enforcement", () => {
       expect(backendLoaderMocks.loadPlanningBackend).not.toHaveBeenCalled();
       expect(backendLoaderMocks.loadBudgetBackend).not.toHaveBeenCalled();
       expect(backendLoaderMocks.loadVehiclesBackend).not.toHaveBeenCalled();
+      expect(backendLoaderMocks.loadRecipesBackend).not.toHaveBeenCalled();
     }
   );
 

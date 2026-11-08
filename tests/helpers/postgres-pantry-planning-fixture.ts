@@ -40,7 +40,7 @@ export async function postgresPantryPlanningFixture(enabledModuleIds: ModuleId[]
   async function grant() {
     await admin.query(`GRANT USAGE ON SCHEMA ${schema} TO ${role}`);
     const tables = enabledModuleIds.flatMap(getModuleOwnedTables);
-    await pool.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${tables.join(", ")} TO ${role}`);
+    if (tables.length) await pool.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${tables.join(", ")} TO ${role}`);
     const sequences = (await pool.query<{ name: string }>(
       `SELECT DISTINCT s.relname AS name FROM pg_class s JOIN pg_depend d ON d.objid=s.oid AND d.classid='pg_class'::regclass
        JOIN pg_class t ON t.oid=d.refobjid WHERE s.relkind='S' AND s.relnamespace=current_schema()::regnamespace

@@ -216,6 +216,7 @@ const MATRIX_FIXTURES: Record<string, JsonFixture> = {
 };
 
 const MODULE_REQUEST_PATHS: Record<ModuleId, string[]> = {
+  recipes: [], // Rollout-blocked registration must never load a domain path.
   pantry: [
     "/api/items",
     "/api/overview",

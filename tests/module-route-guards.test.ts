@@ -39,6 +39,7 @@ const CORE_ROUTE_INVENTORY = [
 ];
 
 const MODULE_ROUTE_INVENTORY = {
+  recipes: ["app/api/recipes/route.ts"],
   pantry: [
     "app/api/items/[id]/adjust/route.ts",
     "app/api/items/[id]/route.ts",

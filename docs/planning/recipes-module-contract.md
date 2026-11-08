@@ -5,9 +5,10 @@ Stand: 08.11.2026 · [Epic #86](https://github.com/Snadretto/Monura_dev/issues/8
 
 Der Benutzer hat den [Auslagerungsplan](recipes-module-extraction-plan.md) mit
 Rezeptbuch **und Wochenplanung** in Recipes freigegeben. Dieser Vertrag legt den
-Zielzustand für #88–#94 fest. Der aktuelle Runtime-Stand enthält weiterhin vier
-Module; der PostgreSQL-Nachweis ist ein isoliertes Protokollmodell. Es gibt noch
-keine ausgerollte Recipes-Modulgrenze.
+Zielzustand für #88–#94 fest. [#88 registriert Recipes](recipes-module-registration.md)
+hinter einer Rollout-Sperre; vier Module bleiben nutzbar. Der PostgreSQL-Nachweis
+dieses Vertrags ist ein isoliertes Protokollmodell. Die Rezeptdaten und Funktionen
+werden erst mit den Folgepaketen überführt.
 
 ## 1. Eigentümer und Modulauswahl
 

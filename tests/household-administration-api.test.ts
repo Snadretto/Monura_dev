@@ -178,7 +178,7 @@ describe("household administration HTTP boundary", () => {
     expect((await record(a.id)).moduleIds).toEqual(["pantry", "planning"]);
     expect((await record(b.id)).moduleIds).toEqual(["budget", "vehicles"]);
     const inventory = await list(request()).then(response => response.json());
-    expect(inventory.modules).toContainEqual({ id: "vehicles", label: "Vehicles", globallyEnabled: false });
+    expect(inventory.modules).toContainEqual({ id: "vehicles", label: "Vehicles", globallyEnabled: false, runtimeReady: true });
     expect(process.env.MONURA_ENABLED_MODULES).toBe("planning");
     expect((await record(fixture.b)).moduleIds).toEqual(["planning"]);
   });

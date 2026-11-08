@@ -13,7 +13,8 @@ const owners = {
   pantry: /^app\/api\/(items|zones|pantry-standard-items|overview)(\/|$)/,
   planning: /^app\/api\/(shopping-(lists|items)(\/|$)|planning\/)/,
   budget: /^app\/api\/budget\//,
-  vehicles: /^app\/api\/vehicles\//
+  vehicles: /^app\/api\/vehicles\//,
+  recipes: /^app\/api\/recipes\//
 };
 
 // Discover supported methods, not guessed URLs/methods that could merely return 405.

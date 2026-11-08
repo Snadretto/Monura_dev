@@ -5,7 +5,7 @@ import React from "react";
 
 import { ModuleErrorBoundary } from "@/components/shell/module-error-boundary";
 import type { PantrySection } from "@/components/modules/pantry/pantry-app";
-import type { EffectiveModuleManifest, ModuleId } from "@/lib/modules";
+import { isModuleRuntimeReady, type EffectiveModuleManifest, type ModuleId } from "@/lib/modules";
 import type { ModuleApiClient } from "@/lib/client/api-client";
 import type { UserProfile } from "@/lib/types";
 
@@ -95,13 +95,15 @@ export function ModuleHost({
   onPantrySectionChange
 }: ModuleHostProps) {
   const moduleManifest = manifest.modules.find((module) => module.id === activeModule);
-  if (!moduleManifest) {
+  if (!moduleManifest || !isModuleRuntimeReady(activeModule)) {
     return null;
   }
 
   let entry: React.ReactNode;
 
   switch (activeModule) {
+    case "recipes":
+      return null; // #91 supplies the standalone entry after the ownership handover.
     case "pantry":
       entry = (
         <PantryApp

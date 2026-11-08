@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import type { ModuleId } from "@/lib/modules";
+import { MODULE_IDS, type ModuleId } from "@/lib/modules";
 import { getModuleOwnedTables } from "@/lib/server/module-data";
 
 function readProjectFile(relativePath: string): string {
@@ -21,6 +21,7 @@ function listRouteFiles(directory: string): string[] {
 }
 
 function routeOwner(routeFile: string): ModuleId | "core" {
+  if (routeFile.startsWith("app/api/recipes/")) return "recipes";
   if (routeFile.startsWith("app/api/vehicles/")) return "vehicles";
   if (routeFile.startsWith("app/api/budget/")) return "budget";
   if (
@@ -90,7 +91,8 @@ describe("module backend boundaries", () => {
       pantry: "loadPantryBackend",
       planning: "loadPlanningBackend",
       budget: "loadBudgetBackend",
-      vehicles: "loadVehiclesBackend"
+      vehicles: "loadVehiclesBackend",
+      recipes: "loadRecipesBackend"
     };
     const routeFiles = listRouteFiles(path.join(process.cwd(), "app", "api"));
 
@@ -122,7 +124,7 @@ describe("module backend boundaries", () => {
   });
 
   it("owns every application table exactly once and keeps purge restrictive", () => {
-    const inventories = (["pantry", "planning", "budget", "vehicles"] as const).flatMap((moduleId) =>
+    const inventories = MODULE_IDS.flatMap((moduleId) =>
       getModuleOwnedTables(moduleId).map((table) => ({ moduleId, table }))
     );
     const names = inventories.map(({ table }) => table);

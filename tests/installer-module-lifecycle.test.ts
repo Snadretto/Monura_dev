@@ -4,6 +4,10 @@ import os from "node:os";
 import path from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
+import { MODULE_IDS } from "@/lib/modules";
+
+const moduleSelections = Array.from({ length: 2 ** MODULE_IDS.length - 1 }, (_, mask) =>
+  MODULE_IDS.filter((_, index) => ((mask + 1) & (1 << index)) !== 0).join(","));
 
 const temporaryDirectories: string[] = [];
 
@@ -61,6 +65,20 @@ afterEach(() => {
 });
 
 describe("installer module lifecycle", () => {
+  it("keeps pending Recipes out of fresh/legacy defaults and labels explicit configuration", () => {
+    const result = runBash(`
+      source installation/modules.sh
+      printf '%s|%s\\n' "\${MONURA_INSTALL_DEFAULT_MODULES}" "\${MONURA_LEGACY_DEFAULT_MODULES}"
+      MONURA_ENABLED_MODULES="$(selection_after_enable planning recipes)"
+      configured_modules_json "\${MONURA_ENABLED_MODULES}"
+      list_modules
+    `);
+    expect(result.status, result.stderr).toBe(0);
+    const lines = result.stdout.trim().split(/\r?\n/);
+    expect(lines[0]).toBe("pantry,planning,budget,vehicles|pantry,planning,budget");
+    expect(JSON.parse(lines[1])).toEqual({ enabledModuleIds: ["planning", "recipes"], extensions: [] });
+    expect(result.stdout).toContain("Recipes is registered for configuration but is not available yet.");
+  });
   it("prints lifecycle help without Docker or an installed runtime", () => {
     const result = runBash(
       'MONURA_MODULES_SOURCE_ONLY=0 "${BASH}" installation/modules.sh --help'
@@ -75,11 +93,7 @@ describe("installer module lifecycle", () => {
   it("canonicalizes every non-empty selection and rejects empty, unknown, or core targets", () => {
     const result = runBash(`
       source installation/modules.sh
-      for selection in \
-        pantry planning budget vehicles \
-        pantry,planning pantry,budget pantry,vehicles planning,budget planning,vehicles budget,vehicles \
-        pantry,planning,budget pantry,planning,vehicles pantry,budget,vehicles planning,budget,vehicles \
-        pantry,planning,budget,vehicles
+      for selection in ${moduleSelections.join(" ")}
       do
         normalize_enabled_modules "\${selection}"
       done
@@ -93,24 +107,7 @@ describe("installer module lifecycle", () => {
 
     expect(result.error).toBeUndefined();
     expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout.trim().split(/\r?\n/)).toEqual([
-      "pantry",
-      "planning",
-      "budget",
-      "vehicles",
-      "pantry,planning",
-      "pantry,budget",
-      "pantry,vehicles",
-      "planning,budget",
-      "planning,vehicles",
-      "budget,vehicles",
-      "pantry,planning,budget",
-      "pantry,planning,vehicles",
-      "pantry,budget,vehicles",
-      "planning,budget,vehicles",
-      "pantry,planning,budget,vehicles",
-      "pantry,budget"
-    ]);
+    expect(result.stdout.trim().split(/\r?\n/)).toEqual([...moduleSelections, "pantry,budget"]);
   });
 
   it("implements the required Planning-to-all lifecycle and recomputes the integration", () => {
@@ -166,7 +163,7 @@ describe("installer module lifecycle", () => {
       purge_module core
     `);
     expect(corePurge.status).toBe(2);
-    expect(corePurge.stderr).toContain("purge requires pantry, planning, budget, or vehicles");
+    expect(corePurge.stderr).toContain("purge requires pantry, planning, budget, vehicles, or recipes");
   });
 
   it("treats a missing legacy setting as the pre-Vehicles set and ignores an ambient override", () => {

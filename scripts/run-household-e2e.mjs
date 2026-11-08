@@ -142,7 +142,7 @@ try {
   const testEnvironment = { ...environment,
     MONURA_DB_DSN: `postgresql://monura_e2e:${password}@127.0.0.1:${dbPort}/monura_e2e?sslmode=disable`,
     MONURA_DB_SSLMODE: "disable", MONURA_HOUSEHOLD_DB_ROLE: `monura_e2e_${suffix}`,
-    MONURA_ENABLED_MODULES: "pantry,planning,budget,vehicles",
+    MONURA_ENABLED_MODULES: "pantry,planning,budget,vehicles,recipes",
     MONURA_UPLOAD_ROOT: path.join(artifacts, "uploads"), MONURA_KEYCLOAK_URL: authURL,
     MONURA_KEYCLOAK_INTERNAL_URL: authURL, MONURA_KEYCLOAK_REALM: realm, MONURA_KEYCLOAK_CLIENT_ID: "monura-web",
     MONURA_KEYCLOAK_REDIRECT_URI: `${baseURL}/auth/callback`,

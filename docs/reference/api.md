@@ -24,6 +24,7 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 
 | Route | Methods | Service functions |
 | --- | --- | --- |
+| `/api/recipes` | `GET` | Reserved Recipes-owned entry (#88): 401 without authentication; private 404 behind the rollout gate before context/backend loading. No placeholder data. |
 | `/api/planning/recipe-import` | `POST` | Public Recipe JSON-LD → editable preview, no writes. See [URL import contract](../planning-recipe-url-import.md). |
 | `/api/planning/recipe-import/confirm` | `POST` | Reviewed recipe and explicit ingredient choices → atomic 201 `{ recipe }`; no provider fetch/stock/list changes. |
 | `/api/health` | `GET` | Returns `{ status: "ok" }`. |

@@ -123,8 +123,10 @@ Save the credentials in a password manager. Do not email or commit `.env`,
 
 The deployment stores its authoritative module selection as `MONURA_ENABLED_MODULES` in the private
 Compose `.env` file and repeats the non-sensitive result in `deployment-info.txt`. The value is
-always a canonical, non-empty comma-separated set in `pantry`, `planning`, `budget`, `vehicles` order. These are
-all supported selections:
+always a canonical, non-empty comma-separated set in `pantry`, `planning`, `budget`, `vehicles`,
+`recipes` order. All 31 non-empty subsets are accepted. Fresh interactive installations default to
+the four established modules; Recipes requires explicit selection. These are the established
+operational selections:
 
 | Canonical value | Pantry/Planning integration |
 | --- | --- |
@@ -148,6 +150,14 @@ Input is trimmed, lowercased, deduplicated, and reordered canonically. An empty 
 comma element, or an unknown module name is rejected. For compatibility, an older deployment whose
 `.env` has no `MONURA_ENABLED_MODULES` line behaves as `pantry,planning,budget`; the next module
 mutation or update persists that canonical value.
+
+Recipes is registered by #88 but remains behind a code-controlled rollout gate until the
+extraction release. For example, `planning,recipes` is a valid configured selection, but only
+Planning is currently available. `modules.sh list` (including JSON) reports configuration;
+it does not grant access. Household assignment is explicit and independently audited. The
+maintenance verifier reports pending and runtime module IDs when Recipes is configured.
+Recipes has no domain migration chain yet and its purge is blocked. Existing recipe and meal
+features remain Planning-owned. See the [registration checkpoint](../docs/planning/recipes-module-registration.md).
 
 ### Optional vehicle invoice OCR
 

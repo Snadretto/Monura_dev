@@ -98,10 +98,15 @@ through a self-hosted adapter, set `MONURA_VEHICLE_OCR_URL`; optionally set
 receives multipart fields `file` and `document_type` and returns JSON `{ "text": "...", "confidence": 0.9 }`.
 
 Optional application modules are selected at runtime with `MONURA_ENABLED_MODULES`. Use a
-comma-separated, non-empty subset of `pantry`, `planning`, `budget`, and `vehicles`, for example
+comma-separated, non-empty subset of `pantry`, `planning`, `budget`, `vehicles`, and `recipes`, for example
 `MONURA_ENABLED_MODULES=planning,budget`. Values are normalized and deduplicated; empty or unknown
 module IDs stop the server with a configuration error. When the setting is absent, the legacy
-Pantry/Planning/Budget set remains enabled so an update never activates Vehicles implicitly.
+Pantry/Planning/Budget set remains enabled so an update never activates additional modules implicitly.
+
+Recipes is currently [registered behind a rollout gate](docs/planning/recipes-module-registration.md).
+It can be explicitly configured/assigned but remains unavailable; its effective
+manifest and data APIs stay closed. Existing recipes and weekly meals continue to
+run in Planning until the coordinated extraction is implemented.
 
 The authenticated Core shell, health/session/module APIs, migration ledger, and Keycloak identity
 services are permanent parts of every deployment; they are not selectable modules or purge targets.

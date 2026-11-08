@@ -12,8 +12,11 @@ is accepted; its all-recipe culinary content review remains separate.
 The user approved [Recipes extraction Epic #86](planning/recipes-module-extraction-plan.md),
 including the weekly meal plan. Work begins with #87's
 [ownership/integration contract and isolated PostgreSQL model](planning/recipes-module-contract.md).
-The runtime still has four modules; #88–#94 will implement the new module, migration,
-UI/integrations and acceptance. The existing local Docker release remains unchanged
+[#88 registers Recipes](planning/recipes-module-registration.md) as a fifth configurable
+module with Core v2, explicit household assignment and installer support. Its
+code-controlled rollout gate keeps it unavailable; four modules remain operational.
+Recipes data/features remain Planning-owned until #89–#93 deliver the handover and
+integration. #94 records final documentation/human acceptance. The existing local Docker release remains unchanged
 during repository-only extraction work.
 
 ## Recipe-planning acceptance record (2026-10-25)
