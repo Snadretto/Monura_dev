@@ -2,7 +2,7 @@
 
 Read only the reference needed for the task. Paths are repository-relative.
 The [household feature checkpoint](../feature-checkpoint.md) describes the connected
-runtime; retained domain APIs/UI below are blocked pending household conversion.
+runtime; all four domain modules use validated household contexts.
 
 
 `components/monura-app.tsx` is a small authenticated shell. It owns session/module metadata,
@@ -21,7 +21,7 @@ Modules:
 | --- | --- |
 | `home` | Launcher cards for the other workspaces. |
 | `pantry` | Inventory and Zones subviews. Inventory contains stats, filters, the prioritized expired/expiring/low-stock alert rail, item cards, a zone-policy-aware add/edit drawer, and consume/restock actions. Zones contains zone create/edit/delete, summary cards, acceptance-mode controls, and the standardized item catalog. |
-| `planning` | Shopping lists, household recipes, 50 Swiss starter templates, weekly meals and cross-week procurement runs. Standalone paths use only Planning APIs. With both modules effective, separate Pantry-owned extensions provide explicit ingredient links, stock/expiry review and confirmed shopping updates. |
+| `planning` | Shopping lists, household recipes, reviewed URL imports, 50 Swiss starter templates, weekly meals and cross-week procurement runs. Standalone paths use only Planning APIs. With both modules effective, separate Pantry-owned extensions provide explicit ingredient links, stock/expiry review and confirmed shopping updates. |
 | `budget` | Standalone `BudgetApp`: monthly current/target plan, category setup, separate cost/revenue entry, dated automatic rules, category progress, goals, creditors, exports, and receipt drafts. |
 
 `lib/client/api-client.ts` provides the shared JSON fetch behavior: a `401` redirects to

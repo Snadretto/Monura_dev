@@ -24,6 +24,8 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 
 | Route | Methods | Service functions |
 | --- | --- | --- |
+| `/api/planning/recipe-import` | `POST` | Public Recipe JSON-LD → editable preview, no writes. See [URL import contract](../planning-recipe-url-import.md). |
+| `/api/planning/recipe-import/confirm` | `POST` | Reviewed recipe and explicit ingredient choices → atomic 201 `{ recipe }`; no provider fetch/stock/list changes. |
 | `/api/health` | `GET` | Returns `{ status: "ok" }`. |
 | `/api/auth-config` | `GET` | `getRequestSession`, `buildAuthConfig`; clears stale session cookie if needed. |
 | `/api/session`, `/api/households` | `GET` | Current profile, own active households, active selection, context revision, CSRF token and admin flag. No OIDC tokens or foreign directory. |

@@ -28,6 +28,7 @@ export {
 } from "./meal-service";
 export { setPlanningPantryLink, validatePantryLink } from "./pantry-link-service";
 export { fetchStarterCatalog, importStarterRecipes } from "./starter-service";
+export { previewRecipeUrlImport, saveImportedRecipe } from "./recipe-import-service";
 export { prepareProcurementPreview, saveProcurementPreview, prepareProcurementConfirmation, confirmProcurementPreview } from "./procurement-service";
 
 type ShoppingListPayload = {

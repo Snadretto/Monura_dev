@@ -7,6 +7,15 @@ PR #67. Security audit results remain dated observations; they do not establish 
 device or production operational validation. Current Planning approval and checks are
 recorded in [the #78 handover](planning-acceptance.md).
 
+## Recipe import dependencies (2026-11-08)
+
+The [reviewed URL importer (#79)](planning-recipe-url-import.md) adds direct runtime
+dependencies `ipaddr.js` 2.5.0 for IP classification and `parse5` 8.1.1 for inert HTML
+parsing. `parse5` previously existed only through development tooling; its updated
+`entities` 9.0.0 dependency is now also needed at runtime. Production and complete
+npm audits report zero findings at this checkpoint. No audit suppression is added;
+network target checks, byte/deadline limits and safe output remain application rules.
+
 ## Test-tooling patch follow-up (2026-10-22)
 
 The [first fixture-repair CI](https://github.com/Snadretto/Monura_dev/actions/runs/39820499031)

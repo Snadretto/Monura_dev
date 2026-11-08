@@ -53,6 +53,8 @@
 - Planning quantities use exact decimal/rational arithmetic. Aggregate the complete
   procurement run before purchase rounding. Pantry stock needs an explicit identity
   link; names, singular/plural and matching labels never establish one automatically.
+- Recipe URL imports follow `docs/planning-recipe-url-import.md`: bounded public-only
+  pinned-DNS transport, text-only output and explicit review before atomic saving.
 - Real credentials, tokens and local tester accounts belong outside tracked files.
   Tests use synthetic identities and disposable fixtures.
 - Preserve request cancellation, draft state, accessible editors and module error isolation.

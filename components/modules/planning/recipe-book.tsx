@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { RecipeEditor } from "@/components/modules/planning/recipe-editor";
 import { StarterRecipePicker } from "@/components/modules/planning/starter-recipe-picker";
+import { RecipeUrlImporter } from "@/components/modules/planning/recipe-url-importer";
 import { requestJson } from "@/lib/client/api-client";
 import { scaledRecipeAmount } from "@/lib/client/recipe-helpers";
 import { parseServings } from "@/lib/quantities";
@@ -56,6 +57,8 @@ export function RecipeBook({ apiClient = requestJson, onChanged }: { apiClient?:
   const [editorOpen, setEditorOpen] = useState(false);
   const [starterMounted, setStarterMounted] = useState(false);
   const [starterOpen, setStarterOpen] = useState(false);
+  const [importMounted, setImportMounted] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const lifetime = useRef<AbortController | null>(null);
   const busy = useRef(false);
   const selected = recipes.find(recipe => recipe.id === selectedId);
@@ -105,8 +108,9 @@ export function RecipeBook({ apiClient = requestJson, onChanged }: { apiClient?:
 
   return <section className="inventory-panel recipe-book" aria-label="Recipe book">
     <div className="panel-heading"><div><p className="panel-kicker">Recipes</p><h2>Your household recipe book</h2></div>
-      <div className="item-actions"><button className="button button-secondary" type="button" disabled={pending || editorRecipe !== undefined} onClick={() => { setStarterMounted(true); setStarterOpen(true); }}>Add Swiss starter recipes</button>
-        <button className="button button-primary" type="button" disabled={pending || starterMounted} onClick={() => editorRecipe === undefined ? openEditor(null) : setEditorOpen(true)}>{editorRecipe === undefined ? "New recipe" : "Resume recipe draft"}</button></div>
+      <div className="item-actions"><button className="button button-secondary" type="button" disabled={pending || editorRecipe !== undefined || importMounted} onClick={() => { setStarterMounted(true); setStarterOpen(true); }}>Add Swiss starter recipes</button>
+        <button className="button button-secondary" type="button" disabled={pending || starterMounted || editorRecipe !== undefined} onClick={() => { setImportMounted(true); setImportOpen(true); }}>{importMounted ? "Resume URL import" : "Import recipe from URL"}</button>
+        <button className="button button-primary" type="button" disabled={pending || starterMounted || importMounted} onClick={() => editorRecipe === undefined ? openEditor(null) : setEditorOpen(true)}>{editorRecipe === undefined ? "New recipe" : "Resume recipe draft"}</button></div>
     </div>
     <div className="recipe-filters">
       <label>Search recipes<input type="search" maxLength={120} placeholder="Title or ingredient" value={search} onChange={event => setSearch(event.target.value)} /></label>
@@ -118,8 +122,10 @@ export function RecipeBook({ apiClient = requestJson, onChanged }: { apiClient?:
       <div className="recipe-list" aria-label="Recipes">{recipes.map(recipe => <button type="button" key={recipe.id} className={`shopping-list-card${selectedId === recipe.id ? " is-active" : ""}`} aria-pressed={selectedId === recipe.id} onClick={() => setSelectedId(recipe.id)}>
         <strong>{recipe.title}</strong><span>{recipe.baseServings} servings · {recipe.ingredients.length} ingredients{recipe.archived ? " · Archived" : ""}</span>
       </button>)}</div>
-      {selected ? <RecipeDetail key={`${selected.id}:${selected.revision}`} recipe={selected} pending={pending || starterMounted} hasDraft={editorRecipe !== undefined} onEdit={() => openEditor(selected)} onArchive={() => void toggleArchive(selected)} /> : null}
+      {selected ? <RecipeDetail key={`${selected.id}:${selected.revision}`} recipe={selected} pending={pending || starterMounted || importMounted} hasDraft={editorRecipe !== undefined} onEdit={() => openEditor(selected)} onArchive={() => void toggleArchive(selected)} /> : null}
     </div>}
+    {importMounted ? <RecipeUrlImporter open={importOpen} apiClient={apiClient} onClose={() => setImportOpen(false)} onDiscard={() => { setImportMounted(false); setImportOpen(false); }}
+      onSaved={recipe => { setImportMounted(false); setImportOpen(false); setSelectedId(recipe.id); setSearch(""); setArchived("false"); setNotice("Imported recipe saved."); setReload(value => value + 1); onChanged?.(); }} /> : null}
     {starterMounted ? <StarterRecipePicker open={starterOpen} apiClient={apiClient} onClose={() => setStarterOpen(false)}
       onDiscard={() => { setStarterOpen(false); setStarterMounted(false); }}
       onAdded={result => { setStarterOpen(false); setStarterMounted(false); setSearch(""); setArchived("false"); setSelectedId(result.recipeIds[0] || null);

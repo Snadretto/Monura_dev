@@ -32,6 +32,7 @@ for scope, evidence and remaining device/production checks. Production rollout i
 - Explicitly link ingredients to Pantry, review stock/expiry and confirm only missing shopping quantities
 - Preserve manual shopping items and recorded purchases when recalculating; no automatic stock movements
 - Choose from 50 Swiss starter recipes and import editable household copies without overwriting existing recipes
+- Import supported public recipe URLs into editable drafts with source attribution and explicit ingredient/quantity review
 - Manage vehicle master data, a one-time starting odometer with fuel/charge-derived progress, or trip-distance history for vehicles without energy tracking
 - Track leased-vehicle contract rates and distance allowances with monthly availability, end-of-term projection, document links, and accrued costs per kilometre
 - Store typed and custom type-approval data, itemized service work, next-service thresholds, and protected invoice links
@@ -104,7 +105,7 @@ Pantry/Planning/Budget set remains enabled so an update never activates Vehicles
 
 The authenticated Core shell, health/session/module APIs, migration ledger, and Keycloak identity
 services are permanent parts of every deployment; they are not selectable modules or purge targets.
-Planning offers recipes, the Swiss starter catalog, weekly meals, procurement-run management
+Planning offers recipes, [reviewed URL imports](docs/planning-recipe-url-import.md), the Swiss starter catalog, weekly meals, procurement-run management
 and manual shopping lists without Pantry. Stock/expiry review, shopping preview/confirmation
 and direct-restock controls require both effective module assignments. Pantry names such as
 “Ei” can be explicitly linked to a recipe ingredient named “Eier”; no inventory reset or

@@ -63,6 +63,8 @@ const MODULE_ROUTE_INVENTORY = {
     "app/api/planning/procurement-runs/[id]/confirm/route.ts",
     "app/api/planning/procurement-runs/[id]/route.ts",
     "app/api/planning/procurement-runs/route.ts",
+    "app/api/planning/recipe-import/confirm/route.ts",
+    "app/api/planning/recipe-import/route.ts",
     "app/api/planning/recipes/[id]/route.ts",
     "app/api/planning/recipes/route.ts",
     "app/api/planning/starter-recipes/route.ts",

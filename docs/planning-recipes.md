@@ -97,7 +97,10 @@ with the ingredient dimension. An unquantified row requires both quantity/unit n
 and a non-blank note; it is never silently converted into a measured zero.
 Limits are 120 characters for names/titles, 20,000 for instructions and 1000 for notes.
 Source URLs are optional HTTP(S) links up to 2048 characters without user information;
-they are stored, never fetched. Text is data, not rendered HTML.
+CRUD stores them without fetching. The separate [URL import workflow](planning-recipe-url-import.md)
+reads supported public sources into reviewed drafts and saves through the same owning
+recipe/ingredient services. Attribution uses preparation text; no schema change is needed.
+Text is data, not rendered HTML.
 
 ## Revisions, snapshots and concurrent writes
 

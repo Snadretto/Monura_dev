@@ -16,6 +16,8 @@ import { GET as getPantryItems, POST as createPantryItem } from "@/app/api/items
 import { PATCH as updateShoppingItem } from "@/app/api/shopping-items/[id]/route";
 import { GET as getShoppingLists } from "@/app/api/shopping-lists/route";
 import { GET as getRecipes } from "@/app/api/planning/recipes/route";
+import { POST as previewImport } from "@/app/api/planning/recipe-import/route";
+import { POST as confirmImport } from "@/app/api/planning/recipe-import/confirm/route";
 import { GET as getStarters, POST as importStarters } from "@/app/api/planning/starter-recipes/route";
 import { GET as getIngredients } from "@/app/api/planning/ingredients/route";
 import { GET as getMeals } from "@/app/api/planning/meals/route";
@@ -65,6 +67,8 @@ describe("disabled module route enforcement", () => {
         getPantryItems(new NextRequest("http://localhost/api/items")),
         getShoppingLists(new NextRequest("http://localhost/api/shopping-lists")),
         getRecipes(new NextRequest("http://localhost/api/planning/recipes")),
+        previewImport(new NextRequest("http://localhost/api/planning/recipe-import", { method: "POST" })),
+        confirmImport(new NextRequest("http://localhost/api/planning/recipe-import/confirm", { method: "POST" })),
         getStarters(new NextRequest("http://localhost/api/planning/starter-recipes")),
         importStarters(new NextRequest("http://localhost/api/planning/starter-recipes", { method: "POST" })),
         getIngredients(new NextRequest("http://localhost/api/planning/ingredients")),
@@ -144,6 +148,8 @@ describe("disabled module route enforcement", () => {
   );
 
   it.each([
+    { operation: "POST recipe URL preview", enabled: "pantry", invoke: async () => previewImport(await authenticatedRequest("http://localhost/api/planning/recipe-import", { method: "POST" })) },
+    { operation: "POST recipe URL confirmation", enabled: "pantry", invoke: async () => confirmImport(await authenticatedRequest("http://localhost/api/planning/recipe-import/confirm", { method: "POST" })) },
     {
       operation: "POST Pantry item",
       enabled: "planning",
