@@ -64,7 +64,7 @@ Notable rules:
 
 - Recipe quantity/portion inputs are strictly positive decimal strings with at most three decimals, bounded respectively at 1,000,000 and 1000. Recipe/ingredient IDs are UUIDs; generated fields and household IDs cannot be supplied.
 - Recipes contain 1–200 ordered rows. Note rows require `quantity=null`, `unit=null` and non-blank note. Other rows require a positive amount and `g/kg`, `ml/l` or `pcs` compatible with the ingredient dimension. Unknown package sizes are not recipe units.
-- Recipe titles/ingredient names have 1–120 characters; instructions at most 20,000 and row notes at most 1000. Source links are optional HTTP(S) URLs up to 2048 characters without user information and are never fetched.
+- Recipe titles/ingredient names have 1–120 characters; instructions at most 20,000 and row notes at most 1000. Source links are optional HTTP(S) URLs up to 2048 characters without user information; recipe CRUD does not fetch them. The separate [URL import](../planning-recipe-url-import.md) checks public DNS/redirect targets, bounds network/parser work and requires explicit ingredient identities and complete review. Ambiguous amounts/yields stay manual.
 - Revisions guard ingredient/recipe updates. Used ingredients cannot change dimension or be deleted, even if their recipe is archived. Recipe edits replace submitted rows atomically; archive preserves the content. Search/archive modes are documented in [the recipe contract](../planning-recipes.md).
 
 - `quantity` and `minimum_quantity` must be numeric and zero or greater.

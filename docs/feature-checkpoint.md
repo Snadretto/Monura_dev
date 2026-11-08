@@ -1,6 +1,14 @@
 # Monura implementation and release checkpoint
 
-## Current status (2026-10-25)
+## Current status (2026-11-08)
+
+Epic #68/#70–#78 is merged through PR #83; the separate Vehicles #47 work is merged
+through PR #84. The [reviewed recipe URL import (#79)](planning-recipe-url-import.md)
+is implemented on its feature branch, pending user acceptance/merge. External search
+and confirmed stock movements remain separate #80/#81 work. #82's functional delivery
+is accepted; its all-recipe culinary content review remains separate.
+
+## Recipe-planning acceptance record (2026-10-25)
 
 All four domain modules use authenticated household contexts and the connected
 workspace. The household foundation was accepted and merged through PR #67;

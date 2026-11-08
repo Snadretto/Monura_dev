@@ -14,6 +14,11 @@ and the explicitly gated Pantry extension retain their original ownership.
 
 ## Recipe flow
 
+The additional [URL import workflow (#79)](planning-recipe-url-import.md) reads
+supported public Recipe JSON-LD into a separate editable draft, with explicit source
+selection, ingredient identities, quantity/yield review and atomic confirmation.
+Closing keeps this draft; it uses the same household lifetime and draft guard.
+
 - Search by title or saved ingredient name and filter active, archived or all recipes.
   Search requests are debounced, cancelled when superseded and checked for late results.
 - Select a recipe to read preparation, source and ordered ingredients. The servings

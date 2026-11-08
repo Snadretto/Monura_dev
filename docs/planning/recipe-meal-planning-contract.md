@@ -21,6 +21,11 @@ müssen vor davon abhängigen Implementierungen hier dokumentiert werden.
 
 ## 1. Ownership und Unabhängigkeit
 
+Folgeausbau #79: Der [URL-Import](../planning-recipe-url-import.md) liest öffentliche
+Recipe-JSON-LD-Daten in einen prüfbaren Entwurf. Auswahl, Zutatenidentitäten und
+unklare Mengen/Portionen werden ausdrücklich bestätigt. Quelle und Attribution
+verwenden bestehende Rezeptfelder; Vorschauen verändern keine Domänendaten.
+
 Planning besitzt Zutatenidentitäten, Rezepte, Rezeptzeilen, Mahlzeiten mit Snapshots,
 Einkaufsläufe, Vorschauen und die Herkunft generierter Einkaufspositionen. Pantry
 besitzt Standardartikel, deren beständige Referenzkennungen, Zonen und Lagerpositionen.

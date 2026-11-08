@@ -1,5 +1,10 @@
 # Data model reference
 
+Reviewed [URL imports](../planning-recipe-url-import.md) reuse existing recipe and
+ingredient tables. Source attribution is preparation text; original ingredient
+lines start as editable notes. Preview drafts remain in browser memory. No table
+or migration is added by #79.
+
 The Planning recipe/meal/procurement schema and stable Pantry reference IDs
 for #68 are specified in the
 [RP-01 contract](../planning/recipe-meal-planning-contract.md#8-persistenzvertrag-für-die-folgenden-issues).
