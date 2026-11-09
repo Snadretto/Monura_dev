@@ -49,7 +49,7 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/auth-config` | `GET` | `getRequestSession`, `buildAuthConfig`; clears stale session cookie if needed. |
 | `/api/session`, `/api/households` | `GET` | Current profile, own active households, active selection, context revision, CSRF token and admin flag. No OIDC tokens or foreign directory. |
 | `/api/households/select` | `POST` | Explicit current membership selection, JSON `householdId`, matching `X-Monura-Context`, `X-Monura-CSRF` and configured external `Origin`. |
-| `/api/modules` | `GET` | Confirmed household policy manifest and integrations, matching `X-Monura-Context` required; no global fallback or override of rollout block. |
+| `/api/modules` | `GET` | Confirmed household policy manifest and integrations, matching `X-Monura-Context` required; no global fallback or ownership override. |
 | `/api/admin/households` | `GET`, `POST` | Current admin only; paged household list/installed inventory or atomic creation with explicit module IDs (empty allowed) and reason. |
 | `/api/admin/households/[householdId]` | `GET`, `PATCH` | Admin metadata with current revision; guarded rename only. No domain data or implicit membership. |
 | `/api/admin/households/[householdId]/modules` | `PUT` | Explicit installed `moduleIds` (empty allowed), administrative revision and reason; audited assignment updates preserve stored data and other households. |

@@ -7,18 +7,22 @@ The application now runs as a single `Next.js` + `TypeScript` codebase:
 
 - Next.js App Router for the frontend and HTTP routes
 - Typed Node.js backend logic behind Next route handlers
-- PostgreSQL for household metadata and all four modules
+- PostgreSQL for household metadata and all five modules
 - Keycloak for login, callback, logout, and session bootstrapping
 - Docker Compose stack for Monura, PostgreSQL, Keycloak, and the Keycloak database
 
 For repository work, start with [AGENTS.md](AGENTS.md) and the focused commands in
-[Development and verification](docs/development.md). All four modules use household-bound
+[Development and verification](docs/development.md). All five modules use household-bound
 access and safe household switching; see
 [implementation status](docs/feature-checkpoint.md). Explicit operator upgrades and recovery
 are described in [Household operations](docs/household-operations.md).
 The user accepted the locally tested recipe-planning implementation for pull-request
 review on 2026-10-25. See [recipe-planning acceptance and upgrade notes](docs/planning-acceptance.md)
 for scope, evidence and remaining device/production checks. Production rollout is a separate operation.
+The current standalone Recipes release is described in the
+[#94 review handover](docs/planning/recipes-module-review.md), with its
+[operator upgrade/rollback guide](docs/planning/recipes-module-operator.md). Human
+acceptance of this extraction remains separate from the older #68 approval.
 
 ## Features
 
@@ -27,7 +31,7 @@ for scope, evidence and remaining device/production checks. Production rollout i
 - Track reserve thresholds and best-before dates
 - Manage storage zones with floor, room, and details
 - Build shopping lists with optional flexible item metadata
-- Keep household recipes with reusable ingredients, exact quantities, serving previews and accessible editors
+- Use Recipes as an independent module for household recipes with reusable ingredients, exact quantities, serving previews and accessible editors
 - Plan weekly meals with saved recipe snapshots and procurement runs spanning multiple weeks
 - Explicitly link ingredients to Pantry, review stock/expiry and confirm only missing shopping quantities
 - Preserve manual shopping items and recorded purchases when recalculating; no automatic stock movements

@@ -1,7 +1,7 @@
 # Module backend boundaries
 
 Read the [household feature checkpoint](feature-checkpoint.md) for the connected entry flow
-and rollout blocks, and [development commands](development.md) for focused verification.
+and release constraints, and [development commands](development.md) for focused verification.
 
 Monura keeps one PostgreSQL database while assigning every application table, route, service, and
 migration to exactly one owner. Disabling a module prevents its backend from loading or querying the
@@ -32,16 +32,16 @@ loading the owning backend. All domain services require a live `HouseholdContext
 Vehicles uses the same boundary for SQL, files and OCR; no service initializes a schema through
 a privileged executor.
 
-The Core household tables and [authentication handoff](household-authentication.md) are checkpoints for
-#55, not a finished tenant-isolated release. Migrations seed no households, identities, admins or legacy
+The Core household tables and [authentication handoff](household-authentication.md)
+were introduced by #55 and integrated through #64. Migrations seed no households, identities, admins or legacy
 ownership; verified login may create an ordinary identity reference without grants. Pantry/Planning services and routes are [household-bound](pantry-planning-households.md).
 Budget services and routes are [household-bound](budget-households.md). Vehicles and files are [household-bound](vehicles-households.md) by #61.
 See [Household tenancy foundation](household-tenancy-foundation.md) for the
-current implementation boundary and remaining work before tenant-aware module services are enabled.
+foundation contracts and their historical implementation boundaries.
 The subsequent [household execution boundary](household-access-boundary.md) provides transaction-local
-authorization, restricted role/RLS checks and composite-reference verification. It rejects the current
+authorization, restricted role/RLS checks and composite-reference verification. It rejects
 unconverted module schemas. `withHouseholdApiTransaction` supplies authenticated session snapshots
-for #59–#61's converted routes; it must replace preliminary guards followed by global SQL. Normal domain callbacks through
+for converted routes; preliminary guards followed by global SQL are not an access boundary. Normal domain callbacks through
 that boundary cannot open the privileged pool used for migration/maintenance. SQL remains trusted
 server code; operator role/grant provisioning and each module's ownership migration are still required.
 Core administration and the [operator bootstrap/recovery CLI](instance-administration.md) now share

@@ -86,15 +86,14 @@ First installation accepts an interactive module selection or `--modules <csv>`.
 `MONURA_ENABLED_MODULES` value is a canonical non-empty subset of
 `pantry,planning,budget,vehicles,recipes` stored in the private deployment `.env`.
 Fresh interactive installations default to the four established modules; missing legacy
-configuration means the pre-Vehicles three-module set. Recipes requires explicit selection
-and is registered but unavailable behind a code-controlled rollout gate. It is excluded from
-effective household manifests, while installer list output reports configured IDs. Maintenance
-verification identifies pending/runtime IDs when needed. See the
-[Recipes registration checkpoint](../planning/recipes-module-registration.md).
-[#89's offline handover](../planning/recipes-module-handover.md) separately prepares
-Recipes v1 / Planning v7 with a reviewed plan and durable admission barrier. It changes
-no global selection and never infers household grants. The intermediate runtime stays
-stopped after preparation; configuration cannot bypass that maintenance state.
+configuration means the pre-Vehicles three-module set. Recipes requires explicit
+selection and is runtime-ready. Effective access additionally requires household
+assignment, active membership and the verified owning schema. Fresh selections use
+Recipes v1 / Planning v7; existing Planning v6 data never transfers through ordinary
+startup. Its explicit handover and the separate verified `recipes-handover.sh resume`
+are described in the [operator guide](../planning/recipes-module-operator.md).
+Prepared/incomplete ownership remains blocked; completed handover admits the owning
+runtime without clearing its immutable database journal.
 `installation/modules.sh`
 lists, enables, disables, re-enables, and explicitly purges one disabled module. Enable/disable
 atomically persist the selection and recreate only the `monura` service; disable preserves schema,

@@ -13,8 +13,8 @@ export default defineConfig({
   retries: 0,
   timeout: 60_000,
   expect: { timeout: 15_000 },
-  outputDir: `${process.env.MONURA_E2E_ARTIFACTS}/${process.env.MONURA_E2E_RESTORE_CHECK ? "browser-restored" : "browser"}`,
-  reporter: [["list"], ["json", { outputFile: `${process.env.MONURA_E2E_ARTIFACTS}/${process.env.MONURA_E2E_RESTORE_CHECK ? "results-restored.json" : "results.json"}` }]],
+  outputDir: `${process.env.MONURA_E2E_ARTIFACTS}/${process.env.MONURA_E2E_RESTORE_CHECK ? "browser-restored" : process.env.MONURA_E2E_PROJECT ? `browser-${process.env.MONURA_E2E_PROJECT}` : "browser"}`,
+  reporter: [["list"], ["json", { outputFile: `${process.env.MONURA_E2E_ARTIFACTS}/${process.env.MONURA_E2E_RESTORE_CHECK ? "results-restored.json" : process.env.MONURA_E2E_PROJECT ? `results-${process.env.MONURA_E2E_PROJECT}.json` : "results.json"}` }]],
   use: {
     baseURL: process.env.MONURA_E2E_BASE_URL,
     locale: "en-US",

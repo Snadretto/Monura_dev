@@ -159,9 +159,9 @@ Recipes refuses startup rather than promoting ownership or discarding old data.
 
 ### Recipes ownership handover and verified resume
 
-Read the full [handover/backup/recovery contract](../docs/planning/recipes-module-handover.md)
-and [current runtime acceptance](../docs/planning/recipes-module-acceptance.md) before
-upgrading ownership. Retain a verified pre-upgrade backup and matching old application
+Read the current [operator upgrade/rollback guide](../docs/planning/recipes-module-operator.md)
+and [review handover](../docs/planning/recipes-module-review.md) before upgrading ownership.
+The [#89 checkpoint](../docs/planning/recipes-module-handover.md) retains dated implementation evidence. Retain a verified pre-upgrade backup and matching old application
 revision/image. With all application writers stopped and the integrated operator
 image available, use the protected explicit request and reviewed hash:
 

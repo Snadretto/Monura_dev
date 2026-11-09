@@ -12,10 +12,12 @@ The [household feature checkpoint](../feature-checkpoint.md) describes the conne
 runtime; domain APIs use the authenticated household transaction boundary.
 
 The registered module IDs are `pantry`, `planning`, `budget`, `vehicles`, `recipes`.
-Core v2 accepts an explicit Recipes household assignment without adding membership or
-enabling runtime access. The code-controlled rollout gate rejects Recipes before backend
-loading; configuration and assignment alone do not make it available. Legacy defaults
-remain unchanged. See the [registration checkpoint](../planning/recipes-module-registration.md).
+Core v2 accepts explicit Recipes household assignments without adding membership.
+Recipes is runtime-ready, but access still requires global selection, an effective
+household grant, active membership, current session and verified owning schema.
+Fresh Recipes v1 / Planning v7 initialization is independent. Existing Planning v6
+requires explicit offline transfer; incomplete preparation stays closed. Legacy
+module defaults remain unchanged. See the [operator guide](../planning/recipes-module-operator.md).
 
 The [offline ownership handover (#89)](../planning/recipes-module-handover.md) validates
 an exact reviewed request/plan, complete backup and owning schemas. It rejects target

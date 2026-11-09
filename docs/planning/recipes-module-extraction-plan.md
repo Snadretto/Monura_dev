@@ -6,23 +6,19 @@ Stand: 08.11.2026. **Vom Benutzer genehmigt und als Epic #86 beauftragt.**
 Basis: `origin/main` auf `e721b8d` nach dem Merge von PR #85.
 Die lokale Instanz läuft mit dem funktional gleichen Feature-Stand `d187427`.
 
-Umsetzungsstand: #87 legt den verbindlichen Vertrag fest; #88 registriert Recipes
-mit Core v2, expliziter Zuweisung und geschütztem Rollout. Der
-[Registrierungs-Checkpoint](recipes-module-registration.md) beschreibt den aktuellen
-Registrierungsstand. #89 implementiert den [gestuften Offline-Handover](recipes-module-handover.md)
-mit eigenen Schemata und unabhängigem Lebenszyklus; der integrierte Runtime folgt
-in #90–#93. [#90s API-Checkpoint](recipes-module-api.md) stellt die eigenen Services,
-kanonischen Routen und alten Aliase bereit; die Produktionssperre bleibt bis zum
-integrierten Release aktiv. Die Befunde in Abschnitt 3 dokumentieren den Ausgangszustand vor der Auslagerung.
+Umsetzungsstand 09.11.2026: #87–#93 sind technisch abgeschlossen. #87 definiert
+Vertrag und Koordination; #88 registriert Recipes/Core v2; #89 liefert den expliziten
+Offline-Handover; #90 die eigenen Services/APIs; #91 Recipe book / Week plan;
+#92 getrennt autorisierte Lager-/Einkaufsintegration; #93 integriert Startup,
+unabhängigen Lebenszyklus, verifizierten Resume und echte Wiederherstellungsprüfungen.
+Die frühere Produktionssperre ist damit historisch. Bestehende Daten benötigen
+weiterhin den ausdrücklichen Handover; unvollständige Vorbereitung bleibt gesperrt.
 
-[#91s UI-Checkpoint](recipes-module-ui.md) stellt Recipe book / Week plan unter
-Recipes bereit; Planning zeigt Einkaufslisten. Produktionssperre und expliziter
-Handover bleiben erhalten; optionale Integrationen folgen mit #92.
-
-[#92s Integrations-Checkpoint](recipes-module-integrations.md) implementiert den
-produktiven Koordinator, gebundene Eigentumsbelege, Lagerzuordnung und atomare
-Einkaufsbestätigung unter getrennter Autorisierung. Die Produktionssperre sowie
-der explizite Startup-/Handover-Freigabepunkt bleiben bis #93 erhalten.
+#94 dokumentiert den [Review-/Merge-Handover und die ausstehende menschliche Abnahme](recipes-module-review.md)
+sowie die [aktuelle Upgrade-/Rollback-Anleitung](recipes-module-operator.md).
+Epic #86 und #94 bleiben bis zur ausdrücklichen Benutzerabnahme offen. Die bestehende
+lokale Docker-Instanz wurde dadurch nicht aktualisiert. Abschnitt 3 beschreibt
+weiterhin den historischen Ausgangszustand vor der Auslagerung.
 
 ## 1. Zielbild und genehmigter Umfang
 
@@ -259,11 +255,11 @@ Ein lokales oder produktives Deployment folgt nach Implementierung und gesondert
 ## 9. Folge-Issues und Projektdokumentation
 
 Epic #86 mit #87–#94 ist angelegt. Abgeschlossene #68/#79 bleiben geschlossen.
-#80 (Quellensuche) wird im Zuge der Auslagerung Recipes-owned.
+#80 (Quellensuche) ist Recipes zugeordnet; Anbieterentscheidung und Implementierung bleiben offen.
 #82 bleibt die fachliche Inhaltsprüfung des migrierten Schweizer Katalogs.
-Bei #81 die beiden Integrationen unterscheiden: Einkäufe einlagern betrifft
+Die in #94 aktualisierten Folge-Issues unterscheiden bei #81: Einkäufe einlagern betrifft
 Planning + Pantry; gekochte Mahlzeiten verbrauchen betrifft Recipes + Pantry.
-Den übergeordneten #69-Vertrag entsprechend aktualisieren.
+Der übergeordnete #69-Vertrag ist entsprechend aktualisiert; #80/#81 bleiben offen.
 
 Die technische Umsetzung aktualisiert insbesondere den zentralen Modulkatalog samt
 Typdeklaration, Core-Verifikation/Administration, DB-/Tabellen-/Routeninventare,

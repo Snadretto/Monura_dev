@@ -19,8 +19,11 @@ requires reviewed offline transfer. Incomplete preparation stays durably blocked
 The separate installer `recipes-handover.sh resume` verifies before restarting and
 preserves backups, configuration and immutable Core history. Both independent
 lifecycle orders, real module matrix, database/role/HTTP boundaries and real
-Keycloak/Chromium recovery are part of the technical evidence. #94 retains final
-handover documentation, follow-up ownership and human acceptance. No repository-only
+Keycloak/Chromium recovery are part of the technical evidence. #94 provides the [review handover](planning/recipes-module-review.md) and current
+[operator upgrade/rollback guide](planning/recipes-module-operator.md), with follow-up
+#80 owned by Recipes, #81 split into Planning/Pantry put-away and Recipes/Pantry
+cooking, and #82 retaining its culinary review. Human acceptance of the new split
+is still pending; Epic #86 and #94 remain open. No repository-only
 work changes the user's local Docker application, merges or deploys a release.
 
 ## Recipe-planning acceptance record (2026-10-25)

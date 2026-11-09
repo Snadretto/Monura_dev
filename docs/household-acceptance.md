@@ -1,5 +1,7 @@
 # Integrated household acceptance (#64)
 
+Current Recipes extraction review is [#94](planning/recipes-module-review.md). The full runner now uses fresh app processes per browser project, retains the same DB/realm, and additionally restores both actual databases before new login. The dated #64 user approval below remains scoped to the original household foundation.
+
 For the later recipe-planning release (#68/#78) and its 2026-10-25 user approval,
 see [Planning acceptance and upgrade notes](planning-acceptance.md).
 

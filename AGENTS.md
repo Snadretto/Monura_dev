@@ -59,8 +59,9 @@
 - Recipe URL imports follow `docs/planning-recipe-url-import.md`: bounded public-only
   pinned-DNS transport, text-only output and explicit review before atomic saving.
 - Recipes extraction (#86) is runtime-ready through #93. Read
-  `docs/planning/recipes-module-acceptance.md` before initialization, upgrade or
-  lifecycle changes. Fresh selected owners initialize Recipes v1 / Planning v7;
+  `docs/planning/recipes-module-operator.md` and `docs/planning/recipes-module-review.md`
+  before initialization, upgrade, lifecycle or release handover. Technical evidence
+  remains in `docs/planning/recipes-module-acceptance.md`. Fresh selected owners initialize Recipes v1 / Planning v7;
   all fresh Planning intermediates and v7 commit together. Existing Planning v6
   remains historical until the explicitly reviewed offline handover. Never infer
   transfer or household access from data, names or global configuration.
@@ -77,6 +78,11 @@
 - Browser component fixtures use synthetic APIs and the real production catalog;
   full Keycloak/PostgreSQL/browser recovery runs separately. Run production builds
   and the Next development acceptance server sequentially (shared `.next` output).
+  Full desktop/mobile acceptance uses fresh app processes against the same fixture
+  DB/realm and rejects memory restarts; never mask a lost session with retries.
+- #94 and Epic #86 remain open until explicit human acceptance. Historical #68/#79
+  approvals do not approve the Recipes extraction. Prepare a draft review and concrete
+  walkthrough first; never infer user approval, merge or deployment from green tests.
 - Real credentials, tokens and local tester accounts belong outside tracked files.
   Tests use synthetic identities and disposable fixtures.
 - Preserve request cancellation, draft state, accessible editors and module error isolation.

@@ -126,7 +126,7 @@ the Android WebView shell.
 
 The #91 frontend split contains no database or destructive operation. Restoring a prior
 application image is safe only before handover preparation; after #89 preparation use
-the matching [verified restore procedure](planning/recipes-module-handover.md). If the configured module set changes, recreate only the Monura
+the matching [verified restore procedure](planning/recipes-module-operator.md). If the configured module set changes, recreate only the Monura
 container and reload open browser/WebView sessions so they receive the new server manifest.
 
 ## Verification
@@ -139,7 +139,8 @@ npm run test:recipes:browser
 npm run build
 ```
 
-For manual verification, deploy Pantry-only, Planning-only, Budget-only, Pantry + Planning, and then
-Planning-only again against the same database. Confirm enabled navigation and hashes, inspect the
-browser Network panel for cross-module requests, exercise Planning CRUD, use the extension restock
-action, and verify that Planning data remains after Pantry is disabled.
+For human verification, follow the explicit [#94 protocol](planning/recipes-module-review.md)
+in an approved environment or the isolated synthetic `acceptance:serve` workspace.
+It covers Recipes-only, relevant two-module combinations and the complete three-owner
+shopping flow. An actual installation change is separately authorized; neither the
+component harness nor automated browser cases are human acceptance.

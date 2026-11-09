@@ -15,6 +15,8 @@
   `helpers/legacy-planning-schema.ts`; never downgrade the runtime to satisfy them.
   Keep all 31 PostgreSQL module selections separately bounded. Full browser acceptance
   also restores actual Monura/Keycloak databases and protected files before new login.
+  Desktop/mobile projects use separate app processes with the same persistent fixtures;
+  keep zero retries and fail memory restarts instead of retrying lost sessions.
 - Reuse `helpers/household-auth-fixture.ts` for synthetic session/membership fixtures.
   Keep unexpected and cross-module fetch requests failing in UI tests.
 - Prefer behavior assertions. Keep architecture assertions for ownership/security
