@@ -212,7 +212,9 @@ handle_stop() {
 }
 
 handle_run() {
-  while (( __D__# > 0 )) && [[ "__D__1" == -* ]]; do shift; done
+  while (( __D__# > 0 )) && [[ "__D__1" == -* ]]; do
+    if [[ "__D__1" == -v ]]; then event "MOUNT|__D__2"; shift 2; else shift; fi
+  done
   local service="__D__{1:-}"
   (( __D__# > 0 )) && shift
   local command_line="__D__*"
@@ -227,6 +229,11 @@ handle_run() {
     if [[ -f "__D__{state}/fail-household-upgrade" ]]; then return 1; fi
     event "HOUSEHOLD_UPGRADE|__D__{command_line}"
     printf '{"confirmed":true,"planHash":"%s"}\n' "__D__(purge_hash)"
+  elif [[ "__D__{command_line}" == *"scripts/recipes-handover.mjs "* ]]; then
+    cat >/dev/null
+    event "RECIPES_HANDOVER|__D__{command_line}"
+    if [[ -f "__D__{state}/fail-recipes-handover" && "__D__{command_line}" == *" apply "* ]]; then return 1; fi
+    printf '{"completed":true,"planHash":"%s"}\n' "__D__(purge_hash)"
   elif [[ "__D__{command_line}" == *"scripts/module-maintenance.mjs plan "* ]]; then
     module_id="__D__{!#}"
     plan_module "__D__{module_id}"
@@ -591,6 +598,40 @@ describe.sequential("installer operational workflows", () => {
     expectSuccess(runInstaller(fixture,"upgrade-households.sh",applyArgs));
     expect(fs.readFileSync(path.join(fixture.runtime,"maintenance-journal.env"),"utf8")).toBe(journal);
   });
+
+  it("quiesces Recipes maintenance, preserves its verified backup on interruption and leaves the rollout stopped", () => {
+    const fixture = createFixture("planning");
+    const configuration = path.join(fixture.root, "synthetic-recipes-request.json");
+    fs.writeFileSync(configuration, JSON.stringify({ initialize: ["recipes", "planning"], householdModuleChanges: [], reason: "Synthetic explicit handover" }), { mode: 0o644 });
+    const planArgs = ["plan", bashPath(configuration)], applyArgs = ["apply", bashPath(configuration), "0".repeat(64)];
+    expect(runInstaller(fixture, "recipes-handover.sh", planArgs).status).toBe(1);
+    fs.chmodSync(configuration, 0o600);
+    expect(runInstaller(fixture, "recipes-handover.sh", planArgs).status).toBe(1);
+    expect(events(fixture).some(e => e.startsWith("RECIPES_HANDOVER"))).toBe(false);
+    fs.rmSync(path.join(fixture.state, "running-monura"));
+    expectSuccess(runInstaller(fixture, "recipes-handover.sh", planArgs));
+    expect(completedBackups(fixture)).toEqual([]);
+    fs.writeFileSync(path.join(fixture.state, "fail-recipes-handover"), "1");
+    expect(runInstaller(fixture, "recipes-handover.sh", applyArgs).status).toBe(1);
+    expect(completedBackups(fixture)).toHaveLength(1);
+    const originalBackup = fs.readFileSync(path.join(fixture.runtime, "recipes-handover-backup-path"), "utf8").trim();
+    const configSnapshot = `${originalBackup}.private-config.env`;
+    expect(fs.readFileSync(configSnapshot)).toEqual(fs.readFileSync(fixture.environmentFile));
+    expect(fs.statSync(configSnapshot).mode & 0o777).toBe(0o600);
+    expect(fs.readFileSync(path.join(fixture.runtime, "maintenance-journal.env"), "utf8")).toContain("STAGE=applying");
+    fs.rmSync(path.join(fixture.state, "fail-recipes-handover"));
+    expectSuccess(runInstaller(fixture, "recipes-handover.sh", planArgs));
+    expectSuccess(runInstaller(fixture, "recipes-handover.sh", applyArgs));
+    expect(completedBackups(fixture)).toHaveLength(1);
+    expect(fs.existsSync(path.join(fixture.state, "running-monura"))).toBe(false);
+    expect(fs.existsSync(path.join(fixture.state, "running-keycloak"))).toBe(true);
+    expect(fs.readFileSync(path.join(fixture.runtime, "maintenance-journal.env"), "utf8")).toContain("STAGE=completed");
+    const log = events(fixture);
+    expect(log.findIndex(e => e.startsWith("RECIPES_HANDOVER|") && e.includes(" apply "))).toBeGreaterThan(log.indexOf("PG_DUMP|monura-db"));
+    expect(log.some(e => e.startsWith("MOUNT|") && e.endsWith(":/monura-recipes-backup:ro"))).toBe(true);
+    expect(log.some(e => e.startsWith("MOUNT|") && e.endsWith(":/monura-recipes-configuration.env:ro"))).toBe(true);
+    expect(runInstaller(fixture, "modules.sh", ["enable", "budget"]).status).toBe(1);
+  }, 60_000);
 
   it("executes the required Planning-to-all lifecycle and preserves Planning data", () => {
     const fixture = createFixture("planning", [

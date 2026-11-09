@@ -11,6 +11,12 @@ Module Home and switching use the [household navigation controller](../household
 All domain requests require `X-Monura-Context` matching the selected session. Writes
 require `X-Monura-CSRF` and the configured external Origin. Household IDs are not domain DTO fields.
 
+[#89's ownership operator](../planning/recipes-module-handover.md) is an offline CLI,
+not an HTTP endpoint. The current Planning APIs remain on v6 before explicit
+preparation and fail closed after it, including already-cached backend initialization.
+Keep this intermediate application stopped after handover until #90–#93 provide the
+integrated runtime. The Recipes rollout gate remains active.
+
 The recipe/meal/procurement APIs for #68 are specified in the
 [RP-01 contract](../planning/recipe-meal-planning-contract.md#9-api-vertrag).
 [Recipe/ingredient APIs](../planning-recipes.md) are implemented by #72;

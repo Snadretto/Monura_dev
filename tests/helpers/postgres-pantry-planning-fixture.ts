@@ -3,7 +3,7 @@ import { Pool } from "pg";
 import { ensureCoreDatabase, ensureDatabase, setDatabasePoolForTesting, type DatabasePool } from "@/lib/server/db";
 import { withHouseholdTransaction, type HouseholdContext } from "@/lib/server/households/context";
 import { KEYCLOAK_REALM, KEYCLOAK_URL } from "@/lib/server/config";
-import { getModuleOwnedTables } from "@/lib/server/module-data";
+import { getModuleOwnedTablesForDatabase } from "@/lib/server/module-data";
 import type { ModuleId } from "@/lib/modules";
 
 // Actual PostgreSQL role/RLS; no mocked context or application database fallback.
@@ -39,7 +39,7 @@ export async function postgresPantryPlanningFixture(enabledModuleIds: ModuleId[]
   }
   async function grant() {
     await admin.query(`GRANT USAGE ON SCHEMA ${schema} TO ${role}`);
-    const tables = enabledModuleIds.flatMap(getModuleOwnedTables);
+    const tables = (await Promise.all(enabledModuleIds.map(id => getModuleOwnedTablesForDatabase(pool as unknown as DatabasePool, id)))).flat();
     if (tables.length) await pool.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${tables.join(", ")} TO ${role}`);
     const sequences = (await pool.query<{ name: string }>(
       `SELECT DISTINCT s.relname AS name FROM pg_class s JOIN pg_depend d ON d.objid=s.oid AND d.classid='pg_class'::regclass

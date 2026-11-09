@@ -13,9 +13,11 @@ The user-approved [Recipes extraction (#86)](planning/recipes-module-extraction-
 has a separate [target contract (#87)](planning/recipes-module-contract.md). The
 ownership table below still describes the current four-module runtime. The
 [registration checkpoint (#88)](planning/recipes-module-registration.md) adds Recipes
-to configuration and household assignment, with an explicit rollout gate. The new
-Recipes-owned schema, aliases and integration coordinator are not yet implemented;
-the isolated PostgreSQL protocol model is not a production access boundary.
+to configuration and household assignment, with an explicit rollout gate.
+[#89's staged offline handover](planning/recipes-module-handover.md) implements Recipes
+v1 and Planning v7 without automatically migrating the current runtime. Preparation
+durably closes old Planning contexts/initializers. APIs, aliases and production
+coordination follow in #90–#93; the isolated #87 model remains a separate proof.
 
 | Owner | Routes | Tables |
 | --- | --- | --- |
@@ -23,7 +25,7 @@ the isolated PostgreSQL protocol model is not a production access boundary.
 | Pantry | `/api/items/**`, `/api/zones/**`, `/api/pantry-standard-items/**`, `/api/overview` | `items`, `zones`, `pantry_standard_items` |
 | Planning | `/api/shopping-lists/**`, `/api/shopping-items/**`, `/api/planning/ingredients/**`, `/api/planning/recipes/**`, `/api/planning/starter-recipes`, `/api/planning/meals/**`, `/api/planning/procurement-runs/**` | `shopping_lists`, `shopping_list_items`, `planning_ingredients`, `planning_recipes`, `planning_recipe_ingredients`, `planning_meals`, `planning_meal_ingredients`, `planning_procurement_runs`, `planning_procurement_previews`, `planning_starter_recipe_imports`, `planning_starter_ingredient_links` |
 | Budget | `/api/budget/**` and the `/budget` page compatibility entry | all 13 `budget_*` tables |
-| Recipes (registered, unavailable) | Reserved `GET /api/recipes`; rejects before backend/context acquisition | None; empty registries do not authorize purge |
+| Recipes (registered, unavailable) | Reserved `GET /api/recipes`; rejects before backend/context acquisition | Seven canonical `recipes_*` tables after explicit offline handover; no automatic initialization |
 | Vehicles | `/api/vehicles/**` | `vehicles`, `vehicle_mileage_entries`, `vehicle_energy_entries`, `vehicle_events`, `vehicle_event_items`, `vehicle_service_schedules`, `vehicle_event_documents`, `vehicle_technical_profiles`, `vehicle_technical_attributes`, `vehicle_tire_sets`, `vehicle_tire_mounts`, `vehicle_documents`, `vehicle_vignettes`, `vehicle_leases`, `vehicle_ocr_drafts`, `vehicle_ocr_draft_items` |
 
 The unprefixed Pantry and Planning URLs and `/api/budget/categories/demo` remain compatibility
@@ -74,7 +76,9 @@ without changing existing domain rows or assigning access. Core v2 widens only t
 module CHECK to accept Recipes and verifies the retained v1 schema and historical checks.
 It does not create assignments. Runtime-ready enabled modules then run their own contiguous,
 forward-only chain in deterministic manifest order. The current heads are Core 2, Pantry 4,
-Planning 6, Budget 5, and Vehicles 11; Recipes has no migration chain yet.
+Planning 6, Budget 5, and Vehicles 11. The separately staged operator chain reaches
+Recipes 1 / Planning 7 and verifies complete owning end contracts. Runtime migration
+and domain admission reject a prepared handover until the integrated release.
 Vehicles version 2 adds mileage and fuel/charging history; version 3 adds
 service, repair, cleaning, modification events, and their cost items without changing existing records.
 Planning v3 appends the household recipe/ingredient schema, with UUIDs, quantity checks,

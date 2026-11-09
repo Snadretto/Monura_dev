@@ -3,7 +3,14 @@
 Core v2 registers `recipes` in the household-module CHECK and retains all Core-v1
 schema/security checks. It creates no Recipes tables, assignments or memberships.
 The [#88 registration checkpoint](../planning/recipes-module-registration.md)
-describes the explicit rollout gate; existing recipe tables remain Planning-owned.
+describes the explicit rollout gate. [#89's staged offline handover](../planning/recipes-module-handover.md)
+adds Recipes v1's seven canonical `recipes_*` tables and Planning v7's four retained
+shopping/run/preview tables. Before explicit preparation the existing runtime remains
+Planning v6; afterwards old Planning admission/initialization is closed until the
+integrated release. The handover preserves every source column and original ledger
+row, removes the old ingredient FK, and retains historical ingredient UUIDs/provenance
+as Planning-owned data. Core schema/ledger remains v2; its existing audit stores the
+durable prepared/completed journal and explicit assignment events.
 
 Reviewed [URL imports](../planning-recipe-url-import.md) reuse existing recipe and
 ingredient tables. Source attribution is preparation text; original ingredient

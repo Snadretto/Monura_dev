@@ -42,7 +42,8 @@ export async function assertHouseholdDatabaseBoundary(
   database: DatabaseExecutor,
   role: string,
   schema: string,
-  moduleId: ModuleId
+  moduleId: ModuleId,
+  requiredTables: readonly string[] = getModuleOwnedTables(moduleId)
 ): Promise<void> {
   const roles = await database.query<{
     role: string; unsafe: boolean; schema_create: boolean; schema_usage: boolean;
@@ -82,7 +83,7 @@ export async function assertHouseholdDatabaseBoundary(
      LEFT JOIN pg_policy p ON p.polrelid = c.oid AND p.polname = 'monura_household_boundary'
      WHERE n.nspname = $1 AND c.relkind IN ('r', 'p', 'v', 'm', 'f')`, [schema]
   );
-  const required = new Set(getModuleOwnedTables(moduleId));
+  const required = new Set(requiredTables);
   const protectedTables: string[] = [];
   for (const table of tables.rows) {
     const owner = inventory.get(table.name);

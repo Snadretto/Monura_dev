@@ -1,6 +1,6 @@
 # Monura implementation and release checkpoint
 
-## Current status (2026-11-08)
+## Current status (2026-11-09)
 
 Epic #68/#70–#78 is merged through PR #83; the separate Vehicles #47 work is merged
 through PR #84. The [reviewed recipe URL import (#79)](planning-recipe-url-import.md)
@@ -15,8 +15,11 @@ including the weekly meal plan. Work begins with #87's
 [#88 registers Recipes](planning/recipes-module-registration.md) as a fifth configurable
 module with Core v2, explicit household assignment and installer support. Its
 code-controlled rollout gate keeps it unavailable; four modules remain operational.
-Recipes data/features remain Planning-owned until #89–#93 deliver the handover and
-integration. #94 records final documentation/human acceptance. The existing local Docker release remains unchanged
+[#89 implements staged offline ownership handover](planning/recipes-module-handover.md)
+with Recipes v1 / Planning v7, exact data preservation, durable recovery and independent
+lifecycle. It is explicit maintenance: normal runtime remains Planning v6 before
+preparation and fails closed afterwards until #90–#93 deliver the integrated services,
+UI and coordination. #94 records final documentation/human acceptance. The existing local Docker release remains unchanged
 during repository-only extraction work.
 
 ## Recipe-planning acceptance record (2026-10-25)

@@ -8,6 +8,7 @@ import { PANTRY_MIGRATIONS } from "@/lib/server/modules/pantry/migrations";
 import { PLANNING_MIGRATIONS } from "@/lib/server/modules/planning/migrations";
 import { VEHICLES_MIGRATIONS } from "@/lib/server/modules/vehicles/migrations";
 import { RECIPES_MIGRATIONS } from "@/lib/server/modules/recipes/migrations";
+import { assertLegacyPlanningRuntime } from "@/lib/server/core/recipes-handover-state";
 import {
   DB_CONNECT_TIMEOUT,
   DB_DSN,
@@ -366,6 +367,7 @@ async function applyModuleMigration(
       connection,
       `monura:module-migrations:${moduleId}`
     );
+    if (moduleId === "planning") await assertLegacyPlanningRuntime(connection);
 
     const existing = await connection.query<AppliedModuleMigration>(
       `SELECT version, name, checksum
@@ -439,6 +441,7 @@ async function initializeModuleDatabase(moduleId: ModuleId): Promise<void> {
     // Read the ledger and verify its schema under the same lock as migration
     // writers; another initializer must not change the contract between them.
     await acquireMigrationLock(connection, `monura:module-migrations:${moduleId}`);
+    if (moduleId === "planning") await assertLegacyPlanningRuntime(connection);
     const current = await readAppliedMigrations(moduleId, connection);
     validateAppliedMigrations(moduleId, migrations, current);
     // Earlier contracts describe earlier schemas. Validate all immutable ledger

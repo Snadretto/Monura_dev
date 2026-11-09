@@ -8,7 +8,9 @@ Rezeptbuch **und Wochenplanung** in Recipes freigegeben. Dieser Vertrag legt den
 Zielzustand für #88–#94 fest. [#88 registriert Recipes](recipes-module-registration.md)
 hinter einer Rollout-Sperre; vier Module bleiben nutzbar. Der PostgreSQL-Nachweis
 dieses Vertrags ist ein isoliertes Protokollmodell. Die Rezeptdaten und Funktionen
-werden erst mit den Folgepaketen überführt.
+werden durch [#89s expliziten Offline-Handover](recipes-module-handover.md) überführt;
+der normale Zwischen-Runtime bleibt bis zur Vorbereitung bei Planning v6 und danach
+gesperrt, bis die Folgepakete den integrierten Betrieb bereitstellen.
 
 ## 1. Eigentümer und Modulauswahl
 

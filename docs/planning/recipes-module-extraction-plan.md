@@ -7,7 +7,9 @@ Die lokale Instanz läuft mit dem funktional gleichen Feature-Stand `d187427`.
 Umsetzungsstand: #87 legt den verbindlichen Vertrag fest; #88 registriert Recipes
 mit Core v2, expliziter Zuweisung und geschütztem Rollout. Der
 [Registrierungs-Checkpoint](recipes-module-registration.md) beschreibt den aktuellen
-Stand. Die Befunde in Abschnitt 3 dokumentieren den Ausgangszustand vor der Auslagerung.
+Registrierungsstand. #89 implementiert den [gestuften Offline-Handover](recipes-module-handover.md)
+mit eigenen Schemata und unabhängigem Lebenszyklus; der integrierte Runtime folgt
+in #90–#93. Die Befunde in Abschnitt 3 dokumentieren den Ausgangszustand vor der Auslagerung.
 
 ## 1. Zielbild und genehmigter Umfang
 

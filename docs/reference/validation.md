@@ -10,6 +10,13 @@ enabling runtime access. The code-controlled rollout gate rejects Recipes before
 loading; configuration and assignment alone do not make it available. Legacy defaults
 remain unchanged. See the [registration checkpoint](../planning/recipes-module-registration.md).
 
+The [offline ownership handover (#89)](../planning/recipes-module-handover.md) validates
+an exact reviewed request/plan, complete backup and owning schemas. It rejects target
+collisions, stale content even with identical counts, untracked/partial schemas and
+immutable-ledger drift. Explicit household changes and schema transfer commit together;
+the prepared journal closes old Planning admission on interruption. Independent Recipes
+purge also requires a genuinely disabled configured target and no active Planning run.
+
 Payload validators reject unexpected fields. Empty bodies are allowed by `readJsonBody`, but service update functions reject empty update payloads.
 
 Recipe quantities and rounding for #68 follow the

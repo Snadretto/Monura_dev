@@ -22,6 +22,11 @@ Production/device validation remains separate from that approval.
 
 ## Read the relevant contract
 
+Recipes extraction currently has an explicit, staged
+[offline owning handover (#89)](docs/planning/recipes-module-handover.md). It adds
+Recipes v1 / Planning v7 without promoting normal runtime; prepared installations
+must remain stopped until the integrated release. Read it before migration/lifecycle work.
+
 | Task | Documentation |
 | --- | --- |
 | Local setup, targeted tests, typecheck, PostgreSQL and CI | [Development](docs/development.md) |
@@ -33,6 +38,7 @@ Production/device validation remains separate from that approval.
 | Module route/table/migration ownership | [Backend boundaries](docs/module-backend-boundaries.md) |
 | Approved Recipes extraction (#86), ownership handover and coordination protocol | [Plan](docs/planning/recipes-module-extraction-plan.md), [RM-01 contract](docs/planning/recipes-module-contract.md) |
 | Registered Recipes, Core v2 and the pending rollout boundary (#88) | [Registration checkpoint](docs/planning/recipes-module-registration.md) |
+| Staged Recipes v1 / Planning v7, reviewed transfer, independent purge/reinstall and restore (#89) | [Offline handover](docs/planning/recipes-module-handover.md) |
 | Module shell and cross-module requests | [Frontend boundaries](docs/module-frontend-boundaries.md) |
 | Design, editors and accessibility | [Workspace design](docs/workspace-design.md) |
 | Detailed route, schema or input contract | [API](docs/reference/api.md), [data model](docs/reference/data-model.md), [validation](docs/reference/validation.md) |

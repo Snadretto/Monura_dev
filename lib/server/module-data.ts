@@ -14,6 +14,7 @@ import { PANTRY_OWNED_TABLES } from "@/lib/server/modules/pantry/migrations";
 import { PLANNING_OWNED_TABLES } from "@/lib/server/modules/planning/migrations";
 import { VEHICLES_OWNED_TABLES } from "@/lib/server/modules/vehicles/migrations";
 import { RECIPES_OWNED_TABLES } from "@/lib/server/modules/recipes/migrations";
+import { RETAINED_PLANNING_TABLES } from "@/lib/server/modules/recipes/ownership";
 import { inspectModuleFiles, purgeModuleFiles, type ModuleFileStoreSummary } from "@/lib/server/module-files";
 
 const MODULE_OWNED_TABLES: Record<ModuleId, readonly string[]> = {
@@ -41,6 +42,17 @@ export type ModuleDataPurgePlan = {
 
 export function getModuleOwnedTables(moduleId: ModuleId): readonly string[] {
   return [...MODULE_OWNED_TABLES[moduleId]];
+}
+
+// Registration and schema readiness are separate. Role provisioning must neither
+// grant nonexistent pending tables nor demand retired Planning intermediates.
+export async function getModuleOwnedTablesForDatabase(database: DatabaseExecutor, moduleId: ModuleId): Promise<readonly string[]> {
+  if (moduleId === "planning" || moduleId === "recipes") {
+    const rows = (await database.query<{ version: number }>("SELECT version FROM monura_module_migrations WHERE module_id=$1 ORDER BY version DESC LIMIT 1", [moduleId])).rows;
+    if (moduleId === "recipes" && !rows.length) return [];
+    if (moduleId === "planning" && Number(rows[0]?.version) === 7) return RETAINED_PLANNING_TABLES;
+  }
+  return getModuleOwnedTables(moduleId);
 }
 
 function assertModuleDisabled(moduleId: ModuleId): void {

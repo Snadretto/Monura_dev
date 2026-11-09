@@ -10,11 +10,12 @@ import { PLANNING_MIGRATIONS } from "@/lib/server/modules/planning/migrations";
 import { VEHICLES_MIGRATIONS } from "@/lib/server/modules/vehicles/migrations";
 import { CORE_MIGRATIONS } from "@/lib/server/core/migrations";
 import { RECIPES_MIGRATIONS } from "@/lib/server/modules/recipes/migrations";
+import { PLANNING_RECIPES_HANDOVER_MIGRATION } from "@/lib/server/modules/planning/recipes-handover-migration";
 
 const MODULE_MIGRATIONS = {
   core: CORE_MIGRATIONS,
   pantry: PANTRY_MIGRATIONS,
-  planning: PLANNING_MIGRATIONS,
+  planning: [...PLANNING_MIGRATIONS, PLANNING_RECIPES_HANDOVER_MIGRATION],
   budget: BUDGET_MIGRATIONS,
   vehicles: VEHICLES_MIGRATIONS,
   recipes: RECIPES_MIGRATIONS

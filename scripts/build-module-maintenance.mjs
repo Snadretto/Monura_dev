@@ -8,6 +8,12 @@ const outputFile = path.join(outputDirectory, "module-maintenance.mjs");
 
 await mkdir(outputDirectory, { recursive: true });
 await build({
+  entryPoints: [path.resolve("scripts", "recipes-handover.ts")],
+  outfile: path.join(outputDirectory, "recipes-handover.mjs"),
+  bundle: true, format: "esm", platform: "node", target: "node24", packages: "external",
+  sourcemap: false, logLevel: "info", tsconfig: path.resolve("tsconfig.json")
+});
+await build({
   entryPoints: [path.resolve("scripts", "household-upgrade.ts")],
   outfile: path.join(outputDirectory, "household-upgrade.mjs"),
   bundle: true, format: "esm", platform: "node", target: "node24", packages: "external",

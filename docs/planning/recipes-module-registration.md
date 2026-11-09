@@ -1,5 +1,9 @@
 # Recipes registration and guarded rollout (#88)
 
+Historical registration checkpoint. [#89's staged handover](recipes-module-handover.md)
+now adds real owning migrations and an offline lifecycle operator; the empty registries
+below describe #88. The runtime gate and unchanged legacy defaults still apply.
+
 Recipes is the fifth **registered** module. It is independently configurable in
 `MONURA_ENABLED_MODULES`, the installer and household administration. Its runtime
 rollout remains blocked while #89–#93 implement the data handover, owning services,

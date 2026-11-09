@@ -108,6 +108,11 @@ It can be explicitly configured/assigned but remains unavailable; its effective
 manifest and data APIs stay closed. Existing recipes and weekly meals continue to
 run in Planning until the coordinated extraction is implemented.
 
+[#89 adds a staged offline ownership handover](docs/planning/recipes-module-handover.md)
+with exact data preservation and independent Recipes/Planning lifecycle. It does not
+automatically migrate an installation. Preparation durably closes the old Planning
+runtime; keep the intermediate application stopped until the integrated release.
+
 The authenticated Core shell, health/session/module APIs, migration ledger, and Keycloak identity
 services are permanent parts of every deployment; they are not selectable modules or purge targets.
 Planning offers recipes, [reviewed URL imports](docs/planning-recipe-url-import.md), the Swiss starter catalog, weekly meals, procurement-run management

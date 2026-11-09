@@ -1,0 +1,1399 @@
+{
+  "tables": [
+    {
+      "name": "recipes_ingredients",
+      "kind": "r",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "name": "recipes_meal_ingredients",
+      "kind": "r",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "name": "recipes_meals",
+      "kind": "r",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "name": "recipes_recipe_ingredients",
+      "kind": "r",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "name": "recipes_recipes",
+      "kind": "r",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "name": "recipes_starter_ingredient_links",
+      "kind": "r",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "name": "recipes_starter_recipe_imports",
+      "kind": "r",
+      "enabled": true,
+      "forced": true
+    }
+  ],
+  "columns": [
+    {
+      "table_name": "recipes_ingredients",
+      "name": "created_at",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_ingredients",
+      "name": "dimension",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_ingredients",
+      "name": "household_id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_ingredients",
+      "name": "id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_ingredients",
+      "name": "name",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_ingredients",
+      "name": "pantry_reference_id",
+      "type": "uuid",
+      "required": false,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_ingredients",
+      "name": "pantry_standard_item_id",
+      "type": "integer",
+      "required": false,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_ingredients",
+      "name": "revision",
+      "type": "integer",
+      "required": true,
+      "default_value": "1",
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_ingredients",
+      "name": "unit",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_ingredients",
+      "name": "updated_at",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "dimension",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "household_id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "ingredient_id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "ingredient_name",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "meal_id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "note",
+      "type": "text",
+      "required": true,
+      "default_value": "''::text",
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "quantity",
+      "type": "numeric(10,3)",
+      "required": false,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "recipe_ingredient_id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "sort_order",
+      "type": "integer",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "unit",
+      "type": "text",
+      "required": false,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "base_servings",
+      "type": "numeric(7,3)",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "created_at",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "household_id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "instructions",
+      "type": "text",
+      "required": true,
+      "default_value": "''::text",
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "recipe_id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "recipe_revision",
+      "type": "integer",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "revision",
+      "type": "integer",
+      "required": true,
+      "default_value": "1",
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "scheduled_on",
+      "type": "date",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "snapshot_version",
+      "type": "integer",
+      "required": true,
+      "default_value": "1",
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "source_url",
+      "type": "text",
+      "required": false,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "target_servings",
+      "type": "numeric(7,3)",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "title",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "updated_at",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "dimension",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "household_id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "ingredient_id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "ingredient_name",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "note",
+      "type": "text",
+      "required": true,
+      "default_value": "''::text",
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "quantity",
+      "type": "numeric(10,3)",
+      "required": false,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "recipe_id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "sort_order",
+      "type": "integer",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "unit",
+      "type": "text",
+      "required": false,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_recipes",
+      "name": "archived",
+      "type": "boolean",
+      "required": true,
+      "default_value": "false",
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_recipes",
+      "name": "base_servings",
+      "type": "numeric(7,3)",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_recipes",
+      "name": "created_at",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_recipes",
+      "name": "household_id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_recipes",
+      "name": "id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_recipes",
+      "name": "instructions",
+      "type": "text",
+      "required": true,
+      "default_value": "''::text",
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_recipes",
+      "name": "revision",
+      "type": "integer",
+      "required": true,
+      "default_value": "1",
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_recipes",
+      "name": "source_url",
+      "type": "text",
+      "required": false,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_recipes",
+      "name": "title",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_recipes",
+      "name": "updated_at",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_starter_ingredient_links",
+      "name": "household_id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_starter_ingredient_links",
+      "name": "ingredient_id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_starter_ingredient_links",
+      "name": "template_id",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_starter_recipe_imports",
+      "name": "household_id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_starter_recipe_imports",
+      "name": "recipe_id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "recipes_starter_recipe_imports",
+      "name": "template_id",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "recipes_starter_recipe_imports",
+      "name": "template_version",
+      "type": "integer",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    }
+  ],
+  "constraints": [
+    {
+      "table_name": "recipes_ingredients",
+      "name": "recipes_ingredients_household_id_fkey",
+      "type": "f",
+      "valid": true,
+      "definition": "FOREIGN KEY (household_id) REFERENCES monura_households(id) ON DELETE RESTRICT",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_ingredients",
+      "name": "recipes_ingredients_household_id_id_dimension_key",
+      "type": "u",
+      "valid": true,
+      "definition": "UNIQUE (household_id, id, dimension)",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_ingredients",
+      "name": "recipes_ingredients_household_id_id_key",
+      "type": "u",
+      "valid": true,
+      "definition": "UNIQUE (household_id, id)",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_ingredients",
+      "name": "recipes_ingredients_name_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 120)))",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_ingredients",
+      "name": "recipes_ingredients_pantry_pair_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK ((((pantry_standard_item_id IS NULL) AND (pantry_reference_id IS NULL)) OR ((pantry_standard_item_id IS NOT NULL) AND (pantry_standard_item_id > 0) AND (pantry_reference_id IS NOT NULL))))",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_ingredients",
+      "name": "recipes_ingredients_pkey",
+      "type": "p",
+      "valid": true,
+      "definition": "PRIMARY KEY (id)",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_ingredients",
+      "name": "recipes_ingredients_revision_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK ((revision > 0))",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_ingredients",
+      "name": "recipes_ingredients_unit_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK ((((dimension = 'mass'::text) AND (unit = ANY (ARRAY['g'::text, 'kg'::text]))) OR ((dimension = 'volume'::text) AND (unit = ANY (ARRAY['ml'::text, 'l'::text]))) OR ((dimension = 'count'::text) AND (unit = 'pcs'::text))))",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "recipes_meal_ingredients_household_id_fkey",
+      "type": "f",
+      "valid": true,
+      "definition": "FOREIGN KEY (household_id) REFERENCES monura_households(id) ON DELETE RESTRICT",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "recipes_meal_ingredients_ingredient_fkey",
+      "type": "f",
+      "valid": true,
+      "definition": "FOREIGN KEY (household_id, ingredient_id, dimension) REFERENCES recipes_ingredients(household_id, id, dimension) ON DELETE RESTRICT",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "recipes_meal_ingredients_meal_fkey",
+      "type": "f",
+      "valid": true,
+      "definition": "FOREIGN KEY (household_id, meal_id) REFERENCES recipes_meals(household_id, id) ON DELETE CASCADE",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "recipes_meal_ingredients_name_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK (((length(btrim(ingredient_name)) >= 1) AND (length(btrim(ingredient_name)) <= 120)))",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "recipes_meal_ingredients_note_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK ((length(note) <= 1000))",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "recipes_meal_ingredients_order_unique",
+      "type": "u",
+      "valid": true,
+      "definition": "UNIQUE (household_id, meal_id, sort_order)",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "recipes_meal_ingredients_order_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK (((sort_order >= 0) AND (sort_order <= 199)))",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "recipes_meal_ingredients_pkey",
+      "type": "p",
+      "valid": true,
+      "definition": "PRIMARY KEY (id)",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "recipes_meal_ingredients_quantity_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK ((((quantity IS NULL) AND (unit IS NULL) AND (length(btrim(note)) > 0)) OR ((quantity IS NOT NULL) AND (quantity > (0)::numeric) AND (quantity <= (1000000)::numeric) AND (unit IS NOT NULL) AND (((dimension = 'mass'::text) AND (unit = ANY (ARRAY['g'::text, 'kg'::text]))) OR ((dimension = 'volume'::text) AND (unit = ANY (ARRAY['ml'::text, 'l'::text]))) OR ((dimension = 'count'::text) AND (unit = 'pcs'::text))))))",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "recipes_meals_base_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK (((base_servings > (0)::numeric) AND (base_servings <= (1000)::numeric)))",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "recipes_meals_date_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK (((scheduled_on >= '1900-01-01'::date) AND (scheduled_on <= '9999-12-31'::date)))",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "recipes_meals_household_id_fkey",
+      "type": "f",
+      "valid": true,
+      "definition": "FOREIGN KEY (household_id) REFERENCES monura_households(id) ON DELETE RESTRICT",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "recipes_meals_household_id_id_key",
+      "type": "u",
+      "valid": true,
+      "definition": "UNIQUE (household_id, id)",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "recipes_meals_instructions_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK ((length(instructions) <= 20000))",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "recipes_meals_pkey",
+      "type": "p",
+      "valid": true,
+      "definition": "PRIMARY KEY (id)",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "recipes_meals_recipe_fkey",
+      "type": "f",
+      "valid": true,
+      "definition": "FOREIGN KEY (household_id, recipe_id) REFERENCES recipes_recipes(household_id, id) ON DELETE RESTRICT",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "recipes_meals_revisions_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK (((recipe_revision > 0) AND (revision > 0) AND (snapshot_version = 1)))",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "recipes_meals_source_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK (((source_url IS NULL) OR (length(source_url) <= 2048)))",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "recipes_meals_target_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK (((target_servings > (0)::numeric) AND (target_servings <= (1000)::numeric)))",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "recipes_meals_title_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK (((length(btrim(title)) >= 1) AND (length(btrim(title)) <= 120)))",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "recipes_recipe_ingredients_household_id_fkey",
+      "type": "f",
+      "valid": true,
+      "definition": "FOREIGN KEY (household_id) REFERENCES monura_households(id) ON DELETE RESTRICT",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "recipes_recipe_ingredients_ingredient_fkey",
+      "type": "f",
+      "valid": true,
+      "definition": "FOREIGN KEY (household_id, ingredient_id, dimension) REFERENCES recipes_ingredients(household_id, id, dimension) ON DELETE RESTRICT",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "recipes_recipe_ingredients_name_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK (((length(btrim(ingredient_name)) >= 1) AND (length(btrim(ingredient_name)) <= 120)))",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "recipes_recipe_ingredients_note_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK ((length(note) <= 1000))",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "recipes_recipe_ingredients_order_unique",
+      "type": "u",
+      "valid": true,
+      "definition": "UNIQUE (household_id, recipe_id, sort_order)",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "recipes_recipe_ingredients_order_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK (((sort_order >= 0) AND (sort_order <= 199)))",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "recipes_recipe_ingredients_pkey",
+      "type": "p",
+      "valid": true,
+      "definition": "PRIMARY KEY (id)",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "recipes_recipe_ingredients_quantity_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK ((((quantity IS NULL) AND (unit IS NULL) AND (length(btrim(note)) > 0)) OR ((quantity IS NOT NULL) AND (quantity > (0)::numeric) AND (quantity <= (1000000)::numeric) AND (unit IS NOT NULL) AND (((dimension = 'mass'::text) AND (unit = ANY (ARRAY['g'::text, 'kg'::text]))) OR ((dimension = 'volume'::text) AND (unit = ANY (ARRAY['ml'::text, 'l'::text]))) OR ((dimension = 'count'::text) AND (unit = 'pcs'::text))))))",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "recipes_recipe_ingredients_recipe_fkey",
+      "type": "f",
+      "valid": true,
+      "definition": "FOREIGN KEY (household_id, recipe_id) REFERENCES recipes_recipes(household_id, id) ON DELETE CASCADE",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_recipes",
+      "name": "recipes_recipes_household_id_fkey",
+      "type": "f",
+      "valid": true,
+      "definition": "FOREIGN KEY (household_id) REFERENCES monura_households(id) ON DELETE RESTRICT",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_recipes",
+      "name": "recipes_recipes_household_id_id_key",
+      "type": "u",
+      "valid": true,
+      "definition": "UNIQUE (household_id, id)",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_recipes",
+      "name": "recipes_recipes_instructions_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK ((length(instructions) <= 20000))",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_recipes",
+      "name": "recipes_recipes_pkey",
+      "type": "p",
+      "valid": true,
+      "definition": "PRIMARY KEY (id)",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_recipes",
+      "name": "recipes_recipes_revision_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK ((revision > 0))",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_recipes",
+      "name": "recipes_recipes_servings_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK (((base_servings > (0)::numeric) AND (base_servings <= (1000)::numeric)))",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_recipes",
+      "name": "recipes_recipes_source_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK (((source_url IS NULL) OR (length(source_url) <= 2048)))",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_recipes",
+      "name": "recipes_recipes_title_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK (((length(btrim(title)) >= 1) AND (length(btrim(title)) <= 120)))",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_starter_ingredient_links",
+      "name": "recipes_starter_ingredient_link_household_id_ingredient_id_fkey",
+      "type": "f",
+      "valid": true,
+      "definition": "FOREIGN KEY (household_id, ingredient_id) REFERENCES recipes_ingredients(household_id, id) ON DELETE CASCADE",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_starter_ingredient_links",
+      "name": "recipes_starter_ingredient_links_household_id_fkey",
+      "type": "f",
+      "valid": true,
+      "definition": "FOREIGN KEY (household_id) REFERENCES monura_households(id) ON DELETE RESTRICT",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_starter_ingredient_links",
+      "name": "recipes_starter_ingredient_links_pkey",
+      "type": "p",
+      "valid": true,
+      "definition": "PRIMARY KEY (household_id, template_id)",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_starter_recipe_imports",
+      "name": "recipes_starter_recipe_imports_household_id_fkey",
+      "type": "f",
+      "valid": true,
+      "definition": "FOREIGN KEY (household_id) REFERENCES monura_households(id) ON DELETE RESTRICT",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_starter_recipe_imports",
+      "name": "recipes_starter_recipe_imports_household_id_recipe_id_fkey",
+      "type": "f",
+      "valid": true,
+      "definition": "FOREIGN KEY (household_id, recipe_id) REFERENCES recipes_recipes(household_id, id) ON DELETE CASCADE",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_starter_recipe_imports",
+      "name": "recipes_starter_recipe_imports_pkey",
+      "type": "p",
+      "valid": true,
+      "definition": "PRIMARY KEY (household_id, template_id)",
+      "same_schema": true
+    },
+    {
+      "table_name": "recipes_starter_recipe_imports",
+      "name": "recipes_starter_recipe_imports_template_version_check",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK ((template_version > 0))",
+      "same_schema": true
+    }
+  ],
+  "indexes": [
+    {
+      "table_name": "recipes_ingredients",
+      "name": "idx_recipes_ingredients_household",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE INDEX idx_recipes_ingredients_household ON recipes_ingredients USING btree (household_id)"
+    },
+    {
+      "table_name": "recipes_ingredients",
+      "name": "idx_recipes_ingredients_name",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE UNIQUE INDEX idx_recipes_ingredients_name ON recipes_ingredients USING btree (household_id, lower(name))"
+    },
+    {
+      "table_name": "recipes_ingredients",
+      "name": "idx_recipes_ingredients_pantry_reference",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE UNIQUE INDEX idx_recipes_ingredients_pantry_reference ON recipes_ingredients USING btree (household_id, pantry_reference_id) WHERE (pantry_reference_id IS NOT NULL)"
+    },
+    {
+      "table_name": "recipes_ingredients",
+      "name": "recipes_ingredients_household_id_id_dimension_key",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE UNIQUE INDEX recipes_ingredients_household_id_id_dimension_key ON recipes_ingredients USING btree (household_id, id, dimension)"
+    },
+    {
+      "table_name": "recipes_ingredients",
+      "name": "recipes_ingredients_household_id_id_key",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE UNIQUE INDEX recipes_ingredients_household_id_id_key ON recipes_ingredients USING btree (household_id, id)"
+    },
+    {
+      "table_name": "recipes_ingredients",
+      "name": "recipes_ingredients_pkey",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE UNIQUE INDEX recipes_ingredients_pkey ON recipes_ingredients USING btree (id)"
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "idx_recipes_meal_ingredients_household",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE INDEX idx_recipes_meal_ingredients_household ON recipes_meal_ingredients USING btree (household_id)"
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "idx_recipes_meal_ingredients_ingredient",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE INDEX idx_recipes_meal_ingredients_ingredient ON recipes_meal_ingredients USING btree (household_id, ingredient_id)"
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "recipes_meal_ingredients_order_unique",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE UNIQUE INDEX recipes_meal_ingredients_order_unique ON recipes_meal_ingredients USING btree (household_id, meal_id, sort_order)"
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "recipes_meal_ingredients_pkey",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE UNIQUE INDEX recipes_meal_ingredients_pkey ON recipes_meal_ingredients USING btree (id)"
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "idx_recipes_meals_household",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE INDEX idx_recipes_meals_household ON recipes_meals USING btree (household_id)"
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "idx_recipes_meals_schedule",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE INDEX idx_recipes_meals_schedule ON recipes_meals USING btree (household_id, scheduled_on, created_at, id)"
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "recipes_meals_household_id_id_key",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE UNIQUE INDEX recipes_meals_household_id_id_key ON recipes_meals USING btree (household_id, id)"
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "recipes_meals_pkey",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE UNIQUE INDEX recipes_meals_pkey ON recipes_meals USING btree (id)"
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "idx_recipes_recipe_ingredients_household",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE INDEX idx_recipes_recipe_ingredients_household ON recipes_recipe_ingredients USING btree (household_id)"
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "idx_recipes_recipe_ingredients_ingredient",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE INDEX idx_recipes_recipe_ingredients_ingredient ON recipes_recipe_ingredients USING btree (household_id, ingredient_id)"
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "recipes_recipe_ingredients_order_unique",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE UNIQUE INDEX recipes_recipe_ingredients_order_unique ON recipes_recipe_ingredients USING btree (household_id, recipe_id, sort_order)"
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "recipes_recipe_ingredients_pkey",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE UNIQUE INDEX recipes_recipe_ingredients_pkey ON recipes_recipe_ingredients USING btree (id)"
+    },
+    {
+      "table_name": "recipes_recipes",
+      "name": "idx_recipes_recipes_archive_title",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE INDEX idx_recipes_recipes_archive_title ON recipes_recipes USING btree (household_id, archived, lower(title))"
+    },
+    {
+      "table_name": "recipes_recipes",
+      "name": "idx_recipes_recipes_household",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE INDEX idx_recipes_recipes_household ON recipes_recipes USING btree (household_id)"
+    },
+    {
+      "table_name": "recipes_recipes",
+      "name": "recipes_recipes_household_id_id_key",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE UNIQUE INDEX recipes_recipes_household_id_id_key ON recipes_recipes USING btree (household_id, id)"
+    },
+    {
+      "table_name": "recipes_recipes",
+      "name": "recipes_recipes_pkey",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE UNIQUE INDEX recipes_recipes_pkey ON recipes_recipes USING btree (id)"
+    },
+    {
+      "table_name": "recipes_starter_ingredient_links",
+      "name": "recipes_starter_ingredient_links_pkey",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE UNIQUE INDEX recipes_starter_ingredient_links_pkey ON recipes_starter_ingredient_links USING btree (household_id, template_id)"
+    },
+    {
+      "table_name": "recipes_starter_recipe_imports",
+      "name": "recipes_starter_recipe_imports_pkey",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE UNIQUE INDEX recipes_starter_recipe_imports_pkey ON recipes_starter_recipe_imports USING btree (household_id, template_id)"
+    }
+  ],
+  "policies": [
+    {
+      "table_name": "recipes_ingredients",
+      "name": "monura_household_access",
+      "permissive": true,
+      "command": "*",
+      "public_policy": true,
+      "roles": "{}",
+      "read": "true",
+      "write": "true"
+    },
+    {
+      "table_name": "recipes_ingredients",
+      "name": "monura_household_boundary",
+      "permissive": false,
+      "command": "*",
+      "public_policy": true,
+      "roles": "{}",
+      "read": "((household_id = (NULLIF(current_setting('monura.household_id'::text, true), ''::text))::uuid) AND (current_setting('monura.module_id'::text, true) = 'recipes'::text))",
+      "write": "((household_id = (NULLIF(current_setting('monura.household_id'::text, true), ''::text))::uuid) AND (current_setting('monura.module_id'::text, true) = 'recipes'::text))"
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "monura_household_access",
+      "permissive": true,
+      "command": "*",
+      "public_policy": true,
+      "roles": "{}",
+      "read": "true",
+      "write": "true"
+    },
+    {
+      "table_name": "recipes_meal_ingredients",
+      "name": "monura_household_boundary",
+      "permissive": false,
+      "command": "*",
+      "public_policy": true,
+      "roles": "{}",
+      "read": "((household_id = (NULLIF(current_setting('monura.household_id'::text, true), ''::text))::uuid) AND (current_setting('monura.module_id'::text, true) = 'recipes'::text))",
+      "write": "((household_id = (NULLIF(current_setting('monura.household_id'::text, true), ''::text))::uuid) AND (current_setting('monura.module_id'::text, true) = 'recipes'::text))"
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "monura_household_access",
+      "permissive": true,
+      "command": "*",
+      "public_policy": true,
+      "roles": "{}",
+      "read": "true",
+      "write": "true"
+    },
+    {
+      "table_name": "recipes_meals",
+      "name": "monura_household_boundary",
+      "permissive": false,
+      "command": "*",
+      "public_policy": true,
+      "roles": "{}",
+      "read": "((household_id = (NULLIF(current_setting('monura.household_id'::text, true), ''::text))::uuid) AND (current_setting('monura.module_id'::text, true) = 'recipes'::text))",
+      "write": "((household_id = (NULLIF(current_setting('monura.household_id'::text, true), ''::text))::uuid) AND (current_setting('monura.module_id'::text, true) = 'recipes'::text))"
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "monura_household_access",
+      "permissive": true,
+      "command": "*",
+      "public_policy": true,
+      "roles": "{}",
+      "read": "true",
+      "write": "true"
+    },
+    {
+      "table_name": "recipes_recipe_ingredients",
+      "name": "monura_household_boundary",
+      "permissive": false,
+      "command": "*",
+      "public_policy": true,
+      "roles": "{}",
+      "read": "((household_id = (NULLIF(current_setting('monura.household_id'::text, true), ''::text))::uuid) AND (current_setting('monura.module_id'::text, true) = 'recipes'::text))",
+      "write": "((household_id = (NULLIF(current_setting('monura.household_id'::text, true), ''::text))::uuid) AND (current_setting('monura.module_id'::text, true) = 'recipes'::text))"
+    },
+    {
+      "table_name": "recipes_recipes",
+      "name": "monura_household_access",
+      "permissive": true,
+      "command": "*",
+      "public_policy": true,
+      "roles": "{}",
+      "read": "true",
+      "write": "true"
+    },
+    {
+      "table_name": "recipes_recipes",
+      "name": "monura_household_boundary",
+      "permissive": false,
+      "command": "*",
+      "public_policy": true,
+      "roles": "{}",
+      "read": "((household_id = (NULLIF(current_setting('monura.household_id'::text, true), ''::text))::uuid) AND (current_setting('monura.module_id'::text, true) = 'recipes'::text))",
+      "write": "((household_id = (NULLIF(current_setting('monura.household_id'::text, true), ''::text))::uuid) AND (current_setting('monura.module_id'::text, true) = 'recipes'::text))"
+    },
+    {
+      "table_name": "recipes_starter_ingredient_links",
+      "name": "monura_household_access",
+      "permissive": true,
+      "command": "*",
+      "public_policy": true,
+      "roles": "{}",
+      "read": "true",
+      "write": "true"
+    },
+    {
+      "table_name": "recipes_starter_ingredient_links",
+      "name": "monura_household_boundary",
+      "permissive": false,
+      "command": "*",
+      "public_policy": true,
+      "roles": "{}",
+      "read": "((household_id = (NULLIF(current_setting('monura.household_id'::text, true), ''::text))::uuid) AND (current_setting('monura.module_id'::text, true) = 'recipes'::text))",
+      "write": "((household_id = (NULLIF(current_setting('monura.household_id'::text, true), ''::text))::uuid) AND (current_setting('monura.module_id'::text, true) = 'recipes'::text))"
+    },
+    {
+      "table_name": "recipes_starter_recipe_imports",
+      "name": "monura_household_access",
+      "permissive": true,
+      "command": "*",
+      "public_policy": true,
+      "roles": "{}",
+      "read": "true",
+      "write": "true"
+    },
+    {
+      "table_name": "recipes_starter_recipe_imports",
+      "name": "monura_household_boundary",
+      "permissive": false,
+      "command": "*",
+      "public_policy": true,
+      "roles": "{}",
+      "read": "((household_id = (NULLIF(current_setting('monura.household_id'::text, true), ''::text))::uuid) AND (current_setting('monura.module_id'::text, true) = 'recipes'::text))",
+      "write": "((household_id = (NULLIF(current_setting('monura.household_id'::text, true), ''::text))::uuid) AND (current_setting('monura.module_id'::text, true) = 'recipes'::text))"
+    }
+  ],
+  "triggers": []
+}

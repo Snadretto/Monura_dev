@@ -91,6 +91,10 @@ and is registered but unavailable behind a code-controlled rollout gate. It is e
 effective household manifests, while installer list output reports configured IDs. Maintenance
 verification identifies pending/runtime IDs when needed. See the
 [Recipes registration checkpoint](../planning/recipes-module-registration.md).
+[#89's offline handover](../planning/recipes-module-handover.md) separately prepares
+Recipes v1 / Planning v7 with a reviewed plan and durable admission barrier. It changes
+no global selection and never infers household grants. The intermediate runtime stays
+stopped after preparation; configuration cannot bypass that maintenance state.
 `installation/modules.sh`
 lists, enables, disables, re-enables, and explicitly purges one disabled module. Enable/disable
 atomically persist the selection and recreate only the `monura` service; disable preserves schema,

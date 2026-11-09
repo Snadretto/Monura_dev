@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { MODULE_IDS, type ModuleId } from "@/lib/modules";
+import { MODULE_IDS, isModuleRuntimeReady, type ModuleId } from "@/lib/modules";
 import { CORE_OWNED_TABLES } from "@/lib/server/core/migrations";
 import {
   ensureCoreDatabase,
@@ -87,7 +87,7 @@ describeWithPostgres("PostgreSQL module migration integration", () => {
     return result.rows.map((row) => row.table_name);
   }
 
-  it("creates the exact schema for all 15 supported module combinations", async () => {
+  it("creates only runtime-ready schemas for all 31 configured module combinations", async () => {
     const combinations: ModuleId[][] = Array.from(
       { length: 2 ** MODULE_IDS.length - 1 },
       (_, maskIndex) => MODULE_IDS.filter((_, index) => ((maskIndex + 1) & (1 << index)) !== 0)
@@ -102,11 +102,11 @@ describeWithPostgres("PostgreSQL module migration integration", () => {
       expect(await tableNames()).toEqual(
         [
           ...CORE_OWNED_TABLES,
-          ...enabledModuleIds.flatMap((moduleId) => getModuleOwnedTables(moduleId))
+          ...enabledModuleIds.filter(isModuleRuntimeReady).flatMap((moduleId) => getModuleOwnedTables(moduleId))
         ].sort()
       );
     }
-  // This exercises every migration chain across 15 fresh schemas, including Vehicles v9.
+  // All 31 explicit configurations; pending Recipes creates no runtime schema.
   // Allow for slower local Docker disks without weakening individual assertions.
   }, 120_000);
 

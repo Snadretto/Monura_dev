@@ -8,6 +8,7 @@ import { assertHouseholdModuleAvailable, resolveHouseholdModuleManifest } from "
 import { assertHouseholdDatabaseBoundary, quoteDatabaseIdentifier } from "@/lib/server/households/rls";
 import type { SubjectIdentity } from "@/lib/server/households/identity";
 import { assertOutsideHouseholdWork, runHouseholdWork } from "@/lib/server/households/execution-scope";
+import { assertLegacyPlanningRuntime } from "@/lib/server/core/recipes-handover-state";
 
 declare const contextBrand: unique symbol;
 export type HouseholdContext = Readonly<{
@@ -127,6 +128,7 @@ export async function withHouseholdTransaction<T>(
   try {
     await connection.query("BEGIN");
     transaction = true;
+    if (moduleId === "planning") await assertLegacyPlanningRuntime(connection);
     // These locks serialize revocation/deactivation with already-authorized work.
     // They remain held after SET LOCAL ROLE and until domain COMMIT/ROLLBACK.
     const access = await connection.query<{ identity_id: string }>(

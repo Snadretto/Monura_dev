@@ -156,8 +156,23 @@ extraction release. For example, `planning,recipes` is a valid configured select
 Planning is currently available. `modules.sh list` (including JSON) reports configuration;
 it does not grant access. Household assignment is explicit and independently audited. The
 maintenance verifier reports pending and runtime module IDs when Recipes is configured.
-Recipes has no domain migration chain yet and its purge is blocked. Existing recipe and meal
-features remain Planning-owned. See the [registration checkpoint](../docs/planning/recipes-module-registration.md).
+Recipes runtime and generic purge remain blocked. Existing recipe and meal
+features remain Planning-owned before the staged handover. See the
+[historical registration checkpoint](../docs/planning/recipes-module-registration.md).
+
+### Staged Recipes ownership handover (#89)
+
+`recipes-handover.sh` adds a separate offline plan/apply workflow for Recipes v1 /
+Planning v7 and their independent lifecycle. Read the complete
+[handover and recovery contract](../docs/planning/recipes-module-handover.md) first.
+The wrapper requires stopped application writers, a private explicit JSON request
+and reviewed plan hash. It verifies a consistent full backup, preserves private
+configuration as a 0600 sidecar, records durable recovery and keeps Monura stopped
+on success and failure. Completed handover rejects the old Planning runtime and
+normal initializers; do not restore traffic until #90–#93 deliver the integrated
+release. Legacy defaults and global configuration remain unchanged. Pending Recipes
+purge in the generic module tool remains closed; explicit independent lifecycle
+uses this staged owning operator.
 
 ### Optional vehicle invoice OCR
 

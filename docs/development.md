@@ -18,7 +18,7 @@ are in [README](../README.md); deployment readiness is in [the checkpoint](featu
 | `npm run test:pantry` | Pantry/UI/units/extension tests; household service rules run on PostgreSQL separately |
 | `npm run test:planning` | Planning UI and Pantry extension; household service rules run on PostgreSQL separately |
 | `npm run test:vehicles` | Vehicle UI/request-lifetime tests; household service rules run on PostgreSQL separately |
-| `npm run test:recipes` | Recipes registration/rollout/UI boundary tests; real Core/role/DDL verification runs on PostgreSQL separately |
+| `npm run test:recipes` | Recipes registration/rollout/UI and explicit operator review boundaries; owning handover/lifecycle/restore runs on PostgreSQL separately |
 | `npm run test:core` | Core/household/OIDC/session/directory/operator/API-client tests |
 | `npm run check:installer` | Syntax-check every installation shell script, then ShellCheck (requires Bash and ShellCheck) |
 | `npm run build` | Next production build and bundled maintenance/operator CLIs |
