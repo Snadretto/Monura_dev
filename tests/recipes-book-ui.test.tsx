@@ -4,8 +4,8 @@ import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PlanningApp } from "@/components/modules/planning/planning-app";
-import { RecipeBook } from "@/components/modules/planning/recipe-book";
+import { RecipesApp } from "@/components/modules/recipes/recipes-app";
+import { RecipeBook } from "@/components/modules/recipes/recipe-book";
 import { createHouseholdDraftGuard } from "@/lib/client/household-drafts";
 import type { PlanningIngredient, Recipe } from "@/lib/types";
 
@@ -36,21 +36,21 @@ function fixture(initial: Recipe[] = [riceRecipe]) {
     const method = init.method || "GET";
     const body = init.body ? JSON.parse(String(init.body)) : null;
     calls.push({ method, path: url.pathname + url.search, body, signal: init.signal });
-    if (url.pathname === "/api/shopping-lists" && method === "GET") return json({ lists: [] });
-    if (url.pathname === "/api/planning/ingredients") {
+    if (url.pathname === "/api/recipes/meals" && method === "GET") return json({ meals: [] });
+    if (url.pathname === "/api/recipes/ingredients") {
       if (method === "GET") return json({ ingredients });
       if (method === "POST") {
         const entry = ingredient(`00000000-0000-4000-8000-${String(ingredients.length + 1).padStart(12, "0")}`, body.name, body.unit);
         ingredients.push(entry); return json({ ingredient: entry }, 201);
       }
     }
-    if (url.pathname === "/api/planning/recipes" && method === "GET") {
+    if (url.pathname === "/api/recipes" && method === "GET") {
       const search = (url.searchParams.get("search") || "").toLowerCase();
       const archived = url.searchParams.get("archived") || "false";
       return json({ recipes: recipes.filter(recipe => (archived === "all" || recipe.archived === (archived === "true")) &&
         (recipe.title.toLowerCase().includes(search) || recipe.ingredients.some(line => line.ingredientName.toLowerCase().includes(search)))) });
     }
-    if ((url.pathname === "/api/planning/recipes" && method === "POST") || (url.pathname === `/api/planning/recipes/${RECIPE_ID}` && method === "PATCH")) {
+    if ((url.pathname === "/api/recipes" && method === "POST") || (url.pathname === `/api/recipes/${RECIPE_ID}` && method === "PATCH")) {
       const old = recipes.find(recipe => recipe.id === RECIPE_ID);
       if (method === "PATCH" && body.expected_revision !== old?.revision) return json({ error: "Recipe changed. Refresh and try again.", code: "planning_conflict" }, 409);
       const recipe: Recipe = {
@@ -80,20 +80,23 @@ async function openNew() {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("household recipe book", () => {
-  it("loads recipes only when opened, supports keyboard tabs and keeps shopping drafts", async () => {
+  it("opens its own book, lazily loads the week and keeps closed recipe drafts across keyboard tabs", async () => {
     const { calls } = fixture();
     const user = userEvent.setup();
-    render(<PlanningApp />);
-    await screen.findByText("No shopping lists yet.");
-    await user.type(screen.getByLabelText("List name"), "Trip draft");
-    expect(calls.map(call => call.path)).toEqual(["/api/shopping-lists"]);
-    screen.getByRole("tab", { name: "Shopping lists" }).focus();
+    render(<RecipesApp />);
+    await screen.findByRole("heading", { name: "Rice bowl" });
+    expect(calls.map(call => call.path)).toEqual(["/api/recipes?search=&archived=false"]);
+    await openNew();
+    await user.type(screen.getByLabelText("Recipe title"), "Recipe draft");
+    await user.keyboard("{Escape}");
+    screen.getByRole("tab", { name: "Recipe book" }).focus();
     await user.keyboard("{ArrowRight}");
-    expect(await screen.findByRole("heading", { name: "Rice bowl" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Recipes" })).toHaveFocus();
+    await screen.findByRole("heading", { name: "Plan meals for your household" });
+    expect(screen.getByRole("tab", { name: "Week plan" })).toHaveFocus();
     await user.keyboard("{ArrowLeft}");
-    expect(screen.getByLabelText("List name")).toHaveValue("Trip draft");
-    expect(calls.every(call => call.path.startsWith("/api/shopping-") || call.path.startsWith("/api/planning/recipes"))).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Resume recipe draft" }));
+    expect(screen.getByLabelText("Recipe title")).toHaveValue("Recipe draft");
+    expect(calls.every(call => call.path.startsWith("/api/recipes"))).toBe(true);
   });
 
   it("creates a full recipe using reusable and new ingredients, then searches, edits, archives and restores it", async () => {
@@ -127,7 +130,7 @@ describe("household recipe book", () => {
     await screen.findByRole("heading", { name: "Rice dinner" });
     expect(screen.getByText("Manual check")).toBeInTheDocument();
     expect(screen.getByText("to taste")).toBeInTheDocument();
-    const creation = calls.find(call => call.path === "/api/planning/recipes" && call.method === "POST")!;
+    const creation = calls.find(call => call.path === "/api/recipes" && call.method === "POST")!;
     expect(creation.body).toMatchObject({ title: "Rice dinner", base_servings: "2", instructions: "Cook and serve." });
     expect((creation.body!.ingredients as unknown[])[1]).toEqual({ ingredient_id: SALT, quantity: null, unit: null, note: "to taste" });
     await user.type(screen.getByLabelText("Search recipes"), "Water");

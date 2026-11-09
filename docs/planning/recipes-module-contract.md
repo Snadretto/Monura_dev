@@ -15,6 +15,10 @@ gesperrt, bis die Folgepakete den integrierten Betrieb bereitstellen.
 die direkten alten Aliase hinter der unveränderten Produktionssperre. UI und
 vollständige Mehrmodul-Koordination bleiben #91–#93.
 
+[#91s UI-Checkpoint](recipes-module-ui.md) stellt Recipe book / Week plan unter
+Recipes bereit; Planning zeigt Einkaufslisten. Produktionssperre und expliziter
+Handover bleiben erhalten; optionale Integrationen folgen mit #92.
+
 ## 1. Eigentümer und Modulauswahl
 
 | Eigentümer | Daten und Funktionen |

@@ -35,7 +35,7 @@ export function MealEditor({ meal, date, open, apiClient, onClose, onDiscard, on
   useEffect(() => {
     if (meal) return;
     const current = new AbortController(); setLoading(true); setLoadError("");
-    void apiClient<{ recipes: Recipe[] }>("/api/planning/recipes?archived=false", { signal: current.signal })
+    void apiClient<{ recipes: Recipe[] }>("/api/recipes?archived=false", { signal: current.signal })
       .then(payload => { if (!current.signal.aborted) setRecipes(payload.recipes); })
       .catch(error => { if (!current.signal.aborted) setLoadError((error as Error).message); })
       .finally(() => { if (!current.signal.aborted) setLoading(false); });
@@ -57,7 +57,7 @@ export function MealEditor({ meal, date, open, apiClient, onClose, onDiscard, on
     try { calendarDate(scheduledOn); parseServings(servings); }
     catch (error) { setError((error as Error).message); return; }
     await perform(async signal => {
-      await apiClient(meal ? `/api/planning/meals/${meal.id}` : "/api/planning/meals", {
+      await apiClient(meal ? `/api/recipes/meals/${meal.id}` : "/api/recipes/meals", {
         method: meal ? "PATCH" : "POST", signal, body: JSON.stringify({ scheduled_on: scheduledOn, target_servings: servings,
           ...(meal ? { expected_revision: meal.revision } : { recipe_id: recipeId }) })
       });
@@ -67,14 +67,14 @@ export function MealEditor({ meal, date, open, apiClient, onClose, onDiscard, on
   async function review() {
     if (!meal) return;
     await perform(async signal => {
-      const payload = await apiClient<{ recipe: Recipe }>(`/api/planning/recipes/${meal.recipeSnapshot.recipeId}`, { signal });
+      const payload = await apiClient<{ recipe: Recipe }>(`/api/recipes/${meal.recipeSnapshot.recipeId}`, { signal });
       if (!signal.aborted) setLatest(payload.recipe);
     });
   }
   async function refresh() {
     if (!meal || !latest || !window.confirm(`Replace this meal's saved recipe with revision ${latest.revision}?`)) return;
     await perform(async signal => {
-      await apiClient(`/api/planning/meals/${meal.id}/refresh-recipe`, { method: "POST", signal,
+      await apiClient(`/api/recipes/meals/${meal.id}/refresh-recipe`, { method: "POST", signal,
         body: JSON.stringify({ expected_revision: meal.revision, expected_recipe_revision: latest.revision }) });
       if (!signal.aborted) onSaved();
     });

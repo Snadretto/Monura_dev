@@ -41,7 +41,7 @@ export function RecipeUrlImporter({ open, apiClient, onClose, onDiscard, onSaved
   useEffect(() => { if (open && error) errorRef.current?.focus(); }, [open, error]);
   useEffect(() => {
     const controller = new AbortController(); setLoading(true); setCatalogError("");
-    void apiClient<{ ingredients: PlanningIngredient[] }>("/api/planning/ingredients", { signal: controller.signal })
+    void apiClient<{ ingredients: PlanningIngredient[] }>("/api/recipes/ingredients", { signal: controller.signal })
       .then(result => { if (!controller.signal.aborted) setIngredients(result.ingredients); })
       .catch(reason => { if (!controller.signal.aborted) setCatalogError(reason instanceof Error ? reason.message : "Could not load ingredient choices."); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -65,7 +65,7 @@ export function RecipeUrlImporter({ open, apiClient, onClose, onDiscard, onSaved
     const controller = new AbortController(); operation.current = controller;
     busy.current = true; setPending("fetch"); setError("");
     try {
-      const { preview: result } = await apiClient<{ preview: RecipeImportPreview }>("/api/planning/recipe-import", {
+      const { preview: result } = await apiClient<{ preview: RecipeImportPreview }>("/api/recipes/import", {
         method: "POST", signal: controller.signal, body: JSON.stringify({ url })
       });
       if (controller.signal.aborted || lifetime.current?.signal.aborted) return;
@@ -111,7 +111,7 @@ export function RecipeUrlImporter({ open, apiClient, onClose, onDiscard, onSaved
     busy.current = true; setPending("save"); setError("");
     const signal = lifetime.current!.signal;
     try {
-      const result = await apiClient<{ recipe: Recipe }>("/api/planning/recipe-import/confirm", { method: "POST", signal, body: JSON.stringify(body) });
+      const result = await apiClient<{ recipe: Recipe }>("/api/recipes/import/confirm", { method: "POST", signal, body: JSON.stringify(body) });
       if (!signal.aborted) onSaved(result.recipe);
     } catch (reason) { if (!signal.aborted) { setError(`${reason instanceof Error ? reason.message : "Could not save."} Your draft is kept. If the response was lost, refresh the recipe book before saving again.`); setReviewed(false); } }
     finally { busy.current = false; if (!signal.aborted) setPending(null); }

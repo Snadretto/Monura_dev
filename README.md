@@ -107,8 +107,10 @@ Recipes is currently [registered behind a rollout gate](docs/planning/recipes-mo
 It can be explicitly configured/assigned but remains unavailable; its effective
 manifest and data APIs stay closed. [#90 implements canonical Recipes APIs and
 legacy aliases](docs/planning/recipes-module-api.md); old recipe URLs now require
-Recipes too. The owning UI (#91) and integrated release (#92–#93) are pending, so
-this staged branch does not provide the previous Planning recipe UI flow yet.
+Recipes too. [#91 adds its own Recipe book / Week plan UI](docs/planning/recipes-module-ui.md).
+It stays behind the same production gate until #92–#93 integrate and verify the full release.
+`npm run test:recipes:browser` exercises the staged UI with synthetic APIs; it does not
+activate Recipes in an installation.
 
 [#89 adds a staged offline ownership handover](docs/planning/recipes-module-handover.md)
 with exact data preservation and independent Recipes/Planning lifecycle. It does not
@@ -117,11 +119,13 @@ runtime; keep the intermediate application stopped until the integrated release.
 
 The authenticated Core shell, health/session/module APIs, migration ledger, and Keycloak identity
 services are permanent parts of every deployment; they are not selectable modules or purge targets.
-Planning offers recipes, [reviewed URL imports](docs/planning-recipe-url-import.md), the Swiss starter catalog, weekly meals, procurement-run management
-and manual shopping lists without Pantry. Stock/expiry review, shopping preview/confirmation
-and direct-restock controls require both effective module assignments. Pantry names such as
-“Ei” can be explicitly linked to a recipe ingredient named “Eier”; no inventory reset or
-automatic name-based match is needed. See [stock linking](docs/planning-pantry-stock.md).
+Recipes owns the recipe book, [reviewed URL imports](docs/planning-recipe-url-import.md),
+the 50 Swiss starter choices and weekly meals. Planning's mounted workspace contains
+shopping lists, including saved meal-origin history, and the direct Pantry restock guidance
+when both modules are effective. Stock linking, procurement runs and confirmed shopping
+review are being reconnected through authorized integrations in #92; the #91 Recipes-only
+UI issues no Planning/Pantry requests. Existing Pantry identities remain preserved;
+names such as “Ei” and “Eier” never create a stock link automatically.
 
 Backend table, route, migration, disable/reactivation, purge, and recovery ownership is documented in
 [`docs/module-backend-boundaries.md`](docs/module-backend-boundaries.md).

@@ -1,5 +1,10 @@
 # Recipes-owned API checkpoint (#90)
 
+UI checkpoint (#91): the owning [Recipe book / Week plan entry](recipes-module-ui.md)
+now exists. Its component browser harness uses synthetic APIs/test-only readiness;
+the production gate remains unchanged through #92–#93. The #90 evidence below is
+retained as the server baseline.
+
 Recipes now has independent recipe, ingredient, meal, starter and URL-import
 services. Its canonical routes and old URL aliases use the same Recipes admission
 and owning backend. They never open Planning or Pantry services or query their

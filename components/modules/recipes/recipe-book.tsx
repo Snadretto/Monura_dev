@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { RecipeEditor } from "@/components/modules/planning/recipe-editor";
-import { StarterRecipePicker } from "@/components/modules/planning/starter-recipe-picker";
-import { RecipeUrlImporter } from "@/components/modules/planning/recipe-url-importer";
+import { RecipeEditor } from "@/components/modules/recipes/recipe-editor";
+import { StarterRecipePicker } from "@/components/modules/recipes/starter-recipe-picker";
+import { RecipeUrlImporter } from "@/components/modules/recipes/recipe-url-importer";
 import { requestJson } from "@/lib/client/api-client";
 import { scaledRecipeAmount } from "@/lib/client/recipe-helpers";
 import { parseServings } from "@/lib/quantities";
@@ -74,7 +74,7 @@ export function RecipeBook({ apiClient = requestJson, onChanged }: { apiClient?:
     setLoading(true); setError(""); setRecipes([]);
     const timer = window.setTimeout(() => {
       const query = new URLSearchParams({ search, archived });
-      void apiClient<{ recipes: Recipe[] }>(`/api/planning/recipes?${query}`, { signal: controller.signal })
+      void apiClient<{ recipes: Recipe[] }>(`/api/recipes?${query}`, { signal: controller.signal })
         .then(payload => {
           if (controller.signal.aborted) return;
           setRecipes(payload.recipes);
@@ -95,7 +95,7 @@ export function RecipeBook({ apiClient = requestJson, onChanged }: { apiClient?:
     busy.current = true; setPending(true); setNotice("");
     const signal = lifetime.current!.signal;
     try {
-      await apiClient<{ recipe: Recipe }>(`/api/planning/recipes/${recipe.id}`, {
+      await apiClient<{ recipe: Recipe }>(`/api/recipes/${recipe.id}`, {
         method: "PATCH", signal, body: JSON.stringify({ expected_revision: recipe.revision, archived: !recipe.archived })
       });
       if (signal.aborted) return;
@@ -132,7 +132,6 @@ export function RecipeBook({ apiClient = requestJson, onChanged }: { apiClient?:
         setNotice(`${result.added} starter recipes added. ${result.skipped} previously added recipes skipped.`); setReload(value => value + 1); onChanged?.(); }} /> : null}
     {editorRecipe !== undefined ? <RecipeEditor recipe={editorRecipe} open={editorOpen} apiClient={apiClient} onClose={() => setEditorOpen(false)}
       onDiscard={() => { setEditorOpen(false); setEditorRecipe(undefined); }}
-      onIngredientsChanged={onChanged}
       onSaved={recipe => {
         setEditorOpen(false); setEditorRecipe(undefined); setSelectedId(recipe.id);
         setNotice("Recipe saved."); setSearch(""); setArchived(recipe.archived ? "true" : "false"); setReload(value => value + 1); onChanged?.();

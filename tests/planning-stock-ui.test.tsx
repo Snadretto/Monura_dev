@@ -5,8 +5,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PlanningStockExtension } from "@/components/modules/pantry/planning-stock-extension";
-import { WeeklyPlanner } from "@/components/modules/planning/weekly-planner";
-import { RecipeEditor } from "@/components/modules/planning/recipe-editor";
+import { WeeklyPlanner } from "@/components/modules/recipes/weekly-planner";
+import { RecipeEditor } from "@/components/modules/recipes/recipe-editor";
 import { buildPlanningStockSnapshot } from "@/lib/planning-stock";
 import { createHouseholdDraftGuard } from "@/lib/client/household-drafts";
 import { requestJson } from "@/lib/client/api-client";
@@ -29,9 +29,9 @@ function fixture() {
     if (path === `/api/planning/ingredients/${uuid}/pantry-link`) {
       ingredient = { ...ingredient, revision: ingredient.revision + 1, pantryStandardItemId: method === "DELETE" ? null : body.standard_item_id, pantryReferenceId: method === "DELETE" ? null : body.reference_id }; return json({ ingredient });
     }
-    if (path === "/api/planning/ingredients") return json({ ingredients: [ingredient] });
+    if (path === "/api/recipes/ingredients") return json({ ingredients: [ingredient] });
     if (path === "/api/planning/procurement-runs") return json({ runs: [], activeRunId: null });
-    if (path === "/api/planning/meals") return json({ meals: [] });
+    if (path === "/api/recipes/meals") return json({ meals: [] });
     throw new Error(`Unexpected cross-module request: ${method} ${path}`);
   });
   vi.stubGlobal("fetch", fetch); return { fetch, calls, prelink: () => { ingredient = { ...ingredient, pantryStandardItemId: 7, pantryReferenceId: uuid }; } };
@@ -83,8 +83,8 @@ describe("ingredient stock integration UI", () => {
   });
   it("keeps an operational stock error local to the optional extension and retries", async () => {
     const { fetch } = fixture(); const user = userEvent.setup();
-    render(<WeeklyPlanner shoppingLists={[]} stockExtension={(date, changed) => <PlanningStockExtension scheduledOn={date} onLinkChange={changed} />} />);
-    await screen.findByText(/No active procurement run/);
+    render(<><WeeklyPlanner /><PlanningStockExtension scheduledOn="2026-10-19" /></>);
+    await waitFor(() => expect(screen.queryByText("Loading meal plan…")).not.toBeInTheDocument());
     fetch.mockImplementationOnce(async () => json({ error: "Stock temporarily unavailable; no stock assumed" }, 503));
     await user.click(screen.getByRole("button", { name: "Review ingredient stock" })); expect(await screen.findByRole("alert")).toHaveTextContent("no stock assumed");
     expect(screen.getByRole("button", { name: "Plan a meal" })).toBeEnabled();
@@ -103,14 +103,13 @@ describe("ingredient stock integration UI", () => {
     await user.click(screen.getByRole("button", { name: "Confirm stock link" })); expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
     view.unmount(); expect(signal?.aborted).toBe(true); await act(async () => finish(json({ ingredient: initial })));
   });
-  it("removes a saved link from the recipe editor using Planning only", async () => {
+  it("keeps a saved Pantry identity unchanged without exposing an uncoordinated link action", async () => {
     const { prelink, calls } = fixture(); prelink(); const user = userEvent.setup(); vi.spyOn(window, "confirm").mockReturnValue(true);
     render(<RecipeEditor recipe={null} open apiClient={requestJson} onClose={() => {}} onDiscard={() => {}} onSaved={() => {}} />);
     await waitFor(() => expect(screen.getByLabelText("Ingredient", { exact: true })).toBeEnabled());
     await user.selectOptions(screen.getByLabelText("Ingredient", { exact: true }), uuid);
-    await user.click(screen.getByRole("button", { name: "Remove saved stock link for Rice" }));
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Remove saved stock link for Rice" })).not.toBeInTheDocument());
-    expect(calls.map(call => call.path)).toEqual(["/api/planning/ingredients", `/api/planning/ingredients/${uuid}/pantry-link`]);
-    expect(calls[1]).toMatchObject({ method: "DELETE", body: { expected_revision: 1 } });
+    expect(screen.queryByRole("button", { name: "Remove saved stock link for Rice" })).not.toBeInTheDocument();
+    expect(calls.map(call => call.path)).toEqual(["/api/recipes/ingredients"]);
+    expect(calls.every(call => call.method === "GET")).toBe(true);
   });
 });

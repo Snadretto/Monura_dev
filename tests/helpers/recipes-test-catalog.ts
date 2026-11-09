@@ -1,5 +1,5 @@
-// Test-only readiness for the staged #90 API. Production has no environment or
-// request override; its #88 rollout gate remains closed through the UI release.
+// Test-only readiness for the staged #90 API / #91 UI. Production has no environment
+// or request override; its #88 rollout gate stays closed through integrated #93.
 export function recipesTestCatalog(actual: typeof import("@/lib/modules")) {
   return {
     ...actual,

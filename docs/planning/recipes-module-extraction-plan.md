@@ -13,6 +13,10 @@ in #90–#93. [#90s API-Checkpoint](recipes-module-api.md) stellt die eigenen Se
 kanonischen Routen und alten Aliase bereit; die Produktionssperre bleibt bis zum
 integrierten Release aktiv. Die Befunde in Abschnitt 3 dokumentieren den Ausgangszustand vor der Auslagerung.
 
+[#91s UI-Checkpoint](recipes-module-ui.md) stellt Recipe book / Week plan unter
+Recipes bereit; Planning zeigt Einkaufslisten. Produktionssperre und expliziter
+Handover bleiben erhalten; optionale Integrationen folgen mit #92.
+
 ## 1. Zielbild und genehmigter Umfang
 
 `recipes` wird ein reguläres fünftes Fachmodul mit dem englischen UI-Namen

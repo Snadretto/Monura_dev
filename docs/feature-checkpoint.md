@@ -22,8 +22,11 @@ preparation and fails closed afterwards until #90–#93 deliver the integrated s
 UI and coordination. [#90 adds owning Recipes APIs and exact legacy aliases](planning/recipes-module-api.md),
 including Recipes-only read/write admission, session revalidation and cancellation.
 The production gate is unchanged; old recipe URLs now require Recipes even before
-handover. The old Planning recipe UI is awaiting #91; this is a staged branch, not
-an integrated release. #94 records final documentation/human acceptance. The existing local Docker release remains unchanged
+handover. [#91 supplies the owning Recipe book / Week plan UI](planning/recipes-module-ui.md),
+using canonical Recipes requests only. Planning now mounts shopping lists and direct Pantry
+guidance. The staged UI browser harness uses synthetic APIs/test-only readiness; #92
+reconnects stock/runs/shopping review and #93 verifies the integrated release. This branch
+is still gated and is not an integrated release. #94 records final documentation/human acceptance. The existing local Docker release remains unchanged
 during repository-only extraction work.
 
 ## Recipe-planning acceptance record (2026-10-25)

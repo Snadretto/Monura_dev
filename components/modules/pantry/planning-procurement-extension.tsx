@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ApiRequestError, requestJson } from "@/lib/client/api-client";
 import { EditorDrawer } from "@/components/ui/editor-drawer";
 import type { ProcurementPreview, ProcurementConfirmation, ProcurementDecisions, ProcurementPurchaseDecision } from "@/lib/types";
-import type { ProcurementExtensionProps } from "@/components/modules/planning/weekly-planner";
+import type { ProcurementExtensionProps } from "@/components/modules/planning/procurement-runs";
 
 const empty = (): ProcurementDecisions => ({ expiryDecisions: [], purchaseDecisions: [] });
 const labels: Record<string, string> = {

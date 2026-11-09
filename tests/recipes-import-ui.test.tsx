@@ -4,7 +4,7 @@ import React from "react";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { RecipeBook } from "@/components/modules/planning/recipe-book";
+import { RecipeBook } from "@/components/modules/recipes/recipe-book";
 import { requestJson } from "@/lib/client/api-client";
 import { createHouseholdDraftGuard } from "@/lib/client/household-drafts";
 import type { RecipeImportPreview } from "@/lib/planning-import";
@@ -20,10 +20,10 @@ function fixture(result = preview) {
   let failure = "";
   const client = vi.fn(async (path: string, init: RequestInit = {}) => {
     calls.push({ path, init, body: init.body ? JSON.parse(String(init.body)) : null });
-    if (path.startsWith("/api/planning/recipes?")) return { recipes };
-    if (path === "/api/planning/ingredients") return { ingredients: [rice] };
-    if (path === "/api/planning/recipe-import") return { preview: structuredClone(result) };
-    if (path === "/api/planning/recipe-import/confirm") {
+    if (path.startsWith("/api/recipes?")) return { recipes };
+    if (path === "/api/recipes/ingredients") return { ingredients: [rice] };
+    if (path === "/api/recipes/import") return { preview: structuredClone(result) };
+    if (path === "/api/recipes/import/confirm") {
       if (failure) throw new Error(failure);
       const body = JSON.parse(String(init.body));
       const recipe: Recipe = { id: ID, title: body.title, baseServings: body.base_servings, instructions: body.instructions, sourceUrl: body.source_url, revision: 1, archived: false,
@@ -76,7 +76,7 @@ describe("URL import review and household lifetime", () => {
       { name: "Oil", preferred_unit: "ml", quantity: null, unit: null, note: "1 EL Oil" }
     ] });
     expect(saved.init.signal).toBeInstanceOf(AbortSignal);
-    expect(f.calls.every(call => call.path.startsWith("/api/planning/"))).toBe(true);
+    expect(f.calls.every(call => call.path.startsWith("/api/recipes"))).toBe(true);
   });
   it("keeps multiple candidates unselected and makes the chosen one editable", async () => {
     const f = fixture({ ...preview, recipes: [preview.recipes[0], { ...preview.recipes[0], title: "Second dinner" }] });
@@ -127,7 +127,7 @@ describe("URL import review and household lifetime", () => {
   });
   it("aborts on household unmount and ignores provider results arriving afterwards", async () => {
     const f = fixture(); let finish!: (value: unknown) => void, signal: AbortSignal | null | undefined;
-    const client = ((path: string, init?: RequestInit): Promise<unknown> => path === "/api/planning/recipe-import" ? new Promise<unknown>(resolve => { finish = resolve; signal = init?.signal; }) : f.client(path, init)) as typeof requestJson;
+    const client = ((path: string, init?: RequestInit): Promise<unknown> => path === "/api/recipes/import" ? new Promise<unknown>(resolve => { finish = resolve; signal = init?.signal; }) : f.client(path, init)) as typeof requestJson;
     const view = render(<RecipeBook apiClient={client} />); const editor = await openImport();
     await userEvent.click(editor.getByRole("button", { name: "Read recipe source" }));
     view.unmount(); expect(signal?.aborted).toBe(true);

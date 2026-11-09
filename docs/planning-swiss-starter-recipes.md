@@ -1,5 +1,11 @@
 # Swiss starter recipes (#82)
 
+Extraction checkpoint (#91, 2026-11-09): the owning UI is now **Recipes → Recipe book**
+and **Recipes → Week plan**, with canonical `/api/recipes` requests. Planning owns
+shopping lists. The production Recipes gate remains closed through #92–#93; stock/run/
+shopping integrations await #92. See [the current UI checkpoint](planning/recipes-module-ui.md).
+Dated implementation and acceptance evidence below describes the earlier release.
+
 Planning ships 50 independently written Monura recipe variants in Swiss High German.
 The product UI remains English. Betty Bossi and the linked regional references provided
 culinary inspiration; their preparation texts and photos are not imported or copied.

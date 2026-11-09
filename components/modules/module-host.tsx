@@ -36,13 +36,9 @@ const BudgetApp = dynamic(
   { loading: () => <ModuleLoading label="Budget" /> }
 );
 
-const PlanningStockExtension = dynamic(
-  () => import("@/components/modules/pantry/planning-stock-extension").then(module => module.PlanningStockExtension),
-  { loading: () => <ExtensionLoading /> }
-);
-const PlanningProcurementExtension = dynamic(
-  () => import("@/components/modules/pantry/planning-procurement-extension").then(module => module.PlanningProcurementExtension),
-  { loading: () => <ExtensionLoading /> }
+const RecipesApp = dynamic(
+  () => import("@/components/modules/recipes/recipes-app").then(module => module.RecipesApp),
+  { loading: () => <ModuleLoading label="Recipes" /> }
 );
 
 const VehiclesApp = dynamic(
@@ -103,7 +99,8 @@ export function ModuleHost({
 
   switch (activeModule) {
     case "recipes":
-      return null; // #91 supplies the standalone entry after the ownership handover.
+      entry = <RecipesApp apiClient={apiClient} />;
+      break;
     case "pantry":
       entry = (
         <PantryApp
@@ -122,16 +119,6 @@ export function ModuleHost({
       entry = (
         <PlanningApp
           apiClient={apiClient}
-          procurementExtension={extensionEnabled ? props => (
-            <ModuleErrorBoundary moduleLabel="Shopping preview" resetKey={`planning-procurement:${manifest.schemaVersion}`}>
-              <PlanningProcurementExtension {...props} apiClient={apiClient} />
-            </ModuleErrorBoundary>
-          ) : undefined}
-          stockExtension={extensionEnabled ? (scheduledOn, onLinkChange) => (
-            <ModuleErrorBoundary moduleLabel="Ingredient stock" resetKey={`planning-stock:${manifest.schemaVersion}`}>
-              <PlanningStockExtension apiClient={apiClient} scheduledOn={scheduledOn} onLinkChange={onLinkChange} />
-            </ModuleErrorBoundary>
-          ) : undefined}
           extension={
             extensionEnabled ? (
               <ModuleErrorBoundary

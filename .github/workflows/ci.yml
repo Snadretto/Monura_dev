@@ -93,5 +93,8 @@ jobs:
       - name: Install household acceptance browser
         run: npx playwright install --with-deps chromium
 
+      - name: Check staged Recipes UI in desktop and mobile browsers
+        run: npm run test:recipes:browser
+
       - name: Run isolated household browser acceptance
         run: npm run test:e2e

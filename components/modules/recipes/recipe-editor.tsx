@@ -7,14 +7,13 @@ import { emptyRecipeLine, recipeDraft, recipeDraftPayload, RECIPE_UNITS, type Re
 import { areQuantityUnitsCompatible, type QuantityUnit } from "@/lib/quantities";
 import type { PlanningIngredient, Recipe } from "@/lib/types";
 
-export function RecipeEditor({ recipe, open, apiClient, onClose, onSaved, onDiscard, onIngredientsChanged }: {
+export function RecipeEditor({ recipe, open, apiClient, onClose, onSaved, onDiscard }: {
   recipe: Recipe | null;
   open: boolean;
   apiClient: typeof requestJson;
   onClose: () => void;
   onSaved: (recipe: Recipe) => void;
   onDiscard: () => void;
-  onIngredientsChanged?: () => void;
 }) {
   const [draft, setDraft] = useState(() => recipeDraft(recipe));
   const [ingredients, setIngredients] = useState<PlanningIngredient[]>([]);
@@ -53,7 +52,7 @@ export function RecipeEditor({ recipe, open, apiClient, onClose, onSaved, onDisc
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setCatalogError("");
-    void apiClient<{ ingredients: PlanningIngredient[] }>("/api/planning/ingredients", { signal: controller.signal })
+    void apiClient<{ ingredients: PlanningIngredient[] }>("/api/recipes/ingredients", { signal: controller.signal })
       .then(payload => { if (!controller.signal.aborted) setIngredients(payload.ingredients); })
       .catch(error => { if (!controller.signal.aborted) setCatalogError(error instanceof Error ? error.message : "Could not load ingredients."); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -81,7 +80,7 @@ export function RecipeEditor({ recipe, open, apiClient, onClose, onSaved, onDisc
     busy.current = true; setPending(true); setError("");
     const signal = lifetime.current!.signal;
     try {
-      const response = await apiClient<{ recipe: Recipe }>(recipe ? `/api/planning/recipes/${recipe.id}` : "/api/planning/recipes", {
+      const response = await apiClient<{ recipe: Recipe }>(recipe ? `/api/recipes/${recipe.id}` : "/api/recipes", {
         method: recipe ? "PATCH" : "POST", signal,
         body: JSON.stringify({ ...payload, ...(recipe ? { expected_revision: recipe.revision } : {}) })
       });
@@ -95,7 +94,7 @@ export function RecipeEditor({ recipe, open, apiClient, onClose, onSaved, onDisc
     busy.current = true; setPending(true); setError(""); setIngredientNotice("");
     const signal = lifetime.current!.signal;
     try {
-      const { ingredient } = await apiClient<{ ingredient: PlanningIngredient }>("/api/planning/ingredients", {
+      const { ingredient } = await apiClient<{ ingredient: PlanningIngredient }>("/api/recipes/ingredients", {
         method: "POST", signal, body: JSON.stringify({ name: newName.trim(), unit: newUnit })
       });
       if (signal.aborted) return;
@@ -105,17 +104,6 @@ export function RecipeEditor({ recipe, open, apiClient, onClose, onSaved, onDisc
         return empty ? { ...current, lines: current.lines.map(line => line.key === empty.key ? { ...line, ingredientId: ingredient.id, unit: ingredient.unit } : line) } : current;
       });
       setNewName(""); setIngredientNotice(`${ingredient.name} created and available in the ingredient list.`);
-    } catch (error) { if (!signal.aborted) report(error); }
-    finally { busy.current = false; if (!signal.aborted) setPending(false); }
-  }
-
-  async function unlinkIngredient(ingredient: PlanningIngredient) {
-    if (busy.current || !window.confirm(`Remove the saved Pantry link for ${ingredient.name}?`)) return;
-    busy.current = true; setPending(true); setError("");
-    const signal = lifetime.current!.signal;
-    try {
-      const payload = await apiClient<{ ingredient: PlanningIngredient }>(`/api/planning/ingredients/${ingredient.id}/pantry-link`, { method: "DELETE", signal, body: JSON.stringify({ expected_revision: ingredient.revision }) });
-      if (!signal.aborted) { setIngredients(current => current.map(entry => entry.id === ingredient.id ? payload.ingredient : entry)); setIngredientNotice("Saved stock link removed. Recipe quantities are unchanged."); onIngredientsChanged?.(); }
     } catch (error) { if (!signal.aborted) report(error); }
     finally { busy.current = false; if (!signal.aborted) setPending(false); }
   }
@@ -162,7 +150,6 @@ export function RecipeEditor({ recipe, open, apiClient, onClose, onSaved, onDisc
               <label>Unit<select value={line.unit} onChange={event => changeLine(line.key, { unit: event.target.value as QuantityUnit })}>{units.map(unit => <option key={unit} value={unit}>{unit}</option>)}</select></label>
             </div> : <p>Shown as a manual check; it will not be treated as zero.</p>}
             <label>{line.unquantified ? "Note (required)" : "Ingredient note"}<input required={line.unquantified} maxLength={1000} value={line.note} placeholder={line.unquantified ? "For example: to taste" : "Optional preparation note"} onChange={event => changeLine(line.key, { note: event.target.value })} /></label>
-            {ingredient?.pantryReferenceId ? <button className="button button-secondary" type="button" onClick={() => void unlinkIngredient(ingredient)}>Remove saved stock link for {ingredient.name}</button> : null}
             <div className="item-actions">
               <button className="action-chip" type="button" data-household-edit disabled={index === 0} aria-label={`Move ingredient ${index + 1} up`} onClick={() => moveLine(index, -1)}>Move up</button>
               <button className="action-chip" type="button" data-household-edit disabled={index === draft.lines.length - 1} aria-label={`Move ingredient ${index + 1} down`} onClick={() => moveLine(index, 1)}>Move down</button>

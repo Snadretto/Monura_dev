@@ -24,7 +24,7 @@ export function StarterRecipePicker({ open, apiClient, onClose, onAdded, onDisca
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setError("");
-    void apiClient<{ catalog: StarterCatalog }>("/api/planning/starter-recipes", { signal: controller.signal })
+    void apiClient<{ catalog: StarterCatalog }>("/api/recipes/starter-recipes", { signal: controller.signal })
       .then(({ catalog }) => { if (!controller.signal.aborted) setCatalog(catalog); })
       .catch(reason => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Could not load starter recipes."); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -58,7 +58,7 @@ export function StarterRecipePicker({ open, apiClient, onClose, onAdded, onDisca
     const signal = lifetime.current!.signal;
     busy.current = true; setPending(true); setError("");
     try {
-      const { result } = await apiClient<{ result: StarterImportResult }>("/api/planning/starter-recipes", {
+      const { result } = await apiClient<{ result: StarterImportResult }>("/api/recipes/starter-recipes", {
         method: "POST", signal, body: JSON.stringify({ catalog_version: catalog.version, template_ids: selection.map(recipe => recipe.id), resolutions })
       });
       if (!signal.aborted) onAdded(result);

@@ -27,6 +27,13 @@ A household with no effective modules opens Home with a clear empty-module hint.
 5. The current hash is normalized against the new manifest. An unavailable module falls
    back to Home; hash changes/back navigation are subject to the same guard.
 
+#91 also applies the shared draft/write guard when leaving a module through navigation,
+the launcher, a Home card, a global Pantry action or a changed hash. Pending writes block
+the change; changed forms require explicit disposal. Cancelling restores the previous
+hash and keeps the mounted editor. Confirming unmounts the old module, aborts its requests
+and disposes closed drafts. Recipe book / Week plan section changes keep both visited
+panels mounted instead; they preserve drafts without asking to discard them.
+
 Every module and the optional Pantry/Planning extension receive the same captured client;
 there is no mutable global current-household client. Writes are never retried with a new
 revision. An already admitted server transaction retains its original household, as

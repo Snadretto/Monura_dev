@@ -1,5 +1,11 @@
 # Reviewed recipe URL imports (#79)
 
+Extraction checkpoint (#91, 2026-11-09): the owning UI is now **Recipes → Recipe book**
+and **Recipes → Week plan**, with canonical `/api/recipes` requests. Planning owns
+shopping lists. The production Recipes gate remains closed through #92–#93; stock/run/
+shopping integrations await #92. See [the current UI checkpoint](planning/recipes-module-ui.md).
+Dated implementation and acceptance evidence below describes the earlier release.
+
 Planning → Recipes → **Import recipe from URL** reads public HTML pages containing
 Schema.org `Recipe` JSON-LD into an editable, household-local draft. Several Recipe
 objects require explicit selection. Title, original ingredient text, preparation,

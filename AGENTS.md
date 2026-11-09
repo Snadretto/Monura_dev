@@ -19,8 +19,9 @@
 | Household login/session/access | `lib/server/auth.ts`, `oidc.ts`, `households/`, `components/household-access.tsx` | `npm run test:core`; `docs/household-authentication.md`, `docs/household-access-boundary.md` |
 | Instance/household administration | `lib/server/core/`, `app/api/admin/`, `components/household-administration.tsx` | `npm run test:core`; `docs/instance-administration.md`, `docs/household-administration-ui.md` |
 | Pantry | `lib/server/modules/pantry/`, `components/modules/pantry/`, `lib/client/pantry-helpers.ts` | `npm run test:pantry` |
-| Planning / recipes / procurement | `lib/server/modules/planning/`, `components/modules/planning/`, `lib/quantities.ts` | `npm run test:planning`; `docs/planning/recipe-meal-planning-contract.md`, `docs/planning-acceptance.md` |
+| Planning / procurement | `lib/server/modules/planning/`, `components/modules/planning/`, `lib/quantities.ts` | `npm run test:planning`; `docs/planning/recipe-meal-planning-contract.md`, `docs/planning-acceptance.md`; Recipes UI/services have their own rows below |
 | Recipes registration / extraction | `lib/server/modules/recipes/`, `app/api/recipes/`, `lib/server/core/operator-recipes-handover.ts` | `npm run test:recipes`; `docs/planning/recipes-module-api.md`, `docs/planning/recipes-module-contract.md`, `docs/planning/recipes-module-handover.md`; real PostgreSQL for owning schema/access changes |
+| Recipes UI / week plan | `components/modules/recipes/`, `components/modules/module-host.tsx` | `npm run test:recipes`, `npm run test:recipes:browser`; `docs/planning/recipes-module-ui.md`; shared module network/workspace tests |
 | Budget | `lib/server/modules/budget/`, `components/modules/budget/` | `npm run test:budget`; `docs/reference/budget.md` |
 | Vehicles | `lib/server/modules/vehicles/`, `components/modules/vehicles/` | `npm run test:vehicles` |
 | Shared module shell/configuration | `lib/modules/`, `scripts/module-config.mjs`, `components/modules/module-host.tsx`, `components/monura-app.tsx` | Module boundary/network tests; `docs/module-frontend-boundaries.md`, `docs/module-backend-boundaries.md` |
@@ -66,8 +67,10 @@
   behind the unchanged production gate. Read `docs/planning/recipes-module-api.md`.
   Recipe-only mutation admission takes its mutex before held Core row locks;
   reads are database-read-only, cancellation discards only the owned client, and
-  queued writes revalidate the captured session. UI and cross-owner coordination
-  remain #91–#93; never use a Planning authorization fallback for a recipe alias.
+  queued writes revalidate the captured session. #91 adds the owning Recipe book /
+  Week plan UI and guarded module navigation; production readiness remains blocked
+  through #92–#93. The browser component harness uses test-only readiness and synthetic
+  APIs. Never use a Planning authorization fallback or a production gate override.
 - Real credentials, tokens and local tester accounts belong outside tracked files.
   Tests use synthetic identities and disposable fixtures.
 - Preserve request cancellation, draft state, accessible editors and module error isolation.

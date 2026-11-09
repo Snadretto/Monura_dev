@@ -20,9 +20,10 @@ type MonuraAppProps = {
   apiClient: ModuleApiClient;
   saving: boolean;
   onSelectHousehold: (householdId: string) => void;
+  onBeforeModuleChange?: () => boolean;
 };
 
-export function MonuraApp({ session, manifest, apiClient, saving, onSelectHousehold }: MonuraAppProps) {
+export function MonuraApp({ session, manifest, apiClient, saving, onSelectHousehold, onBeforeModuleChange }: MonuraAppProps) {
   const [activeModule, setActiveModuleState] = useState<ShellModuleId | null>(null);
   const [navigationReady, setNavigationReady] = useState(false);
   const [pantrySection, setPantrySection] = useState<PantrySection>("inventory");
@@ -33,6 +34,9 @@ export function MonuraApp({ session, manifest, apiClient, saving, onSelectHouseh
   const launcherPanelRef = useRef<HTMLElement | null>(null);
   const profileRef = useRef<HTMLDetailsElement | null>(null);
   const nextPantryOpenItemRequestRef = useRef(0);
+  const activeModuleRef = useRef<ShellModuleId | null>(null);
+  const beforeModuleChangeRef = useRef(onBeforeModuleChange);
+  beforeModuleChangeRef.current = onBeforeModuleChange;
   const manifestKey = manifest.enabledModuleIds.join(",");
   const pantryEnabled = manifest.capabilities.includes("pantry.inventory");
   const extensionEnabled = manifest.extensions.some(
@@ -51,9 +55,14 @@ export function MonuraApp({ session, manifest, apiClient, saving, onSelectHouseh
     );
   }
 
-  function setActiveModule(moduleId: string, options: { updateHash?: boolean } = {}): void {
+  function canChangeModule(next: ShellModuleId): boolean {
+    return activeModuleRef.current === null || activeModuleRef.current === next || beforeModuleChangeRef.current?.() !== false;
+  }
+
+  function setActiveModule(moduleId: string, options: { updateHash?: boolean } = {}): boolean {
     const requestedModuleId = String(moduleId || "").trim().toLowerCase();
     const normalizedModuleId = normalizeModuleId(moduleId, manifest.enabledModuleIds);
+    if (!canChangeModule(normalizedModuleId)) return false;
     if (normalizedModuleId === "pantry") {
       if (requestedModuleId === "zones") {
         setPantrySection("zones");
@@ -61,27 +70,25 @@ export function MonuraApp({ session, manifest, apiClient, saving, onSelectHouseh
         setPantrySection("inventory");
       }
     }
+    activeModuleRef.current = normalizedModuleId;
     setActiveModuleState(normalizedModuleId);
     setLauncherOpen(false);
     if (options.updateHash !== false) {
       replaceHash(normalizedModuleId);
     }
+    return true;
   }
 
   function openPantrySection(section: PantrySection): void {
+    if (!setActiveModule("pantry")) return;
     setPantrySection(section);
-    setActiveModuleState("pantry");
-    setLauncherOpen(false);
-    replaceHash("pantry");
   }
 
   function requestPantryItemEditor(): void {
+    if (!setActiveModule("pantry")) return;
     setPantrySection("inventory");
     nextPantryOpenItemRequestRef.current += 1;
     setPantryOpenItemRequest(nextPantryOpenItemRequestRef.current);
-    setActiveModuleState("pantry");
-    setLauncherOpen(false);
-    replaceHash("pantry");
   }
 
   function acknowledgePantryOpenItemRequest(token: number): void {
@@ -95,11 +102,16 @@ export function MonuraApp({ session, manifest, apiClient, saving, onSelectHouseh
         requestedModuleId,
         manifest.enabledModuleIds
       );
+      if (!canChangeModule(normalizedModuleId)) {
+        replaceHash(activeModuleRef.current || "home");
+        return;
+      }
       if (normalizedModuleId === "pantry") {
         setPantrySection(
           requestedModuleId.toLowerCase() === "zones" ? "zones" : "inventory"
         );
       }
+      activeModuleRef.current = normalizedModuleId;
       setActiveModuleState(normalizedModuleId);
       setLauncherOpen(false);
       replaceHash(normalizedModuleId);

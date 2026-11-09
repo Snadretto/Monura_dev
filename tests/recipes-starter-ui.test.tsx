@@ -4,7 +4,7 @@ import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { RecipeBook } from "@/components/modules/planning/recipe-book";
+import { RecipeBook } from "@/components/modules/recipes/recipe-book";
 import { createHouseholdDraftGuard } from "@/lib/client/household-drafts";
 import { requestJson } from "@/lib/client/api-client";
 import data from "@/lib/recipe-catalog/swiss-starter-catalog.json";
@@ -22,9 +22,9 @@ function fixture(c = catalog()) {
   let fail = false;
   const client = vi.fn(async (path: string, init: RequestInit = {}) => {
     const call = { path, method: init.method || "GET", body: init.body ? JSON.parse(String(init.body)) : null, signal: init.signal }; calls.push(call);
-    if (path.startsWith("/api/planning/recipes?")) return { recipes: [] };
-    if (path === "/api/planning/starter-recipes" && call.method === "GET") return { catalog: c };
-    if (path === "/api/planning/starter-recipes" && call.method === "POST") {
+    if (path.startsWith("/api/recipes?")) return { recipes: [] };
+    if (path === "/api/recipes/starter-recipes" && call.method === "GET") return { catalog: c };
+    if (path === "/api/recipes/starter-recipes" && call.method === "POST") {
       if (fail) throw new Error("Ingredient changed. Refresh and retry.");
       return { result: { added: (call.body!.template_ids as string[]).length, skipped: 0, recipeIds: [] } };
     }
@@ -53,7 +53,7 @@ describe("explicit Swiss starter selection", () => {
     await screen.findByText("1 starter recipes added. 0 previously added recipes skipped.");
     expect(f.calls.find(call => call.method === "POST")!.body).toEqual({ catalog_version: 1, template_ids: [roesti.id], resolutions: [] });
     expect(changed).toHaveBeenCalledTimes(1);
-    expect(f.calls.every(call => call.path.startsWith("/api/planning/"))).toBe(true);
+    expect(f.calls.every(call => call.path.startsWith("/api/recipes"))).toBe(true);
   });
   it("selects all available recipes, skips imported archived copies and clears the selection", async () => {
     const c = catalog(); c.imported = [{ templateId: roesti.id, templateVersion: 1, recipeId: existing.id }];
