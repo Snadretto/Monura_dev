@@ -10,27 +10,18 @@ and confirmed stock movements remain separate #80/#81 work. #82's functional del
 is accepted; its all-recipe culinary content review remains separate.
 
 The user approved [Recipes extraction Epic #86](planning/recipes-module-extraction-plan.md),
-including the weekly meal plan. Work begins with #87's
-[ownership/integration contract and isolated PostgreSQL model](planning/recipes-module-contract.md).
-[#88 registers Recipes](planning/recipes-module-registration.md) as a fifth configurable
-module with Core v2, explicit household assignment and installer support. Its
-code-controlled rollout gate keeps it unavailable; four modules remain operational.
-[#89 implements staged offline ownership handover](planning/recipes-module-handover.md)
-with Recipes v1 / Planning v7, exact data preservation, durable recovery and independent
-lifecycle. It is explicit maintenance: normal runtime remains Planning v6 before
-preparation and fails closed afterwards until #90–#93 deliver the integrated services,
-UI and coordination. [#90 adds owning Recipes APIs and exact legacy aliases](planning/recipes-module-api.md),
-including Recipes-only read/write admission, session revalidation and cancellation.
-The production gate is unchanged; old recipe URLs now require Recipes even before
-handover. [#91 supplies the owning Recipe book / Week plan UI](planning/recipes-module-ui.md),
-using canonical Recipes requests only. Planning now mounts shopping lists and direct Pantry
-guidance. [#92 connects stock/runs/shopping review](planning/recipes-module-integrations.md)
-through the Core mutex coordinator, immutable owner proofs and separate restricted
-owner transactions, with atomic final Planning confirmation. The staged UI browser
-harness uses synthetic APIs/test-only readiness; #93 still verifies integrated
-startup/installer release and the complete matrix. This branch
-is still gated and is not an integrated release. #94 records final documentation/human acceptance. The existing local Docker release remains unchanged
-during repository-only extraction work.
+including the weekly meal plan. #87–#92 provide the contract, registration, explicit
+owning handover, APIs, Recipe book / Week plan and authorized stock/procurement
+integrations. [#93 integrates and verifies the runtime](planning/recipes-module-acceptance.md):
+Recipes is available only under explicit global/household selection and membership.
+Fresh schemas use Recipes v1 and Planning v7; existing Planning recipe data still
+requires reviewed offline transfer. Incomplete preparation stays durably blocked.
+The separate installer `recipes-handover.sh resume` verifies before restarting and
+preserves backups, configuration and immutable Core history. Both independent
+lifecycle orders, real module matrix, database/role/HTTP boundaries and real
+Keycloak/Chromium recovery are part of the technical evidence. #94 retains final
+handover documentation, follow-up ownership and human acceptance. No repository-only
+work changes the user's local Docker application, merges or deploys a release.
 
 ## Recipe-planning acceptance record (2026-10-25)
 

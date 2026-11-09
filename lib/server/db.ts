@@ -5,10 +5,12 @@ import { applyCoreMigrations } from "@/lib/server/core/migration-runner";
 import { assertOutsideHouseholdWork } from "@/lib/server/households/execution-scope";
 import { BUDGET_MIGRATIONS } from "@/lib/server/modules/budget/migrations";
 import { PANTRY_MIGRATIONS } from "@/lib/server/modules/pantry/migrations";
-import { PLANNING_MIGRATIONS } from "@/lib/server/modules/planning/migrations";
+import { PLANNING_MIGRATIONS, PLANNING_OWNED_TABLES } from "@/lib/server/modules/planning/migrations";
+import { PLANNING_RUNTIME_MIGRATIONS } from "@/lib/server/modules/planning/runtime-migrations";
 import { VEHICLES_MIGRATIONS } from "@/lib/server/modules/vehicles/migrations";
 import { RECIPES_MIGRATIONS } from "@/lib/server/modules/recipes/migrations";
-import { assertLegacyPlanningRuntime } from "@/lib/server/core/recipes-handover-state";
+import { assertLegacyPlanningRuntime, assertRecipesInitializationAllowed, readRecipesHandoverState } from "@/lib/server/core/recipes-handover-state";
+import { RECIPES_TABLES } from "@/lib/server/modules/recipes/ownership";
 import {
   DB_CONNECT_TIMEOUT,
   DB_DSN,
@@ -434,6 +436,7 @@ async function applyModuleMigration(
 
 async function initializeModuleDatabase(moduleId: ModuleId): Promise<void> {
   await ensureCoreDatabase();
+  if (moduleId === "planning" || moduleId === "recipes") return initializeRecipeOwner(moduleId);
   const migrations = MODULE_MIGRATIONS[moduleId];
   validateMigrationChain(moduleId, migrations);
 
@@ -441,7 +444,6 @@ async function initializeModuleDatabase(moduleId: ModuleId): Promise<void> {
     // Read the ledger and verify its schema under the same lock as migration
     // writers; another initializer must not change the contract between them.
     await acquireMigrationLock(connection, `monura:module-migrations:${moduleId}`);
-    if (moduleId === "planning") await assertLegacyPlanningRuntime(connection);
     const current = await readAppliedMigrations(moduleId, connection);
     validateAppliedMigrations(moduleId, migrations, current);
     // Earlier contracts describe earlier schemas. Validate all immutable ledger
@@ -459,6 +461,39 @@ async function initializeModuleDatabase(moduleId: ModuleId): Promise<void> {
   if (completed.length !== migrations.length) {
     throw new Error(`Module ${moduleId} did not reach its expected migration version.`);
   }
+}
+
+async function initializeRecipeOwner(moduleId: "planning" | "recipes"): Promise<void> {
+  await withCoreAdministrationTransaction(async connection => {
+    // The same deterministic order as offline ownership/lifecycle maintenance.
+    await acquireMigrationLock(connection, "monura:module-migrations:planning");
+    await acquireMigrationLock(connection, "monura:module-migrations:recipes");
+    const journal = await readRecipesHandoverState(connection);
+    if (journal.prepared && !journal.completed) await assertLegacyPlanningRuntime(connection);
+    if (moduleId === "recipes") await assertRecipesInitializationAllowed(connection);
+    const current = await readAppliedMigrations(moduleId, connection);
+    const names = moduleId === "planning" ? PLANNING_OWNED_TABLES : RECIPES_TABLES;
+    const tables = (await connection.query<{ table_name: string }>(
+      "SELECT table_name FROM information_schema.tables WHERE table_schema=current_schema() AND table_name=ANY($1::text[])", [names])).rows;
+    const legacy = moduleId === "planning" && !journal.prepared &&
+      (current.length ? Number(current.at(-1)!.version) < 7 : tables.length > 0);
+    const migrations = moduleId === "recipes" ? RECIPES_MIGRATIONS : legacy ? PLANNING_MIGRATIONS : PLANNING_RUNTIME_MIGRATIONS;
+    if (journal.completed && moduleId === "planning" && current.length && current.length < 7) throw new Error("Completed handover has incomplete Planning history; restore/recover it.");
+    if (moduleId === "recipes" && !current.length && tables.length) throw new Error("Untracked Recipes tables require explicit recovery.");
+    validateMigrationChain(moduleId, migrations);
+    validateAppliedMigrations(moduleId, migrations, current);
+    await migrations[current.length - 1]?.verify?.(connection, migrationVerificationOptions());
+    // Fresh Planning/reinstall replays all immutable intermediates and retirement
+    // in ONE transaction. A crash cannot publish a misleading legacy v1–v6 head.
+    for (const migration of migrations.slice(current.length)) {
+      const startedAt = Date.now();
+      await migration.up(connection);
+      await migration.verify?.(connection, migrationVerificationOptions());
+      await connection.query(`INSERT INTO monura_module_migrations
+        (module_id,version,name,checksum,duration_ms,app_revision) VALUES ($1,$2,$3,$4,$5,$6)`,
+      [moduleId,migration.version,migration.name,migration.checksum,Math.max(0,Date.now()-startedAt),process.env.MONURA_APP_REVISION || process.env.GITHUB_SHA || null]);
+    }
+  });
 }
 
 export async function ensureModuleDatabase(
@@ -547,6 +582,17 @@ export async function withModuleMaintenanceTransaction<T>(
       `monura:module-migrations:${moduleId}`
     );
     return callback(connection);
+  });
+}
+
+export async function withRecipesMaintenanceTransaction<T>(work: (database: DatabaseExecutor) => Promise<T>): Promise<T> {
+  return withCoreAdministrationTransaction(async connection => {
+    await acquireMigrationLock(connection, "monura:module-migrations:planning");
+    await acquireMigrationLock(connection, "monura:module-migrations:recipes");
+    await connection.query("SET LOCAL lock_timeout = '5s'");
+    await connection.query("SET LOCAL row_security = off");
+    await connection.query("LOCK TABLE monura_household_audit IN ACCESS EXCLUSIVE MODE");
+    return work(connection);
   });
 }
 

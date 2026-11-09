@@ -1,5 +1,7 @@
 # Recipes stock and procurement integrations (#92)
 
+Current runtime: [#93 integrated initialization, lifecycle and technical acceptance](recipes-module-acceptance.md) supersedes the staged rollout/initializer restrictions below. Existing data still requires explicit offline handover; the dated implementation and verification record remains historical.
+
 Checkpoint: 2026-11-09 · [Epic #86](https://github.com/Snadretto/Monura_dev/issues/86)
 · [Issue #92](https://github.com/Snadretto/Monura_dev/issues/92).
 

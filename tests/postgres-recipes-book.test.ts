@@ -11,11 +11,6 @@ import * as recipesRoute from "@/app/api/planning/recipes/route";
 import * as recipeRoute from "@/app/api/planning/recipes/[id]/route";
 import { postgresRecipesFixture } from "./helpers/postgres-recipes-fixture";
 
-// Only the deferred release-readiness bit is mocked. DB, RLS, auth and HTTP are real.
-vi.mock("@/lib/modules", async importOriginal => {
-  const { recipesTestCatalog } = await import("./helpers/recipes-test-catalog");
-  return recipesTestCatalog(await importOriginal<typeof import("@/lib/modules")>());
-});
 
 const describeWithPostgres = process.env.MONURA_TEST_DATABASE_URL ? describe.sequential : describe.skip;
 const origin = new URL(KEYCLOAK_REDIRECT_URI).origin;

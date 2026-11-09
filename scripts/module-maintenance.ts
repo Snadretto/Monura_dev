@@ -1,7 +1,8 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { closeDatabasePool, ensureDatabase } from "@/lib/server/db";
+import { closeDatabasePool, ensureDatabase, withRecipesMaintenanceTransaction } from "@/lib/server/db";
+import { verifyRecipesRuntimeRelease } from "@/lib/server/core/recipes-handover-state";
 import {
   planModuleDataPurge,
   purgeModuleData,
@@ -13,7 +14,7 @@ import { provisionHouseholdDatabaseRole } from "@/lib/server/households/database
 import { assertLegacyOwnershipConfirmed } from "@/lib/server/households/legacy-ownership";
 
 export type ModuleMaintenanceCommand =
-  | { kind: "verify" }
+  | { kind: "verify" | "verify-recipes-release" }
   | { kind: "plan"; moduleId: ModuleId }
   | { kind: "apply"; moduleId: ModuleId; expectedPlanHash: string };
 
@@ -51,9 +52,9 @@ export function parseMaintenanceCommand(args: string[]): ModuleMaintenanceComman
   const [command, rawModuleId, expectedPlanHash, ...extraArguments] = args;
   if (extraArguments.length > 0) usage();
 
-  if (command === "verify") {
+  if (command === "verify" || command === "verify-recipes-release") {
     if (rawModuleId !== undefined || expectedPlanHash !== undefined) usage();
-    return { kind: "verify" };
+    return { kind: command };
   }
 
   const moduleId = requireModuleId(rawModuleId);
@@ -74,11 +75,16 @@ export function parseMaintenanceCommand(args: string[]): ModuleMaintenanceComman
 
 async function main(command = parseMaintenanceCommand(process.argv.slice(2))): Promise<void> {
   switch (command.kind) {
+    case "verify-recipes-release":
     case "verify": {
       const enabledModuleIds = getEnabledModuleIds();
+      if (command.kind === "verify-recipes-release") await withRecipesMaintenanceTransaction(verifyRecipesRuntimeRelease);
       await assertLegacyOwnershipConfirmed();
       await ensureDatabase(enabledModuleIds);
       await provisionHouseholdDatabaseRole(enabledModuleIds);
+      if (command.kind === "verify-recipes-release") {
+        await withRecipesMaintenanceTransaction(verifyRecipesRuntimeRelease);
+      }
       const pendingModuleIds = enabledModuleIds.filter(id => !isModuleRuntimeReady(id));
       process.stdout.write(
         `${JSON.stringify({ verified: true, enabledModuleIds, ...(pendingModuleIds.length ? {

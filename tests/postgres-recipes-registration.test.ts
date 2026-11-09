@@ -24,42 +24,43 @@ describePostgres("registered Recipes configuration with real Core/role/HTTP boun
   afterAll(async () => { vi.restoreAllMocks(); for (const id of sessions) removeSession(id); await f?.close(); });
   const actor = () => ({ issuer: f.issuer, subject: "admin" });
 
-  it("offers explicit Recipes assignment without membership, domain tables or implicit Planning access", async () => {
+  it("offers explicit Recipes assignment without membership or implicit Planning access", async () => {
     const registry = await listHouseholdAdministration(actor());
-    expect(registry.modules.find(row => row.id === "recipes")).toEqual({ id: "recipes", label: "Recipes", globallyEnabled: true, runtimeReady: false });
+    expect(registry.modules.find(row => row.id === "recipes")).toEqual({ id: "recipes", label: "Recipes", globallyEnabled: true, runtimeReady: true });
     const household = await createHousehold(actor(), { name: "Registered Recipes only", moduleIds: ["recipes"], reason: "Explicit synthetic pending assignment" });
     expect(household.moduleIds).toEqual(["recipes"]); expect(household.members).toEqual([]);
     expect((await f.pool.query("SELECT * FROM monura_household_memberships WHERE household_id=$1", [household.id])).rows).toEqual([]);
     expect((await f.pool.query("SELECT action FROM monura_household_audit WHERE household_id=$1", [household.id])).rows).toEqual([{ action: "household.created" }]);
-    expect((await f.pool.query("SELECT tablename FROM pg_tables WHERE schemaname=current_schema() AND (tablename LIKE 'recipes_%' OR tablename LIKE 'planning_%' OR tablename LIKE 'shopping_%')")).rows).toEqual([]);
-    expect(resolveHouseholdModuleManifest(["recipes"]).enabledModuleIds).toEqual([]);
+    expect((await f.pool.query("SELECT tablename FROM pg_tables WHERE schemaname=current_schema() AND (tablename LIKE 'planning_%' OR tablename LIKE 'shopping_%')")).rows).toEqual([]);
+    expect(resolveHouseholdModuleManifest(["recipes"]).enabledModuleIds).toEqual(["recipes"]);
   });
-  it("rejects authenticated Recipes HTTP before loading the backend and returns Core-only manifest", async () => {
+  it("admits owning Recipes HTTP and manifest without Planning access", async () => {
     const id = await createSession({ access_token: "synthetic", expires_in: 3600 }, { username: "synthetic", displayName: "Synthetic", email: "synthetic@example.invalid" }, { issuer: f.issuer, subject: "both" }, "synthetic-nonce");
     sessions.push(id); await selectSessionHousehold(id, f.a, (await getActiveSession(id)).session!.revision);
     const session = (await getActiveSession(id)).session!;
     const origin = new URL(KEYCLOAK_REDIRECT_URI).origin;
     const headers = { cookie: `monura_session=${id}`, "X-Monura-Context": session.revision };
     const response = await recipesRoute(new NextRequest(`${origin}/api/recipes`, { headers }));
-    expect(response.status).toBe(404); expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.status).toBe(200); expect(response.headers.get("cache-control")).toBe("private, no-store");
     const manifest = await modulesRoute(new NextRequest(`${origin}/api/modules`, { headers }));
-    expect(manifest.status).toBe(200); expect(await manifest.json()).toMatchObject({ enabledModuleIds: [], modules: [], capabilities: [] });
-    const work = vi.fn(); await expect(f.run(f.a, "recipes", work)).rejects.toThrow("Not found"); expect(work).not.toHaveBeenCalled();
+    expect(manifest.status).toBe(200); expect(await manifest.json()).toMatchObject({ enabledModuleIds: ["recipes"] });
+    expect(await response.json()).toEqual({recipes:[]});
+    const work = vi.fn(async () => true); expect(await f.run(f.a, "recipes", work)).toBe(true); expect(work).toHaveBeenCalledOnce();
   });
-  it("provisions/verifies the restricted role even when no domain module is runtime-ready", async () => {
+  it("provisions/verifies the restricted role for the Recipes-only owner without Core access", async () => {
     await provisionHouseholdDatabaseRole(["recipes"]);
     const privileges = await f.pool.query("SELECT has_table_privilege($1,'monura_households','SELECT') AS core,has_schema_privilege($1,current_schema(),'CREATE') AS create_schema", [f.role]);
     expect(privileges.rows).toEqual([{ core: false, create_schema: false }]);
     await f.pool.query(`GRANT SELECT ON monura_households TO ${f.role}`);
     await expect(provisionHouseholdDatabaseRole(["recipes"])).rejects.toThrow("boundary is missing or unsafe");
   });
-  it("never interprets pending Recipes as an empty purge target", async () => {
+  it("refuses purge while the exact Recipes owner is enabled", async () => {
     await f.pool.query("CREATE TABLE recipes_preserved_external(id integer PRIMARY KEY)");
     await f.pool.query("INSERT INTO recipes_preserved_external VALUES(7)");
-    await expect(planModuleDataPurge("recipes")).rejects.toThrow("not available for data maintenance");
+    await expect(planModuleDataPurge("recipes")).rejects.toThrow("must be disabled");
     expect((await f.pool.query("SELECT * FROM recipes_preserved_external")).rows).toEqual([{ id: 7 }]);
   });
-  it("reports pending Recipes explicitly from the actual bundled maintenance CLI", async () => {
+  it("verifies Recipes-only from the actual bundled maintenance CLI", async () => {
     await mkdir(path.resolve("data"), { recursive: true });
     const directory = await mkdtemp(path.resolve("data", "recipes-registration-cli-"));
     try {
@@ -71,7 +72,7 @@ describePostgres("registered Recipes configuration with real Core/role/HTTP boun
       const { stdout } = await promisify(execFile)(process.execPath, [cli, "verify"], { timeout: 20000,
         env: { ...process.env, MONURA_DB_DSN: database.href, MONURA_DB_SSLMODE: "disable", MONURA_HOUSEHOLD_DB_ROLE: f.role,
           MONURA_ENABLED_MODULES: "recipes", MONURA_UPLOAD_ROOT: path.join(directory, "uploads") } });
-      expect(JSON.parse(stdout)).toEqual({ verified: true, enabledModuleIds: ["recipes"], pendingModuleIds: ["recipes"], runtimeModuleIds: [] });
+      expect(JSON.parse(stdout)).toEqual({ verified: true, enabledModuleIds: ["recipes"] });
     } finally { await rm(directory, { recursive: true, force: true }); }
   });
 });

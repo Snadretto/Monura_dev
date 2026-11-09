@@ -13,7 +13,6 @@ import * as linkRoute from "@/app/api/planning/ingredients/[id]/pantry-link/rout
 import { postgresRecipesFixture } from "./helpers/postgres-recipes-fixture";
 import { ensureDatabase } from "@/lib/server/db";
 import { planModuleDataPurge, purgeModuleData } from "@/lib/server/module-data";
-vi.mock("@/lib/modules", async importOriginal => (await import("./helpers/recipes-test-catalog")).recipesTestCatalog(await importOriginal<typeof import("@/lib/modules")>()));
 const describePg = process.env.MONURA_TEST_DATABASE_URL ? describe.sequential : describe.skip;
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
 describePg("authorized Pantry links and independent snapshot transactions", () => {

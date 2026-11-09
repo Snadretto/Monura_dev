@@ -1,5 +1,7 @@
 # Recipes ownership handover (#89)
 
+Current runtime: [#93 integrated initialization, lifecycle and technical acceptance](recipes-module-acceptance.md) supersedes the staged rollout/initializer restrictions below. Existing data still requires explicit offline handover; the dated implementation and verification record remains historical.
+
 [#90's owning API checkpoint](recipes-module-api.md) now implements the staged
 Recipes services and aliases. The production gate remains closed; old recipe URLs
 require Recipes even before handover. Planning-v6 references below describe the

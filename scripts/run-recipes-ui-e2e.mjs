@@ -6,7 +6,7 @@ import { spawn } from "node:child_process";
 import { build } from "esbuild";
 
 // Real browser/layout and captured-client checks for the staged frontend. API
-// responses and readiness are synthetic test fixtures. This is NOT a release
+// responses are synthetic fixtures; the module catalog is the production catalog. This is NOT a release
 // server or a substitute for real PostgreSQL/Keycloak acceptance.
 const root = fileURLToPath(new URL("../", import.meta.url));
 if (Number(process.versions.node.split(".")[0]) !== 24) throw new Error("Use Node 24.");
@@ -16,7 +16,7 @@ const output = path.join(artifacts, "ui.js");
 await build({ entryPoints: [path.join(root, "tests/e2e/recipes-ui/entry.tsx")], outfile: output,
   bundle: true, platform: "browser", format: "iife", target: "chrome120", jsx: "automatic",
   define: { "process.env.NODE_ENV": '"production"' },
-  alias: { "@/lib/modules": path.join(root, "tests/e2e/recipes-ui/catalog.ts"), "next/dynamic": path.join(root, "tests/e2e/recipes-ui/dynamic.tsx") },
+  alias: { "next/dynamic": path.join(root, "tests/e2e/recipes-ui/dynamic.tsx") },
   logLevel: "silent" });
 const assets = new Map([
   ["/ui.js", { type: "text/javascript", body: await readFile(output) }],

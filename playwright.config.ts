@@ -7,14 +7,14 @@ if (!process.env.MONURA_E2E_FIXTURE || !process.env.MONURA_E2E_BASE_URL) {
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  testMatch: "**/*.spec.ts",
+  testMatch: process.env.MONURA_E2E_RESTORE_CHECK ? "**/recipes-restored.browser.ts" : "**/*.spec.ts",
   fullyParallel: false,
   workers: 1,
   retries: 0,
   timeout: 60_000,
   expect: { timeout: 15_000 },
-  outputDir: `${process.env.MONURA_E2E_ARTIFACTS}/browser`,
-  reporter: [["list"], ["json", { outputFile: `${process.env.MONURA_E2E_ARTIFACTS}/results.json` }]],
+  outputDir: `${process.env.MONURA_E2E_ARTIFACTS}/${process.env.MONURA_E2E_RESTORE_CHECK ? "browser-restored" : "browser"}`,
+  reporter: [["list"], ["json", { outputFile: `${process.env.MONURA_E2E_ARTIFACTS}/${process.env.MONURA_E2E_RESTORE_CHECK ? "results-restored.json" : "results.json"}` }]],
   use: {
     baseURL: process.env.MONURA_E2E_BASE_URL,
     locale: "en-US",

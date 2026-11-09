@@ -1,9 +1,11 @@
 # Data model reference
 
+[#93 runtime acceptance](../planning/recipes-module-acceptance.md) describes fresh owning initialization, explicit legacy transfer, verified resume and independent lifecycle. The production catalog now admits Recipes only with explicit effective access; prior rollout restrictions are historical.
+
 [#92's stock/procurement integration](../planning/recipes-module-integrations.md) uses
 separate owning contexts and live lease-bound proofs, full source/stock fingerprints
 and one atomic Planning list/run/receipt commit. No schema or migration payload changed;
-the code-controlled rollout and explicit ownership/startup gate remain until #93.
+fresh owning startup and explicit legacy-transfer admission follow #93.
 
 Core v2 registers `recipes` in the household-module CHECK and retains all Core-v1
 schema/security checks. It creates no Recipes tables, assignments or memberships.

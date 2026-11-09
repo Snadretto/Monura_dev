@@ -103,20 +103,19 @@ comma-separated, non-empty subset of `pantry`, `planning`, `budget`, `vehicles`,
 module IDs stop the server with a configuration error. When the setting is absent, the legacy
 Pantry/Planning/Budget set remains enabled so an update never activates additional modules implicitly.
 
-Recipes is currently [registered behind a rollout gate](docs/planning/recipes-module-registration.md).
-It can be explicitly configured/assigned but remains unavailable; its effective
-manifest and data APIs stay closed. [#90 implements canonical Recipes APIs and
-legacy aliases](docs/planning/recipes-module-api.md); old recipe URLs now require
-Recipes too. [#91 adds its own Recipe book / Week plan UI](docs/planning/recipes-module-ui.md).
-[#92 connects authorized stock/run/shopping integrations](docs/planning/recipes-module-integrations.md).
-The production gate stays closed until #93 verifies the integrated startup and release.
-`npm run test:recipes:browser` exercises the staged UI with synthetic APIs; it does not
-activate Recipes in an installation.
+[Recipes is an independent runtime module](docs/planning/recipes-module-acceptance.md)
+with Recipe book, Week plan, reviewed source imports and 50 explicit Swiss starter
+choices. It requires global selection, household assignment and active membership.
+New selected owners initialize Recipes v1 / Planning v7 independently. Existing
+Planning recipe data requires the [reviewed offline handover](docs/planning/recipes-module-handover.md);
+ordinary startup never transfers it or infers new access. After completed apply,
+`installation/recipes-handover.sh resume` verifies and starts the owning runtime.
+Keep verified pre-upgrade backups and matching previous application/configuration.
 
-[#89 adds a staged offline ownership handover](docs/planning/recipes-module-handover.md)
-with exact data preservation and independent Recipes/Planning lifecycle. It does not
-automatically migrate an installation. Preparation durably closes the old Planning
-runtime; keep the intermediate application stopped until the integrated release.
+`npm run test:recipes:browser` checks actual components with synthetic APIs and the
+production catalog. `npm run test:e2e` checks real Keycloak/PostgreSQL/browser flows,
+then full database/upload/configuration restore and fresh OIDC login. Human acceptance
+and deployment remain separate; see [the technical checkpoint](docs/planning/recipes-module-acceptance.md).
 
 The authenticated Core shell, health/session/module APIs, migration ledger, and Keycloak identity
 services are permanent parts of every deployment; they are not selectable modules or purge targets.
@@ -125,8 +124,7 @@ the 50 Swiss starter choices and weekly meals. Planning's mounted workspace cont
 shopping lists, including saved meal-origin history, and the direct Pantry restock guidance
 when both modules are effective. Recipes + Pantry enables explicit stock identities/review;
 Recipes + Planning enables procurement runs; reviewed stock-aware shopping confirmation
-requires all three. The Recipes-only UI issues no Planning/Pantry requests. The new
-flows remain behind the production gate pending #93. Existing Pantry identities remain preserved;
+requires all three. The Recipes-only UI issues no Planning/Pantry requests. Existing Pantry identities remain preserved;
 names such as “Ei” and “Eier” never create a stock link automatically.
 
 Backend table, route, migration, disable/reactivation, purge, and recovery ownership is documented in

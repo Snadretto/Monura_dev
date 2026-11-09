@@ -17,7 +17,7 @@ mutate Pantry, Planning, Budget, Vehicles or Recipes data.
 | Pantry | `components/modules/pantry/pantry-app.tsx` | `/api/overview`, `/api/zones`, `/api/pantry-standard-items`, `/api/items/**` |
 | Planning | `components/modules/planning/planning-app.tsx` | `/api/shopping-lists/**`, `/api/shopping-items/**` |
 | Budget | `components/modules/budget/budget-app.tsx` | `/api/budget/**` |
-| Recipes (entry implemented; production rollout blocked) | `components/modules/recipes/recipes-app.tsx` | `/api/recipes/**` only when runtime-ready; no mounted entry/requests under the current production gate |
+| Recipes | `components/modules/recipes/recipes-app.tsx` | `/api/recipes/**`; explicit effective Recipes assignment required |
 | Vehicles | `components/modules/vehicles/vehicles-app.tsx` | `/api/vehicles/**` |
 | Pantry-to-Planning extension | `components/modules/pantry/pantry-planning-extension.tsx` | `/api/items`, `/api/items/:id/adjust` |
 | Recipes stock extension | Pantry-owned `planning-stock-extension.tsx` | Canonical Recipes stock/link integration; Recipes + Pantry required |
@@ -28,15 +28,13 @@ mutate Pantry, Planning, Budget, Vehicles or Recipes data.
 modules are not mounted, and Home mounts no module entry. Changing the active hash unmounts the old
 entry, so its loading, error, form, and mutation state cannot leak into another module.
 
-The [Recipes registration checkpoint (#88)](planning/recipes-module-registration.md)
-also filters rollout-blocked modules from navigation, hash normalization and mounting,
-including a forged client manifest. Administration permits explicit Recipes assignment
-and labels it **not available yet**; assignment does not lift the runtime gate. The
-[#91 Recipes UI](planning/recipes-module-ui.md) implements its own lazy entry and
-canonical Recipes requests. The production rollout remains blocked through the integrated
-#92–#93 release. Functional UI tests use test-only readiness; the standalone real-browser
-component harness uses synthetic APIs. The existing Keycloak/PostgreSQL browser suite
-still checks the true production gate. Neither harness provides a runtime override.
+[#93's integrated runtime](planning/recipes-module-acceptance.md) makes Recipes
+available under explicit configuration/household selection, without adding access
+from existing data. Its own Recipe book / Week plan uses canonical Recipes requests.
+Actual production-catalog tests cover module/hash/navigation boundaries. The
+component browser harness has synthetic APIs; the full Keycloak/PostgreSQL browser
+suite verifies real owning APIs, all relevant module combinations and restore/login.
+Neither introduces a runtime or ownership override.
 
 Planning now mounts shopping lists and its direct Pantry guidance only. Stock links,
 stock review, procurement runs and shopping review are mounted in the Recipes week

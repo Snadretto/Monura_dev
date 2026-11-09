@@ -7,24 +7,21 @@ Budget routes use the [Budget household contract](../budget-households.md).
 Vehicles routes use the [Vehicles household contract](../vehicles-households.md).
 Module Home and switching use the [household navigation controller](../household-navigation.md).
 
-[#90's Recipes API checkpoint](../planning/recipes-module-api.md) owns the canonical
-`/api/recipes` book, ingredients, meals, starter catalog and source-import routes.
-[#92](../planning/recipes-module-integrations.md) adds the coordinated stock/link
-and procurement integrations while keeping the same production gate.
-All corresponding historical `/api/planning` URLs are exact Recipes aliases with
-unchanged DTOs. The production rollout gate remains closed, including on the aliases;
-there is no Planning authorization fallback. Recipes-only behavior is verified using
-an explicit test-only readiness catalog and real household/PostgreSQL boundaries.
-
+[#93's integrated Recipes runtime](../planning/recipes-module-acceptance.md) admits
+canonical book, ingredient, meal, starter/source and authorized stock/procurement
+APIs only with explicit global configuration, household assignment and membership.
+The twelve corresponding historical `/api/planning` route pairs are exact Recipes
+aliases with unchanged DTOs; their prefix never provides Planning authorization.
+The production catalog is used by real HTTP/PostgreSQL/browser acceptance.
 
 All domain requests require `X-Monura-Context` matching the selected session. Writes
 require `X-Monura-CSRF` and the configured external Origin. Household IDs are not domain DTO fields.
 
-[#89's ownership operator](../planning/recipes-module-handover.md) is an offline CLI,
-not an HTTP endpoint. The current Planning APIs remain on v6 before explicit
-preparation and fail closed after it, including already-cached backend initialization.
-Keep this intermediate application stopped after handover until #90–#93 provide the
-integrated runtime. The Recipes rollout gate remains active.
+[#89's ownership operator](../planning/recipes-module-handover.md) remains an offline
+CLI, not HTTP. Fresh owning schemas use Recipes v1 / Planning v7. Existing v6 data
+requires its explicit reviewed handover; incomplete preparation stays blocked.
+Completed ownership is verified by the integrated runtime and the installer's
+separate `recipes-handover.sh resume` command, without clearing immutable history.
 
 The recipe/meal/procurement APIs for #68 are specified in the
 [RP-01 contract](../planning/recipe-meal-planning-contract.md#9-api-vertrag).
@@ -33,13 +30,13 @@ The recipe/meal/procurement APIs for #68 are specified in the
 [authorized stock reads and ingredient links](../planning-pantry-stock.md) by #75.
 [Whole-run calculation](../planning-demand.md) is implemented by #76 as pure code;
 [stored shortage previews and confirmation endpoints](../planning-procurement.md) are implemented by #77.
-The table lists the contracts; Recipes paths and aliases remain rollout-gated as above.
+The table lists current owning contracts and their required effective modules.
 
 All data APIs except `/api/health` and `/api/auth-config` require `requireApiSession(request)`.
 
 | Route | Methods | Service functions |
 | --- | --- | --- |
-| `/api/recipes`, `/api/recipes/[id]` | `GET`, collection `POST`, item `PATCH` | Recipes-owned book and archive/revision behavior; production rollout remains gated. Exact old `/api/planning/recipes` aliases. |
+| `/api/recipes`, `/api/recipes/[id]` | `GET`, collection `POST`, item `PATCH` | Recipes-owned book and archive/revision behavior; explicit Recipes access required. Exact old `/api/planning/recipes` aliases. |
 | `/api/recipes/ingredients`, `/api/recipes/ingredients/[id]` | `GET`, collection `POST`, item `PATCH`, `DELETE` | Recipes-owned ingredient definitions; exact old ingredient aliases. |
 | `/api/recipes/meals`, `/api/recipes/meals/[id]`, `/api/recipes/meals/[id]/refresh-recipe` | `GET`, collection `POST`, item `PATCH`/`DELETE`, refresh `POST` | Recipes-owned frozen snapshots and explicit refresh; exact old meal aliases. |
 | `/api/recipes/starter-recipes` | `GET`, `POST` | Catalog and atomic template import; exact old starter alias. |

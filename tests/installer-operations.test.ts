@@ -264,6 +264,7 @@ handle_exec() {
 
   event "EXEC|__D__{service}|__D__{command_line}|modules=__D__{MONURA_ENABLED_MODULES:-}"
   if [[ "__D__{service}" == "monura" && "__D__{command_line}" == *"module-maintenance.mjs verify"* ]]; then
+    if [[ -f "__D__{state}/fail-runtime-verify" ]]; then event "RUNTIME_VERIFY_FAIL"; return 1; fi
     verify_modules
     return
   fi
@@ -619,6 +620,7 @@ describe.sequential("installer operational workflows", () => {
     expect(fs.readFileSync(configSnapshot)).toEqual(fs.readFileSync(fixture.environmentFile));
     expect(fs.statSync(configSnapshot).mode & 0o777).toBe(0o600);
     expect(fs.readFileSync(path.join(fixture.runtime, "maintenance-journal.env"), "utf8")).toContain("STAGE=applying");
+    expect(runInstaller(fixture,"recipes-handover.sh",["resume"]).status).toBe(1);
     fs.rmSync(path.join(fixture.state, "fail-recipes-handover"));
     expectSuccess(runInstaller(fixture, "recipes-handover.sh", planArgs));
     expectSuccess(runInstaller(fixture, "recipes-handover.sh", applyArgs));
@@ -631,6 +633,24 @@ describe.sequential("installer operational workflows", () => {
     expect(log.some(e => e.startsWith("MOUNT|") && e.endsWith(":/monura-recipes-backup:ro"))).toBe(true);
     expect(log.some(e => e.startsWith("MOUNT|") && e.endsWith(":/monura-recipes-configuration.env:ro"))).toBe(true);
     expect(runInstaller(fixture, "modules.sh", ["enable", "budget"]).status).toBe(1);
+    fs.writeFileSync(path.join(fixture.state,"fail-verify"),"planning");
+    expect(runInstaller(fixture,"recipes-handover.sh",["resume"]).status).toBe(1);
+    expect(fs.existsSync(path.join(fixture.state,"running-monura"))).toBe(false);
+    expect(fs.readFileSync(path.join(fixture.runtime,"maintenance-journal.env"),"utf8")).toContain("STAGE=resuming");
+    expect(fs.readFileSync(path.join(fixture.runtime,"maintenance-journal.env"),"utf8")).toContain(originalBackup);
+    fs.rmSync(path.join(fixture.state,"fail-verify"));
+    fs.writeFileSync(path.join(fixture.state,"fail-runtime-verify"),"1");
+    expect(runInstaller(fixture,"recipes-handover.sh",["resume"]).status).toBe(1);
+    expect(fs.existsSync(path.join(fixture.state,"running-monura"))).toBe(false);
+    expect(fs.readFileSync(path.join(fixture.runtime,"maintenance-journal.env"),"utf8")).toContain("STAGE=resuming");
+    fs.rmSync(path.join(fixture.state,"fail-runtime-verify"));
+    expectSuccess(runInstaller(fixture,"recipes-handover.sh",["resume"]));
+    expect(fs.existsSync(path.join(fixture.state,"running-monura"))).toBe(true);
+    expect(fs.existsSync(path.join(fixture.runtime,"maintenance-journal.env"))).toBe(false);
+    expect(fs.existsSync(originalBackup)).toBe(true); expect(fs.existsSync(configSnapshot)).toBe(true);
+    expect(completedBackups(fixture)).toHaveLength(1);
+    expect(events(fixture).some(e=>e.includes("module-maintenance.mjs verify-recipes-release"))).toBe(true);
+    expect(runInstaller(fixture,"recipes-handover.sh",["resume"]).status).toBe(1);
   }, 60_000);
 
   it("executes the required Planning-to-all lifecycle and preserves Planning data", () => {

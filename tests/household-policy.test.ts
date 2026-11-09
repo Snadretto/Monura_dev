@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { MODULE_IDS, isModuleRuntimeReady, type ModuleId } from "@/lib/modules";
+import { MODULE_IDS, MODULE_EXTENSION_CATALOG, isModuleRuntimeReady, type ModuleId } from "@/lib/modules";
 import { AuthenticationError, ModuleUnavailableError, ValidationError } from "@/lib/server/errors";
 import { subjectIdentityFromValidatedClaims } from "@/lib/server/households/identity";
 import { assertHouseholdModuleAvailable, getInstalledModuleIds, resolveHouseholdModuleManifest, validateHouseholdModuleSelection } from "@/lib/server/households/module-policy";
@@ -85,7 +85,7 @@ describe("household module availability", () => {
         const expected = MODULE_IDS.filter(id => globallyEnabled.includes(id) && assigned.includes(id) && isModuleRuntimeReady(id));
         expect(manifest.enabledModuleIds).toEqual(expected);
         expect(manifest.modules.map(item => item.id)).toEqual(expected);
-        expect(manifest.extensions.length).toBe(expected.includes("pantry") && expected.includes("planning") ? 1 : 0);
+        expect(manifest.extensions.map(row => row.id)).toEqual(MODULE_EXTENSION_CATALOG.filter(row => row.requiredModuleIds.every(id => expected.includes(id))).map(row => row.id));
       }
     }
   });

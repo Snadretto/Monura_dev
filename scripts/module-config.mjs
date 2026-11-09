@@ -9,10 +9,9 @@ export class ModuleConfigError extends Error {
 
 export const MODULE_IDS = Object.freeze(["pantry", "planning", "budget", "vehicles", "recipes"]);
 
-// #88 registers Recipes for explicit configuration/assignment. Remove this gate
-// only after #89–#93 deliver the ownership handover and complete runtime boundary.
-// Deliberately not environment-controlled: configuration cannot bypass the rollout.
-export const MODULE_ROLLOUT_BLOCKED_IDS = Object.freeze(["recipes"]);
+// Runtime readiness never grants configuration or household membership. Existing
+// legacy recipe ownership still requires the explicit offline handover.
+export const MODULE_ROLLOUT_BLOCKED_IDS = Object.freeze([]);
 
 export function isModuleRuntimeReady(moduleId) {
   return MODULE_IDS.includes(moduleId) && !MODULE_ROLLOUT_BLOCKED_IDS.includes(moduleId);

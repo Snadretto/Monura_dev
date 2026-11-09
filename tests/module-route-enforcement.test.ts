@@ -28,12 +28,13 @@ import { GET as getVehicles } from "@/app/api/vehicles/route";
 import { GET as getStandaloneRecipes } from "@/app/api/recipes/route";
 import { householdAuthFixture } from "./helpers/household-auth-fixture";
 
+import { getActiveSession } from "@/lib/server/auth";
 const originalEnabledModules = process.env.MONURA_ENABLED_MODULES;
 let fixture: Awaited<ReturnType<typeof householdAuthFixture>>;
 
 beforeEach(async () => { fixture = await householdAuthFixture(); });
 afterEach(async () => {
-  vi.clearAllMocks();
+  vi.clearAllMocks(); vi.unstubAllEnvs();
 
   await fixture.close();
 
@@ -60,9 +61,12 @@ async function authenticatedRequest(
 }
 
 describe("disabled module route enforcement", () => {
-  it.each(["planning", "recipes", "recipes,planning"])("keeps Recipes rollout blocked with configuration %s", async enabled => {
+  it.each(["planning", "recipes", "recipes,planning"])("denies unassigned Recipes with configuration %s", async enabled => {
+    vi.stubEnv("MONURA_HOUSEHOLD_DB_ROLE","synthetic_guard_role");
     process.env.MONURA_ENABLED_MODULES = enabled;
-    const result = await getStandaloneRecipes(await authenticatedRequest("http://localhost/api/recipes"));
+    const id = await fixture.login();
+    const session = (await getActiveSession(id)).session!;
+    const result = await getStandaloneRecipes(new NextRequest("http://localhost/api/recipes", { headers: { cookie: `monura_session=${id}`, "X-Monura-Context": session.revision } }));
     expect(result.status).toBe(404);
     expect(result.headers.get("cache-control")).toBe("private, no-store");
     expect(await result.json()).toEqual({ error: "Not found." });

@@ -7,11 +7,11 @@ loading the complete API, data model and every module's rules for an unrelated t
 ## Current implementation
 
 The root Next.js/TypeScript app uses PostgreSQL and Keycloak. The English UI contains
-Pantry, Planning, Budget and Vehicles. Android is a WebView client; `backend/` and
+Pantry, Planning, Budget, Vehicles and Recipes. Android is a WebView client; `backend/` and
 `frontend/` are retained legacy implementations.
 
 Read the [household feature checkpoint](docs/feature-checkpoint.md) before continuing
-household/module integration or deployment. All four modules and the shell use validated
+household/module integration or deployment. All five modules and the shell use validated
 household contexts, revision-bound clients and confirmed workspace switching. #63 adds
 explicit legacy ownership, restricted-role provisioning, consistent backups and recoverable
 operator upgrades. The household foundation was accepted and merged through #67; #55/#64
@@ -37,7 +37,8 @@ must remain stopped until the integrated release. Read it before migration/lifec
 | Household administration/directory | [Admin UI](docs/household-administration-ui.md) |
 | Module route/table/migration ownership | [Backend boundaries](docs/module-backend-boundaries.md) |
 | Approved Recipes extraction (#86), ownership handover and coordination protocol | [Plan](docs/planning/recipes-module-extraction-plan.md), [RM-01 contract](docs/planning/recipes-module-contract.md) |
-| Registered Recipes, Core v2 and the pending rollout boundary (#88) | [Registration checkpoint](docs/planning/recipes-module-registration.md) |
+| Recipes integrated runtime, upgrade, independent lifecycle and technical recovery (#93) | [Runtime acceptance](docs/planning/recipes-module-acceptance.md) |
+| Historical Recipes registration and Core v2 (#88) | [Registration checkpoint](docs/planning/recipes-module-registration.md) |
 | Staged Recipes v1 / Planning v7, reviewed transfer, independent purge/reinstall and restore (#89) | [Offline handover](docs/planning/recipes-module-handover.md) |
 | Canonical Recipes APIs, legacy alias ownership and cancellable owning contexts (#90) | [Recipes API checkpoint](docs/planning/recipes-module-api.md) |
 | Owning Recipes UI, draft lifetimes and staged browser harness (#91) | [Recipes UI checkpoint](docs/planning/recipes-module-ui.md) |

@@ -3,14 +3,14 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Pool } from "pg";
-import { ensureCoreDatabase, ensureModuleDatabase, setDatabasePoolForTesting, type DatabasePool } from "@/lib/server/db";
+import { ensureCoreDatabase, ensureModuleDatabase, ensureDatabase, setDatabasePoolForTesting, type DatabasePool } from "@/lib/server/db";
 import { withHouseholdTransaction, type HouseholdContext, type HouseholdTransactionOptions } from "@/lib/server/households/context";
 import { planRecipesHandover, applyRecipesHandover } from "@/lib/server/core/operator-recipes-handover";
 import { KEYCLOAK_REALM, KEYCLOAK_URL } from "@/lib/server/config";
 
-// Real owning migration, Core authorization and restricted role/RLS. Only the
-// future module-readiness bit is mocked explicitly by the importing test suite.
-export async function postgresRecipesFixture(selected: ModuleId[] = ["recipes"]) {
+// Real owning migration, Core authorization, restricted role/RLS and production
+// catalog. Handover and fresh runtime are explicit independent fixture inputs.
+export async function postgresRecipesFixture(selected: ModuleId[] = ["recipes"], initialization: "handover" | "runtime" = "handover") {
   const enabled = MODULE_IDS.filter(id => selected.includes(id));
   const url = process.env.MONURA_TEST_DATABASE_URL;
   if (!url) throw new Error("An explicit disposable database is required.");
@@ -35,6 +35,11 @@ export async function postgresRecipesFixture(selected: ModuleId[] = ["recipes"])
     }
     for (const household of [a,b]) for (const moduleId of enabled) await pool.query("INSERT INTO monura_household_modules (household_id,module_id) VALUES ($1,$2)", [household,moduleId]);
     await pool.query("INSERT INTO monura_household_modules (household_id,module_id) VALUES ($1,'planning')", [c]);
+    if (initialization === "runtime") {
+      await ensureDatabase(enabled);
+      await grant();
+      return;
+    }
     const backup = path.join(directory,"backup"); await mkdir(backup,{recursive:true});
     // Synthetic archive headers for fixture preparation only. Real archive and
     // matching-program restore is independently covered by #89's full suite.

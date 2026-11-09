@@ -25,11 +25,6 @@ import type {
   UserProfile
 } from "@/lib/types";
 
-// Staged UI readiness belongs to tests only. Production gate checks live in recipes-module-ui.
-vi.mock("@/lib/modules", async importOriginal => {
-  const actual = await importOriginal<typeof import("@/lib/modules")>();
-  return (await import("./helpers/recipes-test-catalog")).recipesTestCatalog(actual);
-});
 
 function render(element: React.ReactElement) { return renderView(<ThemeProvider>{element}</ThemeProvider>); }
 

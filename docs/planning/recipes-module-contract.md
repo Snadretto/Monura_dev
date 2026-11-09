@@ -1,5 +1,7 @@
 # Recipes-Auslagerung: verbindlicher Fach- und Integrationsvertrag
 
+Current runtime: [#93 integrated initialization, lifecycle and technical acceptance](recipes-module-acceptance.md) supersedes the staged rollout/initializer restrictions below. Existing data still requires explicit offline handover; the dated implementation and verification record remains historical.
+
 Stand: 08.11.2026 · [Epic #86](https://github.com/Snadretto/Monura_dev/issues/86) ·
 [RM-01 / #87](https://github.com/Snadretto/Monura_dev/issues/87).
 

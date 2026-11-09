@@ -21,5 +21,7 @@
   `integrations/recipes*.ts` wrappers. Each step uses a separate owner transaction
   and a live purpose-bound lease/proof; never accept JSON as an owner read. All
   Planning/Recipes mutations acquire the shared mutex before retained Core row
-  locks. Final generated-list/run/receipt writes are one Planning commit. Keep the
-  production gate/admission barrier until #93; no automatic ownership promotion.
+  locks. Final generated-list/run/receipt writes are one Planning commit. Read #93 in
+  `docs/planning/recipes-module-acceptance.md`: fresh owning initialization is atomic,
+  existing legacy data needs explicit offline handover, and incomplete preparation
+  stays blocked. Never auto-promote ownership or clear immutable history.

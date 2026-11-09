@@ -5,6 +5,7 @@ import { withHouseholdTransaction, type HouseholdContext } from "@/lib/server/ho
 import { KEYCLOAK_REALM, KEYCLOAK_URL } from "@/lib/server/config";
 import { getModuleOwnedTablesForDatabase } from "@/lib/server/module-data";
 import type { ModuleId } from "@/lib/modules";
+import { seedLegacyPlanningSchema } from "./legacy-planning-schema";
 
 // Actual PostgreSQL role/RLS; no mocked context or application database fallback.
 export async function postgresPantryPlanningFixture(enabledModuleIds: ModuleId[] = ["pantry", "planning"]) {
@@ -34,6 +35,7 @@ export async function postgresPantryPlanningFixture(enabledModuleIds: ModuleId[]
     }
     for (const household of [a, b]) for (const moduleId of enabledModuleIds) await pool.query("INSERT INTO monura_household_modules (household_id, module_id) VALUES ($1, $2)", [household, moduleId]);
     await pool.query("INSERT INTO monura_household_modules (household_id, module_id) VALUES ($1, 'planning')", [c]);
+    if (enabledModuleIds.includes("planning")) await seedLegacyPlanningSchema(pool);
     await ensureDatabase(enabledModuleIds);
     await grant();
   }

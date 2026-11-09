@@ -7,7 +7,7 @@
 - Start with the task's row below. Read detailed references only for the affected
   contract; `CODEX_CONTEXT.md` is an optional index, not a required full-repository read.
 - Read `docs/feature-checkpoint.md` before household/module integration or deployment:
-  all four domain modules use validated household contexts; login/selection and Home
+  all five domain modules use validated household contexts; login/selection and Home
   remain Core-owned. See `docs/planning-acceptance.md` for the recipe-planning release.
 - `backend/` and `frontend/` are retained legacy implementations. Work in the root
   application unless a task explicitly asks for legacy parity. Android is a WebView client.
@@ -58,25 +58,25 @@
   link; names, singular/plural and matching labels never establish one automatically.
 - Recipe URL imports follow `docs/planning-recipe-url-import.md`: bounded public-only
   pinned-DNS transport, text-only output and explicit review before atomic saving.
-- Recipes extraction (#86) follows `docs/planning/recipes-module-contract.md`. #88
-  registers Recipes behind a code-controlled gate. #89 adds staged Recipes v1 /
-  Planning v7 offline handover and independent lifecycle. Normal runtime remains
-  Planning v6 before preparation and must fail closed afterwards until #90–#93.
-  Read `docs/planning/recipes-module-handover.md`; preserve explicit assignments,
-  the durable admission barrier and immutable history. Never auto-promote ownership.
-- #90's canonical and legacy recipe/ingredient/meal/import URLs are Recipes-owned
-  behind the unchanged production gate. Read `docs/planning/recipes-module-api.md`.
-  Recipe-only mutation admission takes its mutex before held Core row locks;
-  reads are database-read-only, cancellation discards only the owned client, and
-  queued writes revalidate the captured session. #91 adds the owning Recipe book /
-  Week plan UI and guarded module navigation; production readiness remains blocked
-  through #93. #92 adds the purpose-bound Core coordinator, immutable owner proofs,
-  canonical Recipes stock/link routes and separately authorized procurement steps.
-  Read `docs/planning/recipes-module-integrations.md`; every Planning/Recipes writer
-  takes the shared mutex before Core row locks, and final list/run/receipt writes stay
-  in one Planning commit. Recipes source changes invalidate full input fingerprints,
-  without a second cross-owner write to bump the run revision. The browser component
-  harness uses test-only readiness and synthetic APIs. Never use a Planning authorization fallback or a production gate override.
+- Recipes extraction (#86) is runtime-ready through #93. Read
+  `docs/planning/recipes-module-acceptance.md` before initialization, upgrade or
+  lifecycle changes. Fresh selected owners initialize Recipes v1 / Planning v7;
+  all fresh Planning intermediates and v7 commit together. Existing Planning v6
+  remains historical until the explicitly reviewed offline handover. Never infer
+  transfer or household access from data, names or global configuration.
+- Keep the durable prepared-handover barrier and immutable owner history. A
+  completed transfer admits verified owning schemas; `recipes-handover.sh resume`
+  verifies before startup and preserves original backups/Core journal. Do not
+  clear unrelated maintenance journals or bypass pending/inconsistent ownership.
+- Canonical Recipes routes and exact legacy aliases use Recipes authorization.
+  Every Planning/Recipes writer takes the shared mutex before held Core row locks;
+  final generated-list/run/receipt writes remain one Planning commit. Read
+  `docs/planning/recipes-module-integrations.md`. Source changes invalidate full
+  input fingerprints without a second cross-owner write to bump run revision.
+  No Planning authorization fallback or environment/request ownership override.
+- Browser component fixtures use synthetic APIs and the real production catalog;
+  full Keycloak/PostgreSQL/browser recovery runs separately. Run production builds
+  and the Next development acceptance server sequentially (shared `.next` output).
 - Real credentials, tokens and local tester accounts belong outside tracked files.
   Tests use synthetic identities and disposable fixtures.
 - Preserve request cancellation, draft state, accessible editors and module error isolation.

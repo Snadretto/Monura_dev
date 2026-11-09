@@ -18,7 +18,6 @@ import * as previewRoute from "@/app/api/planning/procurement-runs/[id]/preview/
 import * as confirmRoute from "@/app/api/planning/procurement-runs/[id]/confirm/route";
 import { postgresRecipesFixture } from "./helpers/postgres-recipes-fixture";
 import type { ProcurementPreview, ProcurementConfirmation } from "@/lib/types";
-vi.mock("@/lib/modules", async importOriginal => (await import("./helpers/recipes-test-catalog")).recipesTestCatalog(await importOriginal<typeof import("@/lib/modules")>()));
 const describePg = process.env.MONURA_TEST_DATABASE_URL ? describe.sequential : describe.skip;
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
 

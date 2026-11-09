@@ -133,10 +133,10 @@ const COMPLETE_UPGRADE_TIMEOUT = 60_000;
     expect((await pool.query("SELECT i.subject FROM monura_household_memberships m JOIN monura_identities i ON i.id=m.identity_id")).rows).toEqual([{ subject:"synthetic-member" }]);
     await expect(run(a,"pantry",fetchItems,adminIdentity.subject)).rejects.toThrow();
     const b = await secondHousehold(); expect(await run(b,"pantry",fetchItems)).toEqual([]);
-    process.env.MONURA_ENABLED_MODULES = MODULE_IDS.join(","); await verify();
+    process.env.MONURA_ENABLED_MODULES = MODULE_IDS.filter(id=>id !== "recipes").join(","); await verify();
     // Enabling globally creates no household assignment. Legacy files retain A's anchor.
     await expect(run(a,"vehicles",c=>getVehicleDocumentFile(c,10,11))).rejects.toThrow();
-    await assign(a,[...MODULE_IDS]); await assign(b,["pantry","vehicles"]);
+    await assign(a,MODULE_IDS.filter(id=>id !== "recipes")); await assign(b,["pantry","vehicles"]);
     expect((await run(a,"vehicles",c=>getVehicleDocumentFile(c,10,11)))!.bytes).toEqual(documentBytes);
     expect(await run(b,"vehicles",c=>getVehicleDocumentFile(c,10,11))).toBeNull();
     expect((await pool.query("SELECT household_id,initial_rappen FROM budget_accounts WHERE id=10")).rows).toEqual([{ household_id:a,initial_rappen:54321 }]);
@@ -231,8 +231,8 @@ const COMPLETE_UPGRADE_TIMEOUT = 60_000;
   // The normal DB suites need only a URL. CI and the operator verification also
   // provide their disposable service container to test real pg_dump/pg_restore.
   it.skipIf(!process.env.MONURA_TEST_POSTGRES_TOOLS_CONTAINER)("restores real PostgreSQL archives, stable identities, different grants and legacy document bytes",async()=>{
-    await legacy(); await confirm(); process.env.MONURA_ENABLED_MODULES=MODULE_IDS.join(","); await verify();
-    await assign(a,[...MODULE_IDS]); const b=await secondHousehold(["vehicles"]);
+    await legacy(); await confirm(); process.env.MONURA_ENABLED_MODULES=MODULE_IDS.filter(id=>id !== "recipes").join(","); await verify();
+    await assign(a,MODULE_IDS.filter(id=>id !== "recipes")); const b=await secondHousehold(["vehicles"]);
     const ingredient=await run(a,"planning",c=>planning.createPlanningIngredient(c,{name:"Archive rice",unit:"g"}));
     const linkStock=await run(a,"pantry",readPantryStock), standard=linkStock.catalog[0];
     await run(a,"planning",c=>planning.setPlanningPantryLink(c,ingredient.id,{expected_revision:1,standard_item_id:standard.id,reference_id:standard.referenceId},linkStock));

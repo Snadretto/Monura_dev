@@ -8,15 +8,27 @@ source "${INSTALLATION_DIR}/lib.sh"
 action="${1:-}"
 configuration="${2:-}"
 plan_hash="${3:-}"
-[[ $# -ge 2 && $# -le 3 && ( "${action}" == plan || "${action}" == apply || "${action}" == lifecycle-plan || "${action}" == lifecycle-apply ) ]] || \
-  die "Usage: recipes-handover.sh plan|lifecycle-plan <private.json> | apply|lifecycle-apply <private.json> <reviewed-plan-sha256>"
-[[ -f "${configuration}" && ! -L "${configuration}" && "$(stat -c '%a' -- "${configuration}")" == 600 ]] || \
-  die "Supply a regular JSON request protected with chmod 600."
-if [[ "${action}" == *plan ]]; then
+[[ ( $# -eq 1 && "${action}" == resume ) || ( $# -ge 2 && $# -le 3 && ( "${action}" == plan || "${action}" == apply || "${action}" == lifecycle-plan || "${action}" == lifecycle-apply ) ) ]] || \
+  die "Usage: recipes-handover.sh resume | plan|lifecycle-plan <private.json> | apply|lifecycle-apply <private.json> <reviewed-plan-sha256>"
+if [[ "${action}" != resume ]]; then
+  [[ -f "${configuration}" && ! -L "${configuration}" && "$(stat -c '%a' -- "${configuration}")" == 600 ]] || \
+    die "Supply a regular JSON request protected with chmod 600."
+fi
+if [[ "${action}" == resume ]]; then
+  :
+elif [[ "${action}" == *plan ]]; then
   [[ $# -eq 2 ]] || die "Plan takes no confirmation hash."
 else
   [[ "${plan_hash}" =~ ^[a-f0-9]{64}$ ]] || die "Apply requires the exact reviewed plan hash."
 fi
+resume_started=0
+finish_resume() {
+  local resume_exit=$?
+  if [[ "${resume_exit}" != 0 && "${resume_started}" == 1 ]]; then compose stop monura || true; fi
+  release_maintenance_lock
+  return "${resume_exit}"
+}
+
 require_command docker
 require_command sha256sum
 load_runtime
@@ -27,6 +39,36 @@ acquire_maintenance_lock recipes-handover
 load_runtime
 pending_operation="$(maintenance_journal_value OPERATION 2>/dev/null || true)"
 [[ -z "${pending_operation}" || "${pending_operation}" == recipes-handover ]] || die "Recover pending ${pending_operation} maintenance first."
+if [[ "${action}" == resume ]]; then
+  stage="$(maintenance_journal_value STAGE 2>/dev/null || true)"
+  [[ "${pending_operation}" == recipes-handover && ( "${stage}" == completed || "${stage}" == resuming ) ]] || \
+    die "Only completed ownership maintenance can resume; finish the identical reviewed apply first."
+  [[ "$(maintenance_journal_value TARGET_MODULES 2>/dev/null || true)" == "${MONURA_ENABLED_MODULES}" ]] || \
+    die "Restore the recorded module selection before resume; enable additional modules explicitly afterwards."
+  trap 'finish_resume' EXIT
+  write_maintenance_journal recipes-handover resuming \
+    "Keep external writers stopped. Resolve verification/startup and rerun recipes-handover.sh resume; preserve the original backup and database journal." \
+    "${MONURA_ENABLED_MODULES}" "${MONURA_ENABLED_MODULES}" 0 "$(maintenance_journal_value BACKUP_DIR 2>/dev/null || true)"
+  compose stop monura
+  compose config --quiet
+  compose build monura
+  compose up -d monura-db keycloak-db keycloak
+  wait_for_service monura-db 180
+  wait_for_service keycloak-db 180
+  wait_for_service keycloak 240
+  wait_for_keycloak_realm 240
+  compose run --rm --no-deps -T monura node scripts/module-maintenance.mjs verify-recipes-release
+  resume_started=1
+  compose up -d --no-deps monura
+  wait_for_service monura 240
+  verify_enabled_module_databases
+  rm -f -- "${RUNTIME_DIR}/recipes-handover-backup-path" "${RUNTIME_DIR}/recipes-handover-configuration.env"
+  clear_maintenance_journal
+  resume_started=0
+  printf '\nVerified Recipes runtime resumed. Original backups and the database ownership journal are preserved.\n'
+  exit 0
+fi
+[[ "$(maintenance_journal_value STAGE 2>/dev/null || true)" != resuming ]] || die "Finish recipes-handover.sh resume before another ownership operation."
 running_id="$(compose ps --status running -q monura)" || die "Could not verify application maintenance state."
 [[ -z "${running_id}" ]] || die "Stop Monura and every other application writer before planning or applying the handover."
 
@@ -79,7 +121,7 @@ compose run --rm --no-deps -T \
   monura node scripts/recipes-handover.mjs "${action}" "${plan_hash}" \
   /monura-recipes-backup /monura-recipes-configuration.env --writers-stopped <"${configuration}"
 write_maintenance_journal recipes-handover completed \
-  "Ownership maintenance completed. Keep Monura stopped until the integrated Recipes release verifies the new runtime; do not clear the database journal or reset ledgers." \
+  "Ownership maintenance completed. Run recipes-handover.sh resume to verify the integrated runtime and restart; preserve database journal and backups." \
   "${MONURA_ENABLED_MODULES}" "${MONURA_ENABLED_MODULES}" 0 "${backup_dir}"
 printf '\nRecipes ownership maintenance completed; Monura remains stopped.\n'
-printf 'The rollout guard remains active. Finish the integrated Recipes release before restoring application traffic.\n'
+printf 'Run recipes-handover.sh resume for verified runtime startup. Do not clear the database ownership journal or reset ledgers.\n'

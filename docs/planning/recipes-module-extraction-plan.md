@@ -1,5 +1,7 @@
 # Eigenständiges Recipes-Modul: Auslagerungsplan
 
+Current runtime: [#93 integrated initialization, lifecycle and technical acceptance](recipes-module-acceptance.md) supersedes the staged rollout/initializer restrictions below. Existing data still requires explicit offline handover; the dated implementation and verification record remains historical.
+
 Stand: 08.11.2026. **Vom Benutzer genehmigt und als Epic #86 beauftragt.**
 Basis: `origin/main` auf `e721b8d` nach dem Merge von PR #85.
 Die lokale Instanz läuft mit dem funktional gleichen Feature-Stand `d187427`.

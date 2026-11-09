@@ -21,12 +21,6 @@ import * as preview from "@/app/api/recipes/import/route";
 import * as confirm from "@/app/api/recipes/import/confirm/route";
 import * as legacy from "@/app/api/planning/recipes/route";
 
-// The production readiness bit stays closed. Only this test-owned catalog is
-// advanced; real HTTP parsing, sessions, migrations, grants, RLS and SQL run unchanged.
-vi.mock("@/lib/modules", async importOriginal => {
-  const { recipesTestCatalog } = await import("./helpers/recipes-test-catalog");
-  return recipesTestCatalog(await importOriginal<typeof import("@/lib/modules")>());
-});
 
 const suite = process.env.MONURA_TEST_DATABASE_URL ? describe.sequential : describe.skip;
 const origin = new URL(KEYCLOAK_REDIRECT_URI).origin;

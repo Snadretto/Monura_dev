@@ -9,7 +9,7 @@ import { ensureCoreDatabase, ensureModuleDatabase, resetModuleDatabaseReadinessF
 import { planRecipesHandover, applyRecipesHandover, appendOwnerMigration, lockRecipesMaintenance, recipesInventory, type RecipesHandoverRequest, PLANNING_EXTRACTION_MIGRATIONS } from "@/lib/server/core/operator-recipes-handover";
 import { planRecipesLifecycle, applyRecipesLifecycle, type RecipesLifecycleRequest } from "@/lib/server/core/operator-recipes-lifecycle";
 import { verifyRecipesBackup } from "@/lib/server/core/recipes-handover-backup";
-import { readRecipesHandoverState } from "@/lib/server/core/recipes-handover-state";
+import { readRecipesHandoverState, verifyRecipesRuntimeRelease } from "@/lib/server/core/recipes-handover-state";
 import { LEGACY_RECIPE_TABLES, RECIPES_TABLE_PAIRS, RECIPES_TABLES, RETAINED_PLANNING_TABLES } from "@/lib/server/modules/recipes/ownership";
 import { RECIPES_MIGRATIONS } from "@/lib/server/modules/recipes/migrations";
 import { PLANNING_RECIPES_HANDOVER_MIGRATION } from "@/lib/server/modules/planning/recipes-handover-migration";
@@ -17,6 +17,8 @@ import { provisionHouseholdDatabaseRole } from "@/lib/server/households/database
 import { assertHouseholdDatabaseBoundary } from "@/lib/server/households/rls";
 import { withHouseholdTransaction, queryHouseholdDatabase } from "@/lib/server/households/context";
 import { KEYCLOAK_URL, KEYCLOAK_REALM } from "@/lib/server/config";
+
+import { seedLegacyPlanningSchema } from "./helpers/legacy-planning-schema";
 
 const suite = process.env.MONURA_TEST_DATABASE_URL ? describe.sequential : describe.skip;
 suite("PostgreSQL atomic Recipes ownership transfer and independent lifecycle", () => {
@@ -70,6 +72,7 @@ suite("PostgreSQL atomic Recipes ownership transfer and independent lifecycle", 
   async function rows(table: string) { return (await pool.query(`SELECT to_jsonb(t)::text AS value FROM ${table} t ORDER BY to_jsonb(t)::text`)).rows; }
   async function ledger() { return (await pool.query("SELECT to_jsonb(t)::text AS value FROM monura_module_migrations t WHERE module_id='planning' AND version<=6 ORDER BY version")).rows; }
   async function legacy() {
+    await seedLegacyPlanningSchema(db());
     await ensureModuleDatabase("planning", ["planning"]);
     for (const household of [a, b, c]) {
       const ingredient = randomUUID(), recipe = randomUUID(), line = randomUUID(), meal = randomUUID();
@@ -117,6 +120,9 @@ suite("PostgreSQL atomic Recipes ownership transfer and independent lifecycle", 
     await legacy();
     const before = await Promise.all(LEGACY_RECIPE_TABLES.map(rows)), historical = await Promise.all(RETAINED_PLANNING_TABLES.map(rows));
     const originalLedger = await ledger(), members = await rows("monura_household_memberships");
+    process.env.MONURA_ENABLED_MODULES="planning,recipes";
+    await expect(ensureModuleDatabase("recipes")).rejects.toThrow("reviewed offline");
+    process.env.MONURA_ENABLED_MODULES="planning";
     const { plan, result } = await transfer();
     expect(result.changed).toBe(true); expect(plan.globallyConfiguredModuleIds).toEqual(["planning"]);
     expect(await Promise.all(RECIPES_TABLES.map(rows))).toEqual(before);
@@ -136,9 +142,9 @@ suite("PostgreSQL atomic Recipes ownership transfer and independent lifecycle", 
       await connection.query("ROLLBACK");
     } finally { connection.release(); }
     const revision = "synthetic-context";
-    await expect(withHouseholdTransaction({ identity: { issuer, subject: "synthetic-member" }, householdId: a, revision }, "planning", revision, async () => 1)).rejects.toThrow("ownership handover is in maintenance");
+    expect(await withHouseholdTransaction({ identity: { issuer, subject: "synthetic-member" }, householdId: a, revision }, "planning", revision, async () => 1)).toBe(1);
     resetModuleDatabaseReadinessForTesting("planning");
-    await expect(ensureModuleDatabase("planning", ["planning"])).rejects.toThrow("ownership handover is in maintenance");
+    await expect(ensureModuleDatabase("planning", ["planning"])).resolves.toBeUndefined();
     await verifyEndSchemas();
   });
   it("rolls back copy, DDL, grants, assignment and ledgers on failure; resumes exact journal and replays idempotently", async () => {
@@ -150,6 +156,9 @@ suite("PostgreSQL atomic Recipes ownership transfer and independent lifecycle", 
     expect(await Promise.all(LEGACY_RECIPE_TABLES.map(rows))).toEqual(before); expect(await ledger()).toEqual(oldLedger);
     expect((await pool.query("SELECT 1 FROM pg_tables WHERE schemaname=current_schema() AND tablename=ANY($1::text[])", [RECIPES_TABLES])).rows).toEqual([]);
     expect((await readRecipesHandoverState(db())).prepared).toBeTruthy(); expect((await readRecipesHandoverState(db())).completed).toBeUndefined();
+    resetModuleDatabaseReadinessForTesting("planning");
+    await expect(ensureModuleDatabase("planning",["planning"])).rejects.toThrow("ownership handover is in maintenance");
+    await expect(verifyRecipesRuntimeRelease(db())).rejects.toThrow("Complete or resume");
     expect((await planRecipesHandover(request)).planHash).toBe(plan.planHash);
     await expect(applyRecipesHandover({ ...request, reason: "different" }, plan.planHash, backup(), true)).rejects.toThrow("original reviewed request");
     await pool.query("DROP TRIGGER fail_handover ON monura_module_migrations; DROP FUNCTION fail_handover()");
@@ -256,19 +265,22 @@ suite("PostgreSQL atomic Recipes ownership transfer and independent lifecycle", 
     } finally { release(); }
     await domain; expect((await applying).changed).toBe(true);
   });
-  it("runs the actual new bundled operator CLI with explicit review and blocked rollout", async () => {
+  it("runs the actual bundled operator CLI with explicit review and owning runtime", async () => {
     await mkdir(path.resolve("data"), { recursive: true });
     const directory = await mkdtemp(path.resolve("data", "recipes-handover-cli-"));
     try {
       const cli = path.join(directory, "recipes-handover.mjs");
       await build({ entryPoints: [path.resolve("scripts/recipes-handover.ts")], outfile: cli, bundle: true, format: "esm", platform: "node", target: "node24", packages: "external", logLevel: "silent" });
       const database = new URL(process.env.MONURA_TEST_DATABASE_URL!); database.searchParams.set("options", `-c search_path=${schema}`);
-      const env = { ...process.env, MONURA_DB_DSN: database.href, MONURA_DB_SSLMODE: "disable", MONURA_HOUSEHOLD_DB_ROLE: role, MONURA_ENABLED_MODULES: "planning" };
+      const env = { ...process.env, MONURA_DB_DSN: database.href, MONURA_DB_SSLMODE: "disable", MONURA_HOUSEHOLD_DB_ROLE: role, MONURA_ENABLED_MODULES: "planning", MONURA_UPLOAD_ROOT:path.join(directory,"uploads") };
       const input = JSON.stringify({ initialize: ["recipes"], householdModuleChanges: [], reason: "Synthetic actual CLI installation" });
       const plan = JSON.parse(execFileSync(process.execPath, [cli, "plan"], { input, env, timeout: 20000 }).toString());
       const result = JSON.parse(execFileSync(process.execPath, [cli, "apply", plan.planHash, backup().directory, backup().configurationFile, "--writers-stopped"], { input, env, timeout: 20000 }).toString());
       expect(result).toMatchObject({ completed: true, changed: true });
       expect((await pool.query("SELECT module_id,version FROM monura_module_migrations")).rows).toEqual([{ module_id: "recipes", version: 1 }]);
+      const maintenance = path.join(directory,"module-maintenance.mjs");
+      await build({entryPoints:[path.resolve("scripts/module-maintenance.ts")],outfile:maintenance,bundle:true,format:"esm",platform:"node",target:"node24",packages:"external",logLevel:"silent"});
+      expect(JSON.parse(execFileSync(process.execPath,[maintenance,"verify-recipes-release"],{env:{...env,MONURA_ENABLED_MODULES:"recipes"},timeout:20000}).toString())).toEqual({verified:true,enabledModuleIds:["recipes"]});
     } finally { await rm(directory, { recursive: true, force: true }); }
   });
   it.skipIf(!process.env.MONURA_TEST_POSTGRES_TOOLS_CONTAINER)("restores both actual archives, uploads/configuration and verifies the matching published old operator", async () => {

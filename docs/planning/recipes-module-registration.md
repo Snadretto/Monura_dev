@@ -1,5 +1,7 @@
 # Recipes registration and guarded rollout (#88)
 
+Current runtime: [#93 integrated initialization, lifecycle and technical acceptance](recipes-module-acceptance.md) supersedes the staged rollout/initializer restrictions below. Existing data still requires explicit offline handover; the dated implementation and verification record remains historical.
+
 Historical registration checkpoint. [#89's staged handover](recipes-module-handover.md)
 now adds real owning migrations and an offline lifecycle operator; the empty registries
 below describe #88. The runtime gate and unchanged legacy defaults still apply.

@@ -69,7 +69,7 @@ The wizard asks for:
 
 - The Monura domain
 - The Keycloak/login domain
-- One or more enabled modules: Pantry, Planning, Budget, and/or Vehicles
+- One or more enabled modules: Pantry, Planning, Budget, Vehicles, and/or Recipes
 - The Docker base directory, defaulting to `/srv/docker`
 - Whether Nginx runs on this host, another host, or in Docker
 - The published bind address and ports when Nginx runs outside Docker
@@ -151,28 +151,41 @@ comma element, or an unknown module name is rejected. For compatibility, an olde
 `.env` has no `MONURA_ENABLED_MODULES` line behaves as `pantry,planning,budget`; the next module
 mutation or update persists that canonical value.
 
-Recipes is registered by #88 but remains behind a code-controlled rollout gate until the
-extraction release. For example, `planning,recipes` is a valid configured selection, but only
-Planning is currently available. `modules.sh list` (including JSON) reports configuration;
-it does not grant access. Household assignment is explicit and independently audited. The
-maintenance verifier reports pending and runtime module IDs when Recipes is configured.
-Recipes runtime and generic purge remain blocked. Existing recipe and meal
-features remain Planning-owned before the staged handover. See the
-[historical registration checkpoint](../docs/planning/recipes-module-registration.md).
+Recipes is runtime-ready through [#93's integrated release](../docs/planning/recipes-module-acceptance.md).
+`planning,recipes` selects both independent owners; configuration alone creates no
+membership or household assignment. Fresh owners initialize Recipes v1 / Planning v7.
+Existing Planning recipe data remains v6 until explicitly transferred; simply adding
+Recipes refuses startup rather than promoting ownership or discarding old data.
 
-### Staged Recipes ownership handover (#89)
+### Recipes ownership handover and verified resume
 
-`recipes-handover.sh` adds a separate offline plan/apply workflow for Recipes v1 /
-Planning v7 and their independent lifecycle. Read the complete
-[handover and recovery contract](../docs/planning/recipes-module-handover.md) first.
-The wrapper requires stopped application writers, a private explicit JSON request
-and reviewed plan hash. It verifies a consistent full backup, preserves private
-configuration as a 0600 sidecar, records durable recovery and keeps Monura stopped
-on success and failure. Completed handover rejects the old Planning runtime and
-normal initializers; do not restore traffic until #90–#93 deliver the integrated
-release. Legacy defaults and global configuration remain unchanged. Pending Recipes
-purge in the generic module tool remains closed; explicit independent lifecycle
-uses this staged owning operator.
+Read the full [handover/backup/recovery contract](../docs/planning/recipes-module-handover.md)
+and [current runtime acceptance](../docs/planning/recipes-module-acceptance.md) before
+upgrading ownership. Retain a verified pre-upgrade backup and matching old application
+revision/image. With all application writers stopped and the integrated operator
+image available, use the protected explicit request and reviewed hash:
+
+```bash
+bash installation/recipes-handover.sh plan /private/recipes-handover.json
+bash installation/recipes-handover.sh apply /private/recipes-handover.json <reviewed-sha256>
+bash installation/recipes-handover.sh resume
+```
+
+Apply keeps Monura stopped on success/failure and preserves the full backup/private
+0600 configuration sidecar. Resume accepts only completed/resuming Recipes maintenance
+with the recorded module selection. It rebuilds/verifies owning schemas and restricted
+grants while Monura is stopped, starts/health-checks the app and verifies again. Failure
+stops the app and preserves resumable state; success clears only deployment maintenance
+state/temporary pointers. Never clear the append-only database ownership journal or
+reset ledger rows. Enable additional modules explicitly after completing resume.
+Unrelated pending maintenance retains its own recovery rules.
+
+Generic disabled-owner purge/re-enable supports independent Recipes and Planning
+lifecycle after separation. Planning v7 owns only four retained shopping/run/receipt
+tables; Recipes owns its seven tables. Recipes purge requires active Planning runs
+across every household to be explicitly resolved first. Checked purchase history and
+receipts remain Planning-owned. The explicit offline `lifecycle-plan`/`lifecycle-apply`
+commands remain available with verified backup/stopped-writer requirements.
 
 ### Optional vehicle invoice OCR
 

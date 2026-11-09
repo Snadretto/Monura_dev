@@ -27,7 +27,9 @@ for (const [owner, pattern] of Object.entries(owners)) {
     await page.locator("#username").fill(fixture.users.empty.username);
     await page.locator("#password").fill(fixture.users.empty.password);
     await page.locator("#kc-login").click();
-    await expect(page.locator("[data-household-workspace]")).toBeVisible();
+    // The first login also hydrates a cold Next development bundle and opens the
+    // real PostgreSQL-backed realm. Subsequent interaction assertions stay at 15s.
+    await expect(page.locator("[data-household-workspace]")).toBeVisible({timeout:30_000});
     const current = await (await page.request.get("/api/session")).json();
     const anonymous = await playwright.request.newContext({ baseURL: fixture.baseURL });
     const inventory: { url: string; method: string }[] = [];

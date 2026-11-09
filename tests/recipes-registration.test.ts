@@ -17,7 +17,7 @@ afterEach(() => {
   if (savedModules === undefined) delete process.env.MONURA_ENABLED_MODULES; else process.env.MONURA_ENABLED_MODULES = savedModules;
 });
 
-describe("registered Recipes module behind the rollout gate", () => {
+describe("independent Recipes runtime registration", () => {
   it("supports independent explicit configuration and household assignment while retaining legacy defaults", () => {
     expect(parseEnabledModuleIds(" RECIPES,planning,recipes ")).toEqual(["planning", "recipes"]);
     expect(validateHouseholdModuleSelection(["recipes"])).toEqual(["recipes"]);
@@ -25,30 +25,34 @@ describe("registered Recipes module behind the rollout gate", () => {
     expect(parseEnabledModuleIds(undefined)).toEqual(["pantry", "planning", "budget"]);
     expect(CORE_MIGRATIONS[0].checksum).toBe("ff55d6634d21afe2fcc599023aefa49af8a34a34c34630efc00067a7af23c363");
   });
-  it("keeps rollout-blocked configuration out of effective manifests/capabilities", () => {
+  it("requires explicit configuration and exposes assigned runtime capabilities", () => {
     process.env.MONURA_ENABLED_MODULES = MODULE_IDS.join(",");
     expect(getEnabledModuleIds()).toContain("recipes");
-    expect(isModuleEnabled("recipes")).toBe(false);
-    expect(isModuleRuntimeReady("recipes")).toBe(false);
-    expect(resolveEffectiveModuleManifest(MODULE_IDS).enabledModuleIds).toEqual(["pantry", "planning", "budget", "vehicles"]);
-    expect(resolveHouseholdModuleManifest(["recipes"])).toMatchObject({ enabledModuleIds: [], modules: [], capabilities: [] });
-    expect(resolveHouseholdModuleManifest(["recipes", "planning"]).capabilities).toEqual(["planning.shopping-lists"]);
+    expect(isModuleEnabled("recipes")).toBe(true);
+    expect(isModuleRuntimeReady("recipes")).toBe(true);
+    expect(resolveEffectiveModuleManifest(MODULE_IDS).enabledModuleIds).toEqual(MODULE_IDS);
+    expect(resolveHouseholdModuleManifest(["recipes"]).enabledModuleIds).toEqual(["recipes"]);
+    expect(resolveHouseholdModuleManifest(["recipes"]).capabilities).toContain("recipes.recipe-book");
+    expect(resolveHouseholdModuleManifest(["planning"]).capabilities).toEqual(["planning.shopping-lists"]);
   });
-  it.each(["planning", "recipes", MODULE_IDS.join(",")])("never imports a Recipes backend under configured %s", async configured => {
+  it.each(["planning", "recipes", MODULE_IDS.join(",")])("loads Recipes only under explicit global configuration %s", async configured => {
     process.env.MONURA_ENABLED_MODULES = configured;
-    await expect(loadRecipesBackend()).rejects.toThrow("Not found");
-    expect(imported.recipes).not.toHaveBeenCalled();
+    if (configured === "planning") {
+      await expect(loadRecipesBackend()).rejects.toThrow("Not found");
+      expect(imported.recipes).not.toHaveBeenCalled();
+    } else await expect(loadRecipesBackend()).resolves.toEqual({});
   });
-  it("rejects direct domain initialization, context and purge before database/file access", async () => {
+  it("rejects disabled initialization, forged contexts and enabled purge before database access", async () => {
     const pool = { connect: vi.fn(), query: vi.fn() } as unknown as DatabasePool;
     setDatabasePoolForTesting(pool);
-    process.env.MONURA_ENABLED_MODULES = "recipes";
+    process.env.MONURA_ENABLED_MODULES = "planning";
     const snapshot = { identity: { issuer: "https://issuer.example.invalid", subject: "synthetic" }, householdId: randomUUID(), revision: "synthetic-v1" };
     const callback = vi.fn();
-    await expect(ensureModuleDatabase("recipes", ["recipes"])).rejects.toThrow("Not found");
-    await expect(withHouseholdTransaction(snapshot, "recipes", snapshot.revision, callback)).rejects.toThrow("Not found");
-    await expect(planModuleDataPurge("recipes")).rejects.toThrow("not available for data maintenance");
-    await expect(purgeModuleData("recipes", "a".repeat(64))).rejects.toThrow("not available for data maintenance");
+    await expect(ensureModuleDatabase("recipes", ["planning"])).rejects.toThrow("Not found");
+    await expect(withHouseholdTransaction(snapshot, "recipes", "forged-revision", callback)).rejects.toThrow("context");
+    process.env.MONURA_ENABLED_MODULES = "recipes";
+    await expect(planModuleDataPurge("recipes")).rejects.toThrow("must be disabled");
+    await expect(purgeModuleData("recipes", "a".repeat(64))).rejects.toThrow("must be disabled");
     expect(callback).not.toHaveBeenCalled(); expect(pool.connect).not.toHaveBeenCalled(); expect(pool.query).not.toHaveBeenCalled();
   });
 });

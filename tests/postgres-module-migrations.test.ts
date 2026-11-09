@@ -12,7 +12,7 @@ import {
   setDatabasePoolForTesting
 } from "@/lib/server/db";
 import {
-  getModuleOwnedTables,
+  getModuleOwnedTables, getModuleOwnedTablesForDatabase,
   planModuleDataPurge,
   purgeModuleData
 } from "@/lib/server/module-data";
@@ -87,28 +87,19 @@ describeWithPostgres("PostgreSQL module migration integration", () => {
     return result.rows.map((row) => row.table_name);
   }
 
-  it("creates only runtime-ready schemas for all 31 configured module combinations", async () => {
-    const combinations: ModuleId[][] = Array.from(
-      { length: 2 ** MODULE_IDS.length - 1 },
-      (_, maskIndex) => MODULE_IDS.filter((_, index) => ((maskIndex + 1) & (1 << index)) !== 0)
-    );
-
-    for (const enabledModuleIds of combinations) {
-      await resetDatabase();
-      process.env.MONURA_ENABLED_MODULES = enabledModuleIds.join(",");
-      await ensureDatabase();
-      await ensureDatabase();
-
-      expect(await tableNames()).toEqual(
-        [
-          ...CORE_OWNED_TABLES,
-          ...enabledModuleIds.filter(isModuleRuntimeReady).flatMap((moduleId) => getModuleOwnedTables(moduleId))
-        ].sort()
-      );
-    }
-  // All 31 explicit configurations; pending Recipes creates no runtime schema.
-  // Allow for slower local Docker disks without weakening individual assertions.
-  }, 120_000);
+  const combinations: ModuleId[][] = Array.from(
+    { length: 2 ** MODULE_IDS.length - 1 },
+    (_, maskIndex) => MODULE_IDS.filter((_, index) => ((maskIndex + 1) & (1 << index)) !== 0)
+  );
+  it.each(combinations.map(ids=>({ids,label:ids.join(",")})))("creates only the owning runtime schemas for $label", async ({ids}) => {
+    await resetDatabase();
+    process.env.MONURA_ENABLED_MODULES=ids.join(",");
+    await ensureDatabase(); await ensureDatabase();
+    expect(await tableNames()).toEqual([
+      ...CORE_OWNED_TABLES,
+      ...(await Promise.all(ids.map(moduleId=>getModuleOwnedTablesForDatabase(pool,moduleId)))).flat()
+    ].sort());
+  });
 
   it("adopts an unledgered legacy schema without changing module data", async () => {
     const database = await resetDatabase();
@@ -373,10 +364,10 @@ describeWithPostgres("PostgreSQL module migration integration", () => {
        FROM monura_module_migrations
        ORDER BY module_id, version`
     );
-    expect(ledger.rows).toEqual([{ module_id: "planning", version: 1 }, { module_id: "planning", version: 2 }, { module_id: "planning", version: 3 }, { module_id: "planning", version: 4 }, { module_id: "planning", version: 5 }, { module_id: "planning", version: 6 }]);
+    expect(ledger.rows).toEqual([{ module_id: "planning", version: 1 }, { module_id: "planning", version: 2 }, { module_id: "planning", version: 3 }, { module_id: "planning", version: 4 }, { module_id: "planning", version: 5 }, { module_id: "planning", version: 6 }, { module_id: "planning", version: 7 }]);
     expect(await tableNames()).toEqual([
       ...CORE_OWNED_TABLES,
-      ...getModuleOwnedTables("planning")
+      ...await getModuleOwnedTablesForDatabase(pool,"planning")
     ].sort());
   });
 });

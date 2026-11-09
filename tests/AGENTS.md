@@ -10,6 +10,11 @@
   Never reset `public`, reuse real login credentials or use a production upload root.
   Keep reconstructed legacy fixtures and expected migration counts aligned with the
   published owning registries; exercise historical drift checks after new migrations.
+- Fresh Recipes/Planning fixtures use the actual production catalog and owning v1/v7
+  runtime. Historical v6 fixtures explicitly seed published legacy input using
+  `helpers/legacy-planning-schema.ts`; never downgrade the runtime to satisfy them.
+  Keep all 31 PostgreSQL module selections separately bounded. Full browser acceptance
+  also restores actual Monura/Keycloak databases and protected files before new login.
 - Reuse `helpers/household-auth-fixture.ts` for synthetic session/membership fixtures.
   Keep unexpected and cross-module fetch requests failing in UI tests.
 - Prefer behavior assertions. Keep architecture assertions for ownership/security

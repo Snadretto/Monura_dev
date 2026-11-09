@@ -5,8 +5,10 @@ import { householdAuthFixture } from "./helpers/household-auth-fixture";
 
 const loaders = vi.hoisted(() => ({ loadRecipesBackend: vi.fn(), loadPlanningBackend: vi.fn() }));
 vi.mock("@/lib/server/module-backend-loader", () => loaders);
+import { getActiveSession } from "@/lib/server/auth";
+import { KEYCLOAK_REDIRECT_URI } from "@/lib/server/config";
 const saved = process.env.MONURA_ENABLED_MODULES;
-afterEach(() => { vi.clearAllMocks(); if (saved === undefined) delete process.env.MONURA_ENABLED_MODULES; else process.env.MONURA_ENABLED_MODULES = saved; });
+afterEach(() => { vi.clearAllMocks(); vi.unstubAllEnvs(); if (saved === undefined) delete process.env.MONURA_ENABLED_MODULES; else process.env.MONURA_ENABLED_MODULES = saved; });
 const params = { params: Promise.resolve({ id: "00000000-0000-4000-8000-000000000090" }) };
 
 it.each(recipeRoutePairs)("$legacyPath exports exactly the canonical guarded methods", pair => {
@@ -22,15 +24,17 @@ it("authenticates every canonical/legacy method before touching any backend", as
   }
   expect(loaders.loadRecipesBackend).not.toHaveBeenCalled(); expect(loaders.loadPlanningBackend).not.toHaveBeenCalled();
 });
-it("keeps the real production rollout gate closed on every alias even with configured Recipes and Planning", async () => {
+it("denies every alias without Recipes household assignment despite global configuration", async () => {
+  vi.stubEnv("MONURA_HOUSEHOLD_DB_ROLE","synthetic_guard_role");
   process.env.MONURA_ENABLED_MODULES = "planning,recipes";
   const f = await householdAuthFixture();
   try {
     const id = await f.login();
+    const session = (await getActiveSession(id)).session!;
     for (const pair of recipeRoutePairs) for (const method of recipeHttpMethods) {
       const handler = (pair.legacy as Record<string,unknown>)[method] as RecipeHandler | undefined;
       if (!handler) continue;
-      const response = await handler(new NextRequest(`http://localhost${pair.legacyPath}`, { method, headers: { cookie: `monura_session=${id}` } }), params);
+      const response = await handler(new NextRequest(`http://localhost${pair.legacyPath}`, { method, headers: { cookie: `monura_session=${id}`, origin: new URL(KEYCLOAK_REDIRECT_URI).origin, "X-Monura-Context": session.revision, "X-Monura-CSRF": session.csrfToken } }), params);
       expect(response.status).toBe(404); expect(response.headers.get("cache-control")).toBe("private, no-store");
     }
     expect(loaders.loadRecipesBackend).not.toHaveBeenCalled(); expect(loaders.loadPlanningBackend).not.toHaveBeenCalled();

@@ -1,6 +1,5 @@
 import { test as base, expect, type Page } from "@playwright/test";
 import * as actual from "../../../lib/modules";
-import { recipesTestCatalog } from "../../helpers/recipes-test-catalog";
 import catalogData from "../../../lib/recipe-catalog/swiss-starter-catalog.json";
 import type { ModuleId } from "../../../lib/modules";
 import { buildPlanningStockSnapshot } from "../../../lib/planning-stock";
@@ -33,7 +32,7 @@ async function install(page: Page) {
     if (revision !== state.session.contextRevision || (method !== "GET" && headers["x-monura-csrf"] !== state.session.csrfToken)) {
       unexpected.push(`Wrong captured context: ${method} ${path}`); return json({ error: "Wrong test context" }, 409);
     }
-    if (path === "/api/modules" && method === "GET") return json(recipesTestCatalog(actual).resolveEffectiveModuleManifest(state.modules));
+    if (path === "/api/modules" && method === "GET") return json(actual.resolveEffectiveModuleManifest(state.modules));
     if (path === "/api/households/select" && method === "POST") {
       state.session.activeHousehold = state.session.households.find(row => row.id === body?.householdId)!;
       state.session.contextRevision = `synthetic-revision-${body?.householdId}-${calls.length}`;

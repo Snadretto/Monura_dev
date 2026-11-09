@@ -20,7 +20,6 @@ import * as previewRoute from "@/app/api/planning/procurement-runs/[id]/preview/
 import * as confirmRoute from "@/app/api/planning/procurement-runs/[id]/confirm/route";
 import type { ProcurementPreview, ProcurementConfirmation } from "@/lib/types";
 
-vi.mock("@/lib/modules", async importOriginal => (await import("./helpers/recipes-test-catalog")).recipesTestCatalog(await importOriginal<typeof import("@/lib/modules")>()));
 const suite = process.env.MONURA_TEST_DATABASE_URL ? describe.sequential : describe.skip;
 const origin = new URL(KEYCLOAK_REDIRECT_URI).origin, params = (id: string) => ({ params: Promise.resolve({id}) });
 function barrier() { let resolve!: () => void; const promise = new Promise<void>(done => { resolve = done; }); return {promise,resolve}; }

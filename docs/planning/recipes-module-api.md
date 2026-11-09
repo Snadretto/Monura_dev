@@ -1,5 +1,7 @@
 # Recipes-owned API checkpoint (#90)
 
+Current runtime: [#93 integrated initialization, lifecycle and technical acceptance](recipes-module-acceptance.md) supersedes the staged rollout/initializer restrictions below. Existing data still requires explicit offline handover; the dated implementation and verification record remains historical.
+
 Current integration checkpoint (#92): [authorized stock/runs/shopping review](recipes-module-integrations.md)
 is now connected through named extension slots and separate owning transactions.
 The production gate/startup barrier remains until #93. This document retains the
