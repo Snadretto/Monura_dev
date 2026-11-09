@@ -1,11 +1,12 @@
-import { DataType, newDb } from "pg-mem";
+import { DataType } from "pg-mem";
+import { coreMemoryDatabase } from "./core-memory-database";
 import { randomUUID } from "node:crypto";
 import type { DatabaseConnection, DatabasePool, DatabaseRow } from "@/lib/server/db";
 
 // pg-mem cannot implement PostgreSQL RLS or table locks. Skip only that syntax in
 // these schema/ledger unit fixtures. Isolation and locking run against real PG.
 export function memoryMigrationPool(): DatabasePool {
-  const memory = newDb();
+  const memory = coreMemoryDatabase({});
   memory.public.registerFunction({ name: "gen_random_uuid", args: [], returns: DataType.uuid, impure: true, implementation: randomUUID });
   memory.public.registerFunction({ name: "jsonb_typeof", args: [DataType.jsonb], returns: DataType.text,
     implementation: (value: unknown) => value === null ? "null" : Array.isArray(value) ? "array" : typeof value });

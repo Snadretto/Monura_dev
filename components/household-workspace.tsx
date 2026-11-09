@@ -173,6 +173,10 @@ export function HouseholdWorkspace({ initialSession }: {
   if (workspace) return <div ref={root} data-household-workspace>
     <MonuraApp key={`${workspace.session.contextRevision}:${JSON.stringify(workspace.manifest)}`}
       session={workspace.session} manifest={workspace.manifest} apiClient={workspace.client}
+      onBeforeModuleChange={() => {
+        if (current.current?.writes) return false;
+        return !current.current?.drafts.hasChanges() || window.confirm("Discard unsaved changes and switch module?");
+      }}
       saving={saving} onSelectHousehold={householdId => void open(householdId)} />
   </div>;
   if (!loading && !message && !session.activeHousehold) return <HouseholdAccess initialSession={session} />;

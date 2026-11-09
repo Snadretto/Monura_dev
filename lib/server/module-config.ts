@@ -1,5 +1,6 @@
 import {
   parseEnabledModuleIds,
+  isModuleRuntimeReady,
   resolveEffectiveModuleManifest,
   type EffectiveModuleManifest,
   type ModuleId
@@ -21,7 +22,7 @@ export function isModuleEnabled(
   moduleId: ModuleId,
   enabledModuleIds = getEnabledModuleIds()
 ): boolean {
-  return enabledModuleIds.includes(moduleId);
+  return enabledModuleIds.includes(moduleId) && isModuleRuntimeReady(moduleId);
 }
 
 export function validateRuntimeModuleConfig(

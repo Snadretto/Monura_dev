@@ -53,32 +53,27 @@ The stock list precedes expandable priority details. Empty states explain the ne
 step: create a storage zone first, then add an item. Sample stock is a secondary,
 explicit action rather than the main onboarding path.
 
-## Planning: recipes and shopping lists
+## Recipes and Planning
 
-Planning keeps shopping lists as its initial view and adds a keyboard-accessible
-Recipes tab. The recipe book supports title/ingredient search, archive filters,
-ordered ingredients, preparation and a read-only servings preview. At narrow widths,
-the recipe list and detail stack vertically. The editor uses the shared drawer and
-retains a closed draft until it is saved, explicitly discarded or the household is
-left through the existing confirmation flow. See [recipe editor](planning-recipe-editor.md)
-for behavior, browser evidence and remaining device/user acceptance.
+[#91's owning Recipes entry](planning/recipes-module-ui.md) starts in **Recipe book**;
+**Week plan** loads on first visit. Both visited panels stay mounted so recipe, Swiss
+selection, URL-import and meal drafts survive section changes. Native drawers retain
+Escape/focus/scroll behavior. Module and household changes require explicit disposal
+of dirty drafts; pending writes prevent switching. Unmount aborts requests and late
+results are ignored. No domain draft is persisted in browser storage.
 
-The lazy Week plan tab adds local Monday–Sunday dates, several meals per day, exact
-servings previews and explicitly reviewed recipe snapshots. The same household
-procurement run remains visible across weeks. Meal/run drawers retain closed drafts,
-use the shared household guard and abort old requests on unmount. See
-[meal planning](planning-meals.md) for persistence, API and verification details.
-
-With both modules enabled, Week plan offers explicit ingredient-stock review and a
-native link-confirmation drawer. A selectable cooking date controls eligible/MHD-review
-totals; zone, free-unit and missing-reference issues stay visible. Planning-only can
-remove a saved stock link from the recipe editor without a Pantry request. See
-[authorized stock integration](planning-pantry-stock.md).
+Recipes uses only `/api/recipes` and exact quantity/calendar helpers. Its weekly meals
+retain saved snapshots until explicitly reviewed and replaced. Planning shows shopping
+lists and generated-item history independently, plus gated direct Pantry guidance.
+[#92 connects stock-link/run/shopping-review areas](planning/recipes-module-integrations.md)
+through named optional extension slots; Recipes-only never loads their foreign data. The Recipes production gate stays closed until
+the integrated release; the component browser harness verifies desktop/light and
+mobile/dark layouts using synthetic APIs and test-only readiness.
 
 ## Editors and login
 
-The [shopping-review drawer (#77)](planning-procurement.md) is an optional Week plan area
-with both modules. It names the target list, shows full-run demands/allocations/shortages,
+The [shopping-review drawer (#77)](planning-procurement.md) now mounts through #92
+for Recipes + Planning + Pantry. It names the target list, shows full-run demands/allocations/shortages,
 exact final rounding, MHD exceptions and separate checked-purchase/surplus decisions.
 Each review is acknowledged before explicit confirmation; changed decisions require an
 updated preview. One sticky primary action area keeps update/confirm reachable on mobile.

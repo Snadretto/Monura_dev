@@ -1,5 +1,33 @@
 # Data model reference
 
+[#93 runtime acceptance](../planning/recipes-module-acceptance.md) describes fresh owning initialization, explicit legacy transfer, verified resume and independent lifecycle. The production catalog now admits Recipes only with explicit effective access; prior rollout restrictions are historical.
+
+[#92's stock/procurement integration](../planning/recipes-module-integrations.md) uses
+separate owning contexts and live lease-bound proofs, full source/stock fingerprints
+and one atomic Planning list/run/receipt commit. No schema or migration payload changed;
+fresh owning startup and explicit legacy-transfer admission follow #93.
+
+Core v2 registers `recipes` in the household-module CHECK and retains all Core-v1
+schema/security checks. It creates no Recipes tables, assignments or memberships.
+Fresh selected owners initialize Recipes v1's seven canonical `recipes_*` tables
+and Planning v7's four retained shopping/run/preview tables independently. Existing
+Planning v6 or compatible unledgered legacy tables retain their historical contract
+until the [explicit offline transfer](../planning/recipes-module-operator.md). Its
+prepared journal blocks admission until completion; the owning runtime verifies
+completed history and end schemas. Every source column/original ledger row, Pantry
+link, archived recipe and frozen meal is preserved. Planning keeps external ingredient
+UUIDs, saved labels/provenance, generated purchase generations and immutable receipts.
+Core remains v2 and retains the prepared/completed journal and audited explicit grants.
+
+[#90's owning API](../planning/recipes-module-api.md) queries canonical Recipes
+tables within its Recipes transaction. The [#92 integration](../planning/recipes-module-integrations.md)
+separately authorizes Planning's active-run proof for meal creation/moves; Recipes
+does not query or update Planning tables through its own context. Source changes
+invalidate procurement input fingerprints without a second write to Planning.
+Ingredient mutation checks Recipes recipe/meal references; retained shopping
+provenance is external. No migration payload/checksum or schema changed for the
+API extraction.
+
 Reviewed [URL imports](../planning-recipe-url-import.md) reuse existing recipe and
 ingredient tables. Source attribution is preparation text; original ingredient
 lines start as editable notes. Preview drafts remain in browser memory. No table

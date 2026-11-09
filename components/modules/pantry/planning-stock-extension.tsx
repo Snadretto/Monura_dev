@@ -24,7 +24,7 @@ export function PlanningStockExtension({ apiClient = requestJson, scheduledOn, o
   useEffect(() => {
     if (!visible) return;
     const controller = new AbortController(); setLoading(true); setError(""); setSnapshot(null);
-    void apiClient<{ snapshot: PlanningStockSnapshot }>(`/api/planning/pantry-stock?scheduled_on=${reviewDate}`, { signal: controller.signal })
+    void apiClient<{ snapshot: PlanningStockSnapshot }>(`/api/recipes/pantry-stock?scheduled_on=${reviewDate}`, { signal: controller.signal })
       .then(payload => { if (!controller.signal.aborted) setSnapshot(payload.snapshot); })
       .catch(error => { if (!controller.signal.aborted) setError((error as Error).message); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -41,7 +41,7 @@ export function PlanningStockExtension({ apiClient = requestJson, scheduledOn, o
     busy.current = true; setPending(true); setSaveError("");
     const signal = lifetime.current!.signal;
     try {
-      await apiClient(`/api/planning/ingredients/${draft.ingredient.id}/pantry-link`, { method: unlink ? "DELETE" : "PUT", signal,
+      await apiClient(`/api/recipes/ingredients/${draft.ingredient.id}/pantry-link`, { method: unlink ? "DELETE" : "PUT", signal,
         body: JSON.stringify({ expected_revision: draft.ingredient.revision, ...(!unlink ? { standard_item_id: target!.id, reference_id: target!.referenceId } : {}) }) });
       if (!signal.aborted) { setDraft(null); setOpen(false); setReload(value => value + 1); onLinkChange?.(); }
     } catch (error) { if (!signal.aborted) setSaveError(`${(error as Error).message} Your selection is kept. Close and refresh the stock view before retrying a conflict.`); }

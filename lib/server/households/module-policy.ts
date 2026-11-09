@@ -2,7 +2,7 @@ import { MODULE_IDS, isKnownModuleId, resolveEffectiveModuleManifest, type Effec
 import { ModuleUnavailableError, ValidationError } from "@/lib/server/errors";
 import { getEnabledModuleIds } from "@/lib/server/module-config";
 
-// The current deployment bundles all four registered built-in modules. Installation
+// The deployment bundles every registered built-in module. Installation
 // inventory and global runtime enablement are intentionally separate concepts.
 export function getInstalledModuleIds(): ModuleId[] {
   return [...MODULE_IDS];

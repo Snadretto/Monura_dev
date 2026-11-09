@@ -1,4 +1,4 @@
-import type { ModuleId, PublicModuleManifest } from "@/lib/modules";
+import { isModuleRuntimeReady, type ModuleId, type PublicModuleManifest } from "@/lib/modules";
 
 export type ShellModuleId = "home" | ModuleId;
 
@@ -28,7 +28,7 @@ export function getEnabledModuleRegistry(
 ): ModuleRegistryEntry[] {
   return [
     coreModuleRegistryEntry,
-    ...enabledModules.map((module) => ({
+    ...enabledModules.filter(module => isModuleRuntimeReady(module.id)).map((module) => ({
       id: module.id,
       label: module.label,
       symbol: module.metadata.symbol,
@@ -42,14 +42,16 @@ export function getModuleSummaries(
   enabledModules: readonly PublicModuleManifest[],
   pantryPlanningExtensionEnabled = false
 ): ModuleSummary[] {
-  return getEnabledModuleRegistry(enabledModules).map((module) => {
+  const registry = getEnabledModuleRegistry(enabledModules);
+  const enabledCount = registry.length - 1;
+  return registry.map((module) => {
     switch (module.id) {
       case "home":
         return {
           ...module,
           badge: "Core",
           meta: [
-            `${enabledModules.length} module${enabledModules.length === 1 ? "" : "s"}`,
+            `${enabledCount} module${enabledCount === 1 ? "" : "s"}`,
             "secure workspace"
           ]
         };
@@ -79,6 +81,8 @@ export function getModuleSummaries(
           badge: "Fleet",
           meta: ["vehicle records", "ownership details"]
         };
+      case "recipes":
+        return { ...module, badge: "Recipes", meta: ["recipe book", "weekly meals"] };
     }
   });
 }
@@ -94,7 +98,7 @@ export function normalizeModuleId(
   if (normalized === "home") {
     return "home";
   }
-  return enabledModules.includes(normalized as ModuleId)
+  return isModuleRuntimeReady(normalized) && enabledModules.includes(normalized as ModuleId)
     ? (normalized as ModuleId)
     : "home";
 }

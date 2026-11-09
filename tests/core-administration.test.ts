@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { DataType, newDb } from "pg-mem";
+import { DataType } from "pg-mem";
+import { coreMemoryDatabase } from "./helpers/core-memory-database";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { KEYCLOAK_REALM, KEYCLOAK_URL } from "@/lib/server/config";
@@ -19,7 +20,7 @@ describe("Core administration and operator contract", () => {
   let pool: DatabasePool;
 
   beforeEach(async () => {
-    const db = newDb({ noAstCoverageCheck: true });
+    const db = coreMemoryDatabase();
     db.public.registerFunction({ name: "current_database", returns: DataType.text, implementation: () => "monura_admin_tests" });
     const adapter = db.adapters.createPg();
     pool = new adapter.Pool() as DatabasePool;

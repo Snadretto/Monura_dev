@@ -7,7 +7,15 @@ export class ModuleConfigError extends Error {
   }
 }
 
-export const MODULE_IDS = Object.freeze(["pantry", "planning", "budget", "vehicles"]);
+export const MODULE_IDS = Object.freeze(["pantry", "planning", "budget", "vehicles", "recipes"]);
+
+// Runtime readiness never grants configuration or household membership. Existing
+// legacy recipe ownership still requires the explicit offline handover.
+export const MODULE_ROLLOUT_BLOCKED_IDS = Object.freeze([]);
+
+export function isModuleRuntimeReady(moduleId) {
+  return MODULE_IDS.includes(moduleId) && !MODULE_ROLLOUT_BLOCKED_IDS.includes(moduleId);
+}
 
 // Deployments created before Vehicles existed may not have an explicit module setting.
 // Keep that legacy fallback stable so updates never enable a new data-owning module silently.
@@ -72,10 +80,33 @@ export const MODULE_CATALOG = Object.freeze([
       "vehicles.fleet",
       "vehicles.records"
     ])
+  }),
+  Object.freeze({
+    id: "recipes",
+    label: "Recipes",
+    metadata: Object.freeze({
+      symbol: "RC",
+      caption: "Recipes and meal planning",
+      description: "Keep household recipes, import sources, and plan weekly meals.",
+      href: "/#recipes"
+    }),
+    capabilities: Object.freeze(["recipes.recipe-book", "recipes.meal-planning", "recipes.url-import", "recipes.starter-recipes"])
   })
 ]);
 
 export const MODULE_EXTENSION_CATALOG = Object.freeze([
+  Object.freeze({ id: "recipes-pantry", ownerModuleId: "pantry", hostModuleId: "recipes",
+    requiredModuleIds: Object.freeze(["recipes", "pantry"]), label: "Recipe stock",
+    metadata: Object.freeze({ description: "Explicit ingredient identities and authorized Pantry stock review." }),
+    capabilities: Object.freeze(["recipes.pantry.stock"]) }),
+  Object.freeze({ id: "recipes-planning", ownerModuleId: "planning", hostModuleId: "recipes",
+    requiredModuleIds: Object.freeze(["recipes", "planning"]), label: "Recipe procurement runs",
+    metadata: Object.freeze({ description: "Explicit Planning-owned runs for weekly meals." }),
+    capabilities: Object.freeze(["recipes.planning.runs"]) }),
+  Object.freeze({ id: "recipes-procurement", ownerModuleId: "planning", hostModuleId: "recipes",
+    requiredModuleIds: Object.freeze(["recipes", "planning", "pantry"]), label: "Recipe shopping review",
+    metadata: Object.freeze({ description: "Reviewed stock-aware shopping confirmation requiring all three owners." }),
+    capabilities: Object.freeze(["planning.recipes.procurement"]) }),
   Object.freeze({
     id: "pantry-planning",
     ownerModuleId: "pantry",
@@ -168,7 +199,7 @@ function cloneExtensionManifest(extensionManifest) {
 }
 
 export function resolveEffectiveModuleManifest(moduleIds = MODULE_IDS) {
-  const enabledModuleIds = canonicalizeModuleIds(moduleIds);
+  const enabledModuleIds = canonicalizeModuleIds(moduleIds).filter(isModuleRuntimeReady);
   const enabledModuleIdSet = new Set(enabledModuleIds);
   const modules = MODULE_CATALOG.filter((moduleManifest) =>
     enabledModuleIdSet.has(moduleManifest.id)

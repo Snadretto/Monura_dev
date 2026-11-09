@@ -7,18 +7,22 @@ The application now runs as a single `Next.js` + `TypeScript` codebase:
 
 - Next.js App Router for the frontend and HTTP routes
 - Typed Node.js backend logic behind Next route handlers
-- PostgreSQL for household metadata and all four modules
+- PostgreSQL for household metadata and all five modules
 - Keycloak for login, callback, logout, and session bootstrapping
 - Docker Compose stack for Monura, PostgreSQL, Keycloak, and the Keycloak database
 
 For repository work, start with [AGENTS.md](AGENTS.md) and the focused commands in
-[Development and verification](docs/development.md). All four modules use household-bound
+[Development and verification](docs/development.md). All five modules use household-bound
 access and safe household switching; see
 [implementation status](docs/feature-checkpoint.md). Explicit operator upgrades and recovery
 are described in [Household operations](docs/household-operations.md).
 The user accepted the locally tested recipe-planning implementation for pull-request
 review on 2026-10-25. See [recipe-planning acceptance and upgrade notes](docs/planning-acceptance.md)
 for scope, evidence and remaining device/production checks. Production rollout is a separate operation.
+The current standalone Recipes release is described in the
+[#94 review handover](docs/planning/recipes-module-review.md), with its
+[operator upgrade/rollback guide](docs/planning/recipes-module-operator.md). Human
+acceptance of this extraction remains separate from the older #68 approval.
 
 ## Features
 
@@ -27,7 +31,7 @@ for scope, evidence and remaining device/production checks. Production rollout i
 - Track reserve thresholds and best-before dates
 - Manage storage zones with floor, room, and details
 - Build shopping lists with optional flexible item metadata
-- Keep household recipes with reusable ingredients, exact quantities, serving previews and accessible editors
+- Use Recipes as an independent module for household recipes with reusable ingredients, exact quantities, serving previews and accessible editors
 - Plan weekly meals with saved recipe snapshots and procurement runs spanning multiple weeks
 - Explicitly link ingredients to Pantry, review stock/expiry and confirm only missing shopping quantities
 - Preserve manual shopping items and recorded purchases when recalculating; no automatic stock movements
@@ -98,18 +102,34 @@ through a self-hosted adapter, set `MONURA_VEHICLE_OCR_URL`; optionally set
 receives multipart fields `file` and `document_type` and returns JSON `{ "text": "...", "confidence": 0.9 }`.
 
 Optional application modules are selected at runtime with `MONURA_ENABLED_MODULES`. Use a
-comma-separated, non-empty subset of `pantry`, `planning`, `budget`, and `vehicles`, for example
+comma-separated, non-empty subset of `pantry`, `planning`, `budget`, `vehicles`, and `recipes`, for example
 `MONURA_ENABLED_MODULES=planning,budget`. Values are normalized and deduplicated; empty or unknown
 module IDs stop the server with a configuration error. When the setting is absent, the legacy
-Pantry/Planning/Budget set remains enabled so an update never activates Vehicles implicitly.
+Pantry/Planning/Budget set remains enabled so an update never activates additional modules implicitly.
+
+[Recipes is an independent runtime module](docs/planning/recipes-module-acceptance.md)
+with Recipe book, Week plan, reviewed source imports and 50 explicit Swiss starter
+choices. It requires global selection, household assignment and active membership.
+New selected owners initialize Recipes v1 / Planning v7 independently. Existing
+Planning recipe data requires the [reviewed offline handover](docs/planning/recipes-module-handover.md);
+ordinary startup never transfers it or infers new access. After completed apply,
+`installation/recipes-handover.sh resume` verifies and starts the owning runtime.
+Keep verified pre-upgrade backups and matching previous application/configuration.
+
+`npm run test:recipes:browser` checks actual components with synthetic APIs and the
+production catalog. `npm run test:e2e` checks real Keycloak/PostgreSQL/browser flows,
+then full database/upload/configuration restore and fresh OIDC login. Human acceptance
+and deployment remain separate; see [the technical checkpoint](docs/planning/recipes-module-acceptance.md).
 
 The authenticated Core shell, health/session/module APIs, migration ledger, and Keycloak identity
 services are permanent parts of every deployment; they are not selectable modules or purge targets.
-Planning offers recipes, [reviewed URL imports](docs/planning-recipe-url-import.md), the Swiss starter catalog, weekly meals, procurement-run management
-and manual shopping lists without Pantry. Stock/expiry review, shopping preview/confirmation
-and direct-restock controls require both effective module assignments. Pantry names such as
-“Ei” can be explicitly linked to a recipe ingredient named “Eier”; no inventory reset or
-automatic name-based match is needed. See [stock linking](docs/planning-pantry-stock.md).
+Recipes owns the recipe book, [reviewed URL imports](docs/planning-recipe-url-import.md),
+the 50 Swiss starter choices and weekly meals. Planning's mounted workspace contains
+shopping lists, including saved meal-origin history, and the direct Pantry restock guidance
+when both modules are effective. Recipes + Pantry enables explicit stock identities/review;
+Recipes + Planning enables procurement runs; reviewed stock-aware shopping confirmation
+requires all three. The Recipes-only UI issues no Planning/Pantry requests. Existing Pantry identities remain preserved;
+names such as “Ei” and “Eier” never create a stock link automatically.
 
 Backend table, route, migration, disable/reactivation, purge, and recovery ownership is documented in
 [`docs/module-backend-boundaries.md`](docs/module-backend-boundaries.md).

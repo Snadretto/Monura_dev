@@ -1,12 +1,30 @@
 # Monura implementation and release checkpoint
 
-## Current status (2026-11-08)
+## Current status (2026-11-09)
 
 Epic #68/#70–#78 is merged through PR #83; the separate Vehicles #47 work is merged
 through PR #84. The [reviewed recipe URL import (#79)](planning-recipe-url-import.md)
-is implemented on its feature branch, pending user acceptance/merge. External search
+was accepted, merged through PR #85 and verified on the separately requested local
+Docker update. External search
 and confirmed stock movements remain separate #80/#81 work. #82's functional delivery
 is accepted; its all-recipe culinary content review remains separate.
+
+The user approved [Recipes extraction Epic #86](planning/recipes-module-extraction-plan.md),
+including the weekly meal plan. #87–#92 provide the contract, registration, explicit
+owning handover, APIs, Recipe book / Week plan and authorized stock/procurement
+integrations. [#93 integrates and verifies the runtime](planning/recipes-module-acceptance.md):
+Recipes is available only under explicit global/household selection and membership.
+Fresh schemas use Recipes v1 and Planning v7; existing Planning recipe data still
+requires reviewed offline transfer. Incomplete preparation stays durably blocked.
+The separate installer `recipes-handover.sh resume` verifies before restarting and
+preserves backups, configuration and immutable Core history. Both independent
+lifecycle orders, real module matrix, database/role/HTTP boundaries and real
+Keycloak/Chromium recovery are part of the technical evidence. #94 provides the [review handover](planning/recipes-module-review.md) and current
+[operator upgrade/rollback guide](planning/recipes-module-operator.md), with follow-up
+#80 owned by Recipes, #81 split into Planning/Pantry put-away and Recipes/Pantry
+cooking, and #82 retaining its culinary review. Human acceptance of the new split
+is still pending; Epic #86 and #94 remain open. No repository-only
+work changes the user's local Docker application, merges or deploys a release.
 
 ## Recipe-planning acceptance record (2026-10-25)
 

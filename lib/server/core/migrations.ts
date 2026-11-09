@@ -1,6 +1,7 @@
 import { withSchemaVerification } from "@/lib/server/migration-schema";
 import { defineSqlMigration } from "@/lib/server/module-migration";
 import { CORE_HOUSEHOLD_SCHEMA_V1 } from "@/lib/server/core/schema-contracts";
+import { CORE_RECIPES_REGISTRATION_MIGRATION } from "./recipes-registration-migration";
 
 // Core is never a selectable module or a module-purge target.
 export const CORE_OWNED_TABLES = [
@@ -68,5 +69,6 @@ export const CORE_MIGRATIONS = [
         confirmed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )`
     ]
-  }), "core@1", CORE_HOUSEHOLD_SCHEMA_V1)
+  }), "core@1", CORE_HOUSEHOLD_SCHEMA_V1),
+  CORE_RECIPES_REGISTRATION_MIGRATION
 ] as const;

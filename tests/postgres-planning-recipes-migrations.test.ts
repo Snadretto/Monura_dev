@@ -99,7 +99,8 @@ describeWithPostgres("Planning recipe migration, schema verification and lifecyc
     expect((await f.pool.query("SELECT id,name FROM monura_households ORDER BY id")).rows).toEqual(core);
     process.env.MONURA_ENABLED_MODULES = "planning";
     await ensureDatabase(["planning"]); await f.grant();
-    expect(await f.run(f.a, "planning", context => planning.getRecipe(context, recipe.id))).toBeNull();
+    expect(await f.run(f.a,"planning",context => planning.fetchShoppingLists(context))).toEqual([]);
+    expect(await tableNames()).not.toContain("planning_recipes");
   });
 
   it.each([

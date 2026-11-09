@@ -13,7 +13,7 @@ function ModuleChoices({ modules, selected, onChange }: { modules: AdminModule[]
     <p>Select any installed modules, or leave all unchecked. This does not install or globally enable software.</p>
     {modules.map(module => <label key={module.id}><input type="checkbox" checked={selected.includes(module.id)}
       onChange={event => onChange(event.target.checked ? [...selected, module.id] : selected.filter(id => id !== module.id))} />
-      {module.label}{!module.globallyEnabled ? " — temporarily disabled on this instance" : ""}</label>)}
+      {module.label}{!module.globallyEnabled ? " — temporarily disabled on this instance" : ""}{module.runtimeReady === false ? " — not available yet" : ""}</label>)}
     {selected.filter(id => !modules.some(module => module.id === id)).map(id => <label key={id}>
       <input type="checkbox" checked onChange={() => onChange(selected.filter(item => item !== id))} />
       {id} — not installed; remove this assignment before saving

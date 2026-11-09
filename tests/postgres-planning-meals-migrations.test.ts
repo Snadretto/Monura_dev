@@ -67,7 +67,8 @@ describePg("Planning v4 migration and operational boundaries", () => {
     await purgeModuleData("planning", plan.planHash);
     expect((await f.pool.query("SELECT count(*)::int AS count FROM monura_households")).rows[0].count).toBe(3);
     process.env.MONURA_ENABLED_MODULES = "planning"; await ensureDatabase(["planning"]); await f.grant();
-    expect(await f.run(f.a, "planning", context => planning.getPlannedMeal(context, meal!.id))).toBeNull();
+    expect(await f.run(f.a,"planning",context=>planning.fetchProcurementRuns(context))).toEqual([]);
+    expect((await f.pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema=current_schema() AND table_name='planning_meals'")).rows).toEqual([]);
   });
   it.each([
     ["ALTER TABLE planning_meals DISABLE ROW LEVEL SECURITY", "unsafe household policy"],

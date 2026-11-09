@@ -9,6 +9,7 @@ import { getInstalledModuleIds, validateHouseholdModuleSelection } from "@/lib/s
 import { getEnabledModuleIds } from "@/lib/server/module-config";
 import { directoryConfigured } from "@/lib/server/core/keycloak-directory";
 import { userCreationConfigured } from "@/lib/server/core/user-provisioning";
+import { MODULE_CATALOG, isModuleRuntimeReady } from "@/lib/modules";
 
 export function administrationOffset(value: unknown = 0): number {
   if ((typeof value !== "number" && typeof value !== "string") || !/^\d{1,6}$/.test(String(value))) {
@@ -32,10 +33,10 @@ export function listHouseholdAdministration(actor: SubjectIdentity, offset: unkn
       "SELECT id, name, is_active FROM monura_households ORDER BY name, id LIMIT 51 OFFSET $1", [first]
     )).rows;
     const enabled = getEnabledModuleIds();
-    const labels = { pantry: "Pantry", planning: "Planning", budget: "Budget", vehicles: "Vehicles" };
     return {
       households: rows.slice(0, 50).map(row => ({ id: row.id, name: row.name, active: row.is_active })),
-      modules: getInstalledModuleIds().map(id => ({ id, label: labels[id], globallyEnabled: enabled.includes(id) })),
+      modules: getInstalledModuleIds().map(id => ({ id, label: MODULE_CATALOG.find(module => module.id === id)!.label,
+        globallyEnabled: enabled.includes(id), runtimeReady: isModuleRuntimeReady(id) })),
       next: rows.length > 50 ? first + 50 : null, directoryConfigured: directoryConfigured(), userCreationConfigured: userCreationConfigured()
     };
   });

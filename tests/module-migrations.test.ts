@@ -1,8 +1,9 @@
 import { memoryMigrationPool } from "./helpers/memory-migration-pool";
 import type { HouseholdContext } from "@/lib/server/households/context";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { PLANNING_RECIPES_HANDOVER_MIGRATION } from "@/lib/server/modules/planning/recipes-handover-migration";
 
-import { MODULE_IDS, type ModuleId } from "@/lib/modules";
+import { MODULE_IDS, isModuleRuntimeReady, type ModuleId } from "@/lib/modules";
 import { CORE_OWNED_TABLES } from "@/lib/server/core/migrations";
 import {
   ensureCoreDatabase,
@@ -17,6 +18,7 @@ import { getEffectiveModuleManifest } from "@/lib/server/module-config";
 import { fetchBudgetCategories } from "@/lib/server/modules/budget/service";
 import { BUDGET_MIGRATIONS } from "@/lib/server/modules/budget/migrations";
 import { fetchItems } from "@/lib/server/modules/pantry/service";
+import { RECIPES_TABLES, RETAINED_PLANNING_TABLES } from "@/lib/server/modules/recipes/ownership";
 import { PLANNING_MIGRATIONS } from "@/lib/server/modules/planning/migrations";
 import {
   fetchShoppingLists
@@ -33,8 +35,9 @@ async function fixtureLists(database: DatabasePool) { return (await database.que
 const originalEnabledModules = process.env.MONURA_ENABLED_MODULES;
 
 const OWNED_TABLES: Record<ModuleId, readonly string[]> = {
+  recipes: RECIPES_TABLES,
   pantry: ["items", "pantry_standard_items", "zones"],
-  planning: ["planning_starter_recipe_imports", "planning_starter_ingredient_links", "shopping_list_items", "planning_procurement_previews", "planning_procurement_runs", "planning_meal_ingredients", "planning_meals", "planning_recipe_ingredients", "planning_recipes", "planning_ingredients", "shopping_lists"],
+  planning: RETAINED_PLANNING_TABLES,
   budget: [
     "budget_accounts",
     "budget_categories",
@@ -54,8 +57,9 @@ const OWNED_TABLES: Record<ModuleId, readonly string[]> = {
 };
 
 const MIGRATION_HEADS: Record<ModuleId, number> = {
+  recipes: 1,
   pantry: 4,
-  planning: 6,
+  planning: 7,
   budget: 5,
   vehicles: 11
 };
@@ -86,6 +90,7 @@ async function publicTableNames(database: DatabasePool): Promise<string[]> {
 }
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   if (pool?.end) await pool.end();
   pool = null;
   setDatabasePoolForTesting(null);
@@ -122,6 +127,7 @@ describe("module-owned migrations", () => {
     );
     expect(applied.rows).toEqual(
       [...enabledModuleIds]
+        .filter(isModuleRuntimeReady)
         .sort()
         .map((moduleId) => ({ module_id: moduleId, total: MIGRATION_HEADS[moduleId] }))
     );
@@ -262,6 +268,9 @@ describe("module-owned migrations", () => {
   });
 
   it("requires an exact disabled-module plan and purges no other module", async () => {
+    // This unit fixture checks the plan/hash orchestration. Real PostgreSQL suites
+    // verify the complete v7 catalog; pg-mem cannot execute those catalog queries.
+    vi.spyOn(PLANNING_RECIPES_HANDOVER_MIGRATION,"verify").mockResolvedValue(undefined);
     const database = await useFreshDatabase(["planning", "budget"]);
     await fixtureList(database, "Remove only after confirmation");
 
@@ -269,20 +278,8 @@ describe("module-owned migrations", () => {
 
     process.env.MONURA_ENABLED_MODULES = "budget";
     const plan = await planModuleDataPurge("planning");
-    expect(plan.tables).toEqual([
-      { name: "planning_starter_recipe_imports", exists: true, rowCount: 0 },
-      { name: "planning_starter_ingredient_links", exists: true, rowCount: 0 },
-      { name: "shopping_list_items", exists: true, rowCount: 0 },
-      { name: "planning_procurement_previews", exists: true, rowCount: 0 },
-      { name: "planning_procurement_runs", exists: true, rowCount: 0 },
-      { name: "planning_meal_ingredients", exists: true, rowCount: 0 },
-      { name: "planning_meals", exists: true, rowCount: 0 },
-      { name: "planning_recipe_ingredients", exists: true, rowCount: 0 },
-      { name: "planning_recipes", exists: true, rowCount: 0 },
-      { name: "planning_ingredients", exists: true, rowCount: 0 },
-      { name: "shopping_lists", exists: true, rowCount: 1 }
-    ]);
-    expect(plan.appliedMigrationVersions).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(plan.tables).toEqual(RETAINED_PLANNING_TABLES.map(name => ({ name, exists: true, rowCount: name === "shopping_lists" ? 1 : 0 })));
+    expect(plan.appliedMigrationVersions).toEqual([1, 2, 3, 4, 5, 6, 7]);
 
     await expect(purgeModuleData("planning", "0".repeat(64))).rejects.toThrow(
       "changed after the purge plan"

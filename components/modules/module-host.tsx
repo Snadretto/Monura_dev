@@ -5,7 +5,7 @@ import React from "react";
 
 import { ModuleErrorBoundary } from "@/components/shell/module-error-boundary";
 import type { PantrySection } from "@/components/modules/pantry/pantry-app";
-import type { EffectiveModuleManifest, ModuleId } from "@/lib/modules";
+import { isModuleRuntimeReady, type EffectiveModuleManifest, type ModuleId } from "@/lib/modules";
 import type { ModuleApiClient } from "@/lib/client/api-client";
 import type { UserProfile } from "@/lib/types";
 
@@ -36,13 +36,22 @@ const BudgetApp = dynamic(
   { loading: () => <ModuleLoading label="Budget" /> }
 );
 
-const PlanningStockExtension = dynamic(
+const RecipesApp = dynamic(
+  () => import("@/components/modules/recipes/recipes-app").then(module => module.RecipesApp),
+  { loading: () => <ModuleLoading label="Recipes" /> }
+);
+
+const RecipeStockExtension = dynamic(
   () => import("@/components/modules/pantry/planning-stock-extension").then(module => module.PlanningStockExtension),
   { loading: () => <ExtensionLoading /> }
 );
-const PlanningProcurementExtension = dynamic(
+const RecipeProcurementExtension = dynamic(
   () => import("@/components/modules/pantry/planning-procurement-extension").then(module => module.PlanningProcurementExtension),
   { loading: () => <ExtensionLoading /> }
+);
+const RecipesPlanningExtension = dynamic(
+  () => import("@/components/modules/planning/recipes-planning-extension").then(module => module.RecipesPlanningExtension),
+  { loading: () => <ModuleLoading label="Meal shopping" /> }
 );
 
 const VehiclesApp = dynamic(
@@ -95,13 +104,27 @@ export function ModuleHost({
   onPantrySectionChange
 }: ModuleHostProps) {
   const moduleManifest = manifest.modules.find((module) => module.id === activeModule);
-  if (!moduleManifest) {
+  if (!moduleManifest || !isModuleRuntimeReady(activeModule)) {
     return null;
   }
 
   let entry: React.ReactNode;
 
   switch (activeModule) {
+    case "recipes": {
+      const enabled = (id: string) => manifest.extensions.some(row => row.id === id);
+      entry = <RecipesApp apiClient={apiClient}
+        stockExtension={enabled("recipes-pantry") ? (from,onChanged) => <ModuleErrorBoundary moduleLabel="Ingredient stock" resetKey={`recipes-stock:${manifest.schemaVersion}`}>
+          <RecipeStockExtension apiClient={apiClient} scheduledOn={from} onLinkChange={onChanged} />
+        </ModuleErrorBoundary> : undefined}
+        planningExtension={enabled("recipes-planning") ? props => <ModuleErrorBoundary moduleLabel="Meal shopping" resetKey={`recipes-planning:${manifest.schemaVersion}`}>
+          <RecipesPlanningExtension {...props} apiClient={apiClient}
+            procurementExtension={enabled("recipes-procurement") ? preview => <ModuleErrorBoundary moduleLabel="Shopping preview" resetKey={`recipes-procurement:${manifest.schemaVersion}`}>
+              <RecipeProcurementExtension {...preview} apiClient={apiClient} />
+            </ModuleErrorBoundary> : undefined} />
+        </ModuleErrorBoundary> : undefined} />;
+      break;
+    }
     case "pantry":
       entry = (
         <PantryApp
@@ -120,16 +143,6 @@ export function ModuleHost({
       entry = (
         <PlanningApp
           apiClient={apiClient}
-          procurementExtension={extensionEnabled ? props => (
-            <ModuleErrorBoundary moduleLabel="Shopping preview" resetKey={`planning-procurement:${manifest.schemaVersion}`}>
-              <PlanningProcurementExtension {...props} apiClient={apiClient} />
-            </ModuleErrorBoundary>
-          ) : undefined}
-          stockExtension={extensionEnabled ? (scheduledOn, onLinkChange) => (
-            <ModuleErrorBoundary moduleLabel="Ingredient stock" resetKey={`planning-stock:${manifest.schemaVersion}`}>
-              <PlanningStockExtension apiClient={apiClient} scheduledOn={scheduledOn} onLinkChange={onLinkChange} />
-            </ModuleErrorBoundary>
-          ) : undefined}
           extension={
             extensionEnabled ? (
               <ModuleErrorBoundary

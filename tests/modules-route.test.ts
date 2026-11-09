@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { GET } from "@/app/api/modules/route";
-import { MODULE_IDS } from "@/lib/modules";
+import { MODULE_IDS, MODULE_EXTENSION_CATALOG, isModuleRuntimeReady } from "@/lib/modules";
 import { getActiveSession } from "@/lib/server/auth";
 import { householdAuthFixture } from "./helpers/household-auth-fixture";
 
@@ -39,10 +39,10 @@ describe("GET /api/modules", () => {
     "returns the exact authenticated manifest for %s",
     async (expectedModules) => {
       process.env.MONURA_ENABLED_MODULES = expectedModules.join(",");
+      if (expectedModules.includes("recipes")) await fixture.pool.query("INSERT INTO monura_household_modules(household_id,module_id) VALUES($1,'recipes')", [fixture.a]);
+      const expectedRuntimeModules = expectedModules.filter(isModuleRuntimeReady);
       const expectedExtensions =
-        expectedModules.includes("pantry") && expectedModules.includes("planning")
-          ? ["pantry-planning"]
-          : [];
+        MODULE_EXTENSION_CATALOG.filter(row => row.requiredModuleIds.every(id => expectedRuntimeModules.includes(id))).map(row => row.id);
       const sessionId = await fixture.login();
       const { session } = await getActiveSession(sessionId);
 
@@ -53,9 +53,9 @@ describe("GET /api/modules", () => {
       const payload = await response.json();
 
       expect(response.status).toBe(200);
-      expect(payload.enabledModuleIds).toEqual(expectedModules);
+      expect(payload.enabledModuleIds).toEqual(expectedRuntimeModules);
       expect(payload.modules.map((module: { id: string }) => module.id)).toEqual(
-        expectedModules
+        expectedRuntimeModules
       );
       expect(
         payload.extensions.map((extension: { id: string }) => extension.id)

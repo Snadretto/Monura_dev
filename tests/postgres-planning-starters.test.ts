@@ -116,22 +116,12 @@ describePg("Swiss starter import on real PostgreSQL with Planning only", () => {
     }
     expect((await read()).householdIngredients).toEqual([]);
   });
-  it("protects the actual HTTP import with session revision, CSRF, membership and private responses", async () => {
+  it("rejects Recipes-owned starter aliases for the pre-handover Planning-only runtime", async () => {
     const id = await login(), path = "/api/planning/starter-recipes";
-    const response = await route.GET(await request(id, path)); expect(response.status).toBe(200);
-    expect(response.headers.get("cache-control")).toBe("private, no-store"); expect(response.headers.get("vary")).toBe("Cookie");
-    expect((await route.POST(await request(id, path, payload(), { "X-Monura-CSRF": "bad" }))).status).toBe(403);
-    expect((await route.POST(await request(id, path, payload(), { "X-Monura-Context": "stale" }))).status).toBe(409);
-    const old = await request(id, path, payload());
-    await selectSessionHousehold(id, f.b, (await getActiveSession(id)).session!.revision);
-    expect((await route.POST(old)).status).toBe(409);
+    const response = await route.GET(await request(id, path));
+    expect(response.status).toBe(404); expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect((await route.POST(await request(id, path, payload()))).status).toBe(404);
     expect((await read()).imported).toEqual([]); expect((await read(f.b)).imported).toEqual([]);
-    const success = await route.POST(await request(id, path, payload())); expect(success.status).toBe(200);
-    expect((await read()).imported).toEqual([]); expect((await read(f.b)).imported).toHaveLength(1);
-    const admin = await login("admin"); expect((await route.GET(await request(admin, path))).status).toBe(409);
-    const bOnly = await login("b-only");
-    await f.pool.query("DELETE FROM monura_household_modules WHERE household_id=$1", [f.b]);
-    expect((await route.POST(await request(bOnly, path, payload()))).status).toBe(404);
   });
   it("preserves existing data and historical checksums through the additive migration, role provisioning and purge", async () => {
     const result = await add(), before = await run(context => planning.getRecipe(context, result.recipeIds[0]));
@@ -169,14 +159,14 @@ describePg("Swiss starter import on real PostgreSQL with Planning only", () => {
     expect(meal!.recipeSnapshot.ingredients.find(row => row.ingredientName === "Eier")!.quantity).toBe("4"); // snapshot retains base amounts
     const list = await run(context => planning.createShoppingList(context, { name: "Swiss week", notes: "" }));
     const procurement = await run(context => planning.createProcurementRun(context, { start_on: "2026-10-25", end_on: "2026-10-25", shopping_list_id: list.id }));
-    const id = await login(), path = `/api/planning/procurement-runs/${procurement.id}`;
-    const params = { params: Promise.resolve({ id: procurement.id }) };
-    const response = await previewRoute.POST(await request(id, `${path}/preview`, { expected_revision: 1 }), params);
-    expect(response.status).toBe(201); const { preview } = await response.json();
-    expect(preview.result.lines.find((row: { name: string }) => row.name === "Eier")).toMatchObject({ purchase: "2" });
-    const confirmation = await confirmRoute.POST(await request(id, `${path}/confirm`, { preview_id: preview.id, expected_revision: preview.runRevision,
-      acknowledgements: preview.result.requiredAcknowledgements, expiry_decisions: preview.decisions.expiryDecisions, purchase_decisions: preview.decisions.purchaseDecisions }), params);
-    expect(confirmation.status).toBe(200);
+    const stock = await f.run(f.a,"pantry",context => (import("@/lib/server/modules/pantry/service")).then(module => module.readPantryStock(context)));
+    const prepared = (await run(context => planning.prepareProcurementPreview(context,procurement.id,{expected_revision:1})))!;
+    const preview = await run(context => planning.saveProcurementPreview(context,prepared.input,stock,prepared.decisions));
+    expect(preview.result.lines.find(row => row.name === "Eier")).toMatchObject({purchase:"2"});
+    const input = (await run(context => planning.prepareProcurementConfirmation(context,procurement.id,{preview_id:preview.id,expected_revision:preview.runRevision,acknowledgements:preview.result.requiredAcknowledgements,expiry_decisions:preview.decisions.expiryDecisions,purchase_decisions:preview.decisions.purchaseDecisions})))!;
+    await run(context => planning.confirmProcurementPreview(context,input.input!,stock,input.payload));
+    const id = await login();
+    expect((await previewRoute.POST(await request(id,"/api/planning/x",{expected_revision:2}),{params:Promise.resolve({id:procurement.id})})).status).toBe(404);
     const saved = await run(context => planning.getShoppingList(context, list.id));
     expect(saved!.items.find(row => row.name === "Eier")).toMatchObject({ amount: "2", unit: "pcs", source: "recipe_run" });
     expect(saved!.items.find(row => row.name === "Kartoffeln")).toMatchObject({ amount: "375", unit: "g" });

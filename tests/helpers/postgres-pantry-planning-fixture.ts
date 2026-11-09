@@ -3,8 +3,9 @@ import { Pool } from "pg";
 import { ensureCoreDatabase, ensureDatabase, setDatabasePoolForTesting, type DatabasePool } from "@/lib/server/db";
 import { withHouseholdTransaction, type HouseholdContext } from "@/lib/server/households/context";
 import { KEYCLOAK_REALM, KEYCLOAK_URL } from "@/lib/server/config";
-import { getModuleOwnedTables } from "@/lib/server/module-data";
+import { getModuleOwnedTablesForDatabase } from "@/lib/server/module-data";
 import type { ModuleId } from "@/lib/modules";
+import { seedLegacyPlanningSchema } from "./legacy-planning-schema";
 
 // Actual PostgreSQL role/RLS; no mocked context or application database fallback.
 export async function postgresPantryPlanningFixture(enabledModuleIds: ModuleId[] = ["pantry", "planning"]) {
@@ -34,13 +35,14 @@ export async function postgresPantryPlanningFixture(enabledModuleIds: ModuleId[]
     }
     for (const household of [a, b]) for (const moduleId of enabledModuleIds) await pool.query("INSERT INTO monura_household_modules (household_id, module_id) VALUES ($1, $2)", [household, moduleId]);
     await pool.query("INSERT INTO monura_household_modules (household_id, module_id) VALUES ($1, 'planning')", [c]);
+    if (enabledModuleIds.includes("planning")) await seedLegacyPlanningSchema(pool);
     await ensureDatabase(enabledModuleIds);
     await grant();
   }
   async function grant() {
     await admin.query(`GRANT USAGE ON SCHEMA ${schema} TO ${role}`);
-    const tables = enabledModuleIds.flatMap(getModuleOwnedTables);
-    await pool.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${tables.join(", ")} TO ${role}`);
+    const tables = (await Promise.all(enabledModuleIds.map(id => getModuleOwnedTablesForDatabase(pool as unknown as DatabasePool, id)))).flat();
+    if (tables.length) await pool.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${tables.join(", ")} TO ${role}`);
     const sequences = (await pool.query<{ name: string }>(
       `SELECT DISTINCT s.relname AS name FROM pg_class s JOIN pg_depend d ON d.objid=s.oid AND d.classid='pg_class'::regclass
        JOIN pg_class t ON t.oid=d.refobjid WHERE s.relkind='S' AND s.relnamespace=current_schema()::regnamespace

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test, expect } from "@playwright/test";
+import { guardedRouteSource, RECIPES_ROUTE_ALIASES } from "../helpers/recipes-route-inventory";
 
 const fixture = JSON.parse(readFileSync(process.env.MONURA_E2E_FIXTURE!, "utf8"));
 function routes(directory = "app/api"): string[] {
@@ -13,7 +14,8 @@ const owners = {
   pantry: /^app\/api\/(items|zones|pantry-standard-items|overview)(\/|$)/,
   planning: /^app\/api\/(shopping-(lists|items)(\/|$)|planning\/)/,
   budget: /^app\/api\/budget\//,
-  vehicles: /^app\/api\/vehicles\//
+  vehicles: /^app\/api\/vehicles\//,
+  recipes: /^app\/api\/recipes\//
 };
 
 // Discover supported methods, not guessed URLs/methods that could merely return 405.
@@ -25,12 +27,14 @@ for (const [owner, pattern] of Object.entries(owners)) {
     await page.locator("#username").fill(fixture.users.empty.username);
     await page.locator("#password").fill(fixture.users.empty.password);
     await page.locator("#kc-login").click();
-    await expect(page.locator("[data-household-workspace]")).toBeVisible();
+    // The first login also hydrates a cold Next development bundle and opens the
+    // real PostgreSQL-backed realm. Subsequent interaction assertions stay at 15s.
+    await expect(page.locator("[data-household-workspace]")).toBeVisible({timeout:30_000});
     const current = await (await page.request.get("/api/session")).json();
     const anonymous = await playwright.request.newContext({ baseURL: fixture.baseURL });
     const inventory: { url: string; method: string }[] = [];
-    for (const file of routes().filter(file => pattern.test(file)).sort()) {
-      const source = readFileSync(file, "utf8");
+    for (const file of routes().filter(file => file in RECIPES_ROUTE_ALIASES ? owner === "recipes" : pattern.test(file)).sort()) {
+      const source = guardedRouteSource(file);
       const methods = new Set([...source.matchAll(/export (?:async )?function (GET|POST|PATCH|PUT|DELETE)\b/g)].map(match => match[1]));
       for (const alias of source.matchAll(/export \{\s*\w+ as (GET|POST|PATCH|PUT|DELETE)\s*\}/g)) methods.add(alias[1]);
       expect(methods.size, `No supported methods discovered: ${file}`).toBeGreaterThan(0);

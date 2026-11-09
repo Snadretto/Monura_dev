@@ -17,6 +17,8 @@
     "test:budget": "node scripts/run-tests.mjs --suite=budget",
     "test:pantry": "node scripts/run-tests.mjs --suite=pantry",
     "test:planning": "node scripts/run-tests.mjs --suite=planning",
+    "test:recipes": "node scripts/run-tests.mjs --suite=recipes",
+    "test:recipes:browser": "node scripts/run-recipes-ui-e2e.mjs",
     "test:vehicles": "node scripts/run-tests.mjs --suite=vehicles",
     "test:core": "node scripts/run-tests.mjs --suite=core",
     "typecheck": "tsc --noEmit --incremental false",

@@ -2,7 +2,7 @@
 
 Read only the reference needed for the task. Paths are repository-relative.
 The [household feature checkpoint](../feature-checkpoint.md) describes the connected
-runtime; all four domain modules use validated household contexts.
+runtime; all five domain modules use validated household contexts.
 
 
 `components/monura-app.tsx` is a small authenticated shell. It owns session/module metadata,
@@ -21,7 +21,8 @@ Modules:
 | --- | --- |
 | `home` | Launcher cards for the other workspaces. |
 | `pantry` | Inventory and Zones subviews. Inventory contains stats, filters, the prioritized expired/expiring/low-stock alert rail, item cards, a zone-policy-aware add/edit drawer, and consume/restock actions. Zones contains zone create/edit/delete, summary cards, acceptance-mode controls, and the standardized item catalog. |
-| `planning` | Shopping lists, household recipes, reviewed URL imports, 50 Swiss starter templates, weekly meals and cross-week procurement runs. Standalone paths use only Planning APIs. With both modules effective, separate Pantry-owned extensions provide explicit ingredient links, stock/expiry review and confirmed shopping updates. |
+| `planning` | Shopping lists, generated-item provenance/history and the direct gated Pantry restock/expiry guidance. No recipe tabs or Recipes requests. |
+| `recipes` | Own Recipe book / lazy Week plan, editor, 50 Swiss choices, reviewed URL imports and meal snapshots via canonical Recipes APIs. Explicit effective Recipes access is required. Authorized Pantry/Planning integration slots appear in Week plan. [Technical acceptance](../planning/recipes-module-acceptance.md) and [human review](../planning/recipes-module-review.md) are recorded separately. |
 | `budget` | Standalone `BudgetApp`: monthly current/target plan, category setup, separate cost/revenue entry, dated automatic rules, category progress, goals, creditors, exports, and receipt drafts. |
 
 `lib/client/api-client.ts` provides the shared JSON fetch behavior: a `401` redirects to
@@ -35,7 +36,7 @@ same module. The Pantry/Planning extension similarly refreshes only its Pantry p
   menu below `900px`; it is in normal document flow on small screens. Account, sign-out, and theme
   controls are grouped in a profile menu. The optional shell Pantry action appears only in Pantry.
 - `components/ui/editor-drawer.tsx` provides native modal dialogs for Pantry, Vehicles, and Budget
-  entry/salary/receipt forms and Planning recipe, starter-selection, meal, stock-link and shopping-review flows, including focus management, Escape, focus restoration, and scroll locking.
+  entry/salary/receipt forms and Recipes recipe/import/starter/meal flows. Recipes stock-link, run and shopping-review integration controls reuse these same drawers, including focus management, Escape, focus restoration, and scroll locking.
   Vehicle identity/acquisition details are optional expandable groups; save/cancel actions stay reachable.
 - Pantry uses one inventory search with zone/category filters, compact statistics, and expandable
   priority details after the stock list. An unconfigured pantry prioritizes creating its first zone.

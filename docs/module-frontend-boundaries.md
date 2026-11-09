@@ -6,7 +6,7 @@ see [household navigation](household-navigation.md).
 
 Monura's authenticated page is a core shell. It owns the session summary, effective module
 manifest, theme, launcher, top navigation, Home cards, and hash normalization. It does not load or
-mutate Pantry, Planning, Budget, or Vehicles data.
+mutate Pantry, Planning, Budget, Vehicles or Recipes data.
 
 ## Component ownership
 
@@ -15,15 +15,31 @@ mutate Pantry, Planning, Budget, or Vehicles data.
 | Core context | `components/household-workspace.tsx` | `/api/session`, revision-bound `/api/modules`, `/api/households/select` |
 | Core presentation | `components/monura-app.tsx` | None; receives the validated session, manifest and client |
 | Pantry | `components/modules/pantry/pantry-app.tsx` | `/api/overview`, `/api/zones`, `/api/pantry-standard-items`, `/api/items/**` |
-| Planning | `components/modules/planning/planning-app.tsx` | `/api/shopping-lists/**`, `/api/shopping-items/**`, `/api/planning/recipes/**`, `/api/planning/recipe-import/**`, `/api/planning/starter-recipes`, `/api/planning/ingredients/**`, `/api/planning/meals/**`, `/api/planning/procurement-runs/**` |
+| Planning | `components/modules/planning/planning-app.tsx` | `/api/shopping-lists/**`, `/api/shopping-items/**` |
 | Budget | `components/modules/budget/budget-app.tsx` | `/api/budget/**` |
+| Recipes | `components/modules/recipes/recipes-app.tsx` | `/api/recipes/**`; explicit effective Recipes assignment required |
 | Vehicles | `components/modules/vehicles/vehicles-app.tsx` | `/api/vehicles/**` |
 | Pantry-to-Planning extension | `components/modules/pantry/pantry-planning-extension.tsx` | `/api/items`, `/api/items/:id/adjust` |
-| Ingredient-stock extension | `components/modules/pantry/planning-stock-extension.tsx` | `/api/planning/pantry-stock`, `/api/planning/ingredients/:id/pantry-link`; both modules required for reads/linking |
+| Recipes stock extension | Pantry-owned `planning-stock-extension.tsx` | Canonical Recipes stock/link integration; Recipes + Pantry required |
+| Recipes run extension | Planning-owned `recipes-planning-extension.tsx`, `procurement-runs.tsx` | Shopping lists and run APIs; Recipes + Planning required |
+| Recipes shopping review | Retained procurement extension in the Recipes week | Planning preview/confirm APIs; Recipes + Planning + Pantry required |
 
 `components/modules/module-host.tsx` dynamically imports only the active enabled module. Disabled
 modules are not mounted, and Home mounts no module entry. Changing the active hash unmounts the old
 entry, so its loading, error, form, and mutation state cannot leak into another module.
+
+[#93's integrated runtime](planning/recipes-module-acceptance.md) makes Recipes
+available under explicit configuration/household selection, without adding access
+from existing data. Its own Recipe book / Week plan uses canonical Recipes requests.
+Actual production-catalog tests cover module/hash/navigation boundaries. The
+component browser harness has synthetic APIs; the full Keycloak/PostgreSQL browser
+suite verifies real owning APIs, all relevant module combinations and restore/login.
+Neither introduces a runtime or ownership override.
+
+Planning now mounts shopping lists and its direct Pantry guidance only. Stock links,
+stock review, procurement runs and shopping review are mounted in the Recipes week
+through [#92's named optional extensions](planning/recipes-module-integrations.md). Historical generated-item
+provenance remains readable without fetching live Recipes data.
 
 Each retained module accepts the same captured household API client. Vehicles provides it
 to all subpanels and uses its binary method for document/event downloads; panel unmount aborts
@@ -40,23 +56,16 @@ Pantry only when Pantry is enabled.
 
 ## Standalone behavior
 
-The [URL importer](planning-recipe-url-import.md) uses only the captured Planning
-client. Previews persist nothing; explicit review/ingredient choices precede one
-atomic save. Closed drafts remain guarded; household unmount aborts requests and
-ignores late responses.
-
-The [Swiss starter chooser](planning-swiss-starter-recipes.md) loads only when opened,
-uses the captured Planning client and offers explicit subset/all import. Closed
-selection drafts remain guarded; household unmount aborts requests and ignores late
-results. The catalog/import path has no Pantry dependency.
-
-- Planning initially loads shopping lists and supports create, read, edit, check/reopen, and delete
-  for lists and their items. The Recipes tab lazily loads its household recipe book; editors
-  additionally load reusable ingredients. Search, scaled preview, create/edit and archive/restore
-  use only Planning APIs. Week plan lazily loads meals and the household run; its editors create,
-  move/remove and explicitly refresh snapshots or manage the single run. All three tabs preserve
-  drafts; household unmount cancels/discards them. See [recipe editor](planning-recipe-editor.md)
-  and [meal planning](planning-meals.md). Planning has no Pantry import, state, or request path.
+- Recipes opens **Recipe book** immediately and loads **Week plan** on first visit.
+  Both visited sections stay mounted, preserving closed recipe/import/starter/meal drafts.
+  Book/editor/import/starter/meal reads and writes use only the captured `/api/recipes`
+  client. No shopping lists, procurement runs, Pantry stock or foreign loaders are needed.
+  Search, scaling, archives, explicit ingredient choices and snapshot review retain their
+  existing semantics. See [the owning UI checkpoint](planning/recipes-module-ui.md).
+- Planning initially loads shopping lists and supports list/item create, read, edit,
+  check/reopen and delete. Generated amounts remain protected and their saved origins
+  are Planning-owned history. There are no Recipes/Week plan tabs or recipe requests.
+  The direct `pantry-planning` extension is still independently gated and isolated.
 - Pantry loads only inventory, overview, reusable catalog, and storage-zone data. Its mutations
   refresh only Pantry.
 - Budget loads only when `#budget` is active and never requests Pantry or Planning APIs.
@@ -81,22 +90,23 @@ middle state and Planning shopping-list data remains available afterward.
 
 ## Request matrix
 
-The additional [ingredient-stock extension](planning-pantry-stock.md) mounts only in
-Week plan with both effective modules and reads only after explicit stock review.
-Its stock and link URLs are Planning-owned integrations; they never accept browser
-stock as authoritative. Errors stay in that extension. Planning-only can remove an
-existing link from its recipe editor through the Planning DELETE endpoint, without
-loading Pantry. Closed link drafts retain the existing household disposal guard.
+The [stock-link](planning-pantry-stock.md) component now calls canonical Recipes
+stock/link URLs only when `recipes-pantry` is effective. `recipes-planning` lazily
+loads target lists and runs in the Recipes week. `recipes-procurement` mounts reviewed
+shopping only for all three grants. Reads/previews/confirmation remain explicit;
+Recipes + Planning never assumes zero stock or generates shopping without Pantry.
+Operational errors stay in the owning extension, and list/run refresh keeps review
+drafts/success receipts mounted. The direct Pantry/Planning guidance remains separate.
 
-The additional [shopping-preview extension](planning-procurement.md) has the same effective
-two-module gate and lazy loading. Preview/confirm POST requests occur only after explicit
-actions, use the captured household client/CSRF and stay isolated from the rest of Planning.
-Closing keeps guarded decisions; local writes/revisions invalidate confirmation, late replies
-are ignored, and uncertain commits expose an explicit identical-body retry. Success refreshes
-run metadata and shopping lists. Planning-only mounts neither review extension.
+Module navigation, launcher/Home actions and hash changes use the household's shared
+write/draft guard. Pending writes block exit; changed drafts require confirmation. A
+cancelled hash change restores the previous hash and keeps the editor; consent unmounts
+and aborts the previous entry. Household changes retain their stronger whole-workspace
+lifetime. Late replies from adapters that ignore abort remain suppressed.
 
 After the two core metadata requests, an active single-module workspace may issue only:
 
+- Recipes-only: canonical Recipes requests.
 - Pantry-only: Pantry requests.
 - Planning-only: Planning requests.
 - Budget-only: Budget requests.
@@ -114,8 +124,9 @@ When `MONURA_ENABLED_MODULES` is absent, the manifest retains the pre-Vehicles t
 class names, responsive layouts, same-origin links, and Budget export anchors remain unchanged for
 the Android WebView shell.
 
-The frontend split contains no database or destructive operation. Roll back by restoring the
-previous application image. If the configured module set changes, recreate only the Monura
+The #91 frontend split contains no database or destructive operation. Restoring a prior
+application image is safe only before handover preparation; after #89 preparation use
+the matching [verified restore procedure](planning/recipes-module-operator.md). If the configured module set changes, recreate only the Monura
 container and reload open browser/WebView sessions so they receive the new server manifest.
 
 ## Verification
@@ -124,10 +135,12 @@ Run:
 
 ```bash
 npm run check
+npm run test:recipes:browser
 npm run build
 ```
 
-For manual verification, deploy Pantry-only, Planning-only, Budget-only, Pantry + Planning, and then
-Planning-only again against the same database. Confirm enabled navigation and hashes, inspect the
-browser Network panel for cross-module requests, exercise Planning CRUD, use the extension restock
-action, and verify that Planning data remains after Pantry is disabled.
+For human verification, follow the explicit [#94 protocol](planning/recipes-module-review.md)
+in an approved environment or the isolated synthetic `acceptance:serve` workspace.
+It covers Recipes-only, relevant two-module combinations and the complete three-owner
+shopping flow. An actual installation change is separately authorized; neither the
+component harness nor automated browser cases are human acceptance.

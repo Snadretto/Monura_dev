@@ -10,6 +10,10 @@
   checksums, COMPLETE publication and backed-up module selection.
 - Runtime module configuration comes from `scripts/module-config.mjs`; absent settings
   retain the legacy Pantry/Planning/Budget set and do not silently enable Vehicles.
+- Recipes ownership handover is explicit. After completed apply,
+  `recipes-handover.sh resume` verifies the recorded configuration and owning runtime
+  before traffic; failures retain the journal and stop an unverified app. Never erase
+  the database ownership journal or replace the matching pre-upgrade backup.
 - Run `npm run check:installer` (Bash/ShellCheck), installer lifecycle/operations tests,
   maintenance CLI tests and relevant production Compose validation. Do not deploy the
   household feature checkpoint during a repository-only task.

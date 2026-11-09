@@ -26,6 +26,21 @@ async function openA() {
 function requestBody(call: [RequestInfo | URL, RequestInit?]) { return JSON.parse(String(call[1]?.body)); }
 function mutations() { return fetchMock.mock.calls.filter(([, options]) => options?.method && options.method !== "GET"); }
 
+it("lets an admin explicitly assign registered Recipes while explaining it is unavailable", async () => {
+  const registered: AdminHouseholdList = { ...initial, modules: [...initial.modules, { id: "recipes", label: "Recipes", globallyEnabled: true, runtimeReady: false }] };
+  fetchMock.mockImplementation(async (_url, options) => options?.method === "POST" ? Response.json({ ...a, id: "new", name: "Recipe home", moduleIds: ["recipes"] }) : Response.json(registered));
+  render(<HouseholdAdministration initial={registered} csrfToken="synthetic-csrf" />);
+  const choice = screen.getByLabelText("Recipes — not available yet") as HTMLInputElement;
+  expect(choice.disabled).toBe(false); expect(choice.checked).toBe(false);
+  fireEvent.click(choice);
+  fireEvent.change(screen.getByLabelText("New household name"), { target: { value: "Recipe home" } });
+  fireEvent.change(screen.getByLabelText("Reason for creation"), { target: { value: "Explicit pending module assignment" } });
+  fireEvent.click(screen.getByRole("button", { name: "Create household" }));
+  await screen.findByRole("heading", { name: "Manage Recipe home" });
+  expect(requestBody(mutations()[0]).moduleIds).toEqual(["recipes"]);
+  expect(fetchMock.mock.calls.every(([url]) => String(url).startsWith("/api/admin/"))).toBe(true);
+});
+
 it("creates a household with an explicitly empty module selection and no domain requests", async () => {
   fetchMock.mockImplementation(async (url, options) => options?.method === "POST" ? Response.json({ ...a, id: "new", name: "New home" }) : Response.json(initial));
   render(<HouseholdAdministration initial={initial} csrfToken="synthetic-csrf" />);

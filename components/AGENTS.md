@@ -8,6 +8,11 @@
   to the gated `pantry-planning` extension, not Planning's standalone data path.
 - Preserve lazy module mounting, unmount/request cancellation and stale-response guards.
   Tab/component extraction must preserve the existing lifetime of unsaved drafts.
+- Recipes owns `components/modules/recipes/` and canonical `/api/recipes` requests;
+  Planning's mounted entry owns shopping lists and direct Pantry guidance. #92 mounts
+  stock/runs/review in Recipes through named, separately gated extension slots. The component harness
+  (`npm run test:recipes:browser`) uses synthetic APIs and the production catalog;
+  `npm run test:e2e` verifies real runtime/browser/restore integration under #93.
 - Reuse `components/ui/editor-drawer.tsx` and `workspace-tabs.tsx`; retain keyboard,
   focus restoration and autofill semantics. Product copy is English; the shipped Swiss
   recipe content is intentionally Swiss High German. Starter imports are explicit.

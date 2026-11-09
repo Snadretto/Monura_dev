@@ -15,7 +15,9 @@ permissions:
 jobs:
   test-and-build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Includes all 31 owning-schema selections, both real database restores and
+    # the subsequent fresh OIDC/browser acceptance; individual test bounds stay fixed.
+    timeout-minutes: 45
 
     services:
       postgres:
@@ -35,6 +37,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          # Restore acceptance bundles the actual published pre-handover operator.
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -75,34 +80,22 @@ jobs:
           MONURA_INITIAL_USER_EMAIL: ci-user@example.test
           MONURA_INITIAL_USER_PASSWORD: ci-user-password
         run: |
-          for modules in \
-            pantry \
-            planning \
-            budget \
-            vehicles \
-            pantry,planning \
-            pantry,budget \
-            planning,budget \
-            pantry,vehicles \
-            planning,vehicles \
-            budget,vehicles \
-            pantry,planning,budget \
-            pantry,planning,vehicles \
-            pantry,budget,vehicles \
-            planning,budget,vehicles \
-            pantry,planning,budget,vehicles
-          do
+          module_selections="$(node --input-type=module -e 'import { MODULE_IDS } from "./scripts/module-config.mjs"; for (let mask=1; mask < 2 ** MODULE_IDS.length; mask++) console.log(MODULE_IDS.filter((_, index) => mask & (1 << index)).join(","));')"
+          while IFS= read -r modules; do
             MONURA_ENABLED_MODULES="${modules}" docker compose \
               -f installation/compose.production.yml \
               -f installation/compose.modules.yml \
               config --quiet
-          done
+          done <<< "${module_selections}"
 
       - name: Build production application
         run: npm run build
 
       - name: Install household acceptance browser
         run: npx playwright install --with-deps chromium
+
+      - name: Check Recipes component UI in desktop and mobile browsers
+        run: npm run test:recipes:browser
 
       - name: Run isolated household browser acceptance
         run: npm run test:e2e

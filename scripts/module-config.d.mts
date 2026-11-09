@@ -1,11 +1,18 @@
-export type ModuleId = "pantry" | "planning" | "budget" | "vehicles";
+export type ModuleId = "pantry" | "planning" | "budget" | "vehicles" | "recipes";
 
 export type ModuleCapability =
+  | "recipes.pantry.stock"
+  | "recipes.planning.runs"
+  | "planning.recipes.procurement"
   | "pantry.inventory"
   | "pantry.expiry-tracking"
   | "pantry.storage-zones"
   | "pantry.reusable-item-catalog"
   | "planning.shopping-lists"
+  | "recipes.recipe-book"
+  | "recipes.meal-planning"
+  | "recipes.url-import"
+  | "recipes.starter-recipes"
   | "budget.accounts"
   | "budget.periods"
   | "budget.transactions"
@@ -31,7 +38,7 @@ export type PublicModuleManifest = {
   capabilities: ModuleCapability[];
 };
 
-export type ModuleExtensionId = "pantry-planning";
+export type ModuleExtensionId = "pantry-planning" | "recipes-pantry" | "recipes-planning" | "recipes-procurement";
 
 export type PublicModuleExtensionManifest = {
   id: ModuleExtensionId;
@@ -70,6 +77,8 @@ export type ModuleExtensionCatalogEntry = Omit<
 export class ModuleConfigError extends Error {}
 
 export const MODULE_IDS: readonly ModuleId[];
+export const MODULE_ROLLOUT_BLOCKED_IDS: readonly ModuleId[];
+export function isModuleRuntimeReady(moduleId: string): boolean;
 export const MODULE_CATALOG: readonly ModuleCatalogEntry[];
 export const MODULE_EXTENSION_CATALOG: readonly ModuleExtensionCatalogEntry[];
 

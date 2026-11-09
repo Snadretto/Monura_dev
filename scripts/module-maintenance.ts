@@ -1,33 +1,34 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { closeDatabasePool, ensureDatabase } from "@/lib/server/db";
+import { closeDatabasePool, ensureDatabase, withRecipesMaintenanceTransaction } from "@/lib/server/db";
+import { verifyRecipesRuntimeRelease } from "@/lib/server/core/recipes-handover-state";
 import {
   planModuleDataPurge,
   purgeModuleData,
   type ModuleDataPurgePlan
 } from "@/lib/server/module-data";
-import { isKnownModuleId, type ModuleId } from "@/lib/modules";
+import { isKnownModuleId, isModuleRuntimeReady, type ModuleId } from "@/lib/modules";
 import { getEnabledModuleIds } from "@/lib/server/module-config";
 import { provisionHouseholdDatabaseRole } from "@/lib/server/households/database-role";
 import { assertLegacyOwnershipConfirmed } from "@/lib/server/households/legacy-ownership";
 
 export type ModuleMaintenanceCommand =
-  | { kind: "verify" }
+  | { kind: "verify" | "verify-recipes-release" }
   | { kind: "plan"; moduleId: ModuleId }
   | { kind: "apply"; moduleId: ModuleId; expectedPlanHash: string };
 
 function usage(): never {
   throw new Error(
-    "Usage: module-maintenance.mjs plan <pantry|planning|budget|vehicles> | " +
-      "apply <pantry|planning|budget|vehicles> <64-character-plan-hash> | verify"
+    "Usage: module-maintenance.mjs plan <pantry|planning|budget|vehicles|recipes> | " +
+      "apply <pantry|planning|budget|vehicles|recipes> <64-character-plan-hash> | verify"
   );
 }
 
 function requireModuleId(value: string | undefined): ModuleId {
   if (!isKnownModuleId(value)) {
     throw new Error(
-      `Unknown module ${JSON.stringify(value || "")}. Expected pantry, planning, budget, or vehicles.`
+      `Unknown module ${JSON.stringify(value || "")}. Expected pantry, planning, budget, vehicles, or recipes.`
     );
   }
   return value;
@@ -51,9 +52,9 @@ export function parseMaintenanceCommand(args: string[]): ModuleMaintenanceComman
   const [command, rawModuleId, expectedPlanHash, ...extraArguments] = args;
   if (extraArguments.length > 0) usage();
 
-  if (command === "verify") {
+  if (command === "verify" || command === "verify-recipes-release") {
     if (rawModuleId !== undefined || expectedPlanHash !== undefined) usage();
-    return { kind: "verify" };
+    return { kind: command };
   }
 
   const moduleId = requireModuleId(rawModuleId);
@@ -74,13 +75,21 @@ export function parseMaintenanceCommand(args: string[]): ModuleMaintenanceComman
 
 async function main(command = parseMaintenanceCommand(process.argv.slice(2))): Promise<void> {
   switch (command.kind) {
+    case "verify-recipes-release":
     case "verify": {
       const enabledModuleIds = getEnabledModuleIds();
+      if (command.kind === "verify-recipes-release") await withRecipesMaintenanceTransaction(verifyRecipesRuntimeRelease);
       await assertLegacyOwnershipConfirmed();
       await ensureDatabase(enabledModuleIds);
       await provisionHouseholdDatabaseRole(enabledModuleIds);
+      if (command.kind === "verify-recipes-release") {
+        await withRecipesMaintenanceTransaction(verifyRecipesRuntimeRelease);
+      }
+      const pendingModuleIds = enabledModuleIds.filter(id => !isModuleRuntimeReady(id));
       process.stdout.write(
-        `${JSON.stringify({ verified: true, enabledModuleIds })}\n`
+        `${JSON.stringify({ verified: true, enabledModuleIds, ...(pendingModuleIds.length ? {
+          pendingModuleIds, runtimeModuleIds: enabledModuleIds.filter(isModuleRuntimeReady)
+        } : {}) })}\n`
       );
       return;
     }

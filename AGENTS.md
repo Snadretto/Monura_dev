@@ -7,7 +7,7 @@
 - Start with the task's row below. Read detailed references only for the affected
   contract; `CODEX_CONTEXT.md` is an optional index, not a required full-repository read.
 - Read `docs/feature-checkpoint.md` before household/module integration or deployment:
-  all four domain modules use validated household contexts; login/selection and Home
+  all five domain modules use validated household contexts; login/selection and Home
   remain Core-owned. See `docs/planning-acceptance.md` for the recipe-planning release.
 - `backend/` and `frontend/` are retained legacy implementations. Work in the root
   application unless a task explicitly asks for legacy parity. Android is a WebView client.
@@ -19,7 +19,10 @@
 | Household login/session/access | `lib/server/auth.ts`, `oidc.ts`, `households/`, `components/household-access.tsx` | `npm run test:core`; `docs/household-authentication.md`, `docs/household-access-boundary.md` |
 | Instance/household administration | `lib/server/core/`, `app/api/admin/`, `components/household-administration.tsx` | `npm run test:core`; `docs/instance-administration.md`, `docs/household-administration-ui.md` |
 | Pantry | `lib/server/modules/pantry/`, `components/modules/pantry/`, `lib/client/pantry-helpers.ts` | `npm run test:pantry` |
-| Planning / recipes / procurement | `lib/server/modules/planning/`, `components/modules/planning/`, `lib/quantities.ts` | `npm run test:planning`; `docs/planning/recipe-meal-planning-contract.md`, `docs/planning-acceptance.md` |
+| Planning / procurement | `lib/server/modules/planning/`, `components/modules/planning/`, `lib/quantities.ts` | `npm run test:planning`; `docs/planning/recipe-meal-planning-contract.md`, `docs/planning-acceptance.md`; Recipes UI/services have their own rows below |
+| Recipes registration / extraction | `lib/server/modules/recipes/`, `app/api/recipes/`, `lib/server/core/operator-recipes-handover.ts` | `npm run test:recipes`; `docs/planning/recipes-module-api.md`, `docs/planning/recipes-module-contract.md`, `docs/planning/recipes-module-handover.md`; real PostgreSQL for owning schema/access changes |
+| Recipes stock / procurement integration | `lib/server/households/coordination.ts`, `lib/server/integrations/recipes*.ts`, owning module integration services | `docs/planning/recipes-module-integrations.md`; real PostgreSQL/HTTP concurrency tests, module-network and browser checks |
+| Recipes UI / week plan | `components/modules/recipes/`, `components/modules/module-host.tsx` | `npm run test:recipes`, `npm run test:recipes:browser`; `docs/planning/recipes-module-ui.md`; shared module network/workspace tests |
 | Budget | `lib/server/modules/budget/`, `components/modules/budget/` | `npm run test:budget`; `docs/reference/budget.md` |
 | Vehicles | `lib/server/modules/vehicles/`, `components/modules/vehicles/` | `npm run test:vehicles` |
 | Shared module shell/configuration | `lib/modules/`, `scripts/module-config.mjs`, `components/modules/module-host.tsx`, `components/monura-app.tsx` | Module boundary/network tests; `docs/module-frontend-boundaries.md`, `docs/module-backend-boundaries.md` |
@@ -55,6 +58,31 @@
   link; names, singular/plural and matching labels never establish one automatically.
 - Recipe URL imports follow `docs/planning-recipe-url-import.md`: bounded public-only
   pinned-DNS transport, text-only output and explicit review before atomic saving.
+- Recipes extraction (#86) is runtime-ready through #93. Read
+  `docs/planning/recipes-module-operator.md` and `docs/planning/recipes-module-review.md`
+  before initialization, upgrade, lifecycle or release handover. Technical evidence
+  remains in `docs/planning/recipes-module-acceptance.md`. Fresh selected owners initialize Recipes v1 / Planning v7;
+  all fresh Planning intermediates and v7 commit together. Existing Planning v6
+  remains historical until the explicitly reviewed offline handover. Never infer
+  transfer or household access from data, names or global configuration.
+- Keep the durable prepared-handover barrier and immutable owner history. A
+  completed transfer admits verified owning schemas; `recipes-handover.sh resume`
+  verifies before startup and preserves original backups/Core journal. Do not
+  clear unrelated maintenance journals or bypass pending/inconsistent ownership.
+- Canonical Recipes routes and exact legacy aliases use Recipes authorization.
+  Every Planning/Recipes writer takes the shared mutex before held Core row locks;
+  final generated-list/run/receipt writes remain one Planning commit. Read
+  `docs/planning/recipes-module-integrations.md`. Source changes invalidate full
+  input fingerprints without a second cross-owner write to bump run revision.
+  No Planning authorization fallback or environment/request ownership override.
+- Browser component fixtures use synthetic APIs and the real production catalog;
+  full Keycloak/PostgreSQL/browser recovery runs separately. Run production builds
+  and the Next development acceptance server sequentially (shared `.next` output).
+  Full desktop/mobile acceptance uses fresh app processes against the same fixture
+  DB/realm and rejects memory restarts; never mask a lost session with retries.
+- #94 and Epic #86 remain open until explicit human acceptance. Historical #68/#79
+  approvals do not approve the Recipes extraction. Prepare a draft review and concrete
+  walkthrough first; never infer user approval, merge or deployment from green tests.
 - Real credentials, tokens and local tester accounts belong outside tracked files.
   Tests use synthetic identities and disposable fixtures.
 - Preserve request cancellation, draft state, accessible editors and module error isolation.

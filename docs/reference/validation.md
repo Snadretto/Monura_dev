@@ -1,9 +1,36 @@
 # Validation reference
 
+[#93 runtime acceptance](../planning/recipes-module-acceptance.md) describes fresh owning initialization, explicit legacy transfer, verified resume and independent lifecycle. The production catalog now admits Recipes only with explicit effective access; prior rollout restrictions are historical.
+
+[#92's stock/procurement integration](../planning/recipes-module-integrations.md) uses
+separate owning contexts and live lease-bound proofs, full source/stock fingerprints
+and one atomic Planning list/run/receipt commit. No schema or migration payload changed;
+fresh owning startup and explicit legacy-transfer admission follow #93.
+
 Read only the reference needed for the task. Paths are repository-relative.
 The [household feature checkpoint](../feature-checkpoint.md) describes the connected
 runtime; domain APIs use the authenticated household transaction boundary.
 
+The registered module IDs are `pantry`, `planning`, `budget`, `vehicles`, `recipes`.
+Core v2 accepts explicit Recipes household assignments without adding membership.
+Recipes is runtime-ready, but access still requires global selection, an effective
+household grant, active membership, current session and verified owning schema.
+Fresh Recipes v1 / Planning v7 initialization is independent. Existing Planning v6
+requires explicit offline transfer; incomplete preparation stays closed. Legacy
+module defaults remain unchanged. See the [operator guide](../planning/recipes-module-operator.md).
+
+The [offline ownership handover (#89)](../planning/recipes-module-handover.md) validates
+an exact reviewed request/plan, complete backup and owning schemas. It rejects target
+collisions, stale content even with identical counts, untracked/partial schemas and
+immutable-ledger drift. Explicit household changes and schema transfer commit together;
+the prepared journal closes old Planning admission on interruption. Independent Recipes
+purge also requires a genuinely disabled configured target and no active Planning run.
+
+[#90](../planning/recipes-module-api.md) retains these DTO and quantity rules under
+Recipes ownership. Old URL prefixes do not authorize a recipe request. Queued writes
+revalidate the captured session; read contexts refuse mutations and SQL writes, and
+aborted pre-commit work rolls back. Pantry/Planning procurement rules remain separate
+integrations; Recipes-only never infers stock or queries those owners.
 
 Payload validators reject unexpected fields. Empty bodies are allowed by `readJsonBody`, but service update functions reject empty update payloads.
 

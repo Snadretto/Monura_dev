@@ -1,5 +1,17 @@
 # Swiss starter recipes (#82)
 
+Current extraction checkpoint (#92): [authorized stock/run/shopping integrations](planning/recipes-module-integrations.md)
+are connected under their own effective module combinations. Canonical stock/link routes
+are Recipes-owned, source proofs and full fingerprints protect separate owner steps,
+and final list/run/receipt writes stay atomic. Production rollout/startup remains gated
+through #93; dated earlier release evidence below remains historical.
+
+Extraction checkpoint (#91, 2026-11-09): the owning UI is now **Recipes → Recipe book**
+and **Recipes → Week plan**, with canonical `/api/recipes` requests. Planning owns
+shopping lists. The production Recipes gate remains closed through #92–#93; stock/run/
+shopping integrations await #92. See [the current UI checkpoint](planning/recipes-module-ui.md).
+Dated implementation and acceptance evidence below describes the earlier release.
+
 Planning ships 50 independently written Monura recipe variants in Swiss High German.
 The product UI remains English. Betty Bossi and the linked regional references provided
 culinary inspiration; their preparation texts and photos are not imported or copied.
@@ -98,7 +110,7 @@ verified through browser retrieval (its automated HTTP client rejects some reque
 
 ## Ownership and persistence
 
-`lib/server/modules/planning/swiss-starter-catalog.json` is the shipped version 1 catalog;
+`lib/recipe-catalog/swiss-starter-catalog.json` is the shipped version 1 catalog;
 recipe and ingredient IDs are permanent identities. Changing a label does not change its ID.
 Bump catalog/template versions for content releases; new ingredients with different semantics
 need new IDs. Do not infer identity from display names. Retain identities from old versions.

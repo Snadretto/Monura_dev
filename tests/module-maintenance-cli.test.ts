@@ -9,8 +9,10 @@ import {
 } from "@/scripts/module-maintenance";
 
 describe("module maintenance CLI", () => {
-  it("accepts only the three top-level modules and an exact purge hash", () => {
+  it("accepts registered top-level module names and an exact purge hash", () => {
     expect(parseMaintenanceCommand(["verify"])).toEqual({ kind: "verify" });
+    expect(parseMaintenanceCommand(["verify-recipes-release"])).toEqual({kind:"verify-recipes-release"});
+    expect(parseMaintenanceCommand(["plan", "recipes"])).toEqual({ kind: "plan", moduleId: "recipes" });
     expect(parseMaintenanceCommand(["plan", "planning"])).toEqual({
       kind: "plan",
       moduleId: "planning"

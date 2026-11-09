@@ -1,5 +1,17 @@
 # Household recipe book and editor (#73)
 
+Current extraction checkpoint (#92): [authorized stock/run/shopping integrations](planning/recipes-module-integrations.md)
+are connected under their own effective module combinations. Canonical stock/link routes
+are Recipes-owned, source proofs and full fingerprints protect separate owner steps,
+and final list/run/receipt writes stay atomic. Production rollout/startup remains gated
+through #93; dated earlier release evidence below remains historical.
+
+Extraction checkpoint (#91, 2026-11-09): the owning UI is now **Recipes → Recipe book**
+and **Recipes → Week plan**, with canonical `/api/recipes` requests. Planning owns
+shopping lists. The production Recipes gate remains closed through #92–#93; stock/run/
+shopping integrations await #92. See [the current UI checkpoint](planning/recipes-module-ui.md).
+Dated implementation and acceptance evidence below describes the earlier release.
+
 Current acceptance (2026-10-25): the user approved the locally tested recipe-planning
 functions for PR review. The dated implementation evidence below is retained; later
 verification, upgrade guidance and remaining device/production checks are consolidated

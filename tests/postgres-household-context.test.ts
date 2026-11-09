@@ -146,7 +146,7 @@ describeWithPostgres("PostgreSQL household access boundary", () => {
     expect((await pool.query("SELECT name FROM shopping_lists WHERE id = 2")).rows).toEqual([{ name: "Groceries" }]);
   });
 
-  it("keeps an authorized in-flight browser write in A while the session switches to B", async () => {
+  it("rolls back an old-session Planning browser write without retargeting after a switch to B", async () => {
     const browser = await browserSession(), entered = deferred(), release = deferred();
     const writing = withHouseholdApiTransaction(browser.request(), "planning", async context => {
       entered.resolve();
@@ -160,7 +160,8 @@ describeWithPostgres("PostgreSQL household access boundary", () => {
       await expect(withHouseholdApiTransaction(browser.request(), "planning", async () => { throw new Error("Stale callback executed"); }))
         .rejects.toBeInstanceOf(HouseholdContextError);
     } finally { release.resolve(); }
-    expect(await writing).toEqual([{ id: 1 }]);
+    await expect(writing).rejects.toBeInstanceOf(HouseholdContextError);
+    expect((await pool.query("SELECT name FROM shopping_lists WHERE id = 1")).rows).toEqual([{ name: "Groceries" }]);
     expect((await pool.query("SELECT name FROM shopping_lists WHERE id = 2")).rows).toEqual([{ name: "Groceries" }]);
   });
 

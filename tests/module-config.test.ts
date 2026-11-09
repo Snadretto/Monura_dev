@@ -33,7 +33,7 @@ afterEach(() => {
 describe("module configuration parser", () => {
   it("keeps the pre-Vehicles legacy default when the setting is absent", () => {
     expect(parseEnabledModuleIds(undefined)).toEqual(["pantry", "planning", "budget"]);
-    expect(MODULE_IDS).toEqual(["pantry", "planning", "budget", "vehicles"]);
+    expect(MODULE_IDS).toEqual(["pantry", "planning", "budget", "vehicles", "recipes"]);
   });
 
   it("trims, lowercases, deduplicates, and restores catalog order", () => {

@@ -27,7 +27,8 @@ Usage:
   ${INSTALLATION_DIR}/modules.sh disable <module>...
   ${INSTALLATION_DIR}/modules.sh purge <module> [--confirm-purge-module-data=<module>]
 
-Modules: pantry, planning, budget, vehicles
+Modules: pantry, planning, budget, vehicles, recipes
+Recipes can be configured but is not available yet.
 EOF
 }
 
@@ -78,6 +79,7 @@ list_modules() {
     fi
     printf '%-10s %s\n' "${module_id}" "${state}"
   done
+  printf '\nRecipes is registered for configuration but is not available yet.\n'
   printf '\nActive integrations\n'
   printf '%s\n' '-------------------'
   if [[ "$(module_integration_status "${MONURA_ENABLED_MODULES}")" == "enabled" ]]; then
@@ -344,7 +346,7 @@ purge_module() {
   done
 
   module_id="$(normalize_enabled_modules "${module_id}")" || \
-    fail_with_code "${EXIT_USAGE}" "purge requires pantry, planning, budget, or vehicles."
+    fail_with_code "${EXIT_USAGE}" "purge requires pantry, planning, budget, vehicles, or recipes."
   [[ "${module_id}" != *,* ]] || \
     fail_with_code "${EXIT_USAGE}" "purge accepts exactly one module."
   if module_selection_contains "${MONURA_ENABLED_MODULES}" "${module_id}"; then

@@ -14,10 +14,12 @@ are in [README](../README.md); deployment readiness is in [the checkpoint](featu
 | `npm run check` | TypeScript plus the full non-PostgreSQL suite |
 | `npm run test:postgres` | Only real PostgreSQL suites; an explicit disposable DB URL is required |
 | `npm run test:e2e` | Isolated Keycloak/PostgreSQL, Chromium desktop/mobile and all domain HTTP access boundaries; requires Docker and Playwright browser |
+| `npm run test:recipes:browser` | Real desktop/light and mobile/dark component browser including stock/run/shopping integrations, with synthetic APIs and test-only readiness; no database, Keycloak or production gate override |
 | `npm run test:budget` | Budget service, filters, language and request-lifecycle tests |
 | `npm run test:pantry` | Pantry/UI/units/extension tests; household service rules run on PostgreSQL separately |
 | `npm run test:planning` | Planning UI and Pantry extension; household service rules run on PostgreSQL separately |
 | `npm run test:vehicles` | Vehicle UI/request-lifetime tests; household service rules run on PostgreSQL separately |
+| `npm run test:recipes` | Recipes book/import/starter/week UI, explicit availability, API alias/loader boundaries and operator review; owning CRUD/import/meal/cancellation/RLS/handover/restore run on PostgreSQL separately |
 | `npm run test:core` | Core/household/OIDC/session/directory/operator/API-client tests |
 | `npm run check:installer` | Syntax-check every installation shell script, then ShellCheck (requires Bash and ShellCheck) |
 | `npm run build` | Next production build and bundled maintenance/operator CLIs |
@@ -34,7 +36,14 @@ approval are documented in [the #78 handover](planning-acceptance.md).
 Browser acceptance is separate from Vitest discovery. See
 [integrated household acceptance](household-acceptance.md) for setup, synthetic fixture
 isolation, private artifacts, coverage limits and remaining human acceptance. Never
-point this runner at application data or reuse real login accounts.
+point this runner at application data or reuse real login accounts. Default full acceptance runs
+Desktop/light and Mobile/dark in separate fresh Next app processes with a 4096 MiB
+heap, against the same real DB/realm. All cases and zero retries remain; memory
+restart/exit messages fail the run. Per-project reports/logs are retained and merged
+into `results.json`. The full run then restores both databases, protected files and
+private configuration and verifies fresh login without reseeding. Focused arguments
+are forwarded and do not claim the complete restore step. For pending human review,
+use the [#94 protocol](planning/recipes-module-review.md).
 
 The dependency remediation and verification boundaries for #65 are documented in
 [dependency security](dependency-security.md). CI requires both npm audits to succeed;

@@ -4,15 +4,10 @@ import React, { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { requestJson } from "@/lib/client/api-client";
 import type { ShoppingList, ShoppingListItem } from "@/lib/types";
-import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
-import { RecipeBook } from "@/components/modules/planning/recipe-book";
-import { WeeklyPlanner, type ProcurementExtensionProps } from "@/components/modules/planning/weekly-planner";
 
 export type PlanningAppProps = {
   apiClient?: typeof requestJson;
   extension?: React.ReactNode;
-  stockExtension?: (scheduledOn: string, onLinkChange: () => void) => React.ReactNode;
-  procurementExtension?: (props: ProcurementExtensionProps) => React.ReactNode;
 };
 
 type ShoppingListFormState = {
@@ -103,11 +98,7 @@ function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
-export function PlanningApp({ extension, stockExtension, procurementExtension, apiClient = requestJson }: PlanningAppProps) {
-  const [planningRevision, setPlanningRevision] = useState(0);
-  const [view, setView] = useState<"shopping" | "recipes" | "week">("shopping");
-  const [recipesOpened, setRecipesOpened] = useState(false);
-  const [weekOpened, setWeekOpened] = useState(false);
+export function PlanningApp({ extension, apiClient = requestJson }: PlanningAppProps) {
   const [shoppingLists, setShoppingLists] = useState<ShoppingList[]>([]);
   const [activeShoppingListId, setActiveShoppingListId] = useState<number | null>(null);
   const [listForm, setListForm] = useState<ShoppingListFormState>(EMPTY_LIST_FORM);
@@ -234,7 +225,7 @@ export function PlanningApp({ extension, stockExtension, procurementExtension, a
         notify(errorMessage(error, "Request failed."));
       }
     } finally {
-      if (!signal?.aborted) { setPlanningRevision(value => value + 1); setMutationPending(false); }
+      if (!signal?.aborted) setMutationPending(false);
     }
   }
 
@@ -357,14 +348,6 @@ export function PlanningApp({ extension, stockExtension, procurementExtension, a
         </div>
       </header>
 
-      <WorkspaceTabs id="planning" label="Planning sections" tabs={[{ id: "shopping", label: "Shopping lists" }, { id: "recipes", label: "Recipes" }, { id: "week", label: "Week plan" }]} value={view} onChange={next => { setView(next); if (next === "recipes") setRecipesOpened(true); if (next === "week") setWeekOpened(true); }} />
-      <div role="tabpanel" id="planning-panel-week" aria-labelledby="planning-tab-week" hidden={view !== "week"}>
-        {weekOpened ? <WeeklyPlanner apiClient={apiClient} shoppingLists={shoppingLists} stockExtension={stockExtension} procurementExtension={procurementExtension} externalRevision={planningRevision} externalPending={mutationPending} onPlanChanged={() => startLoad()} /> : null}
-      </div>
-      <div role="tabpanel" id="planning-panel-recipes" aria-labelledby="planning-tab-recipes" hidden={view !== "recipes"}>
-        {recipesOpened ? <RecipeBook apiClient={apiClient} onChanged={() => setPlanningRevision(value => value + 1)} /> : null}
-      </div>
-      <div role="tabpanel" id="planning-panel-shopping" aria-labelledby="planning-tab-shopping" hidden={view !== "shopping"}>
       <section className="inventory-panel shopping-panel">
         <div className="panel-heading inventory-heading">
           <div>
@@ -687,7 +670,6 @@ export function PlanningApp({ extension, stockExtension, procurementExtension, a
       </section>
 
       {extension ? extension : null}
-      </div>
 
       {toastMessage ? (
         <div className="toast" role="status" aria-live="polite">

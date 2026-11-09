@@ -1,0 +1,925 @@
+{
+  "tables": [
+    {
+      "name": "planning_procurement_previews",
+      "kind": "r",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "name": "planning_procurement_runs",
+      "kind": "r",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "name": "shopping_list_items",
+      "kind": "r",
+      "enabled": true,
+      "forced": true
+    },
+    {
+      "name": "shopping_lists",
+      "kind": "r",
+      "enabled": true,
+      "forced": true
+    }
+  ],
+  "columns": [
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "confirmation",
+      "type": "jsonb",
+      "required": false,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "confirmation_payload",
+      "type": "jsonb",
+      "required": false,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "confirmed_at",
+      "type": "text",
+      "required": false,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "context_revision",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "contract_version",
+      "type": "integer",
+      "required": true,
+      "default_value": "1",
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "created_at",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "decisions",
+      "type": "jsonb",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "expires_at",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "household_id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "identity_id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "input_fingerprint",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "inputs",
+      "type": "jsonb",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "result",
+      "type": "jsonb",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "run_id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "run_revision",
+      "type": "integer",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "stock",
+      "type": "jsonb",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "stock_fingerprint",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "planning_procurement_runs",
+      "name": "created_at",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "planning_procurement_runs",
+      "name": "end_on",
+      "type": "date",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "planning_procurement_runs",
+      "name": "household_id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "planning_procurement_runs",
+      "name": "id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "planning_procurement_runs",
+      "name": "revision",
+      "type": "integer",
+      "required": true,
+      "default_value": "1",
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "planning_procurement_runs",
+      "name": "shopping_list_id",
+      "type": "integer",
+      "required": false,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "planning_procurement_runs",
+      "name": "start_on",
+      "type": "date",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "planning_procurement_runs",
+      "name": "status",
+      "type": "text",
+      "required": true,
+      "default_value": "'active'::text",
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "planning_procurement_runs",
+      "name": "updated_at",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "amount",
+      "type": "text",
+      "required": true,
+      "default_value": "''::text",
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "created_at",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "details",
+      "type": "text",
+      "required": true,
+      "default_value": "''::text",
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "household_id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "id",
+      "type": "integer",
+      "required": true,
+      "default_value": "nextval('shopping_list_items_id_seq'::regclass)",
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "ingredient_id",
+      "type": "uuid",
+      "required": false,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "is_checked",
+      "type": "boolean",
+      "required": true,
+      "default_value": "false",
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "name",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "notes",
+      "type": "text",
+      "required": true,
+      "default_value": "''::text",
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "provenance",
+      "type": "jsonb",
+      "required": true,
+      "default_value": "'[]'::jsonb",
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "purchase_generation",
+      "type": "uuid",
+      "required": false,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "run_id",
+      "type": "uuid",
+      "required": false,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "shopping_list_id",
+      "type": "integer",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "source",
+      "type": "text",
+      "required": true,
+      "default_value": "'manual'::text",
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "structured_quantity",
+      "type": "numeric(16,3)",
+      "required": false,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "unit",
+      "type": "text",
+      "required": true,
+      "default_value": "''::text",
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "updated_at",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "shopping_lists",
+      "name": "created_at",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "shopping_lists",
+      "name": "household_id",
+      "type": "uuid",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "shopping_lists",
+      "name": "id",
+      "type": "integer",
+      "required": true,
+      "default_value": "nextval('shopping_lists_id_seq'::regclass)",
+      "identity": "",
+      "generated": "",
+      "collation": "-"
+    },
+    {
+      "table_name": "shopping_lists",
+      "name": "name",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "shopping_lists",
+      "name": "notes",
+      "type": "text",
+      "required": true,
+      "default_value": "''::text",
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    },
+    {
+      "table_name": "shopping_lists",
+      "name": "updated_at",
+      "type": "text",
+      "required": true,
+      "default_value": null,
+      "identity": "",
+      "generated": "",
+      "collation": "\"default\""
+    }
+  ],
+  "constraints": [
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "planning_previews_confirmation_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK ((((confirmation_payload IS NULL) AND (confirmation IS NULL) AND (confirmed_at IS NULL)) OR ((confirmation_payload IS NOT NULL) AND (confirmation IS NOT NULL) AND (confirmed_at IS NOT NULL))))",
+      "same_schema": true
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "planning_previews_fingerprints_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK (((length(input_fingerprint) = 64) AND (length(stock_fingerprint) = 64)))",
+      "same_schema": true
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "planning_previews_run_fkey",
+      "type": "f",
+      "valid": true,
+      "definition": "FOREIGN KEY (household_id, run_id) REFERENCES planning_procurement_runs(household_id, id) ON DELETE RESTRICT",
+      "same_schema": true
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "planning_previews_version_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK (((contract_version = 1) AND (run_revision > 0)))",
+      "same_schema": true
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "planning_procurement_previews_household_id_fkey",
+      "type": "f",
+      "valid": true,
+      "definition": "FOREIGN KEY (household_id) REFERENCES monura_households(id) ON DELETE RESTRICT",
+      "same_schema": true
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "planning_procurement_previews_household_id_id_key",
+      "type": "u",
+      "valid": true,
+      "definition": "UNIQUE (household_id, id)",
+      "same_schema": true
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "planning_procurement_previews_pkey",
+      "type": "p",
+      "valid": true,
+      "definition": "PRIMARY KEY (id)",
+      "same_schema": true
+    },
+    {
+      "table_name": "planning_procurement_runs",
+      "name": "planning_procurement_runs_dates_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK (((start_on >= '1900-01-01'::date) AND (end_on <= '9999-12-31'::date) AND (end_on >= start_on) AND ((end_on - start_on) <= 365)))",
+      "same_schema": true
+    },
+    {
+      "table_name": "planning_procurement_runs",
+      "name": "planning_procurement_runs_household_id_fkey",
+      "type": "f",
+      "valid": true,
+      "definition": "FOREIGN KEY (household_id) REFERENCES monura_households(id) ON DELETE RESTRICT",
+      "same_schema": true
+    },
+    {
+      "table_name": "planning_procurement_runs",
+      "name": "planning_procurement_runs_household_id_id_key",
+      "type": "u",
+      "valid": true,
+      "definition": "UNIQUE (household_id, id)",
+      "same_schema": true
+    },
+    {
+      "table_name": "planning_procurement_runs",
+      "name": "planning_procurement_runs_list_fkey",
+      "type": "f",
+      "valid": true,
+      "definition": "FOREIGN KEY (household_id, shopping_list_id) REFERENCES shopping_lists(household_id, id) ON DELETE RESTRICT",
+      "same_schema": true
+    },
+    {
+      "table_name": "planning_procurement_runs",
+      "name": "planning_procurement_runs_list_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK (((status <> 'active'::text) OR (shopping_list_id IS NOT NULL)))",
+      "same_schema": true
+    },
+    {
+      "table_name": "planning_procurement_runs",
+      "name": "planning_procurement_runs_pkey",
+      "type": "p",
+      "valid": true,
+      "definition": "PRIMARY KEY (id)",
+      "same_schema": true
+    },
+    {
+      "table_name": "planning_procurement_runs",
+      "name": "planning_procurement_runs_revision_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK ((revision > 0))",
+      "same_schema": true
+    },
+    {
+      "table_name": "planning_procurement_runs",
+      "name": "planning_procurement_runs_status_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK ((status = ANY (ARRAY['active'::text, 'closed'::text, 'cancelled'::text])))",
+      "same_schema": true
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "shopping_items_origin_valid",
+      "type": "c",
+      "valid": true,
+      "definition": "CHECK ((((source = 'manual'::text) AND (run_id IS NULL) AND (ingredient_id IS NULL) AND (structured_quantity IS NULL) AND (purchase_generation IS NULL) AND (provenance = '[]'::jsonb)) OR ((source = 'recipe_run'::text) AND (run_id IS NOT NULL) AND (ingredient_id IS NOT NULL) AND (structured_quantity IS NOT NULL) AND (structured_quantity > (0)::numeric) AND (structured_quantity <= ('1000000000000'::bigint)::numeric) AND (unit = ANY (ARRAY['g'::text, 'ml'::text, 'pcs'::text])) AND (jsonb_typeof(provenance) = 'array'::text) AND ((is_checked AND (purchase_generation IS NOT NULL)) OR ((NOT is_checked) AND (purchase_generation IS NULL))))))",
+      "same_schema": true
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "shopping_items_run_fkey",
+      "type": "f",
+      "valid": true,
+      "definition": "FOREIGN KEY (household_id, run_id) REFERENCES planning_procurement_runs(household_id, id) ON DELETE RESTRICT",
+      "same_schema": true
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "shopping_list_items_household_fkey",
+      "type": "f",
+      "valid": true,
+      "definition": "FOREIGN KEY (household_id) REFERENCES monura_households(id) ON DELETE RESTRICT",
+      "same_schema": true
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "shopping_list_items_household_list_fkey",
+      "type": "f",
+      "valid": true,
+      "definition": "FOREIGN KEY (household_id, shopping_list_id) REFERENCES shopping_lists(household_id, id) ON DELETE CASCADE",
+      "same_schema": true
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "shopping_list_items_pkey",
+      "type": "p",
+      "valid": true,
+      "definition": "PRIMARY KEY (id)",
+      "same_schema": true
+    },
+    {
+      "table_name": "shopping_lists",
+      "name": "shopping_lists_household_fkey",
+      "type": "f",
+      "valid": true,
+      "definition": "FOREIGN KEY (household_id) REFERENCES monura_households(id) ON DELETE RESTRICT",
+      "same_schema": true
+    },
+    {
+      "table_name": "shopping_lists",
+      "name": "shopping_lists_household_id_unique",
+      "type": "u",
+      "valid": true,
+      "definition": "UNIQUE (household_id, id)",
+      "same_schema": true
+    },
+    {
+      "table_name": "shopping_lists",
+      "name": "shopping_lists_pkey",
+      "type": "p",
+      "valid": true,
+      "definition": "PRIMARY KEY (id)",
+      "same_schema": true
+    }
+  ],
+  "indexes": [
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "idx_planning_procurement_previews_household",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE INDEX idx_planning_procurement_previews_household ON planning_procurement_previews USING btree (household_id)"
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "idx_planning_procurement_previews_run",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE INDEX idx_planning_procurement_previews_run ON planning_procurement_previews USING btree (household_id, run_id)"
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "planning_procurement_previews_household_id_id_key",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE UNIQUE INDEX planning_procurement_previews_household_id_id_key ON planning_procurement_previews USING btree (household_id, id)"
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "planning_procurement_previews_pkey",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE UNIQUE INDEX planning_procurement_previews_pkey ON planning_procurement_previews USING btree (id)"
+    },
+    {
+      "table_name": "planning_procurement_runs",
+      "name": "idx_planning_procurement_runs_active",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE UNIQUE INDEX idx_planning_procurement_runs_active ON planning_procurement_runs USING btree (household_id) WHERE (status = 'active'::text)"
+    },
+    {
+      "table_name": "planning_procurement_runs",
+      "name": "idx_planning_procurement_runs_household",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE INDEX idx_planning_procurement_runs_household ON planning_procurement_runs USING btree (household_id)"
+    },
+    {
+      "table_name": "planning_procurement_runs",
+      "name": "planning_procurement_runs_household_id_id_key",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE UNIQUE INDEX planning_procurement_runs_household_id_id_key ON planning_procurement_runs USING btree (household_id, id)"
+    },
+    {
+      "table_name": "planning_procurement_runs",
+      "name": "planning_procurement_runs_pkey",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE UNIQUE INDEX planning_procurement_runs_pkey ON planning_procurement_runs USING btree (id)"
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "idx_shopping_items_open_generated",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE UNIQUE INDEX idx_shopping_items_open_generated ON shopping_list_items USING btree (household_id, run_id, ingredient_id) WHERE ((source = 'recipe_run'::text) AND (NOT is_checked))"
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "idx_shopping_items_run",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE INDEX idx_shopping_items_run ON shopping_list_items USING btree (household_id, run_id)"
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "idx_shopping_list_items_household",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE INDEX idx_shopping_list_items_household ON shopping_list_items USING btree (household_id)"
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "idx_shopping_list_items_list_id",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE INDEX idx_shopping_list_items_list_id ON shopping_list_items USING btree (shopping_list_id)"
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "shopping_list_items_pkey",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE UNIQUE INDEX shopping_list_items_pkey ON shopping_list_items USING btree (id)"
+    },
+    {
+      "table_name": "shopping_lists",
+      "name": "idx_shopping_lists_household",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE INDEX idx_shopping_lists_household ON shopping_lists USING btree (household_id)"
+    },
+    {
+      "table_name": "shopping_lists",
+      "name": "shopping_lists_household_id_unique",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE UNIQUE INDEX shopping_lists_household_id_unique ON shopping_lists USING btree (household_id, id)"
+    },
+    {
+      "table_name": "shopping_lists",
+      "name": "shopping_lists_pkey",
+      "valid": true,
+      "ready": true,
+      "definition": "CREATE UNIQUE INDEX shopping_lists_pkey ON shopping_lists USING btree (id)"
+    }
+  ],
+  "policies": [
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "monura_household_access",
+      "permissive": true,
+      "command": "*",
+      "public_policy": true,
+      "roles": "{}",
+      "read": "true",
+      "write": "true"
+    },
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "monura_household_boundary",
+      "permissive": false,
+      "command": "*",
+      "public_policy": true,
+      "roles": "{}",
+      "read": "((household_id = (NULLIF(current_setting('monura.household_id'::text, true), ''::text))::uuid) AND (current_setting('monura.module_id'::text, true) = 'planning'::text))",
+      "write": "((household_id = (NULLIF(current_setting('monura.household_id'::text, true), ''::text))::uuid) AND (current_setting('monura.module_id'::text, true) = 'planning'::text))"
+    },
+    {
+      "table_name": "planning_procurement_runs",
+      "name": "monura_household_access",
+      "permissive": true,
+      "command": "*",
+      "public_policy": true,
+      "roles": "{}",
+      "read": "true",
+      "write": "true"
+    },
+    {
+      "table_name": "planning_procurement_runs",
+      "name": "monura_household_boundary",
+      "permissive": false,
+      "command": "*",
+      "public_policy": true,
+      "roles": "{}",
+      "read": "((household_id = (NULLIF(current_setting('monura.household_id'::text, true), ''::text))::uuid) AND (current_setting('monura.module_id'::text, true) = 'planning'::text))",
+      "write": "((household_id = (NULLIF(current_setting('monura.household_id'::text, true), ''::text))::uuid) AND (current_setting('monura.module_id'::text, true) = 'planning'::text))"
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "monura_household_access",
+      "permissive": true,
+      "command": "*",
+      "public_policy": true,
+      "roles": "{}",
+      "read": "true",
+      "write": "true"
+    },
+    {
+      "table_name": "shopping_list_items",
+      "name": "monura_household_boundary",
+      "permissive": false,
+      "command": "*",
+      "public_policy": true,
+      "roles": "{}",
+      "read": "((household_id = (NULLIF(current_setting('monura.household_id'::text, true), ''::text))::uuid) AND (current_setting('monura.module_id'::text, true) = 'planning'::text))",
+      "write": "((household_id = (NULLIF(current_setting('monura.household_id'::text, true), ''::text))::uuid) AND (current_setting('monura.module_id'::text, true) = 'planning'::text))"
+    },
+    {
+      "table_name": "shopping_lists",
+      "name": "monura_household_access",
+      "permissive": true,
+      "command": "*",
+      "public_policy": true,
+      "roles": "{}",
+      "read": "true",
+      "write": "true"
+    },
+    {
+      "table_name": "shopping_lists",
+      "name": "monura_household_boundary",
+      "permissive": false,
+      "command": "*",
+      "public_policy": true,
+      "roles": "{}",
+      "read": "((household_id = (NULLIF(current_setting('monura.household_id'::text, true), ''::text))::uuid) AND (current_setting('monura.module_id'::text, true) = 'planning'::text))",
+      "write": "((household_id = (NULLIF(current_setting('monura.household_id'::text, true), ''::text))::uuid) AND (current_setting('monura.module_id'::text, true) = 'planning'::text))"
+    }
+  ],
+  "triggers": [
+    {
+      "table_name": "planning_procurement_previews",
+      "name": "monura_planning_preview_immutable",
+      "enabled": "O",
+      "definition": "CREATE TRIGGER monura_planning_preview_immutable BEFORE DELETE OR UPDATE ON planning_procurement_previews FOR EACH ROW EXECUTE FUNCTION monura_planning_preview_immutable()",
+      "body": "\n    BEGIN\n      IF TG_OP='DELETE' THEN RAISE EXCEPTION 'Procurement previews are immutable' USING ERRCODE='23514'; END IF;\n      IF OLD.confirmation IS NOT NULL OR\n        (to_jsonb(NEW)-'confirmation_payload'-'confirmation'-'confirmed_at') IS DISTINCT FROM\n        (to_jsonb(OLD)-'confirmation_payload'-'confirmation'-'confirmed_at') THEN\n        RAISE EXCEPTION 'Procurement previews are immutable' USING ERRCODE='23514';\n      END IF;\n      RETURN NEW;\n    END ",
+      "definer": false,
+      "configuration": null,
+      "language": "plpgsql",
+      "same_schema": true
+    }
+  ]
+}

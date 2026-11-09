@@ -1,4 +1,4 @@
-import catalogData from "./swiss-starter-catalog.json";
+import catalogData from "@/lib/recipe-catalog/swiss-starter-catalog.json";
 import { areQuantityUnitsCompatible } from "@/lib/quantities";
 import type { StarterCatalog, StarterRecipe, StarterIngredient, StarterImportResult } from "@/lib/planning-starters";
 import { PlanningConflictError, ValidationError } from "@/lib/server/errors";

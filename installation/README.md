@@ -69,7 +69,7 @@ The wizard asks for:
 
 - The Monura domain
 - The Keycloak/login domain
-- One or more enabled modules: Pantry, Planning, Budget, and/or Vehicles
+- One or more enabled modules: Pantry, Planning, Budget, Vehicles, and/or Recipes
 - The Docker base directory, defaulting to `/srv/docker`
 - Whether Nginx runs on this host, another host, or in Docker
 - The published bind address and ports when Nginx runs outside Docker
@@ -123,8 +123,10 @@ Save the credentials in a password manager. Do not email or commit `.env`,
 
 The deployment stores its authoritative module selection as `MONURA_ENABLED_MODULES` in the private
 Compose `.env` file and repeats the non-sensitive result in `deployment-info.txt`. The value is
-always a canonical, non-empty comma-separated set in `pantry`, `planning`, `budget`, `vehicles` order. These are
-all supported selections:
+always a canonical, non-empty comma-separated set in `pantry`, `planning`, `budget`, `vehicles`,
+`recipes` order. All 31 non-empty subsets are accepted. Fresh interactive installations default to
+the four established modules; Recipes requires explicit selection. These are the established
+operational selections:
 
 | Canonical value | Pantry/Planning integration |
 | --- | --- |
@@ -148,6 +150,42 @@ Input is trimmed, lowercased, deduplicated, and reordered canonically. An empty 
 comma element, or an unknown module name is rejected. For compatibility, an older deployment whose
 `.env` has no `MONURA_ENABLED_MODULES` line behaves as `pantry,planning,budget`; the next module
 mutation or update persists that canonical value.
+
+Recipes is runtime-ready through [#93's integrated release](../docs/planning/recipes-module-acceptance.md).
+`planning,recipes` selects both independent owners; configuration alone creates no
+membership or household assignment. Fresh owners initialize Recipes v1 / Planning v7.
+Existing Planning recipe data remains v6 until explicitly transferred; simply adding
+Recipes refuses startup rather than promoting ownership or discarding old data.
+
+### Recipes ownership handover and verified resume
+
+Read the current [operator upgrade/rollback guide](../docs/planning/recipes-module-operator.md)
+and [review handover](../docs/planning/recipes-module-review.md) before upgrading ownership.
+The [#89 checkpoint](../docs/planning/recipes-module-handover.md) retains dated implementation evidence. Retain a verified pre-upgrade backup and matching old application
+revision/image. With all application writers stopped and the integrated operator
+image available, use the protected explicit request and reviewed hash:
+
+```bash
+bash installation/recipes-handover.sh plan /private/recipes-handover.json
+bash installation/recipes-handover.sh apply /private/recipes-handover.json <reviewed-sha256>
+bash installation/recipes-handover.sh resume
+```
+
+Apply keeps Monura stopped on success/failure and preserves the full backup/private
+0600 configuration sidecar. Resume accepts only completed/resuming Recipes maintenance
+with the recorded module selection. It rebuilds/verifies owning schemas and restricted
+grants while Monura is stopped, starts/health-checks the app and verifies again. Failure
+stops the app and preserves resumable state; success clears only deployment maintenance
+state/temporary pointers. Never clear the append-only database ownership journal or
+reset ledger rows. Enable additional modules explicitly after completing resume.
+Unrelated pending maintenance retains its own recovery rules.
+
+Generic disabled-owner purge/re-enable supports independent Recipes and Planning
+lifecycle after separation. Planning v7 owns only four retained shopping/run/receipt
+tables; Recipes owns its seven tables. Recipes purge requires active Planning runs
+across every household to be explicitly resolved first. Checked purchase history and
+receipts remain Planning-owned. The explicit offline `lifecycle-plan`/`lifecycle-apply`
+commands remain available with verified backup/stopped-writer requirements.
 
 ### Optional vehicle invoice OCR
 

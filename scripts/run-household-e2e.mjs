@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import { createServer } from "node:net";
-import { mkdir, mkdtemp, writeFile, open } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile, open, readFile, readdir, rm, chmod } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -120,6 +120,7 @@ try {
   const postgres = `monura-e2e-pg-${suffix}`, keycloak = `monura-e2e-kc-${suffix}`;
   containers.push(postgres);
   await command("docker", ["run", "--rm", "--detach", "--name", postgres, "--publish", "127.0.0.1::5432",
+    "--publish", `127.0.0.1:${authPort}:8080`,
     "--label", `monura.acceptance.run=${runId}`,
     "--env", "POSTGRES_DB=monura_e2e", "--env", "POSTGRES_USER=monura_e2e", "--env", `POSTGRES_PASSWORD=${password}`,
     "postgres:16-alpine"]);
@@ -131,18 +132,24 @@ try {
     catch { await new Promise(resolve => setTimeout(resolve, 500)); }
   }
   if (!ready) throw new Error("Disposable PostgreSQL did not become ready.");
+  await command("docker",["exec",postgres,"createdb","-U","monura_e2e","keycloak_e2e"]);
   containers.push(keycloak);
-  await command("docker", ["run", "--rm", "--detach", "--name", keycloak, "--publish", `127.0.0.1:${authPort}:8080`,
+  const startKeycloak = async (importRealm = true) => command("docker", ["run", "--rm", "--detach", "--name", keycloak,
+    "--network", `container:${postgres}`,
     "--label", `monura.acceptance.run=${runId}`,
+    "--env", "KC_DB=postgres", "--env", "KC_DB_URL=jdbc:postgresql://127.0.0.1:5432/keycloak_e2e",
+    "--env", "KC_DB_USERNAME=monura_e2e", "--env", "KC_DB_PASSWORD",
     "--mount", `type=bind,source=${realmFile},target=/opt/keycloak/data/import/realm.json,readonly`,
-    "quay.io/keycloak/keycloak:26.6.3", "start-dev", "--import-realm", "--hostname-strict=false"]);
+    "quay.io/keycloak/keycloak:26.6.3", "start-dev", ...(importRealm ? ["--import-realm"] : []), "--hostname-strict=false"],
+    {...environment,KC_DB_PASSWORD:password});
+  await startKeycloak();
   await waitFor(`${authURL}/realms/${realm}/.well-known/openid-configuration`);
   const fixtureFile = path.join(artifacts, "fixture.json");
   await writeFile(fixtureFile, JSON.stringify({ users, households, baseURL, authURL, realm }), { mode: 0o600 });
   const testEnvironment = { ...environment,
     MONURA_DB_DSN: `postgresql://monura_e2e:${password}@127.0.0.1:${dbPort}/monura_e2e?sslmode=disable`,
     MONURA_DB_SSLMODE: "disable", MONURA_HOUSEHOLD_DB_ROLE: `monura_e2e_${suffix}`,
-    MONURA_ENABLED_MODULES: "pantry,planning,budget,vehicles",
+    MONURA_ENABLED_MODULES: "pantry,planning,budget,vehicles,recipes",
     MONURA_UPLOAD_ROOT: path.join(artifacts, "uploads"), MONURA_KEYCLOAK_URL: authURL,
     MONURA_KEYCLOAK_INTERNAL_URL: authURL, MONURA_KEYCLOAK_REALM: realm, MONURA_KEYCLOAK_CLIENT_ID: "monura-web",
     MONURA_KEYCLOAK_REDIRECT_URI: `${baseURL}/auth/callback`,
@@ -157,21 +164,113 @@ try {
   await build({ entryPoints: [path.join(root, "tests/e2e/seed.ts")], outfile: seed,
     bundle: true, format: "esm", platform: "node", target: "node24", packages: "external", logLevel: "silent" });
   await command(process.execPath, [seed], testEnvironment);
-  const log = await open(path.join(artifacts, "next.log"), "w", 0o600);
-  server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "--hostname", "127.0.0.1", "--port", String(appPort)],
-    { cwd: root, env: { ...testEnvironment, NODE_ENV: "development" }, detached: true, stdio: ["ignore", log.fd, log.fd] });
-  await log.close();
-  await waitFor(`${baseURL}/login`, server);
+  async function startApplication(logName, runtimeEnvironment = testEnvironment) {
+    const log=await open(path.join(artifacts,logName),"w",0o600);
+    server=spawn(process.execPath,["node_modules/next/dist/bin/next","dev","--hostname","127.0.0.1","--port",String(appPort)],{
+      cwd:root,env:{...runtimeEnvironment,NODE_ENV:"development",NODE_OPTIONS:[environment.NODE_OPTIONS,"--max-old-space-size=4096"].filter(Boolean).join(" ")},
+      detached:true,stdio:["ignore",log.fd,log.fd]
+    });
+    await log.close(); await waitFor(`${baseURL}/login`,server);
+  }
+  async function checkApplication(logName) {
+    const output=await readFile(path.join(artifacts,logName),"utf8");
+    // Next dev can automatically restart its worker at 80% of the V8 heap limit.
+    // Never hide a restart with request retries or count a lost session as success.
+    const messages=output.split("\n").filter(line=>/approaching the used memory threshold|FATAL ERROR|heap out of memory|exited with code|exited with signal/i.test(line));
+    if (messages.length || server.exitCode !== null || server.signalCode !== null) {
+      console.error("Acceptance Next process:",JSON.stringify({exitCode:server.exitCode,signalCode:server.signalCode,heapMiB:4096}));
+      for (const line of messages.slice(-10)) console.error(line.replace(/\/auth\/callback\?\S+/g,"/auth/callback?<redacted>"));
+      throw new Error(`Acceptance server restarted or exited; inspect private ${logName}.`);
+    }
+  }
+  await startApplication("next.log");
   if (serveOnly) {
     console.log(`Disposable manual acceptance: ${baseURL}`);
     console.log(`Synthetic login details (private): ${path.relative(root, fixtureFile)}`);
     console.log("Ctrl+C stops this workspace and removes only this run's test containers.");
     await new Promise(() => {});
   } else {
-    browser = spawn(process.execPath, ["node_modules/@playwright/test/cli.js", "test", ...args],
-      { cwd: root, env: testEnvironment, detached: true, stdio: "inherit" });
-    const code = await new Promise((resolve, reject) => { browser.once("error", reject); browser.once("close", resolve); });
-    process.exitCode = code ?? 1;
+    // Independent browser projects retain the same database/realm, but start a
+    // fresh app process. CI must not accumulate both projects' dev compiler heaps.
+    const projects=args.length ? [null] : ["desktop-light","mobile-dark"], reports=[];
+    let code=0;
+    for (const [index,project] of projects.entries()) {
+      const logName=index ? `next-${project}.log` : "next.log";
+      if (index) { await stop(server); await startApplication(logName); }
+      browser=spawn(process.execPath,["node_modules/@playwright/test/cli.js","test",...args,...(project ? [`--project=${project}`] : [])],{
+        cwd:root,env:{...testEnvironment,...(project ? {MONURA_E2E_PROJECT:project} : {})},detached:true,stdio:"inherit"
+      });
+      code=await new Promise((resolve,reject)=>{browser.once("error",reject);browser.once("close",value=>resolve(value ?? 1));});
+      await checkApplication(logName);
+      if (project) reports.push(JSON.parse(await readFile(path.join(artifacts,`results-${project}.json`),"utf8")));
+      if (code !== 0) break;
+    }
+    if (reports.length) {
+      const stats={startTime:reports[0].stats.startTime,duration:0,expected:0,unexpected:0,flaky:0,skipped:0};
+      for (const report of reports) for (const key of ["duration","expected","unexpected","flaky","skipped"]) stats[key]+=report.stats[key];
+      // Each filtered run reports the complete configuration, including both projects.
+      const config=reports[0].config;
+      const errors=reports.flatMap(report=>report.errors);
+      await writeFile(path.join(artifacts,"results.json"),JSON.stringify({config,suites:reports.flatMap(report=>report.suites),errors,stats},null,2),{mode:0o600});
+      if (!stats.expected || stats.skipped || stats.flaky || stats.unexpected || errors.length) code=1;
+      if (code === 0 && reports.length === projects.length) console.log(`Full primary acceptance: ${stats.expected} passed across ${reports.length} fresh app processes.`);
+    }
+    process.exitCode=code;
+    if (code === 0 && args.length === 0) {
+      // Full acceptance includes both real databases, protected files and private
+      // configuration, followed by fresh OIDC login with no realm re-import/seed.
+      const uploads=testEnvironment.MONURA_UPLOAD_ROOT;
+      if (path.dirname(uploads) !== artifacts) throw new Error("Restore target is not owned by this acceptance run.");
+      await mkdir(uploads,{recursive:true}); await writeFile(path.join(uploads,"synthetic-restore.txt"),"Synthetic protected restore fixture\n",{mode:0o600});
+      const sha = value => createHash("sha256").update(value).digest("hex");
+      async function uploadManifest(directory, prefix = "") {
+        const rows=[];
+        for (const entry of await readdir(directory,{withFileTypes:true})) {
+          const relative=path.join(prefix,entry.name), file=path.join(directory,entry.name);
+          if (entry.isDirectory()) rows.push(...await uploadManifest(file,relative));
+          else if (entry.isFile()) rows.push({path:relative,sha256:sha(await readFile(file))});
+          else throw new Error("Unexpected non-file in disposable upload archive.");
+        }
+        return rows.sort((a,b)=>a.path.localeCompare(b.path));
+      }
+      const fileManifest=await uploadManifest(uploads);
+      await stop(server); await command("docker",["stop",keycloak]);
+      const dumps=[];
+      const dataHash = async database => sha((await command("docker",["exec",postgres,"pg_dump","-U","monura_e2e","--data-only","--inserts","--no-owner","--no-privileges",database])).replace(/^\\(?:un)?restrict .*$/gm,""));
+      for (const database of ["monura_e2e","keycloak_e2e"]) {
+        const sourceHash=await dataHash(database), archive=path.join(artifacts,`${database}.dump`);
+        await command("docker",["exec",postgres,"pg_dump","-U","monura_e2e","-Fc","-f",`/tmp/${database}.dump`,database]);
+        await command("docker",["cp",`${postgres}:/tmp/${database}.dump`,archive]); await chmod(archive,0o600);
+        dumps.push({database,sourceHash,sha256:sha(await readFile(archive))});
+      }
+      const configuration=path.join(artifacts,"restore-configuration.json");
+      await writeFile(configuration,JSON.stringify(Object.fromEntries(Object.entries(testEnvironment).filter(([key])=>key.startsWith("MONURA_")))),{mode:0o600});
+      const configurationHash=sha(await readFile(configuration)), archive=path.join(artifacts,"protected-uploads.tar.gz");
+      await command("tar",["-czf",archive,"-C",uploads,"."]); await chmod(archive,0o600);
+      const uploadArchiveHash=sha(await readFile(archive));
+      for (const dump of dumps) {
+        if (sha(await readFile(path.join(artifacts,`${dump.database}.dump`))) !== dump.sha256) throw new Error("Disposable backup checksum mismatch.");
+        await command("docker",["exec",postgres,"dropdb","--force","-U","monura_e2e",dump.database]);
+        await command("docker",["exec",postgres,"createdb","-U","monura_e2e",dump.database]);
+        await command("docker",["exec",postgres,"pg_restore","--exit-on-error","-U","monura_e2e","-d",dump.database,`/tmp/${dump.database}.dump`]);
+        if (await dataHash(dump.database) !== dump.sourceHash) throw new Error(`Restored ${dump.database} data differs.`);
+      }
+      if (sha(await readFile(archive)) !== uploadArchiveHash || sha(await readFile(configuration)) !== configurationHash) throw new Error("Private configuration/upload backup changed.");
+      await rm(uploads,{recursive:true}); await mkdir(uploads); await command("tar",["-xzf",archive,"-C",uploads]);
+      if (JSON.stringify(await uploadManifest(uploads)) !== JSON.stringify(fileManifest)) throw new Error("Restored protected files differ.");
+      const verify=path.join(artifacts,"module-maintenance.mjs");
+      await build({entryPoints:[path.join(root,"scripts/module-maintenance.ts")],outfile:verify,bundle:true,format:"esm",platform:"node",target:"node24",packages:"external",logLevel:"silent"});
+      const restoredEnvironment={...environment,...JSON.parse(await readFile(configuration,"utf8"))};
+      await command(process.execPath,[verify,"verify"],restoredEnvironment);
+      await startKeycloak(false); await waitFor(`${authURL}/realms/${realm}/.well-known/openid-configuration`);
+      await startApplication("next-restored.log",restoredEnvironment);
+      browser=spawn(process.execPath,["node_modules/@playwright/test/cli.js","test"],{cwd:root,env:{...restoredEnvironment,MONURA_E2E_RESTORE_CHECK:"1"},detached:true,stdio:"inherit"});
+      const restoredCode=await new Promise((resolve,reject)=>{browser.once("error",reject);browser.once("close",resolve);});
+      await checkApplication("next-restored.log");
+      process.exitCode=restoredCode ?? 1;
+      await writeFile(path.join(artifacts,"restore-manifest.json"),JSON.stringify({databases:dumps,configurationHash,uploadArchiveHash,protectedFiles:fileManifest.length,realmReimported:false,restoredBrowserPassed:restoredCode === 0},null,2),{mode:0o600});
+      if (restoredCode === 0) console.log("Full disposable application/Keycloak PostgreSQL, protected-upload/config restore and fresh browser login passed.");
+    }
   }
 } catch (error) {
   console.error(error.message);
