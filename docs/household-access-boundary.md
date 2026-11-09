@@ -1,5 +1,12 @@
 # Household access boundary (#56)
 
+[#92's coordinator](planning/recipes-module-integrations.md) extends this boundary for
+Recipes/Planning: preliminary admission commits before the shared mutex, every owning
+step revalidates all required grants/session state, read steps use SQL READ ONLY and
+opaque leases/proofs never replace restricted owner contexts. Planning v7 requires its
+four retained tables only after complete ledger/schema verification. Production gate
+and explicit handover/startup barrier remain unchanged through #93.
+
 Status: 2026-10-10. The Core execution boundary, administrative services, operator bootstrap and
 [authentication/session handoff (#57)](household-authentication.md) are implemented and tested.
 The [administrative web checkpoint (#58)](household-administration-ui.md) now adds creation/rename,
@@ -109,6 +116,14 @@ runs. Required tables for the requested module must all exist and be protected. 
 meet this contract. Home mounts revision-bound module clients through #62. The operator workflow
 in #63 confirms legacy ownership, provisions grants and verifies startup; see
 [Household operations](household-operations.md).
+
+#92 additionally rechecks the captured server session revision before a Planning/
+Recipes HTTP transaction commits. If the session switches while its callback is in
+flight, that write rolls back in its original household rather than retargeting or
+committing under the old session. The shared mutex prevents queued source/list writes
+from holding authorization rows; metadata revocation still serializes at the final
+owning transaction's share locks. Other owning modules retain their prior admission
+semantics.
 
 ## Revocation, switching and errors
 

@@ -5,10 +5,15 @@ import { requestJson } from "@/lib/client/api-client";
 import { addCalendarDays, calendarWeek, localToday } from "@/lib/planning-dates";
 import type { PlannedMeal } from "@/lib/types";
 const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-export function WeeklyPlanner({ apiClient = requestJson, recipeRevision = 0 }: {
+export type RecipesPlanningSlot = { from: string; to: string; revisionKey: string; disabled: boolean; onChanged: () => void };
+export type RecipesExtensions = {
+  stockExtension?: (from: string, onChanged: () => void) => React.ReactNode;
+  planningExtension?: (props: RecipesPlanningSlot) => React.ReactNode;
+};
+export function WeeklyPlanner({ apiClient = requestJson, recipeRevision = 0, stockExtension, planningExtension }: {
   apiClient?: typeof requestJson;
   recipeRevision?: number;
-}) {
+} & RecipesExtensions) {
   const [date, setDate] = useState(localToday);
   const days = calendarWeek(date), from = days[0], to = days[days.length - 1];
   const [meals, setMeals] = useState<PlannedMeal[]>([]);
@@ -67,5 +72,7 @@ export function WeeklyPlanner({ apiClient = requestJson, recipeRevision = 0 }: {
       </section>)}</div>
     </>}
     {draft ? <MealEditor meal={draft.meal} date={draft.date} open={mealOpen} apiClient={apiClient} onClose={() => setMealOpen(false)} onDiscard={() => { setDraft(null); setMealOpen(false); }} onSaved={() => { setDraft(null); setMealOpen(false); changed("Meal saved."); }} /> : null}
+    {planningExtension?.({ from, to, revisionKey: `${recipeRevision}:${reload}`, disabled: blocked, onChanged: () => changed("Meal shopping details updated. Physical stock is unchanged.") })}
+    {stockExtension?.(from, () => changed("Ingredient stock link changed. Review shopping needs again."))}
   </section>;
 }

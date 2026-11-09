@@ -21,12 +21,12 @@ function fixture() {
   const fetch = vi.fn(async (input: string | URL | Request, init: RequestInit = {}) => {
     const url = new URL(String(input), "https://monura.example.invalid"), path = url.pathname, method = init.method || "GET", body = init.body ? JSON.parse(String(init.body)) : null;
     calls.push({ path: path + url.search, method, body });
-    if (path === "/api/planning/pantry-stock") return json({ snapshot: buildPlanningStockSnapshot({ ingredients: [ingredient], catalog, positions: [
+    if (path === "/api/recipes/pantry-stock") return json({ snapshot: buildPlanningStockSnapshot({ ingredients: [ingredient], catalog, positions: [
       { id: 1, standardItemId: 7, name: "Rice", storageZone: "Shelf", quantity: "0.2", unit: "kg", bestBefore: null },
       { id: 2, standardItemId: 7, name: "Rice", storageZone: "Cellar", quantity: "300", unit: "g", bestBefore: "2026-10-18" },
       { id: 3, standardItemId: null, name: "Loose rice", storageZone: "Shelf", quantity: "1", unit: "pack", bestBefore: null }
     ], scheduledOn: url.searchParams.get("scheduled_on")!, readAt: "2026-10-19T10:00:00Z", contextRevision: "revision-a" }) });
-    if (path === `/api/planning/ingredients/${uuid}/pantry-link`) {
+    if (path === `/api/recipes/ingredients/${uuid}/pantry-link`) {
       ingredient = { ...ingredient, revision: ingredient.revision + 1, pantryStandardItemId: method === "DELETE" ? null : body.standard_item_id, pantryReferenceId: method === "DELETE" ? null : body.reference_id }; return json({ ingredient });
     }
     if (path === "/api/recipes/ingredients") return json({ ingredients: [ingredient] });

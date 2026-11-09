@@ -1,4 +1,4 @@
-import { guardedRouteSource, RECIPES_CANONICAL_ROUTES, RECIPES_ROUTE_ALIASES } from "./helpers/recipes-route-inventory";
+import { owningRouteGuard, guardedRouteSource, RECIPES_CANONICAL_ROUTES, RECIPES_ROUTE_ALIASES } from "./helpers/recipes-route-inventory";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -52,8 +52,6 @@ const MODULE_ROUTE_INVENTORY = {
     "app/api/zones/route.ts"
   ],
   planning: [
-    "app/api/planning/ingredients/[id]/pantry-link/route.ts",
-    "app/api/planning/pantry-stock/route.ts",
     "app/api/planning/procurement-runs/[id]/cancel/route.ts",
     "app/api/planning/procurement-runs/[id]/close/route.ts",
     "app/api/planning/procurement-runs/[id]/preview/route.ts",
@@ -202,11 +200,12 @@ describe("module route inventory", () => {
         const expectedGuard = `withHouseholdApiTransaction(request, "${moduleId}"`;
 
         expect(handlers.length, `${routeFile} must export at least one direct handler`).toBeGreaterThan(0);
-        expect(source).toContain('from "@/lib/server/households/http"');
+        const boundarySource = routeFile === "app/api/planning/procurement-runs/[id]/route.ts"
+          ? readFileSync(path.resolve("lib/server/integrations/recipes-runs.ts"),"utf8") : source;
+        expect(boundarySource).toContain('from "@/lib/server/households/http"');
 
         for (const { method, segment } of handlers) {
-          const integration = (routeFile === "app/api/planning/ingredients/[id]/pantry-link/route.ts" && method === "PUT") || (routeFile === "app/api/planning/pantry-stock/route.ts" && method === "GET") || (["app/api/planning/procurement-runs/[id]/preview/route.ts", "app/api/planning/procurement-runs/[id]/confirm/route.ts"].includes(routeFile) && method === "POST");
-          const guard = integration ? "withPantryPlanningIntegration(request," : expectedGuard;
+          const guard = owningRouteGuard(routeFile, method, moduleId);
           const guardPosition = segment.indexOf(guard);
           const firstTryStatement = segment.match(/try\s*{\s*([^\r\n]+)/)?.[1] || "";
 

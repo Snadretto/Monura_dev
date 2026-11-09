@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { HouseholdWorkspace as MonuraApp } from "@/components/household-workspace";
 import { ThemeProvider } from "@/components/theme-provider";
 import {
-  MODULE_IDS,
+  MODULE_IDS, MODULE_EXTENSION_CATALOG,
   resolveEffectiveModuleManifest,
   type ModuleId
 } from "@/lib/modules";
@@ -405,6 +405,34 @@ function resetTransitionStage(): void {
 }
 
 describe("module UI network isolation", () => {
+  it.each(([["recipes"], ["recipes","pantry"], ["recipes","planning"], ["recipes","planning","pantry"]] as ModuleId[][]).map(ids => ({ids})))("mounts exactly the authorized optional weekly integrations for $ids", async ({ids}) => {
+    const { requests } = renderMode(ids,"recipes",{
+      "/api/recipes": { recipes: [] }, "/api/recipes/meals": { meals: [] },
+      "/api/shopping-lists": { lists: [] }, "/api/planning/procurement-runs": { runs: [], activeRunId: null }
+    });
+    const user = userEvent.setup(); await screen.findByText("No recipes yet.");
+    expect(requests.some(row => row.path.startsWith("/api/shopping-") || row.path.startsWith("/api/planning/"))).toBe(false);
+    await user.click(screen.getByRole("tab",{name:"Week plan"}));
+    await screen.findByRole("heading",{name:"Plan meals for your household"});
+    if (ids.includes("planning")) await screen.findByRole("button",{name:"Start procurement run"});
+    expect(Boolean(screen.queryByRole("button",{name:"Review ingredient stock"}))).toBe(ids.includes("pantry"));
+    expect(Boolean(screen.queryByRole("region",{name:"Meal shopping integration"}))).toBe(ids.includes("planning"));
+    expect(Boolean(screen.queryByRole("region",{name:"Shopping preview"}))).toBe(ids.includes("planning") && ids.includes("pantry"));
+    expect(requests.some(row => row.path === "/api/shopping-lists")).toBe(ids.includes("planning"));
+    expect(requests.some(row => row.path === "/api/recipes/pantry-stock")).toBe(false);
+    expect(requests.every(row => row.method === "GET")).toBe(true);
+  });
+
+  it("contains an optional Planning load failure inside the Recipes week", async () => {
+    const { requests } = renderMode(["recipes","planning"],"recipes",{
+      "/api/recipes": { recipes: [] }, "/api/recipes/meals": { meals: [] }
+    });
+    await screen.findByText("No recipes yet.");
+    await userEvent.click(screen.getByRole("tab",{name:"Week plan"}));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Unexpected request: GET /api/shopping-lists");
+    expect(screen.getByRole("button",{name:"Plan a meal"})).toBeEnabled();
+    expect(requests.some(row => row.path.startsWith("/api/items"))).toBe(false);
+  });
   it("guards recipe drafts on module clicks and hash navigation, then disposes them after consent", async () => {
     renderMode(["recipes", "planning"], "recipes", {
       "/api/recipes": { recipes: [] }, "/api/recipes/ingredients": { ingredients: [] }, "/api/shopping-lists": { lists: [] }
@@ -868,11 +896,7 @@ describe("module UI network isolation", () => {
       ).toEqual(expectedDestinationLabels);
 
       expect(requestPaths(requests)).toEqual(["/api/modules", "/api/session"]);
-      expect(manifest.extensions.map(({ id }) => id)).toEqual(
-        enabledModuleIds.includes("pantry") && enabledModuleIds.includes("planning")
-          ? ["pantry-planning"]
-          : []
-      );
+      expect(manifest.extensions.map(row => row.id)).toEqual(MODULE_EXTENSION_CATALOG.filter(row => row.requiredModuleIds.every(id => enabledModuleIds.includes(id))).map(row => row.id));
 
       for (const moduleId of manifest.enabledModuleIds) {
         requests.length = 0;

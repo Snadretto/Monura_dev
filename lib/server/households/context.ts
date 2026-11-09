@@ -8,7 +8,10 @@ import { assertHouseholdModuleAvailable, resolveHouseholdModuleManifest } from "
 import { assertHouseholdDatabaseBoundary, quoteDatabaseIdentifier } from "@/lib/server/households/rls";
 import type { SubjectIdentity } from "@/lib/server/households/identity";
 import { assertOutsideHouseholdWork, runHouseholdWork } from "@/lib/server/households/execution-scope";
-import { assertLegacyPlanningRuntime, assertRecipesOwnershipReady } from "@/lib/server/core/recipes-handover-state";
+import { assertPlanningRuntime, assertRecipesOwnershipReady } from "@/lib/server/core/recipes-handover-state";
+import { getModuleOwnedTablesForDatabase } from "@/lib/server/module-data";
+
+import { assertCoordinationLease, coordinationModules, householdMutationKey, type CoordinationPurpose, type HouseholdCoordinationLease } from "./coordination";
 
 declare const contextBrand: unique symbol;
 export type HouseholdContext = Readonly<{
@@ -36,6 +39,9 @@ type ContextState = {
   effects: Array<{ commit?: () => Promise<void>; rollback?: () => Promise<void> }>;
   access: "read" | "write";
   signal?: AbortSignal;
+  coordination?: HouseholdCoordinationLease;
+  separatedPlanning: boolean;
+  session: HouseholdSessionSnapshot;
 };
 const contexts = new WeakMap<HouseholdContext, ContextState>();
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -46,7 +52,22 @@ function contextState(context: HouseholdContext, moduleId: ModuleId): ContextSta
   return state;
 }
 
-export type HouseholdTransactionOptions = { access?: "read" | "write"; signal?: AbortSignal; assertCurrent?: () => void };
+export type HouseholdTransactionOptions = {
+  access?: "read" | "write"; signal?: AbortSignal; assertCurrent?: () => void;
+  requiredModuleIds?: readonly ModuleId[];
+  coordination?: HouseholdCoordinationLease;
+};
+
+export function isSeparatedPlanningContext(context: HouseholdContext): boolean {
+  return contextState(context, "planning").separatedPlanning;
+}
+
+export function householdCoordinationBinding(context: HouseholdContext, purpose?: CoordinationPurpose): HouseholdCoordinationLease | undefined {
+  const state = contextState(context, context.moduleId);
+  if (state.coordination) assertCoordinationLease(state.coordination, state.session, context.moduleId, purpose);
+  else if (purpose) throw new HouseholdContextError();
+  return state.coordination;
+}
 
 export function assertHouseholdMutation(context: HouseholdContext, moduleId: ModuleId): void {
   const state = contextState(context, moduleId);
@@ -125,6 +146,9 @@ export async function withHouseholdTransaction<T>(
     throw new HouseholdContextError();
   }
   if (!isKnownModuleId(moduleId) || !isModuleRuntimeReady(moduleId)) throw new ModuleUnavailableError();
+  const lease = options.coordination ? assertCoordinationLease(options.coordination, session, moduleId) : undefined;
+  const required = [...new Set([moduleId, ...(options.requiredModuleIds ?? []), ...(lease ? coordinationModules(lease.purpose) : [])])];
+  for (const id of required) if (!isKnownModuleId(id) || !isModuleRuntimeReady(id)) throw new ModuleUnavailableError();
   options.signal?.throwIfAborted();
   // Capture before the first await: a later session switch must not retarget work.
   const { issuer, subject } = session.identity;
@@ -145,11 +169,14 @@ export async function withHouseholdTransaction<T>(
     // socket. PostgreSQL rolls back and releases locks; no control pool is opened.
     if (!released && !committing) { released = true; discardConnection = true; connection.release(true); }
   };
-  const signal = moduleId === "recipes" ? options.signal : undefined;
+  const coordinatedOwner = moduleId === "recipes" || moduleId === "planning" || Boolean(lease);
+  const signal = coordinatedOwner ? (lease ? AbortSignal.any([...(options.signal ? [options.signal] : []), lease.signal]) : options.signal) : undefined;
+  let separatedPlanning = false;
+  const checkCurrent = () => { signal?.throwIfAborted(); if (options.coordination) assertCoordinationLease(options.coordination, session, moduleId); options.assertCurrent?.(); };
   signal?.addEventListener("abort", abort, { once: true });
   try {
     if (signal?.aborted) { abort(); signal.throwIfAborted(); }
-    if (moduleId === "recipes") {
+    if (coordinatedOwner) {
       // Preliminary admission ends before waiting for the mutex. No retained
       // Core row locks can form a revocation cycle with another owner step.
       await connection.query("BEGIN"); transaction = true;
@@ -159,21 +186,21 @@ export async function withHouseholdTransaction<T>(
         [issuer, subject, householdId])).rows;
       if (!admitted.length) throw new HouseholdUnavailableError();
       const assigned = (await connection.query<{ module_id: string }>("SELECT module_id FROM monura_household_modules WHERE household_id=$1 AND is_enabled", [householdId])).rows;
-      assertHouseholdModuleAvailable(moduleId, assigned.map(row => row.module_id));
-      await assertRecipesOwnershipReady(connection);
+      for (const id of required) assertHouseholdModuleAvailable(id, assigned.map(row => row.module_id));
+      if (moduleId === "recipes") await assertRecipesOwnershipReady(connection);
+      if (moduleId === "planning") separatedPlanning = (await assertPlanningRuntime(connection)) === "separated";
       await connection.query("COMMIT"); transaction = false;
       signal?.throwIfAborted();
     }
     await connection.query("BEGIN");
     transaction = true;
-    if (moduleId === "planning") await assertLegacyPlanningRuntime(connection);
-    if (moduleId === "recipes" && options.access !== "read") {
+    if ((moduleId === "recipes" || moduleId === "planning") && options.access !== "read" && !lease) {
       await connection.query("SET LOCAL lock_timeout = '5s'");
       waitingForMutex = true;
-      await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`monura:recipes-planning:mutation:${householdId.toLowerCase()}`]);
+      await connection.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [householdMutationKey(householdId)]);
       waitingForMutex = false;
     }
-    if (moduleId === "recipes") { signal?.throwIfAborted(); options.assertCurrent?.(); }
+    if (coordinatedOwner) checkCurrent();
     // These locks serialize revocation/deactivation with already-authorized work.
     // They remain held after SET LOCAL ROLE and until domain COMMIT/ROLLBACK.
     const access = await connection.query<{ identity_id: string }>(
@@ -190,11 +217,13 @@ export async function withHouseholdTransaction<T>(
       `SELECT module_id FROM monura_household_modules
        WHERE household_id = $1 AND is_enabled ORDER BY module_id FOR SHARE`, [householdId]
     );
-    assertHouseholdModuleAvailable(moduleId, assignments.rows.map(row => row.module_id));
+    for (const id of required) assertHouseholdModuleAvailable(id, assignments.rows.map(row => row.module_id));
     if (moduleId === "recipes") await assertRecipesOwnershipReady(connection);
+    if (moduleId === "planning") separatedPlanning = (await assertPlanningRuntime(connection)) === "separated";
     const schemaResult = await connection.query<{ schema: string }>("SELECT current_schema() AS schema");
     const schema = schemaResult.rows[0]?.schema;
     const quotedSchema = quoteDatabaseIdentifier(schema || "");
+    const requiredTables = await getModuleOwnedTablesForDatabase(connection, moduleId);
     // Match policy UUID equality even if a caller supplied uppercase UUID text.
     await connection.query(
       "SELECT set_config('monura.household_id', $1, true), set_config('monura.module_id', $2, true)",
@@ -202,13 +231,14 @@ export async function withHouseholdTransaction<T>(
     );
     await connection.query(`SET LOCAL search_path TO ${quotedSchema}, pg_catalog, pg_temp`);
     await connection.query(`SET LOCAL ROLE ${quotedRole}`);
-    await assertHouseholdDatabaseBoundary(connection, role, schema, moduleId);
-    if (moduleId === "recipes" && options.access === "read") await connection.query("SET TRANSACTION READ ONLY");
+    await assertHouseholdDatabaseBoundary(connection, role, schema, moduleId, requiredTables);
+    if (coordinatedOwner && options.access === "read") await connection.query("SET TRANSACTION READ ONLY");
+    if (coordinatedOwner) checkCurrent();
     context = Object.freeze({
       identityId: access.rows[0].identity_id, householdId: householdId.toLowerCase(), moduleId, revision,
       availableModuleIds: Object.freeze(resolveHouseholdModuleManifest(assignments.rows.map(row => row.module_id)).enabledModuleIds)
     }) as HouseholdContext;
-    state = { database: connection, accepting: true, pending: new Set(), effects: [], access: options.access ?? "write", signal };
+    state = { database: connection, accepting: true, pending: new Set(), effects: [], access: options.access ?? "write", signal, separatedPlanning, coordination: options.coordination, session: Object.freeze({ identity: Object.freeze({ issuer, subject }), householdId, revision }) };
     contexts.set(context, state);
     const result = await runHouseholdWork(() => callback(context!));
     state.accepting = false;
@@ -216,7 +246,7 @@ export async function withHouseholdTransaction<T>(
     await Promise.all([...state.pending]);
     if (state.failure) throw state.failure.error;
     signal?.throwIfAborted();
-    if (moduleId === "recipes") options.assertCurrent?.();
+    if (coordinatedOwner) checkCurrent();
     committing = true;
     await connection.query("COMMIT");
     transaction = false;
@@ -233,7 +263,7 @@ export async function withHouseholdTransaction<T>(
     }
     if (transaction && !discardConnection) await finishEffects(state, "rollback");
     if (signal?.aborted) throw signal.reason;
-    if (waitingForMutex && (error as { code?: string })?.code === "55P03") throw new PlanningConflictError("Recipes are busy. Try again shortly.");
+    if (waitingForMutex && (error as { code?: string })?.code === "55P03") throw new PlanningConflictError("Household planning is busy. Try again shortly.");
     throw error;
   } finally {
     if (state) state.accepting = false;

@@ -96,6 +96,18 @@ export const MODULE_CATALOG = Object.freeze([
 ]);
 
 export const MODULE_EXTENSION_CATALOG = Object.freeze([
+  Object.freeze({ id: "recipes-pantry", ownerModuleId: "pantry", hostModuleId: "recipes",
+    requiredModuleIds: Object.freeze(["recipes", "pantry"]), label: "Recipe stock",
+    metadata: Object.freeze({ description: "Explicit ingredient identities and authorized Pantry stock review." }),
+    capabilities: Object.freeze(["recipes.pantry.stock"]) }),
+  Object.freeze({ id: "recipes-planning", ownerModuleId: "planning", hostModuleId: "recipes",
+    requiredModuleIds: Object.freeze(["recipes", "planning"]), label: "Recipe procurement runs",
+    metadata: Object.freeze({ description: "Explicit Planning-owned runs for weekly meals." }),
+    capabilities: Object.freeze(["recipes.planning.runs"]) }),
+  Object.freeze({ id: "recipes-procurement", ownerModuleId: "planning", hostModuleId: "recipes",
+    requiredModuleIds: Object.freeze(["recipes", "planning", "pantry"]), label: "Recipe shopping review",
+    metadata: Object.freeze({ description: "Reviewed stock-aware shopping confirmation requiring all three owners." }),
+    capabilities: Object.freeze(["planning.recipes.procurement"]) }),
   Object.freeze({
     id: "pantry-planning",
     ownerModuleId: "pantry",

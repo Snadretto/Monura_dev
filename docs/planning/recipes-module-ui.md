@@ -1,5 +1,10 @@
 # Owning Recipes UI (#91)
 
+Current integration checkpoint (#92): [authorized stock/runs/shopping review](recipes-module-integrations.md)
+is now connected through named extension slots and separate owning transactions.
+The production gate/startup barrier remains until #93. This document retains the
+preceding issue's dated implementation and verification record.
+
 Checkpoint: 2026-11-09 · [Epic #86](https://github.com/Snadretto/Monura_dev/issues/86)
 · [Issue #91](https://github.com/Snadretto/Monura_dev/issues/91).
 

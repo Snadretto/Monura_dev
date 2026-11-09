@@ -1,6 +1,9 @@
 export type ModuleId = "pantry" | "planning" | "budget" | "vehicles" | "recipes";
 
 export type ModuleCapability =
+  | "recipes.pantry.stock"
+  | "recipes.planning.runs"
+  | "planning.recipes.procurement"
   | "pantry.inventory"
   | "pantry.expiry-tracking"
   | "pantry.storage-zones"
@@ -35,7 +38,7 @@ export type PublicModuleManifest = {
   capabilities: ModuleCapability[];
 };
 
-export type ModuleExtensionId = "pantry-planning";
+export type ModuleExtensionId = "pantry-planning" | "recipes-pantry" | "recipes-planning" | "recipes-procurement";
 
 export type PublicModuleExtensionManifest = {
   id: ModuleExtensionId;

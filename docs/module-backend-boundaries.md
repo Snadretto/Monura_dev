@@ -18,15 +18,18 @@ to configuration and household assignment, with an explicit rollout gate.
 v1 and Planning v7 without automatically migrating the current runtime. Preparation
 durably closes old Planning contexts/initializers. [#90 implements canonical Recipes
 APIs and exact aliases](planning/recipes-module-api.md) behind the unchanged gate;
-UI and production coordination follow in #91–#93. The isolated #87 model remains a separate proof.
+[#91](planning/recipes-module-ui.md) adds the own UI and
+[#92](planning/recipes-module-integrations.md) adds the real mutex coordinator/owner
+proofs and separate stock/run/procurement transactions. Integrated startup and
+production gate release remain #93. The isolated #87 model remains a separate proof.
 
 | Owner | Routes | Tables |
 | --- | --- | --- |
 | Core | `/api/auth-config`, `/api/health`, `/api/modules`, `/api/session`, `/api/households/**`, `/api/admin/**`, `/auth/**`, `/households`, `/admin` | `monura_module_migrations`, `monura_core_migrations`, `monura_identities`, `monura_households`, `monura_household_memberships`, `monura_household_modules`, `monura_household_audit`, `monura_legacy_household` |
 | Pantry | `/api/items/**`, `/api/zones/**`, `/api/pantry-standard-items/**`, `/api/overview` | `items`, `zones`, `pantry_standard_items` |
-| Planning | `/api/shopping-lists/**`, `/api/shopping-items/**`, `/api/planning/procurement-runs/**`; legacy stock integrations until #92 | Four retained tables after v7; v6/historical services still retain the seven legacy recipe tables before explicit handover |
+| Planning | `/api/shopping-lists/**`, `/api/shopping-items/**`, `/api/planning/procurement-runs/**`; source-dependent writes through Recipes integrations | Four retained tables after v7; v6/historical services still retain the seven legacy recipe tables before explicit handover |
 | Budget | `/api/budget/**` and the `/budget` page compatibility entry | all 13 `budget_*` tables |
-| Recipes (implemented, rollout-gated) | `/api/recipes/**` book/ingredients/meals/starters/import and exact old recipe/ingredient/meal/import aliases | Seven canonical `recipes_*` tables after explicit offline handover; no automatic initialization or foreign owner access |
+| Recipes (implemented, rollout-gated) | `/api/recipes/**` book/ingredients/meals/starters/import, stock/link integrations and exact old aliases | Seven canonical `recipes_*` tables after explicit offline handover; no automatic initialization or foreign owner access |
 | Vehicles | `/api/vehicles/**` | `vehicles`, `vehicle_mileage_entries`, `vehicle_energy_entries`, `vehicle_events`, `vehicle_event_items`, `vehicle_service_schedules`, `vehicle_event_documents`, `vehicle_technical_profiles`, `vehicle_technical_attributes`, `vehicle_tire_sets`, `vehicle_tire_mounts`, `vehicle_documents`, `vehicle_vignettes`, `vehicle_leases`, `vehicle_ocr_drafts`, `vehicle_ocr_draft_items` |
 
 The unprefixed Pantry and Planning URLs and `/api/budget/categories/demo` remain compatibility
@@ -54,7 +57,8 @@ purge cannot delete Core identities, memberships, audit history or administrativ
 
 There are no cross-module foreign keys. Pantry inventory, standardized items, zones, overview,
 alerts, expiry state, and quantity/restock mutations remain Pantry-owned. Planning owns shopping
-lists and the [household recipe/ingredient APIs](planning-recipes.md). The optional `pantry-planning` UI extension becomes available when both capabilities are
+lists and retained procurement/history tables after v7. Recipes owns the
+[canonical recipe/ingredient APIs](planning/recipes-module-api.md). The optional `pantry-planning` UI extension becomes available when both capabilities are
 enabled and composes their public APIs without giving Planning access to Pantry tables.
 
 The [#76 whole-run calculator](planning-demand.md) in `lib/planning-demand.ts` imports
@@ -62,12 +66,13 @@ only pure quantity/calendar runtime helpers and shared types. It receives checke
 reads, performs no I/O and grants no module/household authority. Its results and expiry
 decisions do not replace #75's private server proof or #77's fresh-read confirmation.
 
-[#77](planning-procurement.md) persists Planning-owned previews and receipts and synchronizes
-generated shopping rows atomically under the run lock. The two preview/confirm POST routes
-are explicit additional integration exceptions to ordinary single-loader routes: they use
-separate completed owner transactions and #75's proof, with both grants checked in every step.
-No shared context or cross-module SQL is introduced. Required selected-module table privileges
-are verified before exposing the restricted executor, including missing/partial grants on new tables.
+[#92](planning/recipes-module-integrations.md) replaces the old two-owner orchestrator
+with a Core mutex/lease coordinator. All required effective grants are checked before
+backend loading; each owner uses a separate restricted transaction and immutable,
+purpose/run/range-bound proof. Final Planning list/run/receipt writes remain atomic.
+Recipes source changes invalidate full input fingerprints without a second Planning
+write. Required table privileges follow the verified owning version, including the
+four-table Planning v7 inventory; all accessible policies/roles/references remain checked.
 
 ## Migration lifecycle
 
@@ -120,13 +125,13 @@ The initializer validates every immutable ledger row, then verifies the latest a
 under the module migration lock. Superseded schema snapshots do not describe the current shape.
 Pantry v3 and Planning v2 add explicit household backfill, scoped names, composite references and RLS.
 
-Pantry v4 adds stable UUID references and an immutable-reference trigger. The
-[ingredient-stock integration](planning-pantry-stock.md) owns two Planning URLs:
-`/api/planning/pantry-stock` (GET) and `/api/planning/ingredients/[id]/pantry-link`
-(PUT/DELETE). GET/PUT use explicitly orchestrated, sequential owner transactions with
-both grants rechecked before loading each backend. DELETE is Planning-only. These
-are the only route-guard inventory exceptions to the direct single-owner wrapper;
-they retain captured scope, lazy loading and context-bound SQL throughout.
+Pantry v4 adds stable UUID references and an immutable-reference trigger. #92's
+[ingredient-stock integration](planning/recipes-module-integrations.md) now owns
+`/api/recipes/pantry-stock` GET and `/api/recipes/ingredients/[id]/pantry-link`
+PUT/DELETE; both old Planning URLs are exact aliases. All methods require Recipes +
+Pantry and an admitted coordination. The three-owner procurement routes and two-owner
+run source writes are explicit guarded exceptions to single-owner routes, never a
+shared owner context or SQL join. Planning-only retains own run reads/termination.
 Unknown future versions, ledger gaps, changed payloads/checksums, or incompatible legacy object
 shapes stop initialization instead of attempting a downgrade or recording a false success. Existing
 compatible schema-without-ledger installations are adopted through idempotent migrations; table

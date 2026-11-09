@@ -8,9 +8,10 @@ export function recipesTestCatalog(actual: typeof import("@/lib/modules")) {
       const manifest = actual.resolveEffectiveModuleManifest(ids);
       if (!ids.includes("recipes")) return manifest;
       const entry = actual.MODULE_CATALOG.find(module => module.id === "recipes")!;
-      return { ...manifest, enabledModuleIds: [...manifest.enabledModuleIds, "recipes" as const],
+      const extensions = actual.MODULE_EXTENSION_CATALOG.filter(row => row.requiredModuleIds.every(id => ids.includes(id))).map(row => ({ ...row, requiredModuleIds: [...row.requiredModuleIds], metadata: { ...row.metadata }, capabilities: [...row.capabilities] }));
+      return { ...manifest, extensions, enabledModuleIds: [...manifest.enabledModuleIds, "recipes" as const],
         modules: [...manifest.modules, { ...entry, metadata: { ...entry.metadata }, capabilities: [...entry.capabilities] }],
-        capabilities: [...manifest.capabilities, ...entry.capabilities] };
+        capabilities: [...manifest.capabilities, ...entry.capabilities, ...extensions.flatMap(row => row.capabilities).filter(cap => !manifest.capabilities.includes(cap))] };
     }
   };
 }

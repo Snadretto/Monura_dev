@@ -159,14 +159,14 @@ describePg("Swiss starter import on real PostgreSQL with Planning only", () => {
     expect(meal!.recipeSnapshot.ingredients.find(row => row.ingredientName === "Eier")!.quantity).toBe("4"); // snapshot retains base amounts
     const list = await run(context => planning.createShoppingList(context, { name: "Swiss week", notes: "" }));
     const procurement = await run(context => planning.createProcurementRun(context, { start_on: "2026-10-25", end_on: "2026-10-25", shopping_list_id: list.id }));
-    const id = await login(), path = `/api/planning/procurement-runs/${procurement.id}`;
-    const params = { params: Promise.resolve({ id: procurement.id }) };
-    const response = await previewRoute.POST(await request(id, `${path}/preview`, { expected_revision: 1 }), params);
-    expect(response.status).toBe(201); const { preview } = await response.json();
-    expect(preview.result.lines.find((row: { name: string }) => row.name === "Eier")).toMatchObject({ purchase: "2" });
-    const confirmation = await confirmRoute.POST(await request(id, `${path}/confirm`, { preview_id: preview.id, expected_revision: preview.runRevision,
-      acknowledgements: preview.result.requiredAcknowledgements, expiry_decisions: preview.decisions.expiryDecisions, purchase_decisions: preview.decisions.purchaseDecisions }), params);
-    expect(confirmation.status).toBe(200);
+    const stock = await f.run(f.a,"pantry",context => (import("@/lib/server/modules/pantry/service")).then(module => module.readPantryStock(context)));
+    const prepared = (await run(context => planning.prepareProcurementPreview(context,procurement.id,{expected_revision:1})))!;
+    const preview = await run(context => planning.saveProcurementPreview(context,prepared.input,stock,prepared.decisions));
+    expect(preview.result.lines.find(row => row.name === "Eier")).toMatchObject({purchase:"2"});
+    const input = (await run(context => planning.prepareProcurementConfirmation(context,procurement.id,{preview_id:preview.id,expected_revision:preview.runRevision,acknowledgements:preview.result.requiredAcknowledgements,expiry_decisions:preview.decisions.expiryDecisions,purchase_decisions:preview.decisions.purchaseDecisions})))!;
+    await run(context => planning.confirmProcurementPreview(context,input.input!,stock,input.payload));
+    const id = await login();
+    expect((await previewRoute.POST(await request(id,"/api/planning/x",{expected_revision:2}),{params:Promise.resolve({id:procurement.id})})).status).toBe(404);
     const saved = await run(context => planning.getShoppingList(context, list.id));
     expect(saved!.items.find(row => row.name === "Eier")).toMatchObject({ amount: "2", unit: "pcs", source: "recipe_run" });
     expect(saved!.items.find(row => row.name === "Kartoffeln")).toMatchObject({ amount: "375", unit: "g" });

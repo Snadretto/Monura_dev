@@ -1,5 +1,10 @@
 # Data model reference
 
+[#92's stock/procurement integration](../planning/recipes-module-integrations.md) uses
+separate owning contexts and live lease-bound proofs, full source/stock fingerprints
+and one atomic Planning list/run/receipt commit. No schema or migration payload changed;
+the code-controlled rollout and explicit ownership/startup gate remain until #93.
+
 Core v2 registers `recipes` in the household-module CHECK and retains all Core-v1
 schema/security checks. It creates no Recipes tables, assignments or memberships.
 The [#88 registration checkpoint](../planning/recipes-module-registration.md)

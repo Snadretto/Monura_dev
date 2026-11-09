@@ -29,7 +29,7 @@ export function assertSessionMutation(request: NextRequest, session: Pick<Server
 // guard cannot safely return an authorization flag then run global services.
 export async function withHouseholdApiTransaction<T>(
   request: NextRequest, moduleId: ModuleId, callback: (context: HouseholdContext) => Promise<T>,
-  options: Pick<HouseholdTransactionOptions, "access"> = {}
+  options: Pick<HouseholdTransactionOptions, "access" | "requiredModuleIds" | "coordination"> = {}
 ): Promise<T | NextResponse> {
   const auth = await requireApiSession(request);
   if ("response" in auth) return auth.response;
@@ -37,7 +37,8 @@ export async function withHouseholdApiTransaction<T>(
   if (!["GET", "HEAD"].includes(request.method)) assertSessionMutation(request, auth.session);
   const revision = request.headers.get(HOUSEHOLD_REVISION_HEADER);
   const snapshot = captureHouseholdSession(auth.sessionId, revision);
-  return withHouseholdTransaction(snapshot, moduleId, snapshot.revision, callback, moduleId === "recipes" ? {
+  return withHouseholdTransaction(snapshot, moduleId, snapshot.revision, callback, (moduleId === "recipes" || moduleId === "planning" || options.coordination) ? {
+    ...options,
     access: options.access ?? (["GET", "HEAD"].includes(request.method) ? "read" : "write"), signal: request.signal,
     assertCurrent: () => { captureHouseholdSession(auth.sessionId, snapshot.revision); }
   } : {});

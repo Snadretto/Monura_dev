@@ -20,7 +20,9 @@ mutate Pantry, Planning, Budget, Vehicles or Recipes data.
 | Recipes (entry implemented; production rollout blocked) | `components/modules/recipes/recipes-app.tsx` | `/api/recipes/**` only when runtime-ready; no mounted entry/requests under the current production gate |
 | Vehicles | `components/modules/vehicles/vehicles-app.tsx` | `/api/vehicles/**` |
 | Pantry-to-Planning extension | `components/modules/pantry/pantry-planning-extension.tsx` | `/api/items`, `/api/items/:id/adjust` |
-| Retained stock/shopping integration controls | Pantry stock/procurement extension components and Planning `procurement-runs.tsx` | Not mounted by #91; authorized Recipes/Pantry/Planning host wiring follows in #92 |
+| Recipes stock extension | Pantry-owned `planning-stock-extension.tsx` | Canonical Recipes stock/link integration; Recipes + Pantry required |
+| Recipes run extension | Planning-owned `recipes-planning-extension.tsx`, `procurement-runs.tsx` | Shopping lists and run APIs; Recipes + Planning required |
+| Recipes shopping review | Retained procurement extension in the Recipes week | Planning preview/confirm APIs; Recipes + Planning + Pantry required |
 
 `components/modules/module-host.tsx` dynamically imports only the active enabled module. Disabled
 modules are not mounted, and Home mounts no module entry. Changing the active hash unmounts the old
@@ -37,8 +39,8 @@ component harness uses synthetic APIs. The existing Keycloak/PostgreSQL browser 
 still checks the true production gate. Neither harness provides a runtime override.
 
 Planning now mounts shopping lists and its direct Pantry guidance only. Stock links,
-stock review, procurement runs and shopping review are retained as owning controls,
-but their Recipes integrations are not mounted until #92. Historical generated-item
+stock review, procurement runs and shopping review are mounted in the Recipes week
+through [#92's named optional extensions](planning/recipes-module-integrations.md). Historical generated-item
 provenance remains readable without fetching live Recipes data.
 
 Each retained module accepts the same captured household API client. Vehicles provides it
@@ -90,12 +92,13 @@ middle state and Planning shopping-list data remains available afterward.
 
 ## Request matrix
 
-The [stock-link](planning-pantry-stock.md) and [shopping-review](planning-procurement.md)
-components retain their direct component tests, but are no longer mounted under the old
-two-module gate. #92 must attach the named, separately authorized integrations before
-those flows become available in the new Recipes workspace. The core Recipes editor
-makes no stock-link deletion request. Preserved identity fields are not changed merely
-by viewing/editing recipe quantities.
+The [stock-link](planning-pantry-stock.md) component now calls canonical Recipes
+stock/link URLs only when `recipes-pantry` is effective. `recipes-planning` lazily
+loads target lists and runs in the Recipes week. `recipes-procurement` mounts reviewed
+shopping only for all three grants. Reads/previews/confirmation remain explicit;
+Recipes + Planning never assumes zero stock or generates shopping without Pantry.
+Operational errors stay in the owning extension, and list/run refresh keeps review
+drafts/success receipts mounted. The direct Pantry/Planning guidance remains separate.
 
 Module navigation, launcher/Home actions and hash changes use the household's shared
 write/draft guard. Pending writes block exit; changed drafts require confirmation. A

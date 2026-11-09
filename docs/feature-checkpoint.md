@@ -24,8 +24,11 @@ including Recipes-only read/write admission, session revalidation and cancellati
 The production gate is unchanged; old recipe URLs now require Recipes even before
 handover. [#91 supplies the owning Recipe book / Week plan UI](planning/recipes-module-ui.md),
 using canonical Recipes requests only. Planning now mounts shopping lists and direct Pantry
-guidance. The staged UI browser harness uses synthetic APIs/test-only readiness; #92
-reconnects stock/runs/shopping review and #93 verifies the integrated release. This branch
+guidance. [#92 connects stock/runs/shopping review](planning/recipes-module-integrations.md)
+through the Core mutex coordinator, immutable owner proofs and separate restricted
+owner transactions, with atomic final Planning confirmation. The staged UI browser
+harness uses synthetic APIs/test-only readiness; #93 still verifies integrated
+startup/installer release and the complete matrix. This branch
 is still gated and is not an integrated release. #94 records final documentation/human acceptance. The existing local Docker release remains unchanged
 during repository-only extraction work.
 

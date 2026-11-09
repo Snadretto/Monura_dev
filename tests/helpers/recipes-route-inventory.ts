@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 export const RECIPES_ROUTE_ALIASES: Readonly<Record<string, string>> = Object.freeze({
+  "app/api/planning/pantry-stock/route.ts": "app/api/recipes/pantry-stock/route.ts",
+  "app/api/planning/ingredients/[id]/pantry-link/route.ts": "app/api/recipes/ingredients/[id]/pantry-link/route.ts",
   "app/api/planning/recipes/route.ts": "app/api/recipes/route.ts",
   "app/api/planning/recipes/[id]/route.ts": "app/api/recipes/[id]/route.ts",
   "app/api/planning/ingredients/route.ts": "app/api/recipes/ingredients/route.ts",
@@ -26,4 +28,12 @@ export function guardedRouteSource(file: string): string {
     throw new Error(`Recipe alias must exclusively re-export the exact owning handlers: ${file}`);
   }
   return canonical;
+}
+
+export function owningRouteGuard(file: string, method: string, owner: string): string {
+  const canonical = RECIPES_ROUTE_ALIASES[file] ?? file;
+  if (canonical.includes("pantry-stock/") || canonical.includes("pantry-link/") || /procurement-runs\/\[id\]\/(preview|confirm)/.test(canonical)) return "withRecipesIntegration(request,";
+  if ((canonical === "app/api/recipes/meals/route.ts" && method === "POST") || (canonical === "app/api/recipes/meals/[id]/route.ts" && method === "PATCH")) return "withRecipesMealMutation(request,";
+  if ((canonical === "app/api/planning/procurement-runs/route.ts" && method === "POST") || canonical === "app/api/planning/procurement-runs/[id]/route.ts") return "changeProcurementRun(request,";
+  return `withHouseholdApiTransaction(request, "${owner}"`;
 }

@@ -14,7 +14,7 @@ are in [README](../README.md); deployment readiness is in [the checkpoint](featu
 | `npm run check` | TypeScript plus the full non-PostgreSQL suite |
 | `npm run test:postgres` | Only real PostgreSQL suites; an explicit disposable DB URL is required |
 | `npm run test:e2e` | Isolated Keycloak/PostgreSQL, Chromium desktop/mobile and all domain HTTP access boundaries; requires Docker and Playwright browser |
-| `npm run test:recipes:browser` | Real desktop/light and mobile/dark component browser with synthetic APIs and test-only readiness; no database, Keycloak or production gate override |
+| `npm run test:recipes:browser` | Real desktop/light and mobile/dark component browser including stock/run/shopping integrations, with synthetic APIs and test-only readiness; no database, Keycloak or production gate override |
 | `npm run test:budget` | Budget service, filters, language and request-lifecycle tests |
 | `npm run test:pantry` | Pantry/UI/units/extension tests; household service rules run on PostgreSQL separately |
 | `npm run test:planning` | Planning UI and Pantry extension; household service rules run on PostgreSQL separately |

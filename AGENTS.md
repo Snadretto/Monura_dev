@@ -21,6 +21,7 @@
 | Pantry | `lib/server/modules/pantry/`, `components/modules/pantry/`, `lib/client/pantry-helpers.ts` | `npm run test:pantry` |
 | Planning / procurement | `lib/server/modules/planning/`, `components/modules/planning/`, `lib/quantities.ts` | `npm run test:planning`; `docs/planning/recipe-meal-planning-contract.md`, `docs/planning-acceptance.md`; Recipes UI/services have their own rows below |
 | Recipes registration / extraction | `lib/server/modules/recipes/`, `app/api/recipes/`, `lib/server/core/operator-recipes-handover.ts` | `npm run test:recipes`; `docs/planning/recipes-module-api.md`, `docs/planning/recipes-module-contract.md`, `docs/planning/recipes-module-handover.md`; real PostgreSQL for owning schema/access changes |
+| Recipes stock / procurement integration | `lib/server/households/coordination.ts`, `lib/server/integrations/recipes*.ts`, owning module integration services | `docs/planning/recipes-module-integrations.md`; real PostgreSQL/HTTP concurrency tests, module-network and browser checks |
 | Recipes UI / week plan | `components/modules/recipes/`, `components/modules/module-host.tsx` | `npm run test:recipes`, `npm run test:recipes:browser`; `docs/planning/recipes-module-ui.md`; shared module network/workspace tests |
 | Budget | `lib/server/modules/budget/`, `components/modules/budget/` | `npm run test:budget`; `docs/reference/budget.md` |
 | Vehicles | `lib/server/modules/vehicles/`, `components/modules/vehicles/` | `npm run test:vehicles` |
@@ -69,8 +70,13 @@
   reads are database-read-only, cancellation discards only the owned client, and
   queued writes revalidate the captured session. #91 adds the owning Recipe book /
   Week plan UI and guarded module navigation; production readiness remains blocked
-  through #92–#93. The browser component harness uses test-only readiness and synthetic
-  APIs. Never use a Planning authorization fallback or a production gate override.
+  through #93. #92 adds the purpose-bound Core coordinator, immutable owner proofs,
+  canonical Recipes stock/link routes and separately authorized procurement steps.
+  Read `docs/planning/recipes-module-integrations.md`; every Planning/Recipes writer
+  takes the shared mutex before Core row locks, and final list/run/receipt writes stay
+  in one Planning commit. Recipes source changes invalidate full input fingerprints,
+  without a second cross-owner write to bump the run revision. The browser component
+  harness uses test-only readiness and synthetic APIs. Never use a Planning authorization fallback or a production gate override.
 - Real credentials, tokens and local tester accounts belong outside tracked files.
   Tests use synthetic identities and disposable fixtures.
 - Preserve request cancellation, draft state, accessible editors and module error isolation.

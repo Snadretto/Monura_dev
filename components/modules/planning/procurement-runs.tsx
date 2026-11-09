@@ -13,12 +13,15 @@ export type ProcurementExtensionProps = {
 };
 
 /** Planning-owned controls; mounting the authorized Recipes integration follows in #92. */
-export function ProcurementRuns({ apiClient = requestJson, from, to, lists, onChanged }: {
+export function ProcurementRuns({ apiClient = requestJson, from, to, lists, onChanged, revisionKey = "", disabled = false, children }: {
   apiClient?: typeof requestJson;
   from: string;
   to: string;
   lists: ShoppingList[];
   onChanged?: () => void;
+  revisionKey?: string;
+  disabled?: boolean;
+  children?: (props: ProcurementExtensionProps) => React.ReactNode;
 }) {
   const [runs, setRuns] = useState<ProcurementRun[]>([]);
   const [loading, setLoading] = useState(true);
@@ -41,7 +44,7 @@ export function ProcurementRuns({ apiClient = requestJson, from, to, lists, onCh
       .catch(reason => { if (!controller.signal.aborted) setError((reason as Error).message); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [apiClient, reload]);
+  }, [apiClient, reload, revisionKey]);
 
   function changed(message: string) { setNotice(message); setReload(value => value + 1); onChanged?.(); }
   async function finish(run: ProcurementRun, action: "close" | "cancel") {
@@ -59,7 +62,7 @@ export function ProcurementRuns({ apiClient = requestJson, from, to, lists, onCh
     finally { busy.current = false; if (!signal.aborted) setPending(false); }
   }
 
-  const blocked = pending || loading || Boolean(draft);
+  const blocked = pending || loading || Boolean(draft) || disabled || Boolean(error);
   return <section className="procurement-summary" aria-label="Procurement run">
     <h3>Household procurement run</h3>
     {notice ? <p role="status">{notice}</p> : null}
@@ -77,6 +80,7 @@ export function ProcurementRuns({ apiClient = requestJson, from, to, lists, onCh
         <button className="button button-secondary" type="button" disabled={blocked} onClick={() => { setDraft({ run: null, from, to }); setOpen(true); }}>Start procurement run</button></>}
     <p>This run groups meals across its date range. It does not reserve stock or create shopping items; manage shopping quantities and physical stock separately.</p>
     {draft ? <button className="button button-secondary" type="button" disabled={pending} onClick={() => setOpen(true)}>Resume run draft</button> : null}
+    {children?.({ run: active ?? null, revisionKey: `${revisionKey}:${reload}`, disabled: blocked, onChanged: () => changed("Shopping list updated. Record physical stock separately in Pantry.") })}
     {draft ? <ProcurementRunEditor run={draft.run} from={draft.from} to={draft.to} lists={lists} open={open} apiClient={apiClient}
       onClose={() => setOpen(false)} onDiscard={() => { setDraft(null); setOpen(false); }}
       onSaved={() => { setDraft(null); setOpen(false); changed("Procurement run saved. Previous previews are out of date."); }} /> : null}

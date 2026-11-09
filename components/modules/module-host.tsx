@@ -41,6 +41,19 @@ const RecipesApp = dynamic(
   { loading: () => <ModuleLoading label="Recipes" /> }
 );
 
+const RecipeStockExtension = dynamic(
+  () => import("@/components/modules/pantry/planning-stock-extension").then(module => module.PlanningStockExtension),
+  { loading: () => <ExtensionLoading /> }
+);
+const RecipeProcurementExtension = dynamic(
+  () => import("@/components/modules/pantry/planning-procurement-extension").then(module => module.PlanningProcurementExtension),
+  { loading: () => <ExtensionLoading /> }
+);
+const RecipesPlanningExtension = dynamic(
+  () => import("@/components/modules/planning/recipes-planning-extension").then(module => module.RecipesPlanningExtension),
+  { loading: () => <ModuleLoading label="Meal shopping" /> }
+);
+
 const VehiclesApp = dynamic(
   () =>
     import("@/components/modules/vehicles/vehicles-app").then(
@@ -98,9 +111,20 @@ export function ModuleHost({
   let entry: React.ReactNode;
 
   switch (activeModule) {
-    case "recipes":
-      entry = <RecipesApp apiClient={apiClient} />;
+    case "recipes": {
+      const enabled = (id: string) => manifest.extensions.some(row => row.id === id);
+      entry = <RecipesApp apiClient={apiClient}
+        stockExtension={enabled("recipes-pantry") ? (from,onChanged) => <ModuleErrorBoundary moduleLabel="Ingredient stock" resetKey={`recipes-stock:${manifest.schemaVersion}`}>
+          <RecipeStockExtension apiClient={apiClient} scheduledOn={from} onLinkChange={onChanged} />
+        </ModuleErrorBoundary> : undefined}
+        planningExtension={enabled("recipes-planning") ? props => <ModuleErrorBoundary moduleLabel="Meal shopping" resetKey={`recipes-planning:${manifest.schemaVersion}`}>
+          <RecipesPlanningExtension {...props} apiClient={apiClient}
+            procurementExtension={enabled("recipes-procurement") ? preview => <ModuleErrorBoundary moduleLabel="Shopping preview" resetKey={`recipes-procurement:${manifest.schemaVersion}`}>
+              <RecipeProcurementExtension {...preview} apiClient={apiClient} />
+            </ModuleErrorBoundary> : undefined} />
+        </ModuleErrorBoundary> : undefined} />;
       break;
+    }
     case "pantry":
       entry = (
         <PantryApp

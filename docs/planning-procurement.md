@@ -1,5 +1,11 @@
 # Stored shopping previews and confirmed list synchronization (#77)
 
+Current extraction checkpoint (#92): [authorized stock/run/shopping integrations](planning/recipes-module-integrations.md)
+are connected under their own effective module combinations. Canonical stock/link routes
+are Recipes-owned, source proofs and full fingerprints protect separate owner steps,
+and final list/run/receipt writes stay atomic. Production rollout/startup remains gated
+through #93; dated earlier release evidence below remains historical.
+
 Planning implements RP-08 of [Epic #68](https://github.com/Snadretto/Monura_dev/issues/68)
 using [saved meals/runs](planning-meals.md), [authorized Pantry reads](planning-pantry-stock.md)
 and the [whole-run calculator](planning-demand.md). Week plan offers **Shopping preview**

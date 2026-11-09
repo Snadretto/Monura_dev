@@ -1,33 +1,34 @@
+import * as recipes from "@/lib/server/modules/recipes/service";
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as pantry from "@/lib/server/modules/pantry/service";
-import * as planning from "@/lib/server/modules/planning/service";
 import * as loader from "@/lib/server/module-backend-loader";
 import { createSession, getActiveSession, removeSession, selectSessionHousehold } from "@/lib/server/auth";
 import { KEYCLOAK_REDIRECT_URI } from "@/lib/server/config";
-import { withPantryPlanningIntegration } from "@/lib/server/integrations/pantry-planning";
+import { withRecipesIntegration } from "@/lib/server/integrations/recipes";
 import type { AuthorizedPantryStock } from "@/lib/server/integrations/pantry-stock-proof";
 import * as stockRoute from "@/app/api/planning/pantry-stock/route";
 import * as linkRoute from "@/app/api/planning/ingredients/[id]/pantry-link/route";
-import { postgresPantryPlanningFixture } from "./helpers/postgres-pantry-planning-fixture";
+import { postgresRecipesFixture } from "./helpers/postgres-recipes-fixture";
 import { ensureDatabase } from "@/lib/server/db";
 import { planModuleDataPurge, purgeModuleData } from "@/lib/server/module-data";
+vi.mock("@/lib/modules", async importOriginal => (await import("./helpers/recipes-test-catalog")).recipesTestCatalog(await importOriginal<typeof import("@/lib/modules")>()));
 const describePg = process.env.MONURA_TEST_DATABASE_URL ? describe.sequential : describe.skip;
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
 describePg("authorized Pantry links and independent snapshot transactions", () => {
-  let f: Awaited<ReturnType<typeof postgresPantryPlanningFixture>>;
+  let f: Awaited<ReturnType<typeof postgresRecipesFixture>>;
   const sessions: string[] = [];
-  beforeAll(async () => { f = await postgresPantryPlanningFixture(); });
+  beforeAll(async () => { f = await postgresRecipesFixture(["recipes","planning","pantry"]); });
   beforeEach(async () => { sessions.splice(0).forEach(removeSession); await f.reset(); });
   afterEach(() => vi.restoreAllMocks());
   afterAll(async () => { sessions.forEach(removeSession); await f?.close(); });
   const p = <T>(work: Parameters<typeof f.run<T>>[2], household?: string) => f.run(household ?? f.a, "pantry", work);
-  const s = <T>(work: Parameters<typeof f.run<T>>[2], household?: string) => f.run(household ?? f.a, "planning", work);
+  const s = <T>(work: Parameters<typeof f.run<T>>[2], household?: string) => f.run(household ?? f.a, "recipes", work);
   async function seed(household?: string) {
     const standard = await p(context => pantry.createStandardItem(context, { name: "Rice", unit: "kg", category: "Pantry" }), household);
     for (const [name, quantity] of [["Shelf", 0.2], ["Cellar", 0.3]] as const) await p(async context => { await pantry.createZone(context, { name }); await pantry.createItem(context, { standard_item_id: standard.id, storage_zone: name, quantity, minimum_quantity: 9 }); }, household);
-    const ingredient = await s(context => planning.createPlanningIngredient(context, { name: "Rice", unit: "g" }), household);
+    const ingredient = await s(context => recipes.createIngredient(context, { name: "Rice", unit: "g" }), household);
     return { standard, ingredient };
   }
   async function login(household?: string, subject = "both") {
@@ -59,7 +60,7 @@ describePg("authorized Pantry links and independent snapshot transactions", () =
     expect((await link(id, a.ingredient, incompatible)).status).toBe(409);
     expect((await link(id, a.ingredient, a.standard)).status).toBe(200);
     expect((await link(id, a.ingredient, a.standard)).status).toBe(409);
-    const another = await s(context => planning.createPlanningIngredient(context, { name: "Brown rice", unit: "kg" }));
+    const another = await s(context => recipes.createIngredient(context, { name: "Brown rice", unit: "kg" }));
     expect((await link(id, another, a.standard)).status).toBe(409);
   });
   it("does not count free items, legacy units, invalid quantities or MHD review stock", async () => {
@@ -79,7 +80,7 @@ describePg("authorized Pantry links and independent snapshot transactions", () =
     vi.spyOn(loader, "loadPantryBackend").mockResolvedValue({ ...pantry, readPantryStock: async context => {
       const snapshot = await pantry.readPantryStock(context);
       // Separate privileged fixture connection simulates a concurrent committed write.
-      await f.pool.query("UPDATE planning_ingredients SET revision=revision+1 WHERE id=$1", [ingredient.id]);
+      await f.pool.query("UPDATE recipes_ingredients SET revision=revision+1 WHERE id=$1", [ingredient.id]);
       return snapshot;
     } });
     const response = await view(id); expect(response.status).toBe(409);
@@ -87,7 +88,7 @@ describePg("authorized Pantry links and independent snapshot transactions", () =
   });
   it("serializes competing links to the same Pantry reference", async () => {
     const { ingredient, standard } = await seed(), id = await login();
-    const second = await s(context => planning.createPlanningIngredient(context, { name: "Other rice", unit: "g" }));
+    const second = await s(context => recipes.createIngredient(context, { name: "Other rice", unit: "g" }));
     expect((await Promise.all([link(id, ingredient, standard), link(id, second, standard)])).map(response => response.status).sort()).toEqual([200, 409]);
   });
   it("keeps references stable on rename/unit conversion and rejects UUID edits even in SQL", async () => {
@@ -100,62 +101,65 @@ describePg("authorized Pantry links and independent snapshot transactions", () =
   });
   it("does not reconnect after Pantry purge recreates the same numeric ID", async () => {
     const { ingredient, standard } = await seed(), id = await login(); await link(id, ingredient, standard);
-    process.env.MONURA_ENABLED_MODULES = "planning";
+    process.env.MONURA_ENABLED_MODULES = "recipes,planning";
     const plan = await planModuleDataPurge("pantry"); await purgeModuleData("pantry", plan.planHash);
-    expect((await s(context => planning.getPlanningIngredient(context, ingredient.id)))?.pantryReferenceId).toBe(standard.referenceId);
-    process.env.MONURA_ENABLED_MODULES = "pantry,planning"; await ensureDatabase(["pantry"]); await f.grant();
+    expect((await s(context => recipes.getIngredient(context, ingredient.id)))?.pantryReferenceId).toBe(standard.referenceId);
+    process.env.MONURA_ENABLED_MODULES = "recipes,pantry,planning"; await ensureDatabase(["pantry"]); await f.grant();
     const replacement = await p(context => pantry.createStandardItem(context, { name: "Rice", category: "Pantry", unit: "kg" }));
     expect(replacement.id).toBe(standard.id); expect(replacement.referenceId).not.toBe(standard.referenceId);
     const snapshot = (await (await view(id)).json()).snapshot;
     expect(snapshot.ingredients[0]).toMatchObject({ eligibleQuantity: null, issues: ["missing_reference"] });
   });
-  it("allows Planning-only unlink without loading Pantry and rejects both integration routes", async () => {
+  it("requires Pantry for unlink too, while Recipes-only preserves the existing identity", async () => {
     const { ingredient, standard } = await seed(), id = await login(); await link(id, ingredient, standard);
-    process.env.MONURA_ENABLED_MODULES = "planning";
+    process.env.MONURA_ENABLED_MODULES = "recipes";
     const spy = vi.spyOn(loader, "loadPantryBackend");
     expect((await view(id)).status).toBe(404);
     expect((await link(id, { ...ingredient, revision: 2 }, standard)).status).toBe(404);
     const response = await linkRoute.DELETE(await request(id, "/api/planning/ingredients/" + ingredient.id + "/pantry-link", "DELETE", { expected_revision: 2 }), params(ingredient.id));
-    expect(response.status).toBe(200); expect((await response.json()).ingredient.pantryReferenceId).toBeNull(); expect(spy).not.toHaveBeenCalled();
+    expect(response.status).toBe(404); expect(spy).not.toHaveBeenCalled();
+    expect((await s(context => recipes.getIngredient(context,ingredient.id)))?.pantryReferenceId).toBe(standard.referenceId);
   });
-  it("invalidates the active run exactly once per changed mapping and rolls back on invalidation failure", async () => {
+  it("increments its owning ingredient revision once and preserves an unchanged explicit mapping", async () => {
     const { ingredient, standard } = await seed(), id = await login();
-    const active = await s(async context => { const list = await planning.createShoppingList(context, { name: "Trip" }); return planning.createProcurementRun(context, { start_on: "2026-10-19", end_on: "2026-10-25", shopping_list_id: list.id }); });
-    await link(id, ingredient, standard); expect((await s(context => planning.fetchProcurementRuns(context)))[0].revision).toBe(active.revision + 1);
-    await f.pool.query("CREATE FUNCTION reject_link_run() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic run failure'; END $$");
-    await f.pool.query("CREATE TRIGGER reject_link_run BEFORE UPDATE ON planning_procurement_runs FOR EACH ROW EXECUTE FUNCTION reject_link_run()");
-    await expect(s(context => planning.setPlanningPantryLink(context, ingredient.id, { expected_revision: 2 }))).rejects.toThrow("synthetic run failure");
-    expect((await s(context => planning.getPlanningIngredient(context, ingredient.id)))?.pantryReferenceId).toBe(standard.referenceId);
+    expect((await link(id,ingredient,standard)).status).toBe(200);
+    expect((await s(context => recipes.getIngredient(context,ingredient.id)))?.revision).toBe(2);
+    expect((await link(id,{...ingredient,revision:2},standard)).status).toBe(200);
+    expect((await s(context => recipes.getIngredient(context,ingredient.id)))?.revision).toBe(2);
+    const removed = await linkRoute.DELETE(await request(id,"/api/recipes/ingredients/x/pantry-link","DELETE",{expected_revision:2}),params(ingredient.id));
+    expect(removed.status).toBe(200);
+    expect((await s(context => recipes.getIngredient(context,ingredient.id)))?.pantryReferenceId).toBeNull();
   });
-  it("rejects JSON lookalikes, foreign provenance and use of a Planning context for Pantry SQL", async () => {
+  it("rejects JSON lookalikes, foreign provenance and use of a foreign module context for Pantry SQL", async () => {
     const { ingredient, standard } = await seed();
     const stock = await p(context => pantry.readPantryStock(context));
     const input = { expected_revision: 1, standard_item_id: standard.id, reference_id: standard.referenceId };
-    await expect(s(context => planning.setPlanningPantryLink(context, ingredient.id, input, JSON.parse(JSON.stringify(stock)) as AuthorizedPantryStock))).rejects.toThrow("context");
+    const id = await login();
+    await expect(withRecipesIntegration(await request(id,"/api/recipes/pantry-stock"),"recipes-pantry",steps => steps.recipes(async context => { await recipes.setRecipePantryLink(context,ingredient.id,input,JSON.parse(JSON.stringify(stock)) as AuthorizedPantryStock); return NextResponse.json({}); },"write"))).rejects.toThrow("context");
     const foreign = await p(context => pantry.readPantryStock(context), f.b);
-    await expect(s(context => planning.setPlanningPantryLink(context, ingredient.id, input, foreign))).rejects.toThrow("context");
+    await expect(withRecipesIntegration(await request(id,"/api/recipes/pantry-stock"),"recipes-pantry",steps => steps.recipes(async context => { await recipes.setRecipePantryLink(context,ingredient.id,input,foreign); return NextResponse.json({}); },"write"))).rejects.toThrow("context");
     await expect(s(context => pantry.readPantryStock(context))).rejects.toThrow("context");
   });
   it("stops a multi-step read after a session switch, revoked membership or lost module grant", async () => {
     await seed(); const id = await login();
     const original = await request(id, "/api/planning/pantry-stock?scheduled_on=2026-10-19");
     let finalCalls = 0;
-    await expect(withPantryPlanningIntegration(original, async steps => {
+    await expect(withRecipesIntegration(original,"recipes-pantry", async steps => {
       await steps.pantry(context => pantry.readPantryStock(context));
       await selectSessionHousehold(id, f.b, (await getActiveSession(id)).session!.revision);
-      await steps.planning(async () => { finalCalls++; }); return NextResponse.json({});
+      await steps.recipes(async () => { finalCalls++; }); return NextResponse.json({});
     })).rejects.toThrow("context"); expect(finalCalls).toBe(0);
     await selectSessionHousehold(id, f.a, (await getActiveSession(id)).session!.revision);
-    await expect(withPantryPlanningIntegration(await request(id, "/api/planning/pantry-stock"), async steps => {
+    await expect(withRecipesIntegration(await request(id, "/api/planning/pantry-stock"),"recipes-pantry", async steps => {
       await steps.pantry(context => pantry.readPantryStock(context));
       await f.pool.query("UPDATE monura_household_modules SET is_enabled=false WHERE household_id=$1 AND module_id='pantry'", [f.a]);
-      await steps.planning(async () => { finalCalls++; }); return NextResponse.json({});
+      await steps.recipes(async () => { finalCalls++; }); return NextResponse.json({});
     })).rejects.toThrow("Not found"); expect(finalCalls).toBe(0);
     await f.pool.query("UPDATE monura_household_modules SET is_enabled=true WHERE household_id=$1 AND module_id='pantry'", [f.a]);
-    await expect(withPantryPlanningIntegration(await request(id, "/api/planning/pantry-stock"), async steps => {
+    await expect(withRecipesIntegration(await request(id, "/api/planning/pantry-stock"),"recipes-pantry", async steps => {
       await steps.pantry(context => pantry.readPantryStock(context));
       await f.pool.query("UPDATE monura_household_memberships SET is_active=false WHERE household_id=$1 AND identity_id=$2", [f.a, f.identities.both]);
-      await steps.planning(async () => { finalCalls++; }); return NextResponse.json({});
+      await steps.recipes(async () => { finalCalls++; }); return NextResponse.json({});
     })).rejects.toThrow(/Not found|Household context/); expect(finalCalls).toBe(0);
   });
   it("surfaces operational Pantry failures as local 503 without data or schema error leakage", async () => {
@@ -163,8 +167,8 @@ describePg("authorized Pantry links and independent snapshot transactions", () =
     vi.spyOn(loader, "loadPantryBackend").mockRejectedValue(new Error("synthetic-sensitive-connection-info"));
     const response = await link(id, ingredient, standard); expect(response.status).toBe(503);
     expect(JSON.stringify(await response.json())).not.toContain("synthetic-sensitive");
-    expect((await s(context => planning.getPlanningIngredient(context, ingredient.id)))?.revision).toBe(1);
-    expect(await s(context => planning.fetchRecipes(context))).toEqual([]);
+    expect((await s(context => recipes.getIngredient(context, ingredient.id)))?.revision).toBe(1);
+    expect(await s(context => recipes.fetchRecipes(context))).toEqual([]);
   });
   it("enforces CSRF, unknown payload fields and current household module assignments", async () => {
     const { ingredient, standard } = await seed(), id = await login();

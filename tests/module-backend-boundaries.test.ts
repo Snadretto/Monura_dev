@@ -1,4 +1,4 @@
-import { guardedRouteSource, RECIPES_ROUTE_ALIASES } from "./helpers/recipes-route-inventory";
+import { owningRouteGuard, guardedRouteSource, RECIPES_ROUTE_ALIASES } from "./helpers/recipes-route-inventory";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
@@ -104,22 +104,18 @@ describe("module backend boundaries", () => {
       const source = guardedRouteSource(routeFile);
       const loaderName = loaderNames[owner];
       expect(source, routeFile).not.toMatch(/from "@\/lib\/server\/modules\/.+\/service"/);
-      const procurementRoute = ["app/api/planning/procurement-runs/[id]/preview/route.ts", "app/api/planning/procurement-runs/[id]/confirm/route.ts"].includes(routeFile);
-      const integrationRoute = procurementRoute || routeFile === "app/api/planning/ingredients/[id]/pantry-link/route.ts" || routeFile === "app/api/planning/pantry-stock/route.ts";
-      if (integrationRoute) {
-        expect(source, routeFile).toContain('import { loadPantryBackend, loadPlanningBackend } from "@/lib/server/module-backend-loader";');
-        expect(source, routeFile).toContain('from "@/lib/server/integrations/pantry-planning"');
-      } else {
-        expect(source, routeFile).toContain(`import { ${loaderName} } from "@/lib/server/module-backend-loader";`);
-      }
-
       for (const segment of handlerSegments(source)) {
-        const integrated = (procurementRoute && segment.startsWith("export async function POST(")) || (routeFile === "app/api/planning/ingredients/[id]/pantry-link/route.ts" && segment.startsWith("export async function PUT(")) || routeFile === "app/api/planning/pantry-stock/route.ts";
-        const guard = integrated ? "withPantryPlanningIntegration(request," : `withHouseholdApiTransaction(request, "${owner}"`;
-        const guardPosition = segment.indexOf(guard);
-        const loaderPosition = segment.indexOf(`await ${loaderName}()`);
-        expect(guardPosition, `${routeFile} must guard the handler`).toBeGreaterThan(-1);
-        expect(loaderPosition, `${routeFile} must load its backend`).toBeGreaterThan(guardPosition);
+        const method = segment.match(/export async function (\w+)/)![1];
+        const guard = owningRouteGuard(routeFile,method,owner);
+        expect(segment.indexOf(guard), `${routeFile} must guard its ${method}`).toBeGreaterThan(-1);
+        if (guard === "changeProcurementRun(request,") {
+          const helper = readProjectFile("lib/server/integrations/recipes-runs.ts");
+          expect(helper).toContain('withRecipesIntegration(request,"recipes-planning"');
+          expect(helper.indexOf("await loadPlanningBackend()")).toBeGreaterThan(helper.indexOf("steps.planning("));
+        } else {
+          expect(source).toContain(loaderName);
+          expect(segment.indexOf(`await ${loaderName}()`), `${routeFile} must load after admission`).toBeGreaterThan(segment.indexOf(guard));
+        }
       }
     }
   });

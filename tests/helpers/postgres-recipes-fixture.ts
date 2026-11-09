@@ -1,15 +1,17 @@
+import { MODULE_IDS, type ModuleId } from "@/lib/modules";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Pool } from "pg";
-import { ensureCoreDatabase, setDatabasePoolForTesting, type DatabasePool } from "@/lib/server/db";
+import { ensureCoreDatabase, ensureModuleDatabase, setDatabasePoolForTesting, type DatabasePool } from "@/lib/server/db";
 import { withHouseholdTransaction, type HouseholdContext, type HouseholdTransactionOptions } from "@/lib/server/households/context";
 import { planRecipesHandover, applyRecipesHandover } from "@/lib/server/core/operator-recipes-handover";
 import { KEYCLOAK_REALM, KEYCLOAK_URL } from "@/lib/server/config";
 
 // Real owning migration, Core authorization and restricted role/RLS. Only the
 // future module-readiness bit is mocked explicitly by the importing test suite.
-export async function postgresRecipesFixture() {
+export async function postgresRecipesFixture(selected: ModuleId[] = ["recipes"]) {
+  const enabled = MODULE_IDS.filter(id => selected.includes(id));
   const url = process.env.MONURA_TEST_DATABASE_URL;
   if (!url) throw new Error("An explicit disposable database is required.");
   const suffix = randomUUID().replaceAll("-", ""), schema = `monura_recipes_api_${suffix}`, role = `monura_recipes_api_role_${suffix}`;
@@ -23,7 +25,7 @@ export async function postgresRecipesFixture() {
   async function reset() {
     setDatabasePoolForTesting(null);
     await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`); await admin.query(`CREATE SCHEMA ${schema}`);
-    process.env.MONURA_HOUSEHOLD_DB_ROLE = role; process.env.MONURA_ENABLED_MODULES = "recipes";
+    process.env.MONURA_HOUSEHOLD_DB_ROLE = role; process.env.MONURA_ENABLED_MODULES = enabled.join(",");
     setDatabasePoolForTesting(pool as unknown as DatabasePool, { advisoryLocks: true, schemaValidation: true });
     await ensureCoreDatabase();
     await pool.query("INSERT INTO monura_households (id,name) VALUES ($1,'A'),($2,'B'),($3,'Planning only')", [a,b,c]);
@@ -31,22 +33,23 @@ export async function postgresRecipesFixture() {
     for (const [subject,households] of [["a-only",[a]],["b-only",[b]],["both",[a,b]],["planning-only",[c]]] as const) {
       for (const household of households) await pool.query("INSERT INTO monura_household_memberships (household_id,identity_id) VALUES ($1,$2)", [household,identities[subject]]);
     }
-    for (const household of [a,b]) await pool.query("INSERT INTO monura_household_modules (household_id,module_id) VALUES ($1,'recipes')", [household]);
+    for (const household of [a,b]) for (const moduleId of enabled) await pool.query("INSERT INTO monura_household_modules (household_id,module_id) VALUES ($1,$2)", [household,moduleId]);
     await pool.query("INSERT INTO monura_household_modules (household_id,module_id) VALUES ($1,'planning')", [c]);
     const backup = path.join(directory,"backup"); await mkdir(backup,{recursive:true});
     // Synthetic archive headers for fixture preparation only. Real archive and
     // matching-program restore is independently covered by #89's full suite.
     const files = { "monura.dump":"PGDMPsynthetic", "keycloak.dump":"PGDMPsynthetic", "monura-uploads.tar.gz":"synthetic", "deployment-info.txt":"synthetic",
-      "backup-manifest.env":`MONURA_BACKUP_FORMAT_VERSION=2\nMONURA_BACKUP_GIT_REVISION=${"a".repeat(40)}\nMONURA_ENABLED_MODULES=recipes\n` };
+      "backup-manifest.env":`MONURA_BACKUP_FORMAT_VERSION=2\nMONURA_BACKUP_GIT_REVISION=${"a".repeat(40)}\nMONURA_ENABLED_MODULES=${enabled.join(",")}\n` };
     for (const [name,bytes] of Object.entries(files)) await writeFile(path.join(backup,name),bytes);
     await writeFile(path.join(backup,"SHA256SUMS"), Object.entries(files).map(([name,bytes])=>`${createHash("sha256").update(bytes).digest("hex")}  ${name}\n`).join(""));
     await writeFile(path.join(backup,"COMPLETE"),"");
-    const configuration = path.join(directory,"private.env"); await writeFile(configuration,"MONURA_ENABLED_MODULES=recipes\n",{mode:0o600});
-    const request = { initialize: ["recipes" as const], householdModuleChanges: [], reason: "Synthetic explicit Recipes-only API fixture" };
+    const configuration = path.join(directory,"private.env"); await writeFile(configuration,`MONURA_ENABLED_MODULES=${enabled.join(",")}\n`,{mode:0o600});
+    if (enabled.includes("pantry")) await ensureModuleDatabase("pantry",["pantry"]);
+    const request = { initialize: enabled.filter((id): id is "recipes" | "planning" => id === "recipes" || id === "planning"), householdModuleChanges: [], reason: "Synthetic explicit Recipes-only API fixture" };
     const plan = await planRecipesHandover(request);
     await applyRecipesHandover(request,plan.planHash,{directory:backup,configurationFile:configuration},true);
   }
-  async function run<T>(householdId: string, moduleId: "recipes", work: (context: HouseholdContext)=>Promise<T>, subject = "both", options: HouseholdTransactionOptions = {}) {
+  async function run<T>(householdId: string, moduleId: ModuleId, work: (context: HouseholdContext)=>Promise<T>, subject = "both", options: HouseholdTransactionOptions = {}) {
     const revision = `synthetic-${householdId}`;
     return withHouseholdTransaction({identity:{issuer,subject},householdId,revision},moduleId,revision,work,options);
   }
@@ -57,5 +60,6 @@ export async function postgresRecipesFixture() {
       if (value === undefined) delete process.env[key!]; else process.env[key!] = value;
     }
   }
-  return { admin,pool,schema,role,a,b,c,identities,issuer,reset,run,close };
+  async function grant() { await (await import("@/lib/server/households/database-role")).provisionHouseholdDatabaseRole(); }
+  return { admin,pool,schema,role,a,b,c,identities,issuer,reset,run,close,grant };
 }

@@ -65,15 +65,15 @@ results are ignored. No domain draft is persisted in browser storage.
 Recipes uses only `/api/recipes` and exact quantity/calendar helpers. Its weekly meals
 retain saved snapshots until explicitly reviewed and replaced. Planning shows shopping
 lists and generated-item history independently, plus gated direct Pantry guidance.
-The old stock-link/run/shopping-review areas are being reconnected in #92, rather than
-implicitly loaded from Recipes-only. The Recipes production gate stays closed until
+[#92 connects stock-link/run/shopping-review areas](planning/recipes-module-integrations.md)
+through named optional extension slots; Recipes-only never loads their foreign data. The Recipes production gate stays closed until
 the integrated release; the component browser harness verifies desktop/light and
 mobile/dark layouts using synthetic APIs and test-only readiness.
 
 ## Editors and login
 
-The retained [shopping-review drawer (#77)](planning-procurement.md) awaits #92
-for its Recipes + Planning + Pantry integration. It names the target list, shows full-run demands/allocations/shortages,
+The [shopping-review drawer (#77)](planning-procurement.md) now mounts through #92
+for Recipes + Planning + Pantry. It names the target list, shows full-run demands/allocations/shortages,
 exact final rounding, MHD exceptions and separate checked-purchase/surplus decisions.
 Each review is acknowledged before explicit confirmation; changed decisions require an
 updated preview. One sticky primary action area keeps update/confirm reachable on mobile.

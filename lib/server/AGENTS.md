@@ -16,3 +16,10 @@
 - Preserve generic external 500 errors, cookie/no-store behavior and verified DB TLS.
 - Run the owning suite and shared route/boundary tests. SQL, migration, lock and access
   changes also require `npm run test:postgres` against a disposable database.
+
+- Recipes/Planning integrations (#92) use `households/coordination.ts` and the
+  `integrations/recipes*.ts` wrappers. Each step uses a separate owner transaction
+  and a live purpose-bound lease/proof; never accept JSON as an owner read. All
+  Planning/Recipes mutations acquire the shared mutex before retained Core row
+  locks. Final generated-list/run/receipt writes are one Planning commit. Keep the
+  production gate/admission barrier until #93; no automatic ownership promotion.

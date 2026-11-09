@@ -8,6 +8,8 @@ import { getRecipe } from "./recipe-service";
 import { lockRecipesMutation } from "./mutation-lock";
 import { expectedRevision, planningId, planningObject, recipeUnit } from "@/lib/server/recipe-input";
 import { planningRange, validateMealInput, validateMealUpdate } from "@/lib/server/recipe-meal-input";
+import { checkCoordinatedMealLimit } from "./integration-service";
+import type { AuthorizedActiveRun } from "@/lib/server/integrations/recipes-proofs";
 
 function query<T extends DatabaseRow = DatabaseRow>(context: HouseholdContext, sql: string, params: readonly unknown[] = []) {
   return queryHouseholdDatabase<T>(context, "recipes", sql, params);
@@ -60,13 +62,14 @@ async function writeSnapshot(context: HouseholdContext, id: string, recipe: Reci
   }
 }
 
-export async function createPlannedMeal(context: HouseholdContext, value: unknown): Promise<PlannedMeal | null> {
+export async function createPlannedMeal(context: HouseholdContext, value: unknown, activeRun?: AuthorizedActiveRun): Promise<PlannedMeal | null> {
   const input = validateMealInput(value);
   await lockRecipesMutation(context);
   const recipe = await getRecipe(context, input.recipeId);
   if (!recipe) return null;
   if (recipe.archived) throw new PlanningConflictError("Restore this recipe before planning a new meal.");
   checkScale(recipe, input.targetServings);
+  await checkCoordinatedMealLimit(context, input.scheduledOn, undefined, activeRun);
   const id = randomUUID(), timestamp = now();
   await query(context, `INSERT INTO recipes_meals (id,household_id,recipe_id,scheduled_on,target_servings,recipe_revision,title,base_servings,instructions,source_url,created_at,updated_at)
     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$11)`, [id, context.householdId, recipe.id, input.scheduledOn, input.targetServings, recipe.revision, recipe.title, recipe.baseServings, recipe.instructions, recipe.sourceUrl, timestamp]);
@@ -74,7 +77,7 @@ export async function createPlannedMeal(context: HouseholdContext, value: unknow
   return getPlannedMeal(context, id);
 }
 
-export async function updatePlannedMeal(context: HouseholdContext, id: string, value: unknown): Promise<PlannedMeal | null> {
+export async function updatePlannedMeal(context: HouseholdContext, id: string, value: unknown, activeRun?: AuthorizedActiveRun): Promise<PlannedMeal | null> {
   id = planningId(id);
   const input = validateMealUpdate(value);
   await lockRecipesMutation(context);
@@ -84,6 +87,7 @@ export async function updatePlannedMeal(context: HouseholdContext, id: string, v
   const meal = (await getPlannedMeal(context, id))!;
   const date = input.scheduledOn ?? meal.scheduledOn, target = input.targetServings ?? meal.targetServings;
   checkScale(meal.recipeSnapshot, target);
+  await checkCoordinatedMealLimit(context, date, id, activeRun);
   await query(context, "UPDATE recipes_meals SET scheduled_on=$1,target_servings=$2,revision=revision+1,updated_at=$3 WHERE id=$4", [date, target, now(), id]);
   return getPlannedMeal(context, id);
 }

@@ -1,5 +1,10 @@
 # Recipes-owned API checkpoint (#90)
 
+Current integration checkpoint (#92): [authorized stock/runs/shopping review](recipes-module-integrations.md)
+is now connected through named extension slots and separate owning transactions.
+The production gate/startup barrier remains until #93. This document retains the
+preceding issue's dated implementation and verification record.
+
 UI checkpoint (#91): the owning [Recipe book / Week plan entry](recipes-module-ui.md)
 now exists. Its component browser harness uses synthetic APIs/test-only readiness;
 the production gate remains unchanged through #92–#93. The #90 evidence below is

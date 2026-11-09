@@ -9,6 +9,8 @@ Module Home and switching use the [household navigation controller](../household
 
 [#90's Recipes API checkpoint](../planning/recipes-module-api.md) owns the canonical
 `/api/recipes` book, ingredients, meals, starter catalog and source-import routes.
+[#92](../planning/recipes-module-integrations.md) adds the coordinated stock/link
+and procurement integrations while keeping the same production gate.
 All corresponding historical `/api/planning` URLs are exact Recipes aliases with
 unchanged DTOs. The production rollout gate remains closed, including on the aliases;
 there is no Planning authorization fallback. Recipes-only behavior is verified using
@@ -41,6 +43,8 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/recipes/ingredients`, `/api/recipes/ingredients/[id]` | `GET`, collection `POST`, item `PATCH`, `DELETE` | Recipes-owned ingredient definitions; exact old ingredient aliases. |
 | `/api/recipes/meals`, `/api/recipes/meals/[id]`, `/api/recipes/meals/[id]/refresh-recipe` | `GET`, collection `POST`, item `PATCH`/`DELETE`, refresh `POST` | Recipes-owned frozen snapshots and explicit refresh; exact old meal aliases. |
 | `/api/recipes/starter-recipes` | `GET`, `POST` | Catalog and atomic template import; exact old starter alias. |
+| `/api/recipes/pantry-stock` | `GET` | Recipes + Pantry, authorized dated stock snapshot; exact old `/api/planning/pantry-stock` alias. |
+| `/api/recipes/ingredients/[id]/pantry-link` | `PUT`, `DELETE` | Recipes + Pantry, explicit stable UUID/integer pair and expected revision; exact old Planning alias. |
 | `/api/recipes/import`, `/api/recipes/import/confirm` | `POST` | Read-only bounded preview, reviewed atomic save; exact old recipe-import aliases. |
 | `/api/planning/recipe-import` | `POST` | Recipes-owned alias. Public Recipe JSON-LD → editable preview, no writes. See [URL import contract](../planning-recipe-url-import.md). |
 | `/api/planning/recipe-import/confirm` | `POST` | Recipes-owned alias. Reviewed recipe and explicit ingredient choices → atomic 201 `{ recipe }`; no provider fetch/stock/list changes. |
@@ -70,17 +74,17 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/planning/meals` | `GET`, `POST` | Recipes-owned alias. `fetchPlannedMeals(from,to)`, `createPlannedMeal(body)`; local dates, decimal target servings, server-copied recipe snapshot. |
 | `/api/planning/meals/[id]` | `GET`, `PATCH`, `DELETE` | Recipes-owned alias. `getPlannedMeal`, `updatePlannedMeal`, `deletePlannedMeal`; writes require `expected_revision`. |
 | `/api/planning/meals/[id]/refresh-recipe` | `POST` | Recipes-owned alias. `refreshPlannedMeal`; requires `expected_revision` and reviewed `expected_recipe_revision`. |
-| `/api/planning/procurement-runs` | `GET`, `POST` | `fetchProcurementRuns`, `createProcurementRun`; one active run per household, range and target list. |
-| `/api/planning/procurement-runs/[id]` | `PATCH` | `updateProcurementRun`; active only, expected revision. |
-| `/api/planning/procurement-runs/[id]/preview` | `POST` | Separately authorized Planning/Pantry reads; `{expected_revision,expiry_decisions?,purchase_decisions?}` → 201 `{preview}` with immutable inputs, choices and 15-minute expiry. |
+| `/api/planning/procurement-runs` | `GET`, `POST` | Planning-only reads; POST requires Recipes + Planning, attested meal count and one Planning write. |
+| `/api/planning/procurement-runs/[id]` | `PATCH` | Recipes + Planning; active only, expected revision and attested range count. |
+| `/api/planning/procurement-runs/[id]/preview` | `POST` | Separately authorized Planning/Recipes/Pantry reads under one Core mutex; `{expected_revision,expiry_decisions?,purchase_decisions?}` → 201 `{preview}` with immutable inputs, choices and 15-minute expiry. |
 | `/api/planning/procurement-runs/[id]/confirm` | `POST` | Preview ID/revision, complete acknowledgements and saved decisions; fresh reads, atomic generated-position updates and immutable receipt, idempotent replay. |
 | `/api/planning/procurement-runs/[id]/close`, `/cancel` | `POST` | `finishProcurementRun`; expected revision and explicit `inventory_reconciled` / `remove_open_generated` confirmation. |
 | `/api/shopping-lists/[id]/items` | `POST` | `createShoppingListItem(listId, body)`. |
 | `/api/shopping-items/[id]` | `PATCH`, `PUT`, `DELETE` | `updateShoppingListItem(id, body)`, `deleteShoppingListItem(id)`. |
 | `/api/planning/ingredients` | `GET`, `POST` | Recipes-owned alias. `fetchPlanningIngredients(search?)`, `createPlanningIngredient(body)`; household-scoped reusable ingredient identities. |
 | `/api/planning/ingredients/[id]` | `GET`, `PATCH`, `DELETE` | Recipes-owned alias. Read/update/delete an ingredient UUID; mutations require `expected_revision`, deletion requires no recipe references. |
-| `/api/planning/ingredients/[id]/pantry-link` | `PUT`, `DELETE` | Confirm `{expected_revision,standard_item_id,reference_id}` using separate authorized owner transactions; DELETE needs only Planning and `{expected_revision}`. |
-| `/api/planning/pantry-stock` | `GET` | Required `scheduled_on=YYYY-MM-DD`; fresh server stock snapshot with exact eligible totals, zone/MHD/legacy review rows; both effective modules required. |
+| `/api/planning/ingredients/[id]/pantry-link` | `PUT`, `DELETE` | Recipes-owned alias; both methods require Recipes + Pantry. Confirm `{expected_revision,standard_item_id,reference_id}` using separate authorized owner transactions; DELETE requires the same two modules and `{expected_revision}`. |
+| `/api/planning/pantry-stock` | `GET` | Recipes-owned alias requiring Recipes + Pantry. Required `scheduled_on=YYYY-MM-DD`; fresh server stock snapshot with exact eligible totals, zone/MHD/legacy review rows; both effective modules required. |
 | `/api/planning/recipes` | `GET`, `POST` | Recipes-owned alias. `fetchRecipes({search, archived})`, `createRecipe(body)`; archive filter `false` (default), `true` or `all`. |
 | `/api/planning/recipes/[id]` | `GET`, `PATCH` | Recipes-owned alias. Read/update a recipe UUID with `expected_revision`; ingredients replace the complete ordered array, `archived` archives/restores. |
 | `/api/planning/starter-recipes` | `GET`, `POST` | Recipes-owned alias. Read `{ catalog }` with 50 offline Swiss templates and household provenance; explicitly import `{ catalog_version, template_ids, resolutions }` → `{ result: { added, skipped, recipeIds } }`. Ingredient choices reuse a household UUID with `expected_revision`, or create a distinct name. Atomic, household-scoped and idempotent, including archived copies; see [starter recipes](../planning-swiss-starter-recipes.md). |

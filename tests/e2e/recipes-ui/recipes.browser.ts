@@ -3,7 +3,9 @@ import * as actual from "../../../lib/modules";
 import { recipesTestCatalog } from "../../helpers/recipes-test-catalog";
 import catalogData from "../../../lib/recipe-catalog/swiss-starter-catalog.json";
 import type { ModuleId } from "../../../lib/modules";
-import type { PlannedMeal, Recipe, PlanningIngredient } from "../../../lib/types";
+import { buildPlanningStockSnapshot } from "../../../lib/planning-stock";
+import { calculateProcurementPreview } from "../../../lib/server/modules/planning/procurement-calculation";
+import type { PlannedMeal, Recipe, PlanningIngredient, ShoppingList, ProcurementRun, ProcurementPreview, ProcurementDecisions } from "../../../lib/types";
 import { ingredient, recipe, session as initialSession } from "./fixtures";
 
 type Call = { path: string; method: string; body: Record<string, unknown> | null; revision: string | undefined };
@@ -14,7 +16,11 @@ async function install(page: Page) {
     recipes: { a: [structuredClone(recipe)], b: [{ ...structuredClone(recipe), title: "Household B dinner" }] } as Record<string, Recipe[]>,
     ingredients: [structuredClone(ingredient)] as PlanningIngredient[], meals: [] as PlannedMeal[],
     imported: [] as { templateId: string; templateVersion: number; recipeId: string }[],
-    failBook: false, failSave: false
+    failBook: false, failSave: false,
+    lists: [] as ShoppingList[], runs: [] as ProcurementRun[], preview: null as ProcurementPreview | null,
+    stock: { readAt: "2026-11-09T00:00:00Z", catalog: [{ id: 7, referenceId: "00000000-0000-4000-8000-000000000007", name: "Rice catalog", unit: "g", category: "Pantry", createdAt: "2026-11-09", updatedAt: "2026-11-09" }],
+      positions: [{ id: 1, standardItemId: 7, name: "Rice stock", storageZone: "Shelf", quantity: "200", unit: "g", bestBefore: null }] }
+
   };
   page.on("pageerror", error => errors.push(error.message));
   await page.route("**/api/**", async route => {
@@ -33,7 +39,33 @@ async function install(page: Page) {
       state.session.contextRevision = `synthetic-revision-${body?.householdId}-${calls.length}`;
       return json(state.session);
     }
-    if (path === "/api/shopping-lists" && state.modules.includes("planning") && method === "GET") return json({ lists: [] });
+    if (path === "/api/shopping-lists" && state.modules.includes("planning") && method === "GET") return json({ lists: state.lists });
+    if (path === "/api/planning/procurement-runs" && state.modules.includes("planning")) {
+      if (method === "GET") return json({ runs: state.runs, activeRunId: state.runs.find(row => row.status === "active")?.id ?? null });
+      if (method === "POST") {
+        const run: ProcurementRun = { id: "run1", startOn: String(body!.start_on), endOn: String(body!.end_on), shoppingListId: Number(body!.shopping_list_id), revision: 1, status: "active", createdAt: "2026-11-09", updatedAt: "2026-11-09" };
+        state.runs.push(run); return json({run},201);
+      }
+    }
+    if (path === "/api/recipes/pantry-stock" && method === "GET" && state.modules.includes("pantry")) return json({snapshot:buildPlanningStockSnapshot({ingredients:state.ingredients,...state.stock,scheduledOn:url.searchParams.get("scheduled_on")!,contextRevision:state.session.contextRevision})});
+    if (/^\/api\/recipes\/ingredients\/[^/]+\/pantry-link$/.test(path) && state.modules.includes("pantry")) {
+      const row = state.ingredients.find(row => path.split("/")[4] === row.id)!;
+      row.revision++; row.pantryStandardItemId = method === "DELETE" ? null : Number(body!.standard_item_id); row.pantryReferenceId = method === "DELETE" ? null : String(body!.reference_id);
+      return json({ingredient:row});
+    }
+    if (/^\/api\/planning\/procurement-runs\/[^/]+\/preview$/.test(path) && method === "POST" && state.modules.includes("pantry") && state.modules.includes("planning")) {
+      const run = state.runs[0], list = state.lists[0], decisions: ProcurementDecisions = { expiryDecisions: [], purchaseDecisions: [] };
+      const result = calculateProcurementPreview({run,shoppingList:{id:list.id,name:list.name},meals:state.meals,ingredients:state.ingredients,generated:[]},state.stock,decisions);
+      state.preview = { id: "preview1", runId: run.id, runRevision: run.revision, shoppingList: {id:list.id,name:list.name}, contextRevision:state.session.contextRevision, contractVersion:1, createdAt:"2026-11-09T00:00:00Z", expiresAt:"9999-11-09T00:15:00Z", decisions, result };
+      return json({preview:state.preview},201);
+    }
+    if (/^\/api\/planning\/procurement-runs\/[^/]+\/confirm$/.test(path) && method === "POST" && state.modules.includes("pantry") && state.modules.includes("planning")) {
+      const p = state.preview!, list = state.lists[0], run = state.runs[0], line = p.result.lines[0];
+      list.items = [{id:1,shoppingListId:list.id,name:line.name,amount:line.purchase!,unit:line.unit,details:"",notes:"",isChecked:false,source:"recipe_run",runId:run.id,ingredientId:line.ingredientId,structuredQuantity:line.purchase!,runStatus:"active",provenance:p.result.demand.ingredients[0].sources,createdAt:"2026-11-09",updatedAt:"2026-11-09"}];
+      list.totalItems = 1; list.pendingItems = 1; run.revision++;
+      return json({confirmation:{previewId:p.id,runId:run.id,runRevision:run.revision,shoppingListId:list.id,confirmedAt:"2026-11-09T00:01:00Z",stockReadAt:state.stock.readAt,createdItemIds:[1],updatedItemIds:[],removedItemIds:[],result:p.result,decisions:p.decisions}});
+    }
+    if (path === "/api/items" && method === "GET" && state.modules.includes("planning") && state.modules.includes("pantry")) return json({items:[]});
     const book = state.recipes[state.session.activeHousehold!.id];
     if (path === "/api/recipes" && method === "GET") {
       if (state.failBook) return json({ error: "Recipes temporarily unavailable" }, 503);
@@ -231,4 +263,49 @@ test("module and household switches guard closed drafts; recipe failures leave s
   await expect(page.getByText("No shopping lists yet.", { exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Week plan" })).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Recipe book" })).toHaveCount(0);
+});
+
+
+test("Recipes plus Pantry links only after explicit confirmation and never requests Planning", async ({page,ui}) => {
+  ui.state.modules = ["recipes","pantry"];
+  await page.goto("/#recipes"); await page.getByRole("tab",{name:"Week plan"}).click();
+  await expect(page.getByRole("region",{name:"Meal shopping integration"})).toHaveCount(0);
+  await page.getByRole("button",{name:"Review ingredient stock"}).click();
+  await expect(page.getByText("No confirmed Pantry link",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Link Pantry item",exact:true}).click();
+  const editor = page.getByRole("dialog");
+  await editor.getByRole("combobox",{name:"Pantry item"}).selectOption(ui.state.stock.catalog[0].referenceId);
+  expect(ui.calls.filter(row => row.method === "PUT")).toHaveLength(0);
+  await fits(page); await page.keyboard.press("Escape");
+  await page.getByRole("button",{name:"Resume stock link draft"}).click();
+  await expect(editor.getByRole("combobox",{name:"Pantry item"})).toHaveValue(ui.state.stock.catalog[0].referenceId);
+  await editor.getByRole("button",{name:"Confirm stock link"}).click();
+  await expect(page.getByText("Eligible stock: 200 g",{exact:true})).toBeVisible();
+  expect(ui.calls.filter(row => row.method === "PUT")).toHaveLength(1);
+  expect(ui.calls.some(row => row.path.startsWith("/api/planning/") || row.path.startsWith("/api/shopping-"))).toBe(false);
+});
+
+test("three-owner meal shopping review names its target and persists only after explicit confirmation", async ({page,ui},info) => {
+  ui.state.modules = ["recipes","planning","pantry"];
+  ui.state.lists = [{id:1,name:"Weekly shopping",notes:"",items:[],totalItems:0,pendingItems:0,checkedItems:0,createdAt:"2026-11-09",updatedAt:"2026-11-09"}];
+  ui.state.ingredients[0] = {...ui.state.ingredients[0],pantryStandardItemId:7,pantryReferenceId:ui.state.stock.catalog[0].referenceId};
+  await page.goto("/#recipes"); await page.getByRole("tab",{name:"Week plan"}).click();
+  await page.getByRole("button",{name:"Plan a meal",exact:true}).click();
+  let editor = page.getByRole("dialog"); await editor.getByRole("combobox",{name:"Recipe",exact:true}).selectOption(recipe.id);
+  await editor.getByRole("button",{name:"Save meal"}).click(); await expect(editor).toHaveCount(0);
+  await page.getByRole("button",{name:"Start procurement run"}).click(); editor = page.getByRole("dialog");
+  await editor.getByRole("combobox",{name:"Target shopping list"}).selectOption("1");
+  await editor.getByRole("button",{name:"Save procurement run"}).click(); await expect(page.getByText("Active run",{exact:true})).toBeVisible();
+  expect(ui.calls.some(row => row.path.endsWith("/preview") || row.path.endsWith("/confirm"))).toBe(false);
+  await page.getByRole("button",{name:"Preview shopping needs"}).click(); editor = page.getByRole("dialog");
+  await expect(editor.getByText("Target shopping list: Weekly shopping",{exact:true})).toBeVisible();
+  await expect(editor.getByRole("button",{name:"Confirm shopping update"})).toBeEnabled();
+  expect(ui.state.lists[0].items).toEqual([]); await fits(page);
+  await info.attach("three-owner-shopping-review",{body:await page.screenshot(),contentType:"image/png"});
+  await editor.getByRole("button",{name:"Confirm shopping update"}).click();
+  await expect(editor.getByText("Shopping list updated",{exact:true})).toBeVisible();
+  expect(ui.state.lists[0].items[0].amount).toBe("100");
+  expect(ui.calls.filter(row => row.path.endsWith("/confirm"))).toHaveLength(1);
+  await page.keyboard.press("Escape"); await page.evaluate(() => {location.hash="planning";});
+  await expect(page.getByText(/From meal planning/)).toBeVisible();
 });

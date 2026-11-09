@@ -419,3 +419,6 @@ export async function deleteShoppingListItem(context: HouseholdContext, shopping
     return (deleted.rowCount || 0) > 0;
   });
 }
+
+export { attestActiveProcurementRun, prepareProcurementRunChange, saveProcurementRunChange } from "./run-integration-service";
+export { readCoordinatedProcurementInput, saveCoordinatedProcurementPreview, prepareCoordinatedProcurementConfirmation, confirmCoordinatedProcurementPreview } from "./procurement-integration-service";

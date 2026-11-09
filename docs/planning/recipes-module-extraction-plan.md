@@ -17,6 +17,11 @@ integrierten Release aktiv. Die Befunde in Abschnitt 3 dokumentieren den Ausgang
 Recipes bereit; Planning zeigt Einkaufslisten. Produktionssperre und expliziter
 Handover bleiben erhalten; optionale Integrationen folgen mit #92.
 
+[#92s Integrations-Checkpoint](recipes-module-integrations.md) implementiert den
+produktiven Koordinator, gebundene Eigentumsbelege, Lagerzuordnung und atomare
+Einkaufsbestätigung unter getrennter Autorisierung. Die Produktionssperre sowie
+der explizite Startup-/Handover-Freigabepunkt bleiben bis #93 erhalten.
+
 ## 1. Zielbild und genehmigter Umfang
 
 `recipes` wird ein reguläres fünftes Fachmodul mit dem englischen UI-Namen
