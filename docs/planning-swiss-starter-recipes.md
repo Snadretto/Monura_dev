@@ -98,7 +98,7 @@ verified through browser retrieval (its automated HTTP client rejects some reque
 
 ## Ownership and persistence
 
-`lib/server/modules/planning/swiss-starter-catalog.json` is the shipped version 1 catalog;
+`lib/recipe-catalog/swiss-starter-catalog.json` is the shipped version 1 catalog;
 recipe and ingredient IDs are permanent identities. Changing a label does not change its ID.
 Bump catalog/template versions for content releases; new ingredients with different semantics
 need new IDs. Do not infer identity from display names. Retain identities from old versions.

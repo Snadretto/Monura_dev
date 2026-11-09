@@ -6,7 +6,7 @@ import { captureHouseholdSession, requireApiSession, type ServerSession } from "
 import { KEYCLOAK_REDIRECT_URI } from "@/lib/server/config";
 import { AuthorizationError, ModuleUnavailableError } from "@/lib/server/errors";
 import { isModuleEnabled } from "@/lib/server/module-config";
-import { withHouseholdTransaction, type HouseholdContext } from "@/lib/server/households/context";
+import { withHouseholdTransaction, type HouseholdContext, type HouseholdTransactionOptions } from "@/lib/server/households/context";
 
 export const HOUSEHOLD_REVISION_HEADER = "X-Monura-Context";
 export const SESSION_CSRF_HEADER = "X-Monura-CSRF";
@@ -28,7 +28,8 @@ export function assertSessionMutation(request: NextRequest, session: Pick<Server
 // Converted routes must put ALL domain work inside this callback. The old
 // guard cannot safely return an authorization flag then run global services.
 export async function withHouseholdApiTransaction<T>(
-  request: NextRequest, moduleId: ModuleId, callback: (context: HouseholdContext) => Promise<T>
+  request: NextRequest, moduleId: ModuleId, callback: (context: HouseholdContext) => Promise<T>,
+  options: Pick<HouseholdTransactionOptions, "access"> = {}
 ): Promise<T | NextResponse> {
   const auth = await requireApiSession(request);
   if ("response" in auth) return auth.response;
@@ -36,7 +37,10 @@ export async function withHouseholdApiTransaction<T>(
   if (!["GET", "HEAD"].includes(request.method)) assertSessionMutation(request, auth.session);
   const revision = request.headers.get(HOUSEHOLD_REVISION_HEADER);
   const snapshot = captureHouseholdSession(auth.sessionId, revision);
-  return withHouseholdTransaction(snapshot, moduleId, snapshot.revision, callback);
+  return withHouseholdTransaction(snapshot, moduleId, snapshot.revision, callback, moduleId === "recipes" ? {
+    access: options.access ?? (["GET", "HEAD"].includes(request.method) ? "read" : "write"), signal: request.signal,
+    assertCurrent: () => { captureHouseholdSession(auth.sessionId, snapshot.revision); }
+  } : {});
 }
 
 // Administration remains reachable without household selection/membership.

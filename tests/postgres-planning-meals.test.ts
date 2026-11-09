@@ -189,7 +189,7 @@ describePg("household meals, snapshots and one active procurement run", () => {
     }
   });
 
-  it("serves admitted private HTTP meal/run CRUD, rejects foreign/stale payloads and enforces CSRF", async () => {
+  it("preserves legacy run HTTP CRUD while Recipes-owned meal aliases remain closed", async () => {
     const { recipe, list } = await seed();
     const sessionId = await createSession({ access_token: "synthetic", expires_in: 3600 }, { username: "both", displayName: "Synthetic", email: "member@example.invalid" }, { issuer: f.issuer, subject: "both" }, "nonce");
     sessions.push(sessionId); await selectSessionHousehold(sessionId, f.a, (await getActiveSession(sessionId)).session!.revision);
@@ -198,15 +198,11 @@ describePg("household meals, snapshots and one active procurement run", () => {
       const session = (await getActiveSession(sessionId)).session!;
       return new NextRequest(origin + path, { method, headers: { cookie: `monura_session=${sessionId}`, origin, "content-type": "application/json", "X-Monura-Context": session.revision, "X-Monura-CSRF": session.csrfToken, ...overrides }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     }
+    const meal = await run(context => planning.createPlannedMeal(context, mealInput(recipe.id)));
     const response = await mealsRoute.POST(await request("/api/planning/meals", "POST", mealInput(recipe.id)));
-    expect(response.status).toBe(201); expect(response.headers.get("cache-control")).toBe("private, no-store"); expect(response.headers.get("vary")).toBe("Cookie");
-    const meal = (await response.json()).meal;
-    expect((await mealsRoute.GET(await request("/api/planning/meals?from=2026-10-19&to=2026-10-25"))).status).toBe(200);
-    expect((await mealRoute.GET(await request(`/api/planning/meals/${meal.id}`), params(meal.id))).status).toBe(200);
-    expect((await mealRoute.PATCH(await request(`/api/planning/meals/${meal.id}`, "PATCH", { expected_revision: 1, target_servings: "5" }), params(meal.id))).status).toBe(200);
-    const stale = await mealRoute.PATCH(await request(`/api/planning/meals/${meal.id}`, "PATCH", { expected_revision: 1, target_servings: "5" }), params(meal.id));
-    expect(stale.status).toBe(409); expect((await stale.json()).code).toBe("planning_conflict");
-    expect((await refreshRoute.POST(await request(`/api/planning/meals/${meal.id}/refresh-recipe`, "POST", { expected_revision: 2, expected_recipe_revision: 1 }), params(meal.id))).status).toBe(200);
+    expect(response.status).toBe(404);
+    expect((await mealsRoute.GET(await request("/api/planning/meals?from=2026-10-19&to=2026-10-25"))).status).toBe(404);
+    expect((await refreshRoute.POST(await request(`/api/planning/meals/${meal!.id}/refresh-recipe`, "POST", { expected_revision: 1, expected_recipe_revision: 1 }), params(meal!.id))).status).toBe(404);
     const runResponse = await runsRoute.POST(await request("/api/planning/procurement-runs", "POST", { start_on: "2026-10-19", end_on: "2026-10-25", shopping_list_id: list.id }));
     const active = (await runResponse.json()).run; expect(runResponse.status).toBe(201);
     expect((await runsRoute.GET(await request("/api/planning/procurement-runs"))).status).toBe(200);
@@ -214,9 +210,7 @@ describePg("household meals, snapshots and one active procurement run", () => {
     expect((await closeRoute.POST(await request("/api/planning/procurement-runs/" + active.id + "/close", "POST", { expected_revision: 2, inventory_reconciled: true }), params(active.id))).status).toBe(200);
     const next = await start(list.id);
     expect((await cancelRoute.POST(await request("/api/planning/procurement-runs/" + next.id + "/cancel", "POST", { expected_revision: 1, remove_open_generated: true }), params(next.id))).status).toBe(200);
-    expect((await mealRoute.DELETE(await request(`/api/planning/meals/${meal.id}`, "DELETE", { expected_revision: 3 }), params(meal.id))).status).toBe(200);
-    expect((await mealRoute.GET(await request("/api/planning/meals/" + meal.id), params(meal.id))).status).toBe(404);
-    expect((await mealsRoute.POST(await request("/api/planning/meals", "POST", mealInput(recipe.id), { "X-Monura-CSRF": "wrong" }))).status).toBe(403);
-    expect((await mealsRoute.POST(await request("/api/planning/meals", "POST", { ...mealInput(recipe.id), recipe_snapshot: {} }))).status).toBe(400);
+    expect((await mealRoute.DELETE(await request(`/api/planning/meals/${meal!.id}`, "DELETE", { expected_revision: 1 }), params(meal!.id))).status).toBe(404);
+    expect(await run(context => planning.getPlannedMeal(context, meal!.id))).toMatchObject({ revision: 1 });
   });
 });

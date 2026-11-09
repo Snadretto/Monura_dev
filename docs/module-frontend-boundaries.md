@@ -32,6 +32,13 @@ including a forged client manifest. Administration permits explicit Recipes assi
 and labels it **not available yet**; assignment does not lift the runtime gate. The
 existing Planning component continues to own recipe/meal/import UI until extraction.
 
+[#90](planning/recipes-module-api.md) has changed its old API URLs to Recipes-owned
+aliases while keeping the production gate closed. The old recipe UI therefore awaits
+the own-module extraction in #91 and is not a usable intermediate release. Browser
+acceptance now checks the real gate and independent shopping; functional recipe API
+coverage runs with real Recipes-only PostgreSQL/HTTP fixtures. The separate Recipes
+entry, accessible editor/draft lifetimes and full new UI acceptance remain #91–#93.
+
 Each retained module accepts the same captured household API client. Vehicles provides it
 to all subpanels and uses its binary method for document/event downloads; panel unmount aborts
 requests and prevents late results from being published. Household switching unmounts the

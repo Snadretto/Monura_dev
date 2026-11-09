@@ -1,4 +1,6 @@
 import type { DatabaseExecutor } from "@/lib/server/db";
+import { RECIPES_MIGRATIONS } from "@/lib/server/modules/recipes/migrations";
+import { ModuleUnavailableError } from "@/lib/server/errors";
 
 export const RECIPES_HANDOVER_PREPARED = "operator.recipes-handover.prepared";
 export const RECIPES_HANDOVER_COMPLETED = "operator.recipes-handover.completed";
@@ -24,4 +26,16 @@ export async function assertLegacyPlanningRuntime(database: DatabaseExecutor) {
   if ((await readRecipesHandoverState(database)).prepared) {
     throw new Error("Recipes ownership handover is in maintenance; this application's Planning runtime is not ready for the new ownership contract.");
   }
+}
+
+// Validation only: API admission never initializes schemas or infers ownership.
+export async function assertRecipesOwnershipReady(database: DatabaseExecutor) {
+  if (!(await readRecipesHandoverState(database)).completed) throw new ModuleUnavailableError();
+  const rows = (await database.query<{ version: number; name: string; checksum: string }>(
+    "SELECT version,name,checksum FROM monura_module_migrations WHERE module_id='recipes' ORDER BY version")).rows;
+  if (rows.length !== RECIPES_MIGRATIONS.length || rows.some((row, index) => {
+    const expected = RECIPES_MIGRATIONS[index];
+    return Number(row.version) !== expected.version || row.name !== expected.name || row.checksum.trim() !== expected.checksum;
+  })) throw new ModuleUnavailableError();
+  await RECIPES_MIGRATIONS.at(-1)?.verify?.(database, { schemaValidation: true });
 }

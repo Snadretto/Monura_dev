@@ -19,7 +19,11 @@ code-controlled rollout gate keeps it unavailable; four modules remain operation
 with Recipes v1 / Planning v7, exact data preservation, durable recovery and independent
 lifecycle. It is explicit maintenance: normal runtime remains Planning v6 before
 preparation and fails closed afterwards until #90–#93 deliver the integrated services,
-UI and coordination. #94 records final documentation/human acceptance. The existing local Docker release remains unchanged
+UI and coordination. [#90 adds owning Recipes APIs and exact legacy aliases](planning/recipes-module-api.md),
+including Recipes-only read/write admission, session revalidation and cancellation.
+The production gate is unchanged; old recipe URLs now require Recipes even before
+handover. The old Planning recipe UI is awaiting #91; this is a staged branch, not
+an integrated release. #94 records final documentation/human acceptance. The existing local Docker release remains unchanged
 during repository-only extraction work.
 
 ## Recipe-planning acceptance record (2026-10-25)

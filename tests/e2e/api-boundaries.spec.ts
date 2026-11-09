@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test, expect } from "@playwright/test";
+import { guardedRouteSource, RECIPES_ROUTE_ALIASES } from "../helpers/recipes-route-inventory";
 
 const fixture = JSON.parse(readFileSync(process.env.MONURA_E2E_FIXTURE!, "utf8"));
 function routes(directory = "app/api"): string[] {
@@ -30,8 +31,8 @@ for (const [owner, pattern] of Object.entries(owners)) {
     const current = await (await page.request.get("/api/session")).json();
     const anonymous = await playwright.request.newContext({ baseURL: fixture.baseURL });
     const inventory: { url: string; method: string }[] = [];
-    for (const file of routes().filter(file => pattern.test(file)).sort()) {
-      const source = readFileSync(file, "utf8");
+    for (const file of routes().filter(file => file in RECIPES_ROUTE_ALIASES ? owner === "recipes" : pattern.test(file)).sort()) {
+      const source = guardedRouteSource(file);
       const methods = new Set([...source.matchAll(/export (?:async )?function (GET|POST|PATCH|PUT|DELETE)\b/g)].map(match => match[1]));
       for (const alias of source.matchAll(/export \{\s*\w+ as (GET|POST|PATCH|PUT|DELETE)\s*\}/g)) methods.add(alias[1]);
       expect(methods.size, `No supported methods discovered: ${file}`).toBeGreaterThan(0);

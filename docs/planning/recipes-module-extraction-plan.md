@@ -9,7 +9,9 @@ mit Core v2, expliziter Zuweisung und geschütztem Rollout. Der
 [Registrierungs-Checkpoint](recipes-module-registration.md) beschreibt den aktuellen
 Registrierungsstand. #89 implementiert den [gestuften Offline-Handover](recipes-module-handover.md)
 mit eigenen Schemata und unabhängigem Lebenszyklus; der integrierte Runtime folgt
-in #90–#93. Die Befunde in Abschnitt 3 dokumentieren den Ausgangszustand vor der Auslagerung.
+in #90–#93. [#90s API-Checkpoint](recipes-module-api.md) stellt die eigenen Services,
+kanonischen Routen und alten Aliase bereit; die Produktionssperre bleibt bis zum
+integrierten Release aktiv. Die Befunde in Abschnitt 3 dokumentieren den Ausgangszustand vor der Auslagerung.
 
 ## 1. Zielbild und genehmigter Umfang
 

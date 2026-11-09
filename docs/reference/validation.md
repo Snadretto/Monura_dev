@@ -17,6 +17,12 @@ immutable-ledger drift. Explicit household changes and schema transfer commit to
 the prepared journal closes old Planning admission on interruption. Independent Recipes
 purge also requires a genuinely disabled configured target and no active Planning run.
 
+[#90](../planning/recipes-module-api.md) retains these DTO and quantity rules under
+Recipes ownership. Old URL prefixes do not authorize a recipe request. Queued writes
+revalidate the captured session; read contexts refuse mutations and SQL writes, and
+aborted pre-commit work rolls back. Pantry/Planning procurement rules remain separate
+integrations; Recipes-only never infers stock or queries those owners.
+
 Payload validators reject unexpected fields. Empty bodies are allowed by `readJsonBody`, but service update functions reject empty update payloads.
 
 Recipe quantities and rounding for #68 follow the

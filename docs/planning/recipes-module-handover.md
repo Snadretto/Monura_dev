@@ -1,5 +1,10 @@
 # Recipes ownership handover (#89)
 
+[#90's owning API checkpoint](recipes-module-api.md) now implements the staged
+Recipes services and aliases. The production gate remains closed; old recipe URLs
+require Recipes even before handover. Planning-v6 references below describe the
+retained pre-handover schema/runtime, not a fallback for those alias URLs.
+
 This checkpoint implements the offline schema/data handover from the
 [approved contract](recipes-module-contract.md). Recipes v1 owns seven canonical
 `recipes_*` tables. Planning v7 retains shopping lists, positions, procurement runs

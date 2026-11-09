@@ -1,3 +1,4 @@
+import { guardedRouteSource, RECIPES_CANONICAL_ROUTES, RECIPES_ROUTE_ALIASES } from "./helpers/recipes-route-inventory";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -39,7 +40,7 @@ const CORE_ROUTE_INVENTORY = [
 ];
 
 const MODULE_ROUTE_INVENTORY = {
-  recipes: ["app/api/recipes/route.ts"],
+  recipes: [...RECIPES_CANONICAL_ROUTES, ...Object.keys(RECIPES_ROUTE_ALIASES)],
   pantry: [
     "app/api/items/[id]/adjust/route.ts",
     "app/api/items/[id]/route.ts",
@@ -51,24 +52,14 @@ const MODULE_ROUTE_INVENTORY = {
     "app/api/zones/route.ts"
   ],
   planning: [
-    "app/api/planning/ingredients/[id]/route.ts",
     "app/api/planning/ingredients/[id]/pantry-link/route.ts",
-    "app/api/planning/ingredients/route.ts",
     "app/api/planning/pantry-stock/route.ts",
-    "app/api/planning/meals/[id]/refresh-recipe/route.ts",
-    "app/api/planning/meals/[id]/route.ts",
-    "app/api/planning/meals/route.ts",
     "app/api/planning/procurement-runs/[id]/cancel/route.ts",
     "app/api/planning/procurement-runs/[id]/close/route.ts",
     "app/api/planning/procurement-runs/[id]/preview/route.ts",
     "app/api/planning/procurement-runs/[id]/confirm/route.ts",
     "app/api/planning/procurement-runs/[id]/route.ts",
     "app/api/planning/procurement-runs/route.ts",
-    "app/api/planning/recipe-import/confirm/route.ts",
-    "app/api/planning/recipe-import/route.ts",
-    "app/api/planning/recipes/[id]/route.ts",
-    "app/api/planning/recipes/route.ts",
-    "app/api/planning/starter-recipes/route.ts",
     "app/api/shopping-items/[id]/route.ts",
     "app/api/shopping-lists/[id]/items/route.ts",
     "app/api/shopping-lists/[id]/route.ts",
@@ -205,7 +196,7 @@ describe("module route inventory", () => {
   for (const [moduleId, routeFiles] of Object.entries(MODULE_ROUTE_INVENTORY)) {
     it(`guards every ${moduleId} handler before route-specific work`, () => {
       for (const routeFile of routeFiles) {
-        const source = readFileSync(path.join(process.cwd(), routeFile), "utf8");
+        const source = guardedRouteSource(routeFile);
         const handlers = directHandlerSegments(source);
         const directMethods = new Set(handlers.map(({ method }) => method));
         const expectedGuard = `withHouseholdApiTransaction(request, "${moduleId}"`;

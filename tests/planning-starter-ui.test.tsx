@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { RecipeBook } from "@/components/modules/planning/recipe-book";
 import { createHouseholdDraftGuard } from "@/lib/client/household-drafts";
 import { requestJson } from "@/lib/client/api-client";
-import data from "@/lib/server/modules/planning/swiss-starter-catalog.json";
+import data from "@/lib/recipe-catalog/swiss-starter-catalog.json";
 import type { StarterCatalog } from "@/lib/planning-starters";
 import type { PlanningIngredient } from "@/lib/types";
 

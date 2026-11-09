@@ -11,6 +11,9 @@ dieses Vertrags ist ein isoliertes Protokollmodell. Die Rezeptdaten und Funktion
 werden durch [#89s expliziten Offline-Handover](recipes-module-handover.md) überführt;
 der normale Zwischen-Runtime bleibt bis zur Vorbereitung bei Planning v6 und danach
 gesperrt, bis die Folgepakete den integrierten Betrieb bereitstellen.
+[#90s API-Checkpoint](recipes-module-api.md) implementiert die Recipes-Domäne und
+die direkten alten Aliase hinter der unveränderten Produktionssperre. UI und
+vollständige Mehrmodul-Koordination bleiben #91–#93.
 
 ## 1. Eigentümer und Modulauswahl
 

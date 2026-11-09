@@ -16,16 +16,17 @@ ownership table below still describes the current four-module runtime. The
 to configuration and household assignment, with an explicit rollout gate.
 [#89's staged offline handover](planning/recipes-module-handover.md) implements Recipes
 v1 and Planning v7 without automatically migrating the current runtime. Preparation
-durably closes old Planning contexts/initializers. APIs, aliases and production
-coordination follow in #90–#93; the isolated #87 model remains a separate proof.
+durably closes old Planning contexts/initializers. [#90 implements canonical Recipes
+APIs and exact aliases](planning/recipes-module-api.md) behind the unchanged gate;
+UI and production coordination follow in #91–#93. The isolated #87 model remains a separate proof.
 
 | Owner | Routes | Tables |
 | --- | --- | --- |
 | Core | `/api/auth-config`, `/api/health`, `/api/modules`, `/api/session`, `/api/households/**`, `/api/admin/**`, `/auth/**`, `/households`, `/admin` | `monura_module_migrations`, `monura_core_migrations`, `monura_identities`, `monura_households`, `monura_household_memberships`, `monura_household_modules`, `monura_household_audit`, `monura_legacy_household` |
 | Pantry | `/api/items/**`, `/api/zones/**`, `/api/pantry-standard-items/**`, `/api/overview` | `items`, `zones`, `pantry_standard_items` |
-| Planning | `/api/shopping-lists/**`, `/api/shopping-items/**`, `/api/planning/ingredients/**`, `/api/planning/recipes/**`, `/api/planning/starter-recipes`, `/api/planning/meals/**`, `/api/planning/procurement-runs/**` | `shopping_lists`, `shopping_list_items`, `planning_ingredients`, `planning_recipes`, `planning_recipe_ingredients`, `planning_meals`, `planning_meal_ingredients`, `planning_procurement_runs`, `planning_procurement_previews`, `planning_starter_recipe_imports`, `planning_starter_ingredient_links` |
+| Planning | `/api/shopping-lists/**`, `/api/shopping-items/**`, `/api/planning/procurement-runs/**`; legacy stock integrations until #92 | Four retained tables after v7; v6/historical services still retain the seven legacy recipe tables before explicit handover |
 | Budget | `/api/budget/**` and the `/budget` page compatibility entry | all 13 `budget_*` tables |
-| Recipes (registered, unavailable) | Reserved `GET /api/recipes`; rejects before backend/context acquisition | Seven canonical `recipes_*` tables after explicit offline handover; no automatic initialization |
+| Recipes (implemented, rollout-gated) | `/api/recipes/**` book/ingredients/meals/starters/import and exact old recipe/ingredient/meal/import aliases | Seven canonical `recipes_*` tables after explicit offline handover; no automatic initialization or foreign owner access |
 | Vehicles | `/api/vehicles/**` | `vehicles`, `vehicle_mileage_entries`, `vehicle_energy_entries`, `vehicle_events`, `vehicle_event_items`, `vehicle_service_schedules`, `vehicle_event_documents`, `vehicle_technical_profiles`, `vehicle_technical_attributes`, `vehicle_tire_sets`, `vehicle_tire_mounts`, `vehicle_documents`, `vehicle_vignettes`, `vehicle_leases`, `vehicle_ocr_drafts`, `vehicle_ocr_draft_items` |
 
 The unprefixed Pantry and Planning URLs and `/api/budget/categories/demo` remain compatibility

@@ -105,8 +105,10 @@ Pantry/Planning/Budget set remains enabled so an update never activates addition
 
 Recipes is currently [registered behind a rollout gate](docs/planning/recipes-module-registration.md).
 It can be explicitly configured/assigned but remains unavailable; its effective
-manifest and data APIs stay closed. Existing recipes and weekly meals continue to
-run in Planning until the coordinated extraction is implemented.
+manifest and data APIs stay closed. [#90 implements canonical Recipes APIs and
+legacy aliases](docs/planning/recipes-module-api.md); old recipe URLs now require
+Recipes too. The owning UI (#91) and integrated release (#92–#93) are pending, so
+this staged branch does not provide the previous Planning recipe UI flow yet.
 
 [#89 adds a staged offline ownership handover](docs/planning/recipes-module-handover.md)
 with exact data preservation and independent Recipes/Planning lifecycle. It does not

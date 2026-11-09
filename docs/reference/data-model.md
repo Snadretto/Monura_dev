@@ -12,6 +12,11 @@ row, removes the old ingredient FK, and retains historical ingredient UUIDs/prov
 as Planning-owned data. Core schema/ledger remains v2; its existing audit stores the
 durable prepared/completed journal and explicit assignment events.
 
+[#90's owning API](../planning/recipes-module-api.md) queries only these canonical
+Recipes tables. Meals no longer read/update Planning runs, and ingredient mutation
+checks only Recipes recipe/meal references; retained shopping provenance is external.
+No migration payload/checksum or schema changed for the API extraction.
+
 Reviewed [URL imports](../planning-recipe-url-import.md) reuse existing recipe and
 ingredient tables. Source attribution is preparation text; original ingredient
 lines start as editable notes. Preview drafts remain in browser memory. No table

@@ -116,22 +116,12 @@ describePg("Swiss starter import on real PostgreSQL with Planning only", () => {
     }
     expect((await read()).householdIngredients).toEqual([]);
   });
-  it("protects the actual HTTP import with session revision, CSRF, membership and private responses", async () => {
+  it("rejects Recipes-owned starter aliases for the pre-handover Planning-only runtime", async () => {
     const id = await login(), path = "/api/planning/starter-recipes";
-    const response = await route.GET(await request(id, path)); expect(response.status).toBe(200);
-    expect(response.headers.get("cache-control")).toBe("private, no-store"); expect(response.headers.get("vary")).toBe("Cookie");
-    expect((await route.POST(await request(id, path, payload(), { "X-Monura-CSRF": "bad" }))).status).toBe(403);
-    expect((await route.POST(await request(id, path, payload(), { "X-Monura-Context": "stale" }))).status).toBe(409);
-    const old = await request(id, path, payload());
-    await selectSessionHousehold(id, f.b, (await getActiveSession(id)).session!.revision);
-    expect((await route.POST(old)).status).toBe(409);
+    const response = await route.GET(await request(id, path));
+    expect(response.status).toBe(404); expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect((await route.POST(await request(id, path, payload()))).status).toBe(404);
     expect((await read()).imported).toEqual([]); expect((await read(f.b)).imported).toEqual([]);
-    const success = await route.POST(await request(id, path, payload())); expect(success.status).toBe(200);
-    expect((await read()).imported).toEqual([]); expect((await read(f.b)).imported).toHaveLength(1);
-    const admin = await login("admin"); expect((await route.GET(await request(admin, path))).status).toBe(409);
-    const bOnly = await login("b-only");
-    await f.pool.query("DELETE FROM monura_household_modules WHERE household_id=$1", [f.b]);
-    expect((await route.POST(await request(bOnly, path, payload()))).status).toBe(404);
   });
   it("preserves existing data and historical checksums through the additive migration, role provisioning and purge", async () => {
     const result = await add(), before = await run(context => planning.getRecipe(context, result.recipeIds[0]));

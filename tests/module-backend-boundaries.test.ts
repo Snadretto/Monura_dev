@@ -1,3 +1,4 @@
+import { guardedRouteSource, RECIPES_ROUTE_ALIASES } from "./helpers/recipes-route-inventory";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
@@ -21,7 +22,7 @@ function listRouteFiles(directory: string): string[] {
 }
 
 function routeOwner(routeFile: string): ModuleId | "core" {
-  if (routeFile.startsWith("app/api/recipes/")) return "recipes";
+  if (routeFile in RECIPES_ROUTE_ALIASES || routeFile.startsWith("app/api/recipes/")) return "recipes";
   if (routeFile.startsWith("app/api/vehicles/")) return "vehicles";
   if (routeFile.startsWith("app/api/budget/")) return "budget";
   if (
@@ -100,7 +101,7 @@ describe("module backend boundaries", () => {
       const owner = routeOwner(routeFile);
       if (owner === "core") continue;
 
-      const source = readProjectFile(routeFile);
+      const source = guardedRouteSource(routeFile);
       const loaderName = loaderNames[owner];
       expect(source, routeFile).not.toMatch(/from "@\/lib\/server\/modules\/.+\/service"/);
       const procurementRoute = ["app/api/planning/procurement-runs/[id]/preview/route.ts", "app/api/planning/procurement-runs/[id]/confirm/route.ts"].includes(routeFile);

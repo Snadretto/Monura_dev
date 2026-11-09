@@ -20,7 +20,7 @@
 | Instance/household administration | `lib/server/core/`, `app/api/admin/`, `components/household-administration.tsx` | `npm run test:core`; `docs/instance-administration.md`, `docs/household-administration-ui.md` |
 | Pantry | `lib/server/modules/pantry/`, `components/modules/pantry/`, `lib/client/pantry-helpers.ts` | `npm run test:pantry` |
 | Planning / recipes / procurement | `lib/server/modules/planning/`, `components/modules/planning/`, `lib/quantities.ts` | `npm run test:planning`; `docs/planning/recipe-meal-planning-contract.md`, `docs/planning-acceptance.md` |
-| Recipes registration / extraction | `lib/server/modules/recipes/`, `lib/server/core/operator-recipes-handover.ts`, `installation/recipes-handover.sh` | `npm run test:recipes`; `docs/planning/recipes-module-contract.md`, `docs/planning/recipes-module-handover.md`; real PostgreSQL for owning migration/lifecycle changes |
+| Recipes registration / extraction | `lib/server/modules/recipes/`, `app/api/recipes/`, `lib/server/core/operator-recipes-handover.ts` | `npm run test:recipes`; `docs/planning/recipes-module-api.md`, `docs/planning/recipes-module-contract.md`, `docs/planning/recipes-module-handover.md`; real PostgreSQL for owning schema/access changes |
 | Budget | `lib/server/modules/budget/`, `components/modules/budget/` | `npm run test:budget`; `docs/reference/budget.md` |
 | Vehicles | `lib/server/modules/vehicles/`, `components/modules/vehicles/` | `npm run test:vehicles` |
 | Shared module shell/configuration | `lib/modules/`, `scripts/module-config.mjs`, `components/modules/module-host.tsx`, `components/monura-app.tsx` | Module boundary/network tests; `docs/module-frontend-boundaries.md`, `docs/module-backend-boundaries.md` |
@@ -62,6 +62,12 @@
   Planning v6 before preparation and must fail closed afterwards until #90–#93.
   Read `docs/planning/recipes-module-handover.md`; preserve explicit assignments,
   the durable admission barrier and immutable history. Never auto-promote ownership.
+- #90's canonical and legacy recipe/ingredient/meal/import URLs are Recipes-owned
+  behind the unchanged production gate. Read `docs/planning/recipes-module-api.md`.
+  Recipe-only mutation admission takes its mutex before held Core row locks;
+  reads are database-read-only, cancellation discards only the owned client, and
+  queued writes revalidate the captured session. UI and cross-owner coordination
+  remain #91–#93; never use a Planning authorization fallback for a recipe alias.
 - Real credentials, tokens and local tester accounts belong outside tracked files.
   Tests use synthetic identities and disposable fixtures.
 - Preserve request cancellation, draft state, accessible editors and module error isolation.
