@@ -2,9 +2,9 @@
 
 Current runtime: [#93 integrated initialization, lifecycle and technical acceptance](recipes-module-acceptance.md) supersedes the staged rollout/initializer restrictions below. Existing data still requires explicit offline handover; the dated implementation and verification record remains historical.
 
-Stand: 08.11.2026. **Vom Benutzer genehmigt und als Epic #86 beauftragt.**
+Planstand: 08.11.2026. **Vom Benutzer genehmigt und als Epic #86 beauftragt.**
 Basis: `origin/main` auf `e721b8d` nach dem Merge von PR #85.
-Die lokale Instanz läuft mit dem funktional gleichen Feature-Stand `d187427`.
+Die lokale Instanz lief zu Planungsbeginn auf dem funktional gleichen Stand `d187427`.
 
 Umsetzungsstand 09.11.2026: #87–#93 sind technisch abgeschlossen. #87 definiert
 Vertrag und Koordination; #88 registriert Recipes/Core v2; #89 liefert den expliziten
@@ -14,11 +14,14 @@ unabhängigen Lebenszyklus, verifizierten Resume und echte Wiederherstellungspr�
 Die frühere Produktionssperre ist damit historisch. Bestehende Daten benötigen
 weiterhin den ausdrücklichen Handover; unvollständige Vorbereitung bleibt gesperrt.
 
-#94 dokumentiert den [Review-/Merge-Handover und die ausstehende menschliche Abnahme](recipes-module-review.md)
+#94 dokumentiert den [Review-/Merge-Handover und die menschliche Abnahme](recipes-module-review.md)
 sowie die [aktuelle Upgrade-/Rollback-Anleitung](recipes-module-operator.md).
-Epic #86 und #94 bleiben bis zur ausdrücklichen Benutzerabnahme offen. Die bestehende
-lokale Docker-Instanz wurde dadurch nicht aktualisiert. Abschnitt 3 beschreibt
-weiterhin den historischen Ausgangszustand vor der Auslagerung.
+Abschlussstand 10.11.2026: PR #95 ist gemergt (`061c5bb`); die separat beauftragte
+lokale Docker-Aktualisierung lief auf dem inhaltsgleichen Stand `f5b73e9` erfolgreich.
+Der Benutzer hat seine Funktionstests bestätigt und die Schliessung von #94 und
+Epic #86 ausdrücklich beauftragt. Die als unpraktikabel gemeldete Gestaltung der
+Einkaufslisten folgt als separater Benutzer-Issue/Auftrag ausserhalb dieses Scopes.
+Abschnitt 3 beschreibt weiterhin den historischen Ausgangszustand vor der Auslagerung.
 
 ## 1. Zielbild und genehmigter Umfang
 

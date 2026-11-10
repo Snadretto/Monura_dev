@@ -3,6 +3,13 @@
 Checkpoint: 2026-11-09 · [Epic #86](https://github.com/Snadretto/Monura_dev/issues/86)
 · [Issue #93](https://github.com/Snadretto/Monura_dev/issues/93).
 
+Subsequent closeout: PR #95 was merged and the separately requested local Docker
+upgrade completed on 2026-11-09. The user explicitly accepted their functional tests
+and authorized closing #94 / Epic #86 on 2026-11-10. See the
+[final review record](recipes-module-review.md) for that approval, successful main CI
+and the separate future shopping-list design work. Pending-acceptance/local-instance
+statements below describe this dated #93 checkpoint, before those later operations.
+
 Recipes is runtime-ready in the shared production catalog. Global configuration,
 explicit household assignment, active membership, current session revision and the
 owning schema remain independent requirements. Removing the development rollout

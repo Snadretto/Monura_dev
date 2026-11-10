@@ -21,8 +21,9 @@ review on 2026-10-25. See [recipe-planning acceptance and upgrade notes](docs/pl
 for scope, evidence and remaining device/production checks. Production rollout is a separate operation.
 The current standalone Recipes release is described in the
 [#94 review handover](docs/planning/recipes-module-review.md), with its
-[operator upgrade/rollback guide](docs/planning/recipes-module-operator.md). Human
-acceptance of this extraction remains separate from the older #68 approval.
+[operator upgrade/rollback guide](docs/planning/recipes-module-operator.md). The user
+accepted the extraction on 2026-11-10 and authorized closure of #94 / Epic #86.
+The reported shopping-list design concerns belong to a separate future user issue/order.
 
 ## Features
 
