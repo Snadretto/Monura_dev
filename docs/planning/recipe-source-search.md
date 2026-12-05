@@ -4,10 +4,15 @@ Status: provider access review started on **2026-12-05**. This document does not
 claim a delivered search feature or approved provider integration. Issue
 [#80](https://github.com/Snadretto/Monura_dev/issues/80) stays open.
 
-The user selected **Betty Bossi and Migusto only**. Additional sources belong to
-standalone [#117](https://github.com/Snadretto/Monura_dev/issues/117). An unavailable
-selected source must not be replaced without a new user decision. No paid service
-or provider account has been ordered, and no provider has been contacted.
+The latest user decision on **2026-12-05** limits #80 to **Betty Bossi only**.
+Migusto was initially selected alongside Betty Bossi, then explicitly deferred to
+standalone [#117](https://github.com/Snadretto/Monura_dev/issues/117). Its access
+findings below are retained as research for that separate issue; Migusto is no
+longer required to complete #80 or Epic #69. This change does not approve the
+browser-helper alternative or resolve Betty Bossi's outstanding access conditions.
+An unavailable selected source must not be replaced without a new user decision.
+No paid service or provider account has been ordered, and no provider has been
+contacted.
 
 ## Verified starting point
 
@@ -38,7 +43,7 @@ repository or used as a recipe-content fixture.
 | Provider | Technical observation | Conditions and outstanding access | Integration decision |
 | --- | --- | --- | --- |
 | Betty Bossi | Homepage and `robots.txt` returned HTTP 200. The homepage's recipe-search links use `/de/suche/`. Robots excludes `/de/suche/` and `/fr/recherche/` for all user agents. No automated search request was made to those routes. | AGB section 1 limits the platform to private use and requires prior written consent for commercial use. Section 14 contains restrictions on reproduction, transmission, modification, linking and redistribution of protected platform content. No documented third-party search API, applicable permission, API quota or integration price was confirmed by this review. | Do not implement automated search-page scraping or use internal endpoints to evade the excluded route. Obtain an approved integration route and usage terms, or ask the user to change scope. |
-| Migusto | Homepage, robots, FAQ and one public search request returned HTTP 200. `/de/rezept-uebersicht?q=R%C3%B6sti` returned a server-rendered result page titled for Rösti with matching recipe links. Robots allows public paths and excludes login/profile routes. | The footer's `/de/agb` points to Migros Account conditions. Direct retrieval of that redirect and Migros's general legal page returned HTTP 403; the browsing tool exposed only a JavaScript shell. Applicable recipe-search/reuse terms, attribution requirements, quotas and integration pricing remain unconfirmed. An accessible page and permissive robots are not a reuse licence or supported API contract. | Public search is technically feasible. Confirm the applicable terms and supported access before binding this source. The retrieval failure does not establish that Migusto prohibits integration. |
+| Migusto (deferred to #117) | Homepage, robots, FAQ and one public search request returned HTTP 200. `/de/rezept-uebersicht?q=R%C3%B6sti` returned a server-rendered result page titled for Rösti with matching recipe links. Robots allows public paths and excludes login/profile routes. | The footer's `/de/agb` points to Migros Account conditions. Direct retrieval of that redirect and Migros's general legal page returned HTTP 403; the browsing tool exposed only a JavaScript shell. Applicable recipe-search/reuse terms, attribution requirements, quotas and integration pricing remain unconfirmed. An accessible page and permissive robots are not a reuse licence or supported API contract. | Outside #80. Retain these findings for #117; confirm terms, supported access and renewed implementation selection there. The retrieval failure does not establish that Migusto prohibits integration. |
 
 Primary references checked:
 
@@ -59,15 +64,16 @@ recipe-search API quote.
 
 ## Required scope decision
 
-Issue #80 explicitly requires a new user decision if one of the two selected
-providers cannot be integrated as specified. There are two concrete paths:
+Issue #80 explicitly requires a new user decision if the selected provider cannot
+be integrated as specified. Deferring Migusto does not answer the remaining
+Betty Bossi access question. There are two concrete paths for Betty Bossi:
 
 1. **Retain direct search inside Monura (recommended for the original scope).**
-   First establish approved access and terms for both selected providers. The
+   First establish approved access and terms for Betty Bossi. The
    implementation below remains the target. Research is complete enough to ask
    the access questions below; the runtime integration is not delivered yet.
-2. **Approve an interim browser search helper.** Monura offers links to the two
-   providers' public search interfaces. Search results stay on their websites;
+2. **Approve an interim browser search helper.** Monura offers a link to Betty
+   Bossi's public search interface. Search results stay on its website;
    users return with a recipe URL and use the existing review/import workflow.
    Monura neither scrapes search pages nor presents an in-app result list. Opening
    the provider discloses the user's query/IP under that provider's own terms;
@@ -81,8 +87,9 @@ actually implemented and verified. Do not automatically close #80 or Epic #69.
 
 ## Questions ready for provider access clarification
 
-The project owner can request the following from each provider; sending a request
-is a separate action and has not been authorized or performed here:
+The project owner can request the following from Betty Bossi; sending a request
+is a separate action and has not been authorized or performed here. The same
+questions can be reused when assessing additional providers under #117:
 
 1. Is third-party, user-initiated recipe search permitted in a self-hosted private
    household app? Would the terms differ for a future free public app?
@@ -104,8 +111,9 @@ correspondence or credentials as proof.
 
 This is a design proposal, not a list of existing APIs or environment variables.
 
-1. Add a Recipes-owned source registry with exactly `betty-bossi` and `migusto`,
-   plus separate exchangeable server-side adapters. Model unavailable, rate-limited,
+1. Add a Recipes-owned source registry initially containing only `betty-bossi`,
+   with an exchangeable server-side adapter. Additional adapters belong to #117.
+   Model unavailable, rate-limited,
    timeout and provider-error states explicitly. Missing configuration must not
    affect recipe books, manual/URL entry or week plans.
 2. Add `POST /api/recipes/sources/search` with strict `{ provider, query }` input.
@@ -136,7 +144,7 @@ This is a design proposal, not a list of existing APIs or environment variables.
 
 ## Verification required for the runtime change
 
-Use synthetic provider replies, not copied provider recipes. Verify both adapters,
+Use synthetic provider replies, not copied provider recipes. Verify the Betty Bossi adapter,
 strict input/URL validation, bounded output, hostile text, redirects, timeout,
 cancellation, overload/cooldown, HTTP 429, missing configuration and malformed/error
 responses. Check that extra household fields are rejected and no household data or
