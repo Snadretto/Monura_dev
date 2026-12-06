@@ -149,6 +149,11 @@ Verification on 2026-12-06:
   search/selection/review/failure flow with synthetic responses.
 - `npm run build`: production app and all four operator CLIs passed.
 - `npm run check:installer`: shell syntax and ShellCheck passed.
+- The first remote CI stopped at the production dependency audit before tests.
+  Next.js and matching packages were patched from 15.5.28 to **15.5.29**, with
+  unrelated lock entries unchanged. Production and full audits now report zero
+  findings; the 958 regular tests, 12 PostgreSQL tests and production build were
+  repeated on the patched runtime. See [dependency evidence](../dependency-security.md).
 
 The initial broad test collection included archived release copies under `data/`;
 the root include fixes that discovery defect. A broad PostgreSQL run was interrupted
