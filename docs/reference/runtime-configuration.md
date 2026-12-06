@@ -53,6 +53,13 @@ Database config in `lib/server/config.ts`:
 | `MONURA_VEHICLE_OCR_URL` | Empty; optional self-hosted invoice OCR endpoint |
 | `MONURA_VEHICLE_OCR_TOKEN` | Empty; optional Bearer token for the OCR endpoint |
 | `MONURA_VEHICLE_OCR_TIMEOUT_MS` | `20000` |
+| `MONURA_RECIPE_SEARCH_ENABLED` | `false`; explicit activation of Betty Bossi search via the official Brave API after terms/account review |
+| `MONURA_RECIPE_SEARCH_BRAVE_API_KEY` | Empty; confidential server-only Search API key |
+| `MONURA_RECIPE_SEARCH_MONTHLY_LIMIT` | `500` attempts per app process/UTC month; resets on restart, so provider-side limits are needed for a spending ceiling |
+
+See [recipe search access, pricing, privacy and activation](../planning/recipe-source-search.md).
+Search uses Brave's index and shows only Betty Bossi recipe links inside Monura.
+No account/billing is created automatically; unavailable configuration affects only search.
 
 Remote database TLS accepts only `verify-full`; certificate validation is never bypassed. A DSN may
 use `sslrootcert` for a private CA. `disable` must be explicit and is reserved for local or isolated

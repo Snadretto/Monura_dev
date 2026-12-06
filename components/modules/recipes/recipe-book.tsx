@@ -110,6 +110,7 @@ export function RecipeBook({ apiClient = requestJson, onChanged }: { apiClient?:
     <div className="panel-heading"><div><p className="panel-kicker">Recipes</p><h2>Your household recipe book</h2></div>
       <div className="item-actions"><button className="button button-secondary" type="button" disabled={pending || editorRecipe !== undefined || importMounted} onClick={() => { setStarterMounted(true); setStarterOpen(true); }}>Add Swiss starter recipes</button>
         <button className="button button-secondary" type="button" disabled={pending || starterMounted || editorRecipe !== undefined} onClick={() => { setImportMounted(true); setImportOpen(true); }}>{importMounted ? "Resume URL import" : "Import recipe from URL"}</button>
+        <button className="button button-secondary" type="button" disabled={pending || starterMounted || editorRecipe !== undefined} onClick={() => { setImportMounted(true); setImportOpen(true); }}>Search Betty Bossi</button>
         <button className="button button-primary" type="button" disabled={pending || starterMounted || importMounted} onClick={() => editorRecipe === undefined ? openEditor(null) : setEditorOpen(true)}>{editorRecipe === undefined ? "New recipe" : "Resume recipe draft"}</button></div>
     </div>
     <div className="recipe-filters">

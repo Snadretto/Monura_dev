@@ -34,6 +34,13 @@ integrations; Recipes-only never infers stock or queries those owners.
 
 Payload validators reject unexpected fields. Empty bodies are allowed by `readJsonBody`, but service update functions reject empty update payloads.
 
+[#80 source search](../planning/recipe-source-search.md) accepts only
+`provider: "betty-bossi"`, 1–120 characters of recipe/ingredient `query` text and
+`terms_accepted: true`. Extra household fields and arbitrary destinations are
+rejected. The fixed Brave API transport and independent Betty Bossi recipe-URL
+allowlist bound results; titles/links stay transient and search writes no domain
+records. Missing configuration, cooldown, quota and provider errors stay isolated.
+
 Recipe quantities and rounding for #68 follow the
 [RP-01 contract](../planning/recipe-meal-planning-contract.md#3-mengen-genauigkeit-und-grenzen).
 The shared exact helpers and [safe Pantry unit changes](../pantry-quantity-conversion.md)

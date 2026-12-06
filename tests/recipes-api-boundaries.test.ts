@@ -7,9 +7,16 @@ const loaders = vi.hoisted(() => ({ loadRecipesBackend: vi.fn(), loadPlanningBac
 vi.mock("@/lib/server/module-backend-loader", () => loaders);
 import { getActiveSession } from "@/lib/server/auth";
 import { KEYCLOAK_REDIRECT_URI } from "@/lib/server/config";
+import { POST as searchSource } from "@/app/api/recipes/sources/search/route";
 const saved = process.env.MONURA_ENABLED_MODULES;
 afterEach(() => { vi.clearAllMocks(); vi.unstubAllEnvs(); if (saved === undefined) delete process.env.MONURA_ENABLED_MODULES; else process.env.MONURA_ENABLED_MODULES = saved; });
 const params = { params: Promise.resolve({ id: "00000000-0000-4000-8000-000000000090" }) };
+
+it("authenticates source search before loading the Recipes backend", async () => {
+  process.env.MONURA_ENABLED_MODULES = "recipes";
+  const response = await searchSource(new NextRequest("http://localhost/api/recipes/sources/search", { method: "POST" }));
+  expect(response.status).toBe(401); expect(loaders.loadRecipesBackend).not.toHaveBeenCalled();
+});
 
 it.each(recipeRoutePairs)("$legacyPath exports exactly the canonical guarded methods", pair => {
   for (const method of recipeHttpMethods) expect((pair.legacy as Record<string,unknown>)[method]).toBe((pair.canonical as Record<string,unknown>)[method]);

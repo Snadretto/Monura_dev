@@ -1,5 +1,15 @@
 # Monura implementation and release checkpoint
 
+## External search implementation (#80, 2026-12-06)
+
+[Betty Bossi search](planning/recipe-source-search.md) now has an optional Recipes-owned
+implementation through the official Brave Search API. Search results appear in
+Monura, remain transient and hand selected links to the existing explicit URL
+preview/review workflow. Migusto and other recipe sources are deferred to #117.
+Search is disabled by default; operator account/key/terms configuration, a live
+provider check and human acceptance remain pending. No deployment, provider account,
+paid purchase or change to the historical acceptance records below is implied.
+
 ## Current status (2026-11-09)
 
 Epic #68/#70–#78 is merged through PR #83; the separate Vehicles #47 work is merged

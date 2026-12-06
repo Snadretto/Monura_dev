@@ -43,6 +43,7 @@ All data APIs except `/api/health` and `/api/auth-config` require `requireApiSes
 | `/api/recipes/pantry-stock` | `GET` | Recipes + Pantry, authorized dated stock snapshot; exact old `/api/planning/pantry-stock` alias. |
 | `/api/recipes/ingredients/[id]/pantry-link` | `PUT`, `DELETE` | Recipes + Pantry, explicit stable UUID/integer pair and expected revision; exact old Planning alias. |
 | `/api/recipes/import`, `/api/recipes/import/confirm` | `POST` | Read-only bounded preview, reviewed atomic save; exact old recipe-import aliases. |
+| `/api/recipes/sources/search` | `POST` | Recipes read access plus POST CSRF/revision checks; Betty Bossi results via the optional official Brave API. Strict `provider`, `query`, `terms_accepted` input; no writes or legacy alias. [Search contract](../planning/recipe-source-search.md). |
 | `/api/planning/recipe-import` | `POST` | Recipes-owned alias. Public Recipe JSON-LD → editable preview, no writes. See [URL import contract](../planning-recipe-url-import.md). |
 | `/api/planning/recipe-import/confirm` | `POST` | Recipes-owned alias. Reviewed recipe and explicit ingredient choices → atomic 201 `{ recipe }`; no provider fetch/stock/list changes. |
 | `/api/health` | `GET` | Returns `{ status: "ok" }`. |

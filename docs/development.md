@@ -64,6 +64,10 @@ ShellCheck executable; CI's Ubuntu image supplies it.
 
 ## Real PostgreSQL
 
+Vitest collects only `tests/**/*.test.{ts,tsx}` from the active root application.
+Archived Docker release trees below `data/` must not be collected as additional
+suites; browser specifications remain in their dedicated Playwright runners.
+
 Use a dedicated disposable PostgreSQL 16 database, with privileges to create the temporary
 schemas and restricted test roles used by the suites. Supply its URL through your local
 environment as `MONURA_TEST_DATABASE_URL`, then run `npm run test:postgres`.

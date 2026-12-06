@@ -19,6 +19,7 @@ await build({ entryPoints: [path.join(root, "tests/e2e/recipes-ui/entry.tsx")], 
   alias: { "next/dynamic": path.join(root, "tests/e2e/recipes-ui/dynamic.tsx") },
   logLevel: "silent" });
 const assets = new Map([
+  ["/brave-search-logo.svg", { type: "image/svg+xml", body: await readFile(path.join(root, "public/brave-search-logo.svg")) }],
   ["/ui.js", { type: "text/javascript", body: await readFile(output) }],
   ["/globals.css", { type: "text/css", body: await readFile(path.join(root, "app/globals.css")) }],
   ["/workspace.css", { type: "text/css", body: await readFile(path.join(root, "app/workspace.css")) }],
