@@ -169,3 +169,24 @@ The unmodified `public/brave-search-logo.svg` comes from Brave's [official brand
 assets](https://brave.com/brave-branding-assets/) ([source SVG](https://brave.com/static-assets/images/brave-logo-sans-text.svg)).
 The logo remains Brave's trademark and is used for contractual attribution; no AGPL
 relicensing or endorsement of Monura is claimed.
+
+## Separately requested local test deployment, 2026-12-06
+
+The user subsequently requested the local Docker update for testing. The local
+app at `http://localhost:8000` now runs runtime commit **aa5edee**, image
+`monura-local-dev:recipe-search-aa5edee`, with Node **24.23.0** and Next **15.5.29**.
+A separate immutable source copy and new dependency/cache volumes preserve the
+previous release. Both databases, uploads and private configuration were backed
+up and verified before replacement; original recovery data was retained.
+
+Owning schemas/restricted role, existing member/admin login and enabled APIs were
+verified. Real desktop/mobile browser smoke checks confirmed the new search UI,
+retained unsaved import drafts and the authenticated/private search response.
+All existing application-table fingerprints, migration history, original recovery
+database and upload-file hashes remained unchanged after the read-only checks.
+Private backup/rollback metadata and screenshots remain outside tracked files.
+
+No Brave key was present in local configuration. Search remains disabled and the
+live route correctly reports `unavailable`; only the UI/import flow can be tested
+until the operator configures the key and enables the integration. No paid service,
+live Brave success or human acceptance is inferred from this local deployment.

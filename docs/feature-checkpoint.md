@@ -10,6 +10,12 @@ Search is disabled by default; operator account/key/terms configuration, a live
 provider check and human acceptance remain pending. No deployment, provider account,
 paid purchase or change to the historical acceptance records below is implied.
 
+The user separately requested a local test update on 2026-12-06. Runtime commit
+`aa5edee` is now deployed at `http://localhost:8000`; owning verification, real
+member/admin APIs and desktop/mobile search UI checks passed, with existing data,
+migration history and uploads preserved. No Brave API key is configured, so search
+stays disabled pending operator activation. See the [local deployment record](planning/recipe-source-search.md#separately-requested-local-test-deployment-2026-12-06).
+
 ## Current status (2026-11-09)
 
 Epic #68/#70–#78 is merged through PR #83; the separate Vehicles #47 work is merged
