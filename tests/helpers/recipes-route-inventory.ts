@@ -15,7 +15,7 @@ export const RECIPES_ROUTE_ALIASES: Readonly<Record<string, string>> = Object.fr
   "app/api/planning/recipe-import/confirm/route.ts": "app/api/recipes/import/confirm/route.ts",
   "app/api/planning/starter-recipes/route.ts": "app/api/recipes/starter-recipes/route.ts"
 });
-export const RECIPES_CANONICAL_ROUTES = [...Object.values(RECIPES_ROUTE_ALIASES), "app/api/recipes/sources/search/route.ts"];
+export const RECIPES_CANONICAL_ROUTES = Object.values(RECIPES_ROUTE_ALIASES);
 
 export function guardedRouteSource(file: string): string {
   const original = readFileSync(path.resolve(file), "utf8");

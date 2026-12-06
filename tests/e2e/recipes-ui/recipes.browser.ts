@@ -15,7 +15,7 @@ async function install(page: Page) {
     recipes: { a: [structuredClone(recipe)], b: [{ ...structuredClone(recipe), title: "Household B dinner" }] } as Record<string, Recipe[]>,
     ingredients: [structuredClone(ingredient)] as PlanningIngredient[], meals: [] as PlannedMeal[],
     imported: [] as { templateId: string; templateVersion: number; recipeId: string }[],
-    failBook: false, failSave: false, failSearch: false,
+    failBook: false, failSave: false,
     lists: [] as ShoppingList[], runs: [] as ProcurementRun[], preview: null as ProcurementPreview | null,
     stock: { readAt: "2026-11-09T00:00:00Z", catalog: [{ id: 7, referenceId: "00000000-0000-4000-8000-000000000007", name: "Rice catalog", unit: "g", category: "Pantry", createdAt: "2026-11-09", updatedAt: "2026-11-09" }],
       positions: [{ id: 1, standardItemId: 7, name: "Rice stock", storageZone: "Shelf", quantity: "200", unit: "g", bestBefore: null }] }
@@ -86,11 +86,6 @@ async function install(page: Page) {
       }
       return json({ result: { added: ids.length, skipped: 0, recipeIds: ids } });
     }
-    if (path === "/api/recipes/sources/search" && method === "POST") return json({ search: {
-      provider: "betty-bossi", engine: "brave", status: state.failSearch ? "unavailable" : "ok",
-      message: state.failSearch ? "Synthetic search configuration unavailable" : undefined,
-      results: state.failSearch ? [] : [{ title: "Synthetic Betty Bossi roast", url: "https://www.bettybossi.ch/de/rezepte/rezept/synthetic-roast-12345678/" }]
-    } });
     if (path === "/api/recipes/import" && method === "POST") return json({ preview: {
       sourceUrl: body!.url, warnings: [], recipes: [{ title: "Imported rice", baseServings: "2", instructions: "Cook carefully.", attribution: "Synthetic source", warnings: [],
         ingredients: [{ original: "300 g Rice", name: "Rice", quantity: "300", unit: "g" }] }]
@@ -203,30 +198,6 @@ test("all 50 Swiss choices stay explicit and closed selection drafts survive", a
   expect(ui.calls.filter(row => row.method === "POST").map(row => row.body)).toEqual([{ catalog_version: 1, template_ids: [catalogData.recipes.find(row => row.title === "Rösti mit Spiegelei")!.id], resolutions: [] }]);
   await page.evaluate(() => window.scrollTo(0, 0));
   await info.attach("swiss-recipe", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
-});
-
-test("Betty Bossi search shows indexed results in Monura and hands off to explicit review", async ({ page, ui }, info) => {
-  await page.goto("/#recipes"); await page.getByRole("button", { name: "Search Betty Bossi", exact: true }).click();
-  const editor = page.getByRole("dialog");
-  await editor.getByLabel("Betty Bossi search").fill("Schweinebraten");
-  expect(ui.calls.some(row => row.path === "/api/recipes/sources/search")).toBe(false);
-  await editor.getByRole("checkbox", { name: /I agree to follow/ }).check();
-  await editor.getByRole("button", { name: "Find Betty Bossi recipes" }).click();
-  await expect(editor.getByText("Synthetic Betty Bossi roast", { exact: true })).toBeVisible();
-  expect(ui.calls.filter(row => row.path === "/api/recipes/sources/search").map(row => row.body)).toEqual([{ provider: "betty-bossi", query: "Schweinebraten", terms_accepted: true }]);
-  await fits(page); await info.attach("betty-bossi-search", { body: await page.screenshot(), contentType: "image/png" });
-  await editor.getByRole("button", { name: "Use recipe link" }).click();
-  await expect(editor.getByLabel("Recipe page URL")).toHaveValue("https://www.bettybossi.ch/de/rezepte/rezept/synthetic-roast-12345678/");
-  expect(ui.calls.some(row => row.path === "/api/recipes/import")).toBe(false);
-  await editor.getByRole("button", { name: "Read recipe source" }).click();
-  await expect(editor.getByLabel("Recipe title")).toHaveValue("Imported rice");
-  expect(ui.calls.some(row => row.path.endsWith("/confirm"))).toBe(false);
-  ui.state.failSearch = true; await editor.getByRole("button", { name: "Find Betty Bossi recipes" }).click();
-  await expect(editor.getByRole("alert")).toContainText("Synthetic search configuration unavailable");
-  await expect(editor.getByLabel("Recipe title")).toHaveValue("Imported rice");
-  await page.keyboard.press("Escape"); await page.getByRole("button", { name: "Resume URL import" }).click();
-  await expect(page.getByRole("dialog").getByLabel("Recipe title")).toHaveValue("Imported rice");
-  await expect(page.getByText("Synthetic Betty Bossi roast", { exact: true })).toHaveCount(0);
 });
 
 test("URL import keeps source content unconfirmed until identity and review are explicit", async ({ page, ui }, info) => {

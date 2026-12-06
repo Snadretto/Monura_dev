@@ -187,17 +187,6 @@ across every household to be explicitly resolved first. Checked purchase history
 receipts remain Planning-owned. The explicit offline `lifecycle-plan`/`lifecycle-apply`
 commands remain available with verified backup/stopped-writer requirements.
 
-### Optional recipe search
-
-For optional Betty Bossi recipe search via the official Brave API, see
-[source-search activation, account limits and privacy](../docs/planning/recipe-source-search.md).
-New Compose definitions pass `MONURA_RECIPE_SEARCH_ENABLED` (default `false`),
-`MONURA_RECIPE_SEARCH_BRAVE_API_KEY` (empty) and `MONURA_RECIPE_SEARCH_MONTHLY_LIMIT`
-(default `500`). Existing generated deployments need the environment mappings added
-explicitly; adding settings only to `.env` does not update an older Compose file.
-No provider account or paid service is created by the installer. Review conditions
-and spending limits before activation.
-
 ### Optional vehicle invoice OCR
 
 Vehicle invoice reviews work without an OCR engine by pasting recognized text. To extract protected

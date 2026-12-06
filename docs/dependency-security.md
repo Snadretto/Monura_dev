@@ -24,6 +24,10 @@ development dependencies) audits report **zero findings** on 2026-12-06. Applica
 checks and the production build are repeated on the patched runtime; the #80 issue
 and PR record the results separately from live-provider or deployment acceptance.
 
+The user subsequently withdrew public recipe search. The independent security
+patch and its audit gates are retained; the withdrawn provider integration is not
+a prerequisite for this fix. The final PR describes the retained fixes and cleanup.
+
 ## Recipe import dependencies (2026-11-08)
 
 The [reviewed URL importer (#79)](planning-recipe-url-import.md) adds direct runtime

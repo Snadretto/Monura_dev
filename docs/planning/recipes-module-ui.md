@@ -1,12 +1,5 @@
 # Owning Recipes UI (#91)
 
-Current #80 addition: **Search Betty Bossi** in the Recipe book opens the URL-import
-drawer with explicit search, linked conditions and in-app indexed results via
-Brave. Selected URLs enter the existing preview/review flow without overwriting a
-draft or saving automatically. Search failures stay isolated. See the
-[access/configuration and UI contract](recipe-source-search.md). Live provider
-verification and human acceptance remain distinct from synthetic browser checks.
-
 Current runtime: [#93 integrated initialization, lifecycle and technical acceptance](recipes-module-acceptance.md) supersedes the staged rollout/initializer restrictions below. Existing data still requires explicit offline handover; the dated implementation and verification record remains historical.
 
 Current integration checkpoint (#92): [authorized stock/runs/shopping review](recipes-module-integrations.md)

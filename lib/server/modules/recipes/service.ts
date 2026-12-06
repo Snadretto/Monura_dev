@@ -7,7 +7,6 @@ export {
 export { fetchPlannedMeals, getPlannedMeal, createPlannedMeal, updatePlannedMeal, refreshPlannedMeal, deletePlannedMeal } from "./meal-service";
 export { fetchStarterCatalog, importStarterRecipes } from "./starter-service";
 export { previewRecipeUrlImport, saveImportedRecipe } from "./recipe-import-service";
-export { searchRecipeSource } from "./source-search-service";
 
 export { readRecipesProcurementSource, readRecipeMealRange } from "./integration-service";
 export { setRecipePantryLink, validatePantryLink } from "./pantry-link-service";

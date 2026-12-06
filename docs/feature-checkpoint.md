@@ -1,20 +1,20 @@
 # Monura implementation and release checkpoint
 
-## External search implementation (#80, 2026-12-06)
+## Public recipe search deferred (#80, 2026-12-06)
 
-[Betty Bossi search](planning/recipe-source-search.md) now has an optional Recipes-owned
-implementation through the official Brave Search API. Search results appear in
-Monura, remain transient and hand selected links to the existing explicit URL
-preview/review workflow. Migusto and other recipe sources are deferred to #117.
-Search is disabled by default; operator account/key/terms configuration, a live
-provider check and human acceptance remain pending. No deployment, provider account,
-paid purchase or change to the historical acceptance records below is implied.
+The user withdrew public recipe search from the current release and deferred any
+future implementation to a separate later decision. The search UI, endpoint,
+provider adapter, assets and configuration have been removed completely. Existing
+reviewed single-URL import (#79), recipe books and week plans remain available.
+#80 is a deferred standalone backlog item and no longer a completion requirement
+of Epic #69; #81's confirmed stock movements remain in that epic. Additional
+sources stay in independent #117 and require a new scope/access/cost decision.
 
-The user separately requested a local test update on 2026-12-06. Runtime commit
-`aa5edee` is now deployed at `http://localhost:8000`; owning verification, real
-member/admin APIs and desktop/mobile search UI checks passed, with existing data,
-migration history and uploads preserved. No Brave API key is configured, so search
-stays disabled pending operator activation. See the [local deployment record](planning/recipe-source-search.md#separately-requested-local-test-deployment-2026-12-06).
+The independent Next.js **15.5.29** security patch and root-only Vitest discovery
+fix are retained. This withdrawal does not grant new human acceptance or change
+the historical ownership/release records below. The previously deployed search
+preview is being replaced on the separately authorized local Docker instance;
+private recovery copies retain its historical deployment evidence.
 
 ## Current status (2026-11-09)
 

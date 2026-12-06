@@ -2,7 +2,6 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { EditorDrawer } from "@/components/ui/editor-drawer";
-import { RecipeSourceSearch } from "./recipe-source-search";
 import { requestJson } from "@/lib/client/api-client";
 import { RECIPE_UNITS } from "@/lib/client/recipe-helpers";
 import { areQuantityUnitsCompatible, parseRecipeQuantity, parseServings, type QuantityUnit } from "@/lib/quantities";
@@ -123,7 +122,6 @@ export function RecipeUrlImporter({ open, apiClient, onClose, onDiscard, onSaved
     <div className="panel-heading"><h2>Import recipe from URL</h2><button type="button" className="button button-secondary" disabled={pending === "save"} onClick={close}>Close import</button></div>
     <p>Public pages with Schema.org Recipe data are supported. Review the source and every field before saving. Closing keeps your draft in this household.</p>
     <p role={error ? "alert" : undefined} className="recipe-error" tabIndex={-1} ref={errorRef}>{error}</p>
-    <RecipeSourceSearch open={open} disabled={Boolean(pending)} apiClient={apiClient} onSelect={source => { if (!busy.current) { setUrl(source); setError(""); } }} />
     <form className="recipe-form" onSubmit={event => void fetchPreview(event)}>
       <label>Recipe page URL<input required type="url" maxLength={2048} disabled={Boolean(pending)} value={url} onChange={event => setUrl(event.target.value)} placeholder="https://…" /></label>
       <div className="item-actions"><button className="button button-secondary" type="submit" data-household-edit disabled={Boolean(pending)}>{pending === "fetch" ? "Reading source…" : "Read recipe source"}</button>

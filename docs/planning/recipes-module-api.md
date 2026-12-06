@@ -1,11 +1,5 @@
 # Recipes-owned API checkpoint (#90)
 
-Current #80 addition: [Betty Bossi search through the official Brave API](recipe-source-search.md)
-adds `/api/recipes/sources/search` (POST, Recipes read context plus normal POST
-CSRF/revision checks). The integration is optional, disabled without explicit
-configuration and writes no domain data. Search results are transient; selecting a
-link hands off to the existing reviewed importer. It has no legacy alias.
-
 Current runtime: [#93 integrated initialization, lifecycle and technical acceptance](recipes-module-acceptance.md) supersedes the staged rollout/initializer restrictions below. Existing data still requires explicit offline handover; the dated implementation and verification record remains historical.
 
 Current integration checkpoint (#92): [authorized stock/runs/shopping review](recipes-module-integrations.md)
