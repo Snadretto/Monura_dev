@@ -189,5 +189,35 @@ stacked on the independent security/test corrections in #118.
 The archive runs verify real database/upload/configuration restore and the matching
 published old operator; they do not constitute a fresh end-to-end Keycloak/browser
 recovery run. That release-level run, human walkthrough and deployment remain
-separate. The local Docker application was not upgraded for #81. GitHub CI is
+separate. At the initial review handover, the local Docker application had not
+been upgraded for #81; the separately requested update is recorded below. GitHub CI is
 independent of these local results and must be checked on the final PR head.
+
+### Requested local test deployment (2026-12-07)
+
+The user explicitly requested the update before merging. The local instance at
+`http://localhost:8000` now runs immutable runtime commit `01a8d4a` (Node 24.23.0,
+Next 15.5.29), with its own dependency/cache volumes and Pantry v5. Production
+infrastructure, global module selection and household grants were not changed.
+
+The app and local identity provider were quiesced for a verified consistent backup
+of the application DB, Keycloak DB, uploads and private configuration. The offline
+operator applied only Pantry v5 and verified owning schemas/restricted grants.
+Existing application rows and original migration entries are unchanged; only the
+expected v5 entry and two empty history tables were added. The original recovery
+database, immutable ownership journal and upload contents are preserved.
+
+Real member/admin login, all existing owning APIs, all three new booking workspaces,
+confirmation/CSRF rejection and logout passed. Real desktop/mobile browsers opened
+purchase, cooking and history dialogs and checked retained editor state/layout.
+Browser domain mutations were blocked, and no stock booking was posted. A final
+fingerprint comparison confirms unchanged domain data/uploads; normal login/audit
+metadata is allowed to advance. Human workflow acceptance remains pending.
+
+Local read-only source binds need the normal generated build directories before
+Docker can mount the dependency/cache volumes. The first container preflight
+stopped before any migration because these mountpoints were absent; the old app
+was restored with v4 intact. After the regular release install/build and bytewise
+verification of tracked source against the commit, a fresh backup/retry completed.
+Both backups and the scoped recovery history remain private and retained. The
+local update journal is complete; no production rollout or PR merge was performed.

@@ -17,8 +17,15 @@ tests plus both separately executed real-archive round-trips; 18 desktop/mobile
 component-browser cases; production build/operator CLIs and installer checks.
 The [evidence and pending human walkthrough](planning/stock-booking-contract.md#verification-and-release)
 distinguish these checks from a fresh full Keycloak/browser recovery release run.
-The local Docker instance remains on the preceding release. #81 remains open for
-review/acceptance; merging #118 and retargeting #119 to `main` come before its merge.
+Following the user's separate deployment request, the local Docker instance now
+runs runtime commit `01a8d4a` at `http://localhost:8000` with Pantry v5. Both databases,
+uploads and private configuration were backed up before the upgrade. All existing
+domain rows, uploads, historical migrations and the original recovery database are
+preserved. Real member/admin login, protected booking APIs and desktop/mobile
+booking dialogs were checked without posting any stock movement. The private local
+update journal is complete; this technical smoke does not imply human acceptance.
+#81 remains open for review/acceptance; merging #118 and retargeting #119 to `main`
+come before its merge.
 
 ## Public recipe search deferred (#80, 2026-12-06)
 
