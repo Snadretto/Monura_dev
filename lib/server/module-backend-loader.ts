@@ -13,6 +13,11 @@ export async function loadPantryBackend() {
   return import("@/lib/server/modules/pantry/service");
 }
 
+export async function loadPantryBookingBackend() {
+  requireBackendEnabled("pantry");
+  return import("@/lib/server/modules/pantry/booking-service");
+}
+
 export async function loadPlanningBackend() {
   requireBackendEnabled("planning");
   return import("@/lib/server/modules/planning/service");

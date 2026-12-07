@@ -19,6 +19,12 @@ for current scope and upgrade checks. A production rollout remains a separate op
 requires [explicit original-household confirmation](../docs/household-operations.md), including
 legacy data in globally disabled modules.
 
+[#81 confirmed stock bookings](../docs/planning/stock-booking-contract.md) add Pantry
+v5 history tables. Use the existing reviewed backup/maintenance/upgrade flow; no
+inventory reset or stock backfill is required. Purchase confirmation needs Planning
+and Pantry, cooking confirmation needs Recipes and Pantry, and history/correction only
+needs Pantry. This code checkpoint alone does not authorize a rollout.
+
 You need:
 
 1. SSH access to a Linux server.

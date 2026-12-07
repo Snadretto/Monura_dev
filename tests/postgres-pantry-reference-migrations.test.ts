@@ -11,9 +11,10 @@ describePg("stable Pantry references: upgrade and schema verification", () => {
   afterAll(async () => { await f?.close(); });
   async function seed() { return f.run(f.a, "pantry", async context => { await pantry.createZone(context, { name: "Shelf" }); const standard = await pantry.createStandardItem(context, { name: "Rice", category: "Pantry", unit: "kg" }); await pantry.createItem(context, { standard_item_id: standard.id, storage_zone: "Shelf", quantity: 0.5 }); return standard; }); }
   async function v3() {
+    await f.pool.query("DROP TABLE pantry_stock_booking_events, pantry_stock_bookings");
     await f.pool.query("DROP TRIGGER monura_pantry_reference_immutable ON pantry_standard_items");
     await f.pool.query("ALTER TABLE pantry_standard_items DROP COLUMN reference_id");
-    await f.pool.query("DELETE FROM monura_module_migrations WHERE module_id='pantry' AND version=4");
+    await f.pool.query("DELETE FROM monura_module_migrations WHERE module_id='pantry' AND version>=4");
     resetModuleDatabaseReadinessForTesting("pantry");
   }
   it("backfills UUIDs without changing legacy records and keeps them over restart", async () => {

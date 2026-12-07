@@ -5,6 +5,8 @@ import { assertOutsideHouseholdWork } from "./execution-scope";
 import { withHouseholdTransaction, type HouseholdSessionSnapshot } from "./context";
 
 const requirements = {
+  "stock-purchase": ["planning", "pantry"],
+  "stock-cooking": ["recipes", "pantry"],
   "recipes-pantry": ["recipes", "pantry"],
   "recipes-planning": ["planning", "recipes"],
   "recipes-procurement": ["planning", "recipes", "pantry"]

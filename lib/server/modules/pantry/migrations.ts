@@ -1,6 +1,7 @@
 import type { ModuleMigration } from "@/lib/server/db";
 import { PANTRY_HOUSEHOLD_MIGRATION } from "@/lib/server/modules/pantry/household-migration";
 import { PANTRY_REFERENCE_MIGRATION } from "./reference-migration";
+import { PANTRY_BOOKING_MIGRATION, PANTRY_BOOKING_TABLES } from "./booking-migration";
 import {
   canonicalMigrationPayload,
   defineSqlMigration
@@ -12,6 +13,7 @@ import {
 } from "@/lib/server/modules/pantry/schema-contracts";
 
 export const PANTRY_OWNED_TABLES = [
+  ...PANTRY_BOOKING_TABLES,
   "items",
   "zones",
   "pantry_standard_items"
@@ -135,5 +137,6 @@ export const PANTRY_MIGRATIONS = [
   ),
   pantryPolicyMigration,
   PANTRY_HOUSEHOLD_MIGRATION,
-  PANTRY_REFERENCE_MIGRATION
+  PANTRY_REFERENCE_MIGRATION,
+  PANTRY_BOOKING_MIGRATION
 ] as const;

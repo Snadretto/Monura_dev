@@ -42,6 +42,9 @@ const CORE_ROUTE_INVENTORY = [
 const MODULE_ROUTE_INVENTORY = {
   recipes: [...RECIPES_CANONICAL_ROUTES, ...Object.keys(RECIPES_ROUTE_ALIASES)],
   pantry: [
+    "app/api/pantry/stock-bookings/route.ts",
+    "app/api/pantry/stock-bookings/[id]/route.ts",
+    "app/api/pantry/stock-bookings/[id]/reverse/route.ts",
     "app/api/items/[id]/adjust/route.ts",
     "app/api/items/[id]/route.ts",
     "app/api/items/route.ts",
@@ -52,6 +55,7 @@ const MODULE_ROUTE_INVENTORY = {
     "app/api/zones/route.ts"
   ],
   planning: [
+    "app/api/planning/stock-bookings/route.ts",
     "app/api/planning/procurement-runs/[id]/cancel/route.ts",
     "app/api/planning/procurement-runs/[id]/close/route.ts",
     "app/api/planning/procurement-runs/[id]/preview/route.ts",
@@ -200,7 +204,8 @@ describe("module route inventory", () => {
         const expectedGuard = `withHouseholdApiTransaction(request, "${moduleId}"`;
 
         expect(handlers.length, `${routeFile} must export at least one direct handler`).toBeGreaterThan(0);
-        const boundarySource = routeFile === "app/api/planning/procurement-runs/[id]/route.ts"
+        const boundarySource = /app\/api\/(planning|recipes)\/stock-bookings\/route.ts/.test(routeFile)
+          ? readFileSync(path.resolve("lib/server/integrations/stock-bookings.ts"),"utf8") : routeFile === "app/api/planning/procurement-runs/[id]/route.ts"
           ? readFileSync(path.resolve("lib/server/integrations/recipes-runs.ts"),"utf8") : source;
         expect(boundarySource).toContain('from "@/lib/server/households/http"');
 

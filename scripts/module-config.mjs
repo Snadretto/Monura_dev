@@ -98,7 +98,7 @@ export const MODULE_EXTENSION_CATALOG = Object.freeze([
   Object.freeze({ id: "recipes-pantry", ownerModuleId: "pantry", hostModuleId: "recipes",
     requiredModuleIds: Object.freeze(["recipes", "pantry"]), label: "Recipe stock",
     metadata: Object.freeze({ description: "Explicit ingredient identities and authorized Pantry stock review." }),
-    capabilities: Object.freeze(["recipes.pantry.stock"]) }),
+    capabilities: Object.freeze(["recipes.pantry.stock", "recipes.pantry.cooking"]) }),
   Object.freeze({ id: "recipes-planning", ownerModuleId: "planning", hostModuleId: "recipes",
     requiredModuleIds: Object.freeze(["recipes", "planning"]), label: "Recipe procurement runs",
     metadata: Object.freeze({ description: "Explicit Planning-owned runs for weekly meals." }),
@@ -119,7 +119,8 @@ export const MODULE_EXTENSION_CATALOG = Object.freeze([
     }),
     capabilities: Object.freeze([
       "pantry.planning.restock",
-      "pantry.planning.expiry-guidance"
+      "pantry.planning.expiry-guidance",
+      "pantry.planning.put-away"
     ])
   })
 ]);

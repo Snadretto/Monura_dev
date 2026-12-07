@@ -131,6 +131,13 @@ Recipes + Planning enables procurement runs; reviewed stock-aware shopping confi
 requires all three. The Recipes-only UI issues no Planning/Pantry requests. Existing Pantry identities remain preserved;
 names such as “Ei” and “Eier” never create a stock link automatically.
 
+[#81's confirmed stock bookings](docs/planning/stock-booking-contract.md) add explicit
+purchase put-away (Planning + Pantry) and cooking consumption (Recipes + Pantry).
+Both support actual quantities and split lots; Pantry owns atomic stock/receipt
+writes, duplicate protection and independent correction/reversal history. Checking
+a shopping item still never changes stock. Pantry v5 adds history tables without
+rebuilding existing inventory. Deployment and human acceptance remain separate.
+
 Backend table, route, migration, disable/reactivation, purge, and recovery ownership is documented in
 [`docs/module-backend-boundaries.md`](docs/module-backend-boundaries.md).
 Frontend shell, module entry, standalone Planning, request-isolation, and optional integration

@@ -2,6 +2,7 @@ export type ModuleId = "pantry" | "planning" | "budget" | "vehicles" | "recipes"
 
 export type ModuleCapability =
   | "recipes.pantry.stock"
+  | "recipes.pantry.cooking"
   | "recipes.planning.runs"
   | "planning.recipes.procurement"
   | "pantry.inventory"
@@ -22,7 +23,8 @@ export type ModuleCapability =
   | "vehicles.fleet"
   | "vehicles.records"
   | "pantry.planning.restock"
-  | "pantry.planning.expiry-guidance";
+  | "pantry.planning.expiry-guidance"
+  | "pantry.planning.put-away";
 
 export type ModuleMetadata = {
   symbol: string;

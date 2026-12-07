@@ -1,5 +1,11 @@
 # Recipes stock and procurement integrations (#92)
 
+Follow-up [#81 adds explicit physical stock bookings](stock-booking-contract.md):
+Planning + Pantry purchase put-away, Recipes + Pantry cooking confirmation and
+Pantry-only immutable history/correction/reversal. These are separate confirmed
+actions. The #92 stock views and procurement-list confirmation described below
+retain their existing behavior and never move stock automatically.
+
 Current runtime: [#93 integrated initialization, lifecycle and technical acceptance](recipes-module-acceptance.md) supersedes the staged rollout/initializer restrictions below. Existing data still requires explicit offline handover; the dated implementation and verification record remains historical.
 
 Checkpoint: 2026-11-09 · [Epic #86](https://github.com/Snadretto/Monura_dev/issues/86)

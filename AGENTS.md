@@ -56,6 +56,11 @@
 - Planning quantities use exact decimal/rational arithmetic. Aggregate the complete
   procurement run before purchase rounding. Pantry stock needs an explicit identity
   link; names, singular/plural and matching labels never establish one automatically.
+- Physical stock bookings (#81) follow `docs/planning/stock-booking-contract.md`:
+  purchase requires Planning + Pantry; cooking requires Recipes + Pantry. Only
+  Pantry writes stock and immutable receipts, atomically. Preserve operation/source
+  idempotence, explicit actual quantities/omissions and Pantry-only compensating
+  corrections. Shopping checkmarks must never trigger automatic stock movements.
 - Recipe URL imports follow `docs/planning-recipe-url-import.md`: bounded public-only
   pinned-DNS transport, text-only output and explicit review before atomic saving.
 - Recipes extraction (#86) is runtime-ready through #93. Read

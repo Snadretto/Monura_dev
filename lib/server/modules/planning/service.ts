@@ -17,6 +17,19 @@ import { lockPlanningMutation } from "./mutation-lock";
 import { lockShoppingItem, guardShoppingOrigin } from "./shopping-origin";
 import { parseDecimalQuantity, quantityDecimal } from "@/lib/quantities";
 import type { ShoppingList, ShoppingListItem } from "@/lib/types";
+import { purchaseBookingSource, attestStockBookingSource } from "@/lib/server/integrations/stock-booking-proofs";
+
+export async function fetchPurchaseBookingSources(context: HouseholdContext) {
+  const items=(await fetchShoppingLists(context)).flatMap(list=>list.items).filter(item=>item.isChecked);
+  if (items.length>500) throw new ValidationError("At most 500 picked shopping items can be reviewed at once.");
+  return items.map(purchaseBookingSource);
+}
+export async function readPurchaseBookingSource(context: HouseholdContext,id:string) {
+  if (!/^[1-9]\d{0,9}$/.test(id) || Number(id)>2147483647) throw new ValidationError("Choose a shopping item.");
+  const item=await getShoppingListItem(context,Number(id));
+  if (!item || !item.isChecked) throw new PlanningConflictError("Pick the shopping item first, then explicitly confirm put-away.");
+  return attestStockBookingSource(context,purchaseBookingSource(item));
+}
 
 export {
   createPlanningIngredient, deletePlanningIngredient, fetchPlanningIngredients, getPlanningIngredient,

@@ -1,5 +1,16 @@
 # Monura implementation and release checkpoint
 
+## Confirmed physical stock bookings (#81, 2026-12-07)
+
+The [stock-booking contract](planning/stock-booking-contract.md) implements explicit
+purchase put-away (Planning + Pantry), cooking consumption (Recipes + Pantry) and
+Pantry-only history/corrections/reversals. Source-owner proofs are authorized under
+the household lease; only Pantry writes physical stock and immutable receipts in
+one transaction. Stable operation IDs and source reservations prevent duplicate
+posting. Actual amounts/lots and omission reasons require explicit review.
+Pantry v5 appends empty history tables; existing inventory is preserved. This
+checkpoint does not deploy to the local or productive instance or imply acceptance.
+
 ## Public recipe search deferred (#80, 2026-12-06)
 
 The user withdrew public recipe search from the current release and deferred any

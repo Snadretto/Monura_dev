@@ -1,5 +1,13 @@
 # Module backend boundaries
 
+[#81 stock bookings](planning/stock-booking-contract.md) keep source reads in their
+own Planning/Recipes transactions under `stock-purchase` / `stock-cooking` leases.
+Pantry alone owns the physical write and immutable v5 history tables. The two-source
+combinations do not require the third module. Pantry-only correction uses frozen
+owning provenance and never reopens a source module executor. New owning routes
+load their backend only after admission; the shared integration host dispatches
+through separately authorized owner steps.
+
 Read the [household feature checkpoint](feature-checkpoint.md) for the connected entry flow
 and release constraints, and [development commands](development.md) for focused verification.
 

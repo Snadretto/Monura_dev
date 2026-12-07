@@ -42,7 +42,7 @@ suite("production Recipes runtime module matrix", () => {
       const expected = MODULE_IDS.filter(owner => ids.includes(owner));
       expect((await (await manifest(await request(id,"/api/modules"))).json()).enabledModuleIds).toEqual(expected);
       const ledger = (await f.pool.query("SELECT module_id,max(version)::int AS version FROM monura_module_migrations GROUP BY module_id ORDER BY module_id")).rows;
-      expect(ledger).toEqual([...ids].sort().map(module_id=>({module_id,version:module_id === "planning" ? 7 : module_id === "recipes" ? 1 : 4})));
+      expect(ledger).toEqual([...ids].sort().map(module_id=>({module_id,version:module_id === "planning" ? 7 : module_id === "recipes" ? 1 : 5})));
       expect((await f.pool.query("SELECT table_name FROM information_schema.tables WHERE table_schema=current_schema() AND table_name=ANY($1::text[])",[LEGACY_RECIPE_TABLES])).rows).toEqual([]);
       const response = await book(await request(id,"/api/recipes"));
       expect(response.status).toBe(ids.includes("recipes") ? 200 : 404);

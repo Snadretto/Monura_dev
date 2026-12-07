@@ -370,3 +370,12 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-text
 .procurement-amounts dd { margin: 0; overflow-wrap: anywhere; }
 .procurement-check { display: flex !important; align-items: flex-start; gap: 10px; overflow-wrap: anywhere; }
 .procurement-check input[type="checkbox"] { width: 20px; min-width: 20px; height: 20px; margin-top: 2px; flex: 0 0 20px; }
+
+.stock-booking-panel { margin-block: 12px; }
+.stock-booking-panel .editor-drawer { overflow-wrap: anywhere; }
+.stock-booking-panel fieldset { min-width: 0; margin-block: 12px; }
+.stock-booking-panel label { display: grid; gap: 6px; margin-block: 10px; }
+.stock-booking-panel input:not([type="checkbox"]), .stock-booking-panel select { width: 100%; min-width: 0; }
+.stock-booking-panel .button { white-space: normal; margin: 4px; max-width: 100%; }
+.stock-booking-row { border: 1px solid rgb(var(--ink-rgb) / .2); border-radius: 10px; padding: 12px; }
+.stock-booking-panel article { border-top: 1px solid rgb(var(--ink-rgb) / .2); padding-block: 12px; }

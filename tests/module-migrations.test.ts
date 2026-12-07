@@ -36,7 +36,7 @@ const originalEnabledModules = process.env.MONURA_ENABLED_MODULES;
 
 const OWNED_TABLES: Record<ModuleId, readonly string[]> = {
   recipes: RECIPES_TABLES,
-  pantry: ["items", "pantry_standard_items", "zones"],
+  pantry: ["items", "pantry_standard_items", "pantry_stock_booking_events", "pantry_stock_bookings", "zones"],
   planning: RETAINED_PLANNING_TABLES,
   budget: [
     "budget_accounts",
@@ -58,7 +58,7 @@ const OWNED_TABLES: Record<ModuleId, readonly string[]> = {
 
 const MIGRATION_HEADS: Record<ModuleId, number> = {
   recipes: 1,
-  pantry: 4,
+  pantry: 5,
   planning: 7,
   budget: 5,
   vehicles: 11
