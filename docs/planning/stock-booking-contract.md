@@ -164,3 +164,30 @@ stale/forged proofs, revoked grants, cross-household RLS, immutable history and
 migration drift. Exercise the two-module matrix and browser draft/retry/review
 flows. Run shared boundaries, full check, production build and installer checks.
 Never use application data as test fixtures or deploy migrations implicitly.
+
+### Automated evidence (2026-12-07)
+
+Feature commit: `3c911e5`. Review: [draft PR #119](https://github.com/Snadretto/Monura_dev/pull/119),
+stacked on the independent security/test corrections in #118.
+
+- Node 24 `npm run check`: TypeScript and **906 tests in 75 files** passed.
+- Disposable PostgreSQL 16 `npm run test:postgres`: **501 passed in 38 files**;
+  the two optional real-archive cases were explicitly skipped without the tools
+  setting, then **both passed separately** with `MONURA_TEST_POSTGRES_TOOLS_CONTAINER`
+  pointing to that same disposable service. No archive case remains unverified.
+- The PostgreSQL run includes **22 new #81 cases**: v4-to-v5 upgrade and rollback,
+  weakened schema/RLS/index/trigger rejection, exact replay and competing attempts,
+  the independent two-owner matrix, source/position changes, new-lot rollback,
+  shortages, omissions, corrections, reversal, unit conversion, immutable history,
+  cross-household writes, forged proofs and live session/grant revocation.
+- `npm run test:recipes:browser`: **18 passed**, desktop light and mobile dark.
+  Synthetic APIs cover preserved drafts, an uncertain response and identical retry,
+  correction/reversal, explicit omission, split-lot controls and captured headers.
+- `npm run build` (including operator CLIs) and `npm run check:installer` passed.
+  The build retains the existing unrelated CSS autoprefixer warning.
+
+The archive runs verify real database/upload/configuration restore and the matching
+published old operator; they do not constitute a fresh end-to-end Keycloak/browser
+recovery run. That release-level run, human walkthrough and deployment remain
+separate. The local Docker application was not upgraded for #81. GitHub CI is
+independent of these local results and must be checked on the final PR head.

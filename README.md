@@ -212,8 +212,8 @@ instructions.
 
 `installation/` contains the guided Linux/Docker production installer, proxy instructions, generated
 deployment-information format, module lifecycle commands, status checks, updates, and verified
-database backup/restore scripts. A first install accepts any non-empty Pantry/Planning/Budget/Vehicles
-selection interactively or through `--modules`, for example:
+database backup/restore scripts. A first install accepts any non-empty selection of
+Pantry, Planning, Budget, Vehicles and Recipes interactively or through `--modules`, for example:
 
 ```bash
 bash installation/install.sh --modules planning,budget
@@ -227,7 +227,7 @@ Updates preserve the configured module set, and restores reinstate
 the set recorded in the backup manifest.
 
 There is no separate `remove` operation: operational removal means the reversible `disable` command.
-See the installation guide for the 15 supported combinations, both Pantry/Planning transition
+See the installation guide for the 31 supported combinations, both Pantry/Planning transition
 orders, recovery procedures, and troubleshooting for invalid configuration, migrations, disabled
 URLs, updates, and restores.
 

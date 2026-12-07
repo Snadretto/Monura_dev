@@ -3,7 +3,7 @@
 This folder is a self-contained, guided deployment kit for one Monura production server. It starts
 the complete application:
 
-- Monura with any non-empty selection of the Pantry, Planning, Budget, and Vehicles top-level modules
+- Monura with any non-empty selection of the Pantry, Planning, Budget, Vehicles, and Recipes top-level modules
 - PostgreSQL for Monura
 - Keycloak for login
 - PostgreSQL for Keycloak
@@ -158,6 +158,10 @@ comma element, or an unknown module name is rejected. For compatibility, an olde
 mutation or update persists that canonical value.
 
 Recipes is runtime-ready through [#93's integrated release](../docs/planning/recipes-module-acceptance.md).
+All 31 non-empty selections of the five modules are supported. The table above
+lists the 15 selections without Recipes; Recipes alone and adding Recipes to each
+listed selection supply the remaining 16 combinations. Optional integrations
+still require every participating owner to be effective in the selected household.
 `planning,recipes` selects both independent owners; configuration alone creates no
 membership or household assignment. Fresh owners initialize Recipes v1 / Planning v7.
 Existing Planning recipe data remains v6 until explicitly transferred; simply adding

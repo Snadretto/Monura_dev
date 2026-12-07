@@ -11,6 +11,15 @@ posting. Actual amounts/lots and omission reasons require explicit review.
 Pantry v5 appends empty history tables; existing inventory is preserved. This
 checkpoint does not deploy to the local or productive instance or imply acceptance.
 
+Feature commit `3c911e5` is published in [draft PR #119](https://github.com/Snadretto/Monura_dev/pull/119),
+based on #118. Local verification: TypeScript and 906 regular tests; 501 PostgreSQL
+tests plus both separately executed real-archive round-trips; 18 desktop/mobile
+component-browser cases; production build/operator CLIs and installer checks.
+The [evidence and pending human walkthrough](planning/stock-booking-contract.md#verification-and-release)
+distinguish these checks from a fresh full Keycloak/browser recovery release run.
+The local Docker instance remains on the preceding release. #81 remains open for
+review/acceptance; merging #118 and retargeting #119 to `main` come before its merge.
+
 ## Public recipe search deferred (#80, 2026-12-06)
 
 The user withdrew public recipe search from the current release and deferred any
