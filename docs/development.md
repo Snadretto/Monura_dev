@@ -42,8 +42,8 @@ heap, against the same real DB/realm. All cases and zero retries remain; memory
 restart/exit messages fail the run. Per-project reports/logs are retained and merged
 into `results.json`. The full run then restores both databases, protected files and
 private configuration and verifies fresh login without reseeding. Focused arguments
-are forwarded and do not claim the complete restore step. For pending human review,
-use the [#94 protocol](planning/recipes-module-review.md).
+are forwarded and do not claim the complete restore step. The recorded human
+acceptance and reusable walkthrough are in the [#94 review](planning/recipes-module-review.md).
 
 The dependency remediation and verification boundaries for #65 are documented in
 [dependency security](dependency-security.md). CI requires both npm audits to succeed;
