@@ -56,6 +56,7 @@ are reserved for a separate future user issue/order; see the review record.
 | Retained module UI details | [UI reference](docs/reference/ui.md) |
 | Environment defaults/Keycloak/Docker | [Runtime configuration](docs/reference/runtime-configuration.md) |
 | Application-wide observability inventory, measurement definitions and endpoint drift gate (#98) | [Architecture](docs/observability/README.md), [coverage](docs/observability/coverage.md), [measurement contract](docs/observability/measurement-contract.md) |
+| Observability operating choices, proposed budgets and concrete approval handoffs (#99) | [Decision draft](docs/observability/decisions.md), [versioned register](docs/observability/decisions.json) |
 | Installation, backups and recovery | [Installer guide](installation/README.md) |
 | First-household upgrade, role provisioning, lifecycle and Portfolio handover | [Household operations](docs/household-operations.md) |
 | Integrated PostgreSQL/Keycloak/browser acceptance and remaining release gates | [Household acceptance](docs/household-acceptance.md) |

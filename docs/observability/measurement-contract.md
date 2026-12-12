@@ -4,8 +4,11 @@ This is a design contract, not an enabled telemetry configuration. Signal IDs,
 units, aggregation, measurement methods, boundaries, uncertainty and allowlisted
 dimensions are versioned in [coverage.json](coverage.json) and rendered in
 [the matrix](coverage.md#signal-definitions-and-proposed-budgets). All profiles are
-planned. #99 must approve operational values before dependent implementation or
-activation; no collector endpoint, sampling policy or retention period is enabled here.
+planned. #99 records the necessary choices or explicit bounded parameter delegation
+in the [operating decision register](decisions.md). Outstanding values block the
+specific steps listed there; isolated preparation does not require premature
+production approval. No collector endpoint, sampling policy or retention period
+is enabled by either document.
 
 ## Action and time definitions
 

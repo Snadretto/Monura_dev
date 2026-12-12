@@ -29,7 +29,7 @@
 | API/DTO/schema contract | Owning `app/api/` route, module service, `lib/types.ts`, owning migrations | `docs/reference/api.md`, `docs/reference/data-model.md`, `docs/reference/validation.md`; `npm run test:postgres` |
 | Styling and editors | `app/globals.css`, then `app/workspace.css`, `components/ui/` | Workspace/autofill/UI tests; `docs/workspace-design.md` |
 | Deployment/module lifecycle | `installation/`, `scripts/module-maintenance.ts` | `npm run check:installer`; installer tests; `installation/README.md` |
-| Observability coverage / measurement contract | `docs/observability/`, `scripts/check-observability.mjs` | `npm run check:observability`; update route/action/owner and non-HTTP surfaces, then `npm run observability:matrix`; profiles remain planned until the owning follow-up implements telemetry |
+| Observability coverage / measurement contract / operating decisions | `docs/observability/`, `scripts/check-observability.mjs` | `npm run check:observability`; update route/action/owner and non-HTTP surfaces, then `npm run observability:matrix`; #99 choices live in `decisions.md` / `decisions.json`, not runtime configuration |
 | Android or Keycloak theme | `android-app/README.md` or `keycloak/themes/monura/login/` | Owner's README and security/UI regression tests |
 
 ## Commands
@@ -97,6 +97,10 @@
   entries need a reviewed mapping in `docs/observability/coverage.json`. The matrix
   records planned signals, not installed telemetry. Keep raw URLs/SQL/payloads and
   identity data out of future labels/logs/traces; see the measurement contract.
+- Observability decision proposals never imply selected values or activation rights.
+  Record the exact user choice/delegation and evidence; block only its listed steps.
+  Concrete host/privilege/notification/run/paid-resource/activation choices remain
+  with their named follow-up owners before any effect on an existing instance.
 - Preserve request cancellation, draft state, accessible editors and module error isolation.
   Do not change financial/date rules as a side effect of structural refactoring.
 - Do not edit generated `.next/`, `node_modules/`, build outputs or Docker data volumes.

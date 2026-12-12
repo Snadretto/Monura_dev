@@ -20,6 +20,9 @@ shell, not a Flutter client.
   signal profiles, future dashboards, implementation issue and existing evidence.
 - [Measurement contract](measurement-contract.md): definitions, units, measurement
   boundaries, privacy, correlation, proposed cardinality budgets and evidence limits.
+- [Operating decision draft (#99)](decisions.md), with a [versioned register](decisions.json):
+  alternatives, proposed bounded settings, pending user choices and per-step handoffs.
+  Its proposed values are not runtime configuration or activation approval.
 - `npm run check:observability`: statically compares actual route exports, pages,
   operational/tooling entries and the production module catalog with the manifest;
   also rejects missing signal/evidence references and stale matrix output. It
