@@ -7,6 +7,27 @@ PR #67. Security audit results remain dated observations; they do not establish 
 device or production operational validation. Current Planning approval and checks are
 recorded in [the #78 handover](planning-acceptance.md).
 
+## Next.js patch during #80 verification (2026-12-06)
+
+The [#80 PR run](https://github.com/Snadretto/Monura_dev/actions/runs/47703676276)
+stopped before application tests at the production npm audit. Next.js 15.5.28 is
+affected by the newly published moderate findings for
+[SVG image handling](https://github.com/advisories/GHSA-7qx7-33qx-rqx2),
+[Edge response headers](https://github.com/advisories/GHSA-f3mh-rxg3-f5g2) and
+[forwarded responses](https://github.com/advisories/GHSA-pc58-hwjq-p385).
+
+Next and its matching `@next/env`/SWC lock entries move to **15.5.29**, the patched
+version identified by these advisories. This remains within the existing 15.5
+line; unrelated package versions and audit thresholds are unchanged. The finding
+is patched rather than suppressed. Fresh production and full (explicitly including
+development dependencies) audits report **zero findings** on 2026-12-06. Application
+checks and the production build are repeated on the patched runtime; the #80 issue
+and PR record the results separately from live-provider or deployment acceptance.
+
+The user subsequently withdrew public recipe search. The independent security
+patch and its audit gates are retained; the withdrawn provider integration is not
+a prerequisite for this fix. The final PR describes the retained fixes and cleanup.
+
 ## Recipe import dependencies (2026-11-08)
 
 The [reviewed URL importer (#79)](planning-recipe-url-import.md) adds direct runtime

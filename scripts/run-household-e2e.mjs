@@ -128,7 +128,9 @@ try {
   const dbPort = Number(mapping.split(":").at(-1));
   let ready = false;
   for (let i = 0; i < 60 && !ready; i++) {
-    try { await command("docker", ["exec", postgres, "pg_isready", "-U", "monura_e2e", "-d", "monura_e2e"]); ready = true; }
+    // The image's temporary initialization server accepts Unix sockets, then stops.
+    // TCP becomes available only on the final server, after initialization finishes.
+    try { await command("docker", ["exec", postgres, "pg_isready", "-h", "127.0.0.1", "-U", "monura_e2e", "-d", "monura_e2e"]); ready = true; }
     catch { await new Promise(resolve => setTimeout(resolve, 500)); }
   }
   if (!ready) throw new Error("Disposable PostgreSQL did not become ready.");

@@ -1,5 +1,28 @@
 # Monura implementation and release checkpoint
 
+## Public recipe search deferred (#80, 2026-12-06)
+
+The user withdrew public recipe search from the current release and deferred any
+future implementation to a separate later decision. The search UI, endpoint,
+provider adapter, assets and configuration have been removed completely. Existing
+reviewed single-URL import (#79), recipe books and week plans remain available.
+#80 is a deferred standalone backlog item and no longer a completion requirement
+of Epic #69; #81's confirmed stock movements remain in that epic. Additional
+sources stay in independent #117 and require a new scope/access/cost decision.
+
+The independent Next.js **15.5.29** security patch and root-only Vitest discovery
+fix are retained. This withdrawal does not grant new human acceptance or change
+the historical ownership/release records below. The separately authorized local
+Docker instance now runs clean runtime commit `d8e4722`: public search is absent
+(HTTP 404), while existing member/admin APIs and desktop/mobile URL-import drafts
+were verified. Both DBs, uploads and private configuration were backed up; existing
+table fingerprints, migration/ownership history and upload files are preserved.
+Historical preview evidence remains only in private recovery copies.
+
+Removal checks: TypeScript and 898 regular tests, seven disposable-PostgreSQL URL
+import tests, 14 component-browser checks, production app/operator builds and
+installer syntax/ShellCheck passed. Production/full audits reported zero findings.
+
 ## Current status (2026-11-10)
 
 Epic #68/#70–#78 is merged through PR #83; the separate Vehicles #47 work is merged
