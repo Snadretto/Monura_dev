@@ -1,6 +1,7 @@
 "use client";
 
 import { EditorDrawer } from "@/components/ui/editor-drawer";
+import { StockBookingPanel } from "./stock-booking-panel";
 
 import React, { useEffect, useRef, useState, type FormEvent } from "react";
 
@@ -772,6 +773,10 @@ export function PantryApp({
             </div>
           </header>
 
+          <StockBookingPanel apiClient={apiClient} onChanged={() => {
+            const signal = currentLifecycleSignal();
+            if (signal) void refreshPantry(signal).catch(error => showRequestError(signal, error));
+          }} />
           <section className="stats-grid" aria-label="Pantry summary" hidden={!zones.length}>
             <button className={`stat-card stat-card-button${filters.status === "all" ? " is-active" : ""}`} type="button" disabled={!controlsEnabled} onClick={() => {
               resetPantrySearches();

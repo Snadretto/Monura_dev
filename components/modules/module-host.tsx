@@ -45,6 +45,10 @@ const RecipeStockExtension = dynamic(
   () => import("@/components/modules/pantry/planning-stock-extension").then(module => module.PlanningStockExtension),
   { loading: () => <ExtensionLoading /> }
 );
+const StockBookingPanel = dynamic(
+  () => import("@/components/modules/pantry/stock-booking-panel").then(module => module.StockBookingPanel),
+  { loading: () => <ExtensionLoading /> }
+);
 const RecipeProcurementExtension = dynamic(
   () => import("@/components/modules/pantry/planning-procurement-extension").then(module => module.PlanningProcurementExtension),
   { loading: () => <ExtensionLoading /> }
@@ -116,6 +120,7 @@ export function ModuleHost({
       entry = <RecipesApp apiClient={apiClient}
         stockExtension={enabled("recipes-pantry") ? (from,onChanged) => <ModuleErrorBoundary moduleLabel="Ingredient stock" resetKey={`recipes-stock:${manifest.schemaVersion}`}>
           <RecipeStockExtension apiClient={apiClient} scheduledOn={from} onLinkChange={onChanged} />
+          <StockBookingPanel apiClient={apiClient} kind="cooking" from={from} onChanged={onChanged} />
         </ModuleErrorBoundary> : undefined}
         planningExtension={enabled("recipes-planning") ? props => <ModuleErrorBoundary moduleLabel="Meal shopping" resetKey={`recipes-planning:${manifest.schemaVersion}`}>
           <RecipesPlanningExtension {...props} apiClient={apiClient}
@@ -150,6 +155,7 @@ export function ModuleHost({
                 resetKey={`pantry-planning:${manifest.schemaVersion}`}
               >
                 <PantryPlanningExtension apiClient={apiClient} />
+                <StockBookingPanel apiClient={apiClient} kind="purchase" />
               </ModuleErrorBoundary>
             ) : undefined
           }

@@ -17,6 +17,12 @@ The production catalog is used by real HTTP/PostgreSQL/browser acceptance.
 All domain requests require `X-Monura-Context` matching the selected session. Writes
 require `X-Monura-CSRF` and the configured external Origin. Household IDs are not domain DTO fields.
 
+[#81's stock-booking API](../planning/stock-booking-contract.md#user-interface-and-api)
+adds Planning + Pantry purchase confirmation, Recipes + Pantry cooking confirmation
+and Pantry-only history, corrections and compensating reversals. It uses explicit
+operation UUIDs, reviewed source/position fingerprints and one atomic Pantry commit.
+The new routes have no legacy aliases and do not change shopping-checkbox semantics.
+
 [#89's ownership operator](../planning/recipes-module-handover.md) remains an offline
 CLI, not HTTP. Fresh owning schemas use Recipes v1 / Planning v7. Existing v6 data
 requires its explicit reviewed handover; incomplete preparation stays blocked.

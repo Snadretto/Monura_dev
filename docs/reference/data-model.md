@@ -1,5 +1,13 @@
 # Data model reference
 
+[#81's physical stock bookings](../planning/stock-booking-contract.md) append Pantry
+v5: `pantry_stock_bookings` contains frozen source occurrences and
+`pantry_stock_booking_events` contains immutable revisioned receipts. Both use
+household-scoped primary keys, forced Pantry RLS and append-only triggers; source
+occurrence/revision uniqueness and composite event-to-root references are verified.
+Item changes and receipts commit atomically. Existing item/catalog/Planning/Recipes
+rows and historical migration checksums remain unchanged. No stock is backfilled.
+
 [#93 runtime acceptance](../planning/recipes-module-acceptance.md) describes fresh owning initialization, explicit legacy transfer, verified resume and independent lifecycle. The production catalog now admits Recipes only with explicit effective access; prior rollout restrictions are historical.
 
 [#92's stock/procurement integration](../planning/recipes-module-integrations.md) uses

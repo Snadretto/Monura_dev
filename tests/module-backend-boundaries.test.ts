@@ -34,6 +34,7 @@ function routeOwner(routeFile: string): ModuleId | "core" {
     return "planning";
   }
   if (
+    routeFile.startsWith("app/api/pantry/") ||
     routeFile.startsWith("app/api/items/") ||
     routeFile.startsWith("app/api/zones/") ||
     routeFile.startsWith("app/api/pantry-standard-items/") ||
@@ -112,9 +113,15 @@ describe("module backend boundaries", () => {
           const helper = readProjectFile("lib/server/integrations/recipes-runs.ts");
           expect(helper).toContain('withRecipesIntegration(request,"recipes-planning"');
           expect(helper.indexOf("await loadPlanningBackend()")).toBeGreaterThan(helper.indexOf("steps.planning("));
+        } else if (guard === "stockBookingWorkspaceRoute(request," || guard === "confirmStockBookingRoute(request,") {
+          const helper = readProjectFile("lib/server/integrations/stock-bookings.ts");
+          expect(helper).toContain("withRecipesIntegration(request, bookingPurpose(kind)");
+          expect(helper).toContain("steps.pantry(");
+          expect(helper).toContain("await loadPantryBookingBackend()");
         } else {
-          expect(source).toContain(loaderName);
-          expect(segment.indexOf(`await ${loaderName}()`), `${routeFile} must load after admission`).toBeGreaterThan(segment.indexOf(guard));
+          const actualLoader = routeFile.startsWith("app/api/pantry/stock-bookings/") ? "loadPantryBookingBackend" : loaderName;
+          expect(source).toContain(actualLoader);
+          expect(segment.indexOf(`await ${actualLoader}()`), `${routeFile} must load after admission`).toBeGreaterThan(segment.indexOf(guard));
         }
       }
     }
@@ -143,6 +150,8 @@ describe("module backend boundaries", () => {
       "budget_transactions",
       "items",
       "pantry_standard_items",
+      "pantry_stock_booking_events",
+      "pantry_stock_bookings",
       "planning_ingredients",
       "planning_meal_ingredients",
       "planning_meals",

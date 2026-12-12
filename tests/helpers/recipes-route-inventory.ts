@@ -15,7 +15,7 @@ export const RECIPES_ROUTE_ALIASES: Readonly<Record<string, string>> = Object.fr
   "app/api/planning/recipe-import/confirm/route.ts": "app/api/recipes/import/confirm/route.ts",
   "app/api/planning/starter-recipes/route.ts": "app/api/recipes/starter-recipes/route.ts"
 });
-export const RECIPES_CANONICAL_ROUTES = Object.values(RECIPES_ROUTE_ALIASES);
+export const RECIPES_CANONICAL_ROUTES = [...Object.values(RECIPES_ROUTE_ALIASES), "app/api/recipes/stock-bookings/route.ts"];
 
 export function guardedRouteSource(file: string): string {
   const original = readFileSync(path.resolve(file), "utf8");
@@ -32,6 +32,7 @@ export function guardedRouteSource(file: string): string {
 
 export function owningRouteGuard(file: string, method: string, owner: string): string {
   const canonical = RECIPES_ROUTE_ALIASES[file] ?? file;
+  if (/app\/api\/(planning|recipes)\/stock-bookings\/route.ts/.test(canonical)) return method === "GET" ? "stockBookingWorkspaceRoute(request," : "confirmStockBookingRoute(request,";
   if (canonical.includes("pantry-stock/") || canonical.includes("pantry-link/") || /procurement-runs\/\[id\]\/(preview|confirm)/.test(canonical)) return "withRecipesIntegration(request,";
   if ((canonical === "app/api/recipes/meals/route.ts" && method === "POST") || (canonical === "app/api/recipes/meals/[id]/route.ts" && method === "PATCH")) return "withRecipesMealMutation(request,";
   if ((canonical === "app/api/planning/procurement-runs/route.ts" && method === "POST") || canonical === "app/api/planning/procurement-runs/[id]/route.ts") return "changeProcurementRun(request,";

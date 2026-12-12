@@ -9,4 +9,5 @@ export { fetchStarterCatalog, importStarterRecipes } from "./starter-service";
 export { previewRecipeUrlImport, saveImportedRecipe } from "./recipe-import-service";
 
 export { readRecipesProcurementSource, readRecipeMealRange } from "./integration-service";
+export { fetchCookingBookingSources, readCookingBookingSource } from "./integration-service";
 export { setRecipePantryLink, validatePantryLink } from "./pantry-link-service";

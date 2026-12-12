@@ -1,5 +1,36 @@
 # Monura implementation and release checkpoint
 
+## Confirmed physical stock bookings (#81, 2026-12-07)
+
+The [stock-booking contract](planning/stock-booking-contract.md) implements explicit
+purchase put-away (Planning + Pantry), cooking consumption (Recipes + Pantry) and
+Pantry-only history/corrections/reversals. Source-owner proofs are authorized under
+the household lease; only Pantry writes physical stock and immutable receipts in
+one transaction. Stable operation IDs and source reservations prevent duplicate
+posting. Actual amounts/lots and omission reasons require explicit review.
+Pantry v5 appends empty history tables; existing inventory is preserved. This
+checkpoint does not deploy to the local or productive instance or imply acceptance.
+
+Feature commit `3c911e5` is published in [PR #119](https://github.com/Snadretto/Monura_dev/pull/119).
+Its prerequisite #118 is merged. Local verification: TypeScript and 906 regular tests; 501 PostgreSQL
+tests plus both separately executed real-archive round-trips; 18 desktop/mobile
+component-browser cases; production build/operator CLIs and installer checks.
+The [evidence and pending human walkthrough](planning/stock-booking-contract.md#verification-and-release)
+distinguish these checks from a fresh full Keycloak/browser recovery release run.
+Following the user's separate deployment request, the local Docker instance now
+runs runtime commit `01a8d4a` at `http://localhost:8000` with Pantry v5. Both databases,
+uploads and private configuration were backed up before the upgrade. All existing
+domain rows, uploads, historical migrations and the original recovery database are
+preserved. Real member/admin login, protected booking APIs and desktop/mobile
+booking dialogs were checked without posting any stock movement. The private local
+update journal is complete; this technical smoke does not imply human acceptance.
+On 2026-12-12 the user explicitly requested merging #119 after #118. The PR now
+targets `main` and integrates #118's security/CI corrections and #96's accepted
+Recipes closeout. This is explicit merge authorization, without inventing an
+itemized human test report; the retained walkthrough remains useful for later
+verification. #81 is linked for closure on merge. This repository merge does not
+upgrade the local runtime or authorize a production deployment.
+
 ## Public recipe search deferred (#80, 2026-12-06)
 
 The user withdrew public recipe search from the current release and deferred any

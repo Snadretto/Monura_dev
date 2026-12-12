@@ -23,6 +23,7 @@ mutate Pantry, Planning, Budget, Vehicles or Recipes data.
 | Recipes stock extension | Pantry-owned `planning-stock-extension.tsx` | Canonical Recipes stock/link integration; Recipes + Pantry required |
 | Recipes run extension | Planning-owned `recipes-planning-extension.tsx`, `procurement-runs.tsx` | Shopping lists and run APIs; Recipes + Planning required |
 | Recipes shopping review | Retained procurement extension in the Recipes week | Planning preview/confirm APIs; Recipes + Planning + Pantry required |
+| Confirmed stock bookings (#81) | `components/modules/pantry/stock-booking-panel.tsx` | Lazy purchase editor in Planning + Pantry; cooking editor in Recipes + Pantry; independent history/corrections through `/api/pantry/stock-bookings/**` |
 
 `components/modules/module-host.tsx` dynamically imports only the active enabled module. Disabled
 modules are not mounted, and Home mounts no module entry. Changing the active hash unmounts the old

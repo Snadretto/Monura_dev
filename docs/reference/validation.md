@@ -1,5 +1,13 @@
 # Validation reference
 
+[#81 stock confirmations](../planning/stock-booking-contract.md#user-interface-and-api)
+accept strict owning DTOs with operation UUIDs, reviewed source/position fingerprints,
+positive exact decimal amounts and explicit confirmation. Cooking requires a stable
+ingredient-to-catalog identity and either allocations or a reasoned omission for
+every frozen ingredient. Corrections require the current booking revision and a
+reason; stock shortages, stale identities, implicit packages and precision loss
+abort all effects. Household IDs and caller-supplied trusted snapshots are refused.
+
 [#93 runtime acceptance](../planning/recipes-module-acceptance.md) describes fresh owning initialization, explicit legacy transfer, verified resume and independent lifecycle. The production catalog now admits Recipes only with explicit effective access; prior rollout restrictions are historical.
 
 [#92's stock/procurement integration](../planning/recipes-module-integrations.md) uses

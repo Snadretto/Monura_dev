@@ -132,6 +132,13 @@ Recipes + Planning enables procurement runs; reviewed stock-aware shopping confi
 requires all three. The Recipes-only UI issues no Planning/Pantry requests. Existing Pantry identities remain preserved;
 names such as “Ei” and “Eier” never create a stock link automatically.
 
+[#81's confirmed stock bookings](docs/planning/stock-booking-contract.md) add explicit
+purchase put-away (Planning + Pantry) and cooking consumption (Recipes + Pantry).
+Both support actual quantities and split lots; Pantry owns atomic stock/receipt
+writes, duplicate protection and independent correction/reversal history. Checking
+a shopping item still never changes stock. Pantry v5 adds history tables without
+rebuilding existing inventory. Deployment and human acceptance remain separate.
+
 Backend table, route, migration, disable/reactivation, purge, and recovery ownership is documented in
 [`docs/module-backend-boundaries.md`](docs/module-backend-boundaries.md).
 Frontend shell, module entry, standalone Planning, request-isolation, and optional integration
@@ -206,8 +213,8 @@ instructions.
 
 `installation/` contains the guided Linux/Docker production installer, proxy instructions, generated
 deployment-information format, module lifecycle commands, status checks, updates, and verified
-database backup/restore scripts. A first install accepts any non-empty Pantry/Planning/Budget/Vehicles
-selection interactively or through `--modules`, for example:
+database backup/restore scripts. A first install accepts any non-empty selection of
+Pantry, Planning, Budget, Vehicles and Recipes interactively or through `--modules`, for example:
 
 ```bash
 bash installation/install.sh --modules planning,budget
@@ -221,7 +228,7 @@ Updates preserve the configured module set, and restores reinstate
 the set recorded in the backup manifest.
 
 There is no separate `remove` operation: operational removal means the reversible `disable` command.
-See the installation guide for the 15 supported combinations, both Pantry/Planning transition
+See the installation guide for the 31 supported combinations, both Pantry/Planning transition
 orders, recovery procedures, and troubleshooting for invalid configuration, migrations, disabled
 URLs, updates, and restores.
 

@@ -1,10 +1,25 @@
 import { attestOwnerValue, assertOwnerValue } from "@/lib/server/integrations/owner-proof";
 import type { AuthorizedPlanningInput, AuthorizedRecipesInput, AuthorizedMealRange, AuthorizedActiveRun } from "@/lib/server/integrations/recipes-proofs";
 import { queryHouseholdDatabase, type HouseholdContext } from "@/lib/server/households/context";
-import { fetchPlannedMeals } from "./meal-service";
+import { fetchPlannedMeals, getPlannedMeal } from "./meal-service";
 import { fetchIngredients } from "./recipe-service";
 import { planningRange } from "@/lib/server/recipe-meal-input";
 import { HouseholdContextError, ValidationError } from "@/lib/server/errors";
+import { cookingBookingSource, attestStockBookingSource } from "@/lib/server/integrations/stock-booking-proofs";
+import { planningId } from "@/lib/server/recipe-input";
+
+export async function fetchCookingBookingSources(context:HouseholdContext,from:string,to:string) {
+  const range=planningRange(from,to);
+  const meals=await fetchPlannedMeals(context,range.start,range.end);
+  if (meals.length>200) throw new ValidationError("Review at most 200 meals at once; choose a shorter date range.");
+  const ingredients=await fetchIngredients(context);
+  return meals.map(meal=>cookingBookingSource(meal,ingredients));
+}
+export async function readCookingBookingSource(context:HouseholdContext,id:string) {
+  const meal=await getPlannedMeal(context,planningId(id));
+  if (!meal) throw new ValidationError("This planned meal is unavailable. Refresh the week plan.");
+  return attestStockBookingSource(context,cookingBookingSource(meal,await fetchIngredients(context)));
+}
 
 export async function readRecipesProcurementSource(context: HouseholdContext, base: AuthorizedPlanningInput): Promise<AuthorizedRecipesInput> {
   assertOwnerValue(context, "planning", "recipes-procurement", base.run.id, base);
