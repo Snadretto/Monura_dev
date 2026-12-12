@@ -1,0 +1,2793 @@
+{
+  "schemaVersion": 1,
+  "baseline": "main dfdd795; #98 design/inventory only; no installed telemetry or deployment",
+  "dashboards": [
+    "infrastructure",
+    "application",
+    "database",
+    "user-actions",
+    "logs",
+    "benchmarks",
+    "capacity-cost"
+  ],
+  "actionClasses": [
+    "read",
+    "create",
+    "update",
+    "delete",
+    "adjust",
+    "preview",
+    "confirm",
+    "cancel",
+    "close",
+    "refresh",
+    "import",
+    "export",
+    "authenticate",
+    "logout",
+    "select",
+    "configure",
+    "initialize",
+    "backup",
+    "restore",
+    "maintenance",
+    "render",
+    "reconcile"
+  ],
+  "owners": {
+    "core": {
+      "evidence": [
+        "tests/module-route-guards.test.ts",
+        "tests/core-administration.test.ts",
+        "tests/oidc-household-login.test.ts",
+        "tests/postgres-household-context.test.ts",
+        "tests/e2e/households.spec.ts"
+      ]
+    },
+    "pantry": {
+      "evidence": [
+        "tests/module-route-guards.test.ts",
+        "tests/postgres-pantry-planning-tenancy.test.ts",
+        "tests/postgres-stock-bookings.test.ts",
+        "tests/pantry-ui-regressions.test.tsx"
+      ]
+    },
+    "planning": {
+      "evidence": [
+        "tests/module-route-guards.test.ts",
+        "tests/postgres-recipes-procurement.test.ts",
+        "tests/postgres-stock-bookings.test.ts",
+        "tests/planning-ui-crud.test.tsx"
+      ]
+    },
+    "recipes": {
+      "evidence": [
+        "tests/module-route-guards.test.ts",
+        "tests/postgres-recipes-api.test.ts",
+        "tests/postgres-recipes-integrations.test.ts",
+        "tests/recipes-module-ui.test.tsx"
+      ]
+    },
+    "budget": {
+      "evidence": [
+        "tests/module-route-guards.test.ts",
+        "tests/postgres-budget-rules.test.ts",
+        "tests/postgres-budget-tenancy.test.ts",
+        "tests/budget-app-request-lifecycle.test.tsx"
+      ]
+    },
+    "vehicles": {
+      "evidence": [
+        "tests/module-route-guards.test.ts",
+        "tests/postgres-vehicles-service.test.ts",
+        "tests/postgres-vehicles-tenancy.test.ts",
+        "tests/vehicles-ui-crud.test.tsx"
+      ]
+    }
+  },
+  "signals": {
+    "http.requests": {
+      "unit": "requests",
+      "measurement": "direct",
+      "boundary": "Admitted and rejected HTTP requests, including unauthenticated/disabled-module responses",
+      "aggregation": "Counter; rate per observation window",
+      "uncertainty": "Only admitted collector events; expose drops and distinguish proxy/framework failures",
+      "labels": [
+        "service",
+        "owner",
+        "route",
+        "method",
+        "status_class"
+      ],
+      "maxSeries": 5000
+    },
+    "http.duration": {
+      "unit": "seconds",
+      "measurement": "direct",
+      "boundary": "Server ingress to completed response/stream or cancellation",
+      "aggregation": "Histogram; count/sum and p50/p95/p99 from buckets",
+      "uncertainty": "Excludes client network/render; stream duration differs from time to headers",
+      "labels": [
+        "service",
+        "route",
+        "method"
+      ],
+      "maxSeries": 5000
+    },
+    "http.bytes": {
+      "unit": "bytes",
+      "measurement": "direct",
+      "boundary": "Observed application request/response bytes at stream boundary",
+      "aggregation": "Counters by direction via operation=receive/send",
+      "uncertainty": "Content-Length is not actual wire size; unknown streaming/compression counts remain unknown; proxy wire bytes separate",
+      "labels": [
+        "service",
+        "owner",
+        "operation"
+      ],
+      "maxSeries": 5000
+    },
+    "http.errors": {
+      "unit": "errors",
+      "measurement": "direct",
+      "boundary": "Terminal bounded failure category, including denied/invalid/timeout/cancelled/internal",
+      "aggregation": "Counter; rate and errors/requests using the same population/window",
+      "uncertainty": "Expected denials and cancellation are reported separately from service failures; no raw exception text",
+      "labels": [
+        "service",
+        "owner",
+        "action",
+        "error_type"
+      ],
+      "maxSeries": 5000
+    },
+    "sql.calls": {
+      "unit": "queries",
+      "measurement": "direct",
+      "boundary": "Actual driver query executions in admitted request/job, including access checks and transaction control",
+      "aggregation": "Counter; per-trace query count when sampled",
+      "uncertainty": "Client-side measurement does not include internal PostgreSQL trigger/function statements",
+      "labels": [
+        "service",
+        "owner",
+        "operation"
+      ],
+      "maxSeries": 5000
+    },
+    "sql.duration": {
+      "unit": "seconds",
+      "measurement": "direct",
+      "boundary": "Driver query dispatch to settlement; no SQL text, parameters or results exported",
+      "aggregation": "Histogram; count/sum, quantiles",
+      "uncertainty": "Includes transport/server wait; not exact PostgreSQL execution time",
+      "labels": [
+        "service",
+        "owner",
+        "operation"
+      ],
+      "maxSeries": 5000
+    },
+    "db.wait": {
+      "unit": "seconds",
+      "measurement": "direct",
+      "boundary": "Separate pool acquire and shared mutex/context admission waits",
+      "aggregation": "Histograms by layer=pool/coordination/context; in-flight gauge",
+      "uncertainty": "Do not infer server lock wait from client latency; DB wait events are separate snapshots",
+      "labels": [
+        "service",
+        "owner",
+        "layer"
+      ],
+      "maxSeries": 5000
+    },
+    "db.transactions": {
+      "unit": "transactions",
+      "measurement": "direct",
+      "boundary": "Begin to commit/rollback/rejection; outcome recorded after actual settlement",
+      "aggregation": "Counter and duration histogram using operation and outcome",
+      "uncertainty": "Retries are attempts, not new business successes; context SQL remains included",
+      "labels": [
+        "service",
+        "owner",
+        "outcome"
+      ],
+      "maxSeries": 5000
+    },
+    "action.duration": {
+      "unit": "seconds",
+      "measurement": "direct",
+      "boundary": "Stable business action from explicit start to terminal state",
+      "aggregation": "Histogram by stable catalog action",
+      "uncertainty": "An API action and a browser interaction are different boundaries and must not be added together",
+      "labels": [
+        "service",
+        "owner",
+        "action"
+      ],
+      "maxSeries": 5000
+    },
+    "action.calls": {
+      "unit": "calls",
+      "measurement": "direct",
+      "boundary": "HTTP and SQL child executions causally attached to one action",
+      "aggregation": "Count in sampled trace plus aggregate counters by layer",
+      "uncertainty": "Shared bootstrap/prefetch requests are separate; without causal context per-action count is unknown",
+      "labels": [
+        "service",
+        "owner",
+        "action",
+        "layer"
+      ],
+      "maxSeries": 5000
+    },
+    "action.outcomes": {
+      "unit": "actions",
+      "measurement": "direct",
+      "boundary": "Created/confirmed/replayed/corrected/omitted/cancelled result after owning commit",
+      "aggregation": "Counter with bounded outcome; no receipt IDs or quantities",
+      "uncertainty": "Idempotent replay must not count as another stock movement or new saved record",
+      "labels": [
+        "service",
+        "owner",
+        "action",
+        "outcome"
+      ],
+      "maxSeries": 5000
+    },
+    "browser.duration": {
+      "unit": "seconds",
+      "measurement": "direct",
+      "boundary": "Explicit interaction to usable UI/terminal error, including browser waits",
+      "aggregation": "Histogram by stable action and desktop/mobile/webview class",
+      "uncertainty": "Navigation/network/render overlap; excludes unlinked actions and user think time unless explicitly profiled",
+      "labels": [
+        "service",
+        "owner",
+        "action",
+        "device_class"
+      ],
+      "maxSeries": 5000
+    },
+    "browser.requests": {
+      "unit": "requests",
+      "measurement": "direct",
+      "boundary": "Captured fetch lifetime within one explicitly scoped interaction",
+      "aggregation": "Counter and sampled child trace count",
+      "uncertainty": "Aborted and cached/prefetch/shared requests distinguished; no global mutable current-action variable",
+      "labels": [
+        "service",
+        "owner",
+        "action",
+        "outcome"
+      ],
+      "maxSeries": 5000
+    },
+    "dependency.calls": {
+      "unit": "calls",
+      "measurement": "direct",
+      "boundary": "OIDC discovery/JWKS/token/directory/admin, public recipe fetch, configured OCR call",
+      "aggregation": "Counter by allowlisted dependency and outcome; separate redirects/retries",
+      "uncertainty": "Logical call versus transport attempt distinguished; no host URL, query, account or document exported",
+      "labels": [
+        "service",
+        "dependency",
+        "outcome"
+      ],
+      "maxSeries": 5000
+    },
+    "dependency.duration": {
+      "unit": "seconds",
+      "measurement": "direct",
+      "boundary": "Dependency dispatch through body completion/cancellation",
+      "aggregation": "Histogram by allowlisted dependency",
+      "uncertainty": "Not provider CPU time; unavailable/not-configured is distinct from success",
+      "labels": [
+        "service",
+        "dependency",
+        "operation"
+      ],
+      "maxSeries": 5000
+    },
+    "runtime.cpu": {
+      "unit": "cpu_seconds",
+      "measurement": "direct",
+      "boundary": "Node process cumulative user+system CPU; container/host accounted separately",
+      "aggregation": "Monotonic counter/rate; reset on process identity change",
+      "uncertainty": "Shared CPU is not attributable exactly to requests; CPU percent denominator includes quota",
+      "labels": [
+        "service",
+        "scope"
+      ],
+      "maxSeries": 5000
+    },
+    "runtime.memory": {
+      "unit": "bytes",
+      "measurement": "direct",
+      "boundary": "RSS, heap used/total, external/array buffers and observed RSS peak",
+      "aggregation": "Gauges/max-over-time with scope=process/heap/external/peak",
+      "uncertainty": "Sampling misses short peaks; cgroup max exists only where supported; heapUsed is not retained user storage",
+      "labels": [
+        "service",
+        "scope"
+      ],
+      "maxSeries": 5000
+    },
+    "runtime.scheduler": {
+      "unit": "seconds",
+      "measurement": "direct",
+      "boundary": "Event-loop delay and garbage-collection pauses",
+      "aggregation": "Histograms plus utilization ratio reported in separate unit-specific series",
+      "uncertainty": "Requires runtime hooks; profiler overhead measured separately",
+      "labels": [
+        "service",
+        "operation"
+      ],
+      "maxSeries": 5000
+    },
+    "infra.cpu": {
+      "unit": "cpu_seconds",
+      "measurement": "direct",
+      "boundary": "Host/container cumulative CPU and quota-normalized use",
+      "aggregation": "Counters/rates; utilization ratio as distinct series",
+      "uncertainty": "Do not sum process/container/host views of the same CPU; N150 quotas do not emulate cloud CPUs",
+      "labels": [
+        "service",
+        "scope"
+      ],
+      "maxSeries": 5000
+    },
+    "infra.memory": {
+      "unit": "bytes",
+      "measurement": "direct",
+      "boundary": "Host available/used/swap; cgroup current/limit/peak",
+      "aggregation": "Gauges and observed max",
+      "uncertainty": "Host page cache and cgroup working set differ; sampled peak is a lower bound",
+      "labels": [
+        "service",
+        "scope"
+      ],
+      "maxSeries": 5000
+    },
+    "infra.disk": {
+      "unit": "bytes",
+      "measurement": "direct",
+      "boundary": "Filesystem used/free, volume usage and cumulative disk reads/writes",
+      "aggregation": "Gauges/counters; growth as derived delta per interval",
+      "uncertainty": "Shared filesystem, overlay/image and mounted data volumes must not be double-counted; I/O operations/seconds separate unit series",
+      "labels": [
+        "service",
+        "scope",
+        "operation"
+      ],
+      "maxSeries": 5000
+    },
+    "infra.network": {
+      "unit": "bytes",
+      "measurement": "direct",
+      "boundary": "Host/container ingress/egress wire counters",
+      "aggregation": "Counter rates by direction and scope",
+      "uncertainty": "Proxy, bridge and app bytes can overlap; retransmits and compression change totals",
+      "labels": [
+        "service",
+        "scope",
+        "operation"
+      ],
+      "maxSeries": 5000
+    },
+    "infra.connections": {
+      "unit": "connections",
+      "measurement": "direct",
+      "boundary": "TCP established connections and DB active/idle/waiting sessions as separate scopes",
+      "aggregation": "Instantaneous gauge; sampled maxima",
+      "uncertainty": "Connections are neither users nor HTTP requests; WebView/HTTP multiplexing prevents equivalence",
+      "labels": [
+        "service",
+        "scope"
+      ],
+      "maxSeries": 5000
+    },
+    "infra.availability": {
+      "unit": "ratio",
+      "measurement": "direct",
+      "boundary": "Process/container health and bounded active probe success",
+      "aggregation": "0/1 gauge; uptime/success ratio per window",
+      "uncertainty": "Current app health is liveness only, not verified DB/auth readiness; scrape loss is unknown, not healthy",
+      "labels": [
+        "service",
+        "scope"
+      ],
+      "maxSeries": 5000
+    },
+    "infra.restarts": {
+      "unit": "restarts",
+      "measurement": "direct",
+      "boundary": "Container/process restart and OOM/exit events",
+      "aggregation": "Counters plus last exit category",
+      "uncertainty": "Exporter must persist/detect resets; no Docker event stream installed yet",
+      "labels": [
+        "service",
+        "outcome"
+      ],
+      "maxSeries": 5000
+    },
+    "db.storage": {
+      "unit": "bytes",
+      "measurement": "direct",
+      "boundary": "Both DB sizes, owning tables/heaps/indexes/TOAST; retained WAL and actual backup archive sizes separately",
+      "aggregation": "Gauges; deltas as derived rates",
+      "uncertainty": "Catalog sizes include overhead/bloat; WAL generated is not retained WAL; do not sum relation total with its index children",
+      "labels": [
+        "service",
+        "database",
+        "table",
+        "scope"
+      ],
+      "maxSeries": 5000
+    },
+    "db.activity": {
+      "unit": "connections",
+      "measurement": "direct",
+      "boundary": "Both PostgreSQL instances: connection/activity/wait snapshots",
+      "aggregation": "Gauges; query timings/counts from separate statement-statistics counters where enabled",
+      "uncertainty": "Privileges/pg_stat_statements not assumed; server statistics resets and normalized SQL fingerprint privacy need review",
+      "labels": [
+        "service",
+        "database",
+        "scope"
+      ],
+      "maxSeries": 5000
+    },
+    "storage.growth": {
+      "unit": "bytes_per_user_year",
+      "measurement": "derived",
+      "boundary": "Repeated synthetic cohorts: application and authentication rows, indexes, files, WAL and backups separately",
+      "aggregation": "Delta regression; mean/range across runs and cohort sizes",
+      "uncertainty": "One action may fit in an existing page; autovacuum/checkpoints/indexes/retention break linearity; no production per-user identity export",
+      "labels": [
+        "service",
+        "owner",
+        "scope"
+      ],
+      "maxSeries": 5000
+    },
+    "action.resources": {
+      "unit": "cpu_seconds_per_action",
+      "measurement": "derived",
+      "boundary": "Controlled isolated action cohorts, subtract idle/control and separate collector/generator overhead",
+      "aggregation": "Regression per action; repeated runs with dispersion and sample size",
+      "uncertainty": "Shared concurrent CPU attribution is approximate; transient RSS/heap deltas reported separately in bytes and never as exact per-request memory",
+      "labels": [
+        "service",
+        "owner",
+        "action"
+      ],
+      "maxSeries": 5000
+    },
+    "logs.events": {
+      "unit": "events",
+      "measurement": "direct",
+      "boundary": "Structured sanitized application and operational events",
+      "aggregation": "Counter by level/ bounded error_type; logs searchable by action/route/trace ID as fields",
+      "uncertainty": "Trace IDs are log/trace fields only, never Prometheus labels; legacy console errors are not yet privacy-audited",
+      "labels": [
+        "service",
+        "owner",
+        "error_type"
+      ],
+      "maxSeries": 5000
+    },
+    "trace.spans": {
+      "unit": "spans",
+      "measurement": "sampled",
+      "boundary": "Browser to ingress, authorized owning services, DB client and dependency span chain",
+      "aggregation": "Sampled traces plus independent unsampled drop/error counters",
+      "uncertainty": "Trace coverage depends on sampling; missing span is not zero work; no claim of a PostgreSQL server span without instrumentation",
+      "labels": [
+        "service",
+        "owner",
+        "operation"
+      ],
+      "maxSeries": 5000
+    },
+    "job.runs": {
+      "unit": "runs",
+      "measurement": "direct",
+      "boundary": "Startup/maintenance/backup/restore phases and terminal exit",
+      "aggregation": "Counters and duration; bounded operation/outcome",
+      "uncertainty": "No daemon scheduler inferred; library/tooling entries are catalogued, not scheduled production jobs",
+      "labels": [
+        "service",
+        "operation",
+        "outcome"
+      ],
+      "maxSeries": 5000
+    },
+    "capacity.users": {
+      "unit": "users",
+      "measurement": "derived",
+      "boundary": "Registered/MAU/DAU/peak concurrency from agreed aggregate definitions or explicit planning assumptions",
+      "aggregation": "Windowed anonymized aggregates; bounded cohort scope",
+      "uncertainty": "No user IDs/sessions exported; not inferable reliably from TCP/session totals; #99 must choose method",
+      "labels": [
+        "service",
+        "scope"
+      ],
+      "maxSeries": 5000
+    },
+    "infra.cpu.utilization": {
+      "unit": "ratio",
+      "measurement": "derived",
+      "boundary": "Delta CPU seconds / elapsed wall seconds / available quota cores",
+      "aggregation": "Windowed ratio; distinguish host and quota denominators",
+      "uncertainty": "Sampling/window and throttling affect interpretation; utilization is not cumulative CPU time",
+      "labels": [
+        "service",
+        "scope"
+      ],
+      "maxSeries": 5000
+    },
+    "infra.disk.operations": {
+      "unit": "operations",
+      "measurement": "direct",
+      "boundary": "Cumulative cgroup/host block read/write operations",
+      "aggregation": "Counter rates by direction",
+      "uncertainty": "Filesystem cache means logical application reads are not physical disk I/O",
+      "labels": [
+        "service",
+        "scope",
+        "operation"
+      ],
+      "maxSeries": 5000
+    },
+    "infra.disk.duration": {
+      "unit": "seconds",
+      "measurement": "direct",
+      "boundary": "Cumulative device I/O time and request latency where exporter supports it",
+      "aggregation": "Counters and exporter-specific latency histogram",
+      "uncertainty": "Device busy time is not additive per-request CPU or app latency; unknown when unsupported",
+      "labels": [
+        "service",
+        "scope",
+        "operation"
+      ],
+      "maxSeries": 5000
+    },
+    "runtime.eventloop.utilization": {
+      "unit": "ratio",
+      "measurement": "direct",
+      "boundary": "Runtime active/idle event-loop time per observation interval",
+      "aggregation": "Windowed ratio",
+      "uncertainty": "Does not measure CPU use or browser responsiveness directly",
+      "labels": [
+        "service"
+      ],
+      "maxSeries": 5000
+    },
+    "job.duration": {
+      "unit": "seconds",
+      "measurement": "direct",
+      "boundary": "Explicit job start to actual terminal exit and named phase spans",
+      "aggregation": "Histogram per bounded operation",
+      "uncertainty": "Killed jobs need external process supervision; absence of a final event is unknown",
+      "labels": [
+        "service",
+        "operation"
+      ],
+      "maxSeries": 5000
+    },
+    "db.row_count": {
+      "unit": "rows",
+      "measurement": "derived",
+      "boundary": "Table row estimate from statistics; exact count only in controlled synthetic cohort",
+      "aggregation": "Snapshot with source=estimate/exact represented by scope",
+      "uncertainty": "Statistics may be stale; no expensive production COUNT scan merely for telemetry",
+      "labels": [
+        "service",
+        "database",
+        "table",
+        "scope"
+      ],
+      "maxSeries": 5000
+    },
+    "db.row_storage": {
+      "unit": "bytes_per_row",
+      "measurement": "derived",
+      "boundary": "Table/index/TOAST bytes divided by measured row cohort",
+      "aggregation": "Cohort average and range, include empty relation baseline",
+      "uncertainty": "Page granularity/bloat and shared index structure make a single-row delta misleading",
+      "labels": [
+        "service",
+        "database",
+        "table",
+        "scope"
+      ],
+      "maxSeries": 5000
+    },
+    "storage.per_action": {
+      "unit": "bytes_per_action",
+      "measurement": "derived",
+      "boundary": "Before/after synthetic cohorts at controlled checkpoints; separate app/auth/files/WAL/backups",
+      "aggregation": "Regression and repeated-run range",
+      "uncertainty": "Temporary WAL generation is distinct from retained WAL and yearly durable growth",
+      "labels": [
+        "service",
+        "owner",
+        "action",
+        "scope"
+      ],
+      "maxSeries": 5000
+    },
+    "storage.rate": {
+      "unit": "bytes_per_second",
+      "measurement": "derived",
+      "boundary": "Observed storage byte delta / wall time per layer",
+      "aggregation": "Windowed delta; negative delta allowed for vacuum/retention",
+      "uncertainty": "Never label a reset or missing sample as user growth",
+      "labels": [
+        "service",
+        "scope"
+      ],
+      "maxSeries": 5000
+    },
+    "network.per_active_user": {
+      "unit": "bytes_per_active_user_month",
+      "measurement": "derived",
+      "boundary": "Observed scoped egress divided by agreed monthly active cohort",
+      "aggregation": "Monthly estimate/range; proxy/monitoring traffic separate",
+      "uncertainty": "MAU definition and activity mix required; registered-user total is not denominator",
+      "labels": [
+        "service",
+        "scope"
+      ],
+      "maxSeries": 5000
+    },
+    "capacity.cost": {
+      "unit": "CHF_per_active_user_month",
+      "measurement": "derived",
+      "boundary": "Configured total recurring infrastructure cost / scenario MAU",
+      "aggregation": "Scenario calculation, versioned inputs and range",
+      "uncertainty": "Not a provider quote; include auth, mail, backup, OS, monitoring, traffic and reserve",
+      "labels": [
+        "service",
+        "scope"
+      ],
+      "maxSeries": 5000
+    },
+    "capacity.reserve": {
+      "unit": "ratio",
+      "measurement": "derived",
+      "boundary": "Measured remaining CPU/RAM/storage/SLO capacity under agreed profile",
+      "aggregation": "Minimum bottleneck reserve per resource",
+      "uncertainty": "Cannot extrapolate throughput indefinitely or equate registered and concurrent users",
+      "labels": [
+        "service",
+        "scope"
+      ],
+      "maxSeries": 5000
+    },
+    "capacity.horizon": {
+      "unit": "days",
+      "measurement": "derived",
+      "boundary": "Free durable storage divided by measured growth with retention and safety reserve",
+      "aggregation": "Scenario range and measurement date",
+      "uncertainty": "Undefined when growth is unknown/nonpositive; CPU-driven upgrade need is a separate scenario",
+      "labels": [
+        "service",
+        "scope"
+      ],
+      "maxSeries": 5000
+    },
+    "telemetry.memory": {
+      "unit": "bytes",
+      "measurement": "direct",
+      "boundary": "Monitoring services RSS/cgroup memory",
+      "aggregation": "Per monitoring service gauge or monotonic counter/rate as appropriate",
+      "uncertainty": "Collector failures are separately visible; do not attribute monitoring overhead to application actions",
+      "labels": [
+        "service",
+        "scope"
+      ],
+      "maxSeries": 5000
+    },
+    "telemetry.storage": {
+      "unit": "bytes",
+      "measurement": "direct",
+      "boundary": "Monitoring TSDB/log/trace volumes and retention",
+      "aggregation": "Per monitoring service gauge or monotonic counter/rate as appropriate",
+      "uncertainty": "Collector failures are separately visible; do not attribute monitoring overhead to application actions",
+      "labels": [
+        "service",
+        "scope"
+      ],
+      "maxSeries": 5000
+    },
+    "telemetry.ingress": {
+      "unit": "bytes",
+      "measurement": "direct",
+      "boundary": "Monitoring ingest/egress wire bytes",
+      "aggregation": "Per monitoring service gauge or monotonic counter/rate as appropriate",
+      "uncertainty": "Collector failures are separately visible; do not attribute monitoring overhead to application actions",
+      "labels": [
+        "service",
+        "scope"
+      ],
+      "maxSeries": 5000
+    },
+    "telemetry.cpu": {
+      "unit": "cpu_seconds",
+      "measurement": "direct",
+      "boundary": "Monitoring process/container cumulative CPU",
+      "aggregation": "Per monitoring service gauge or monotonic counter/rate as appropriate",
+      "uncertainty": "Collector failures are separately visible; do not attribute monitoring overhead to application actions",
+      "labels": [
+        "service",
+        "scope"
+      ],
+      "maxSeries": 5000
+    },
+    "telemetry.dropped": {
+      "unit": "events",
+      "measurement": "direct",
+      "boundary": "Explicit queue overflow, sampling rejection and export failure counters",
+      "aggregation": "Per monitoring service gauge or monotonic counter/rate as appropriate",
+      "uncertainty": "Collector failures are separately visible; do not attribute monitoring overhead to application actions",
+      "labels": [
+        "service",
+        "scope"
+      ],
+      "maxSeries": 5000
+    },
+    "telemetry.queue": {
+      "unit": "events",
+      "measurement": "direct",
+      "boundary": "Exporter queue occupancy",
+      "aggregation": "Per monitoring service gauge or monotonic counter/rate as appropriate",
+      "uncertainty": "Collector failures are separately visible; do not attribute monitoring overhead to application actions",
+      "labels": [
+        "service",
+        "scope"
+      ],
+      "maxSeries": 5000
+    }
+  },
+  "profiles": {
+    "api": {
+      "state": "planned",
+      "signals": [
+        "http.requests",
+        "http.duration",
+        "http.bytes",
+        "http.errors",
+        "sql.calls",
+        "sql.duration",
+        "db.wait",
+        "db.transactions",
+        "action.duration",
+        "action.calls",
+        "action.outcomes",
+        "trace.spans"
+      ],
+      "dashboard": "application",
+      "implementation": "#103",
+      "boundary": "HTTP ingress, authorization, context, driver and owning commit",
+      "limit": "No payloads, raw URLs/SQL or identifiers; denials observed before module load; DB counts include Core/context overhead"
+    },
+    "auth": {
+      "state": "planned",
+      "signals": [
+        "http.requests",
+        "http.duration",
+        "http.errors",
+        "dependency.calls",
+        "dependency.duration",
+        "trace.spans"
+      ],
+      "dashboard": "application",
+      "implementation": "#104",
+      "boundary": "Login/callback/logout, session selection/refresh and Keycloak calls",
+      "limit": "No credentials/codes/tokens/cookies/identity; external redirects have no guaranteed provider-side trace continuation"
+    },
+    "browser": {
+      "state": "planned",
+      "signals": [
+        "browser.duration",
+        "browser.requests",
+        "action.outcomes",
+        "trace.spans"
+      ],
+      "dashboard": "user-actions",
+      "implementation": "#106",
+      "boundary": "Page/bootstrap or explicit UI action through terminal state",
+      "limit": "No hidden user tracking; browser/server boundaries distinct; aborted drafts preserved; physical WebView evidence remains pending"
+    },
+    "domain": {
+      "state": "planned",
+      "signals": [
+        "action.duration",
+        "action.calls",
+        "action.outcomes",
+        "sql.calls",
+        "sql.duration",
+        "db.wait",
+        "db.transactions",
+        "trace.spans"
+      ],
+      "dashboard": "user-actions",
+      "implementation": "#105",
+      "boundary": "Owning service/integration phase after authorization",
+      "limit": "Owner proofs/mutex order/RLS retained; source and physical writes separate; no new queries from telemetry"
+    },
+    "dependency": {
+      "state": "planned",
+      "signals": [
+        "dependency.calls",
+        "dependency.duration",
+        "http.bytes",
+        "trace.spans"
+      ],
+      "dashboard": "application",
+      "implementation": "#104",
+      "boundary": "Bounded outbound transport lifecycle",
+      "limit": "Recipe/OCR-specific hooks delivered in #105; labels use static dependency enum, never destination URL; no calls merely to measure configuration"
+    },
+    "runtime": {
+      "state": "planned",
+      "signals": [
+        "runtime.cpu",
+        "runtime.memory",
+        "runtime.scheduler",
+        "infra.availability",
+        "runtime.eventloop.utilization"
+      ],
+      "dashboard": "infrastructure",
+      "implementation": "#102",
+      "boundary": "Node process/runtime and startup",
+      "limit": "No per-action exact attribution; hot reload/dev mode and restarts recorded separately"
+    },
+    "infrastructure": {
+      "state": "planned",
+      "signals": [
+        "infra.cpu",
+        "infra.memory",
+        "infra.disk",
+        "infra.network",
+        "infra.connections",
+        "infra.availability",
+        "infra.restarts",
+        "infra.cpu.utilization",
+        "infra.disk.operations",
+        "infra.disk.duration"
+      ],
+      "dashboard": "infrastructure",
+      "implementation": "#102",
+      "boundary": "Host, containers, external proxy, cgroups and volumes",
+      "limit": "Deployment/permissions/topology require #99; current host facts unverified; no Docker socket or privileged exporter installed"
+    },
+    "database": {
+      "state": "planned",
+      "signals": [
+        "db.storage",
+        "db.activity",
+        "db.wait",
+        "infra.availability",
+        "db.row_count",
+        "db.row_storage",
+        "storage.rate"
+      ],
+      "dashboard": "database",
+      "implementation": "#107",
+      "boundary": "Application and Keycloak databases, archive/WAL and uploads",
+      "limit": "Restricted operator collection; no user contents, raw statement statistics or changes to DB configuration in #98"
+    },
+    "operations": {
+      "state": "planned",
+      "signals": [
+        "job.runs",
+        "db.storage",
+        "logs.events",
+        "trace.spans",
+        "job.duration"
+      ],
+      "dashboard": "logs",
+      "implementation": "#108",
+      "boundary": "Explicit CLI/installer operation and nested phases",
+      "limit": "No process arguments/environment/backup paths logged; tooling inventory is not production scheduling; job instrumentation requires its own review"
+    },
+    "logs": {
+      "state": "planned",
+      "signals": [
+        "logs.events",
+        "trace.spans"
+      ],
+      "dashboard": "logs",
+      "implementation": "#108",
+      "boundary": "Error and structured event emission",
+      "limit": "Legacy console paths still need redaction; neither log centralization nor retention is installed"
+    },
+    "monitoring": {
+      "state": "planned",
+      "signals": [
+        "telemetry.memory",
+        "telemetry.storage",
+        "telemetry.ingress",
+        "telemetry.cpu",
+        "telemetry.dropped",
+        "telemetry.queue",
+        "infra.availability"
+      ],
+      "dashboard": "infrastructure",
+      "implementation": "#101",
+      "boundary": "Future monitoring services only",
+      "limit": "Not currently deployed; costs and CPU/memory distinct from app; no instrumentation bootstrap side effects"
+    },
+    "benchmark": {
+      "state": "planned",
+      "signals": [
+        "action.resources",
+        "storage.growth",
+        "capacity.users",
+        "storage.per_action",
+        "network.per_active_user"
+      ],
+      "dashboard": "benchmarks",
+      "implementation": "#112",
+      "boundary": "Future isolated production-mode synthetic runs",
+      "limit": "No active load testing in #98; growth and cost implementation #113/#114; derived estimates include sample size and uncertainty"
+    },
+    "capacity": {
+      "state": "planned",
+      "signals": [
+        "capacity.users",
+        "capacity.cost",
+        "capacity.reserve",
+        "capacity.horizon",
+        "storage.growth",
+        "network.per_active_user"
+      ],
+      "dashboard": "capacity-cost",
+      "implementation": "#114",
+      "boundary": "Future scenario report from measured synthetic runs and explicit assumptions",
+      "limit": "No users-per-server promise without workload, SLO and measured bottlenecks; no calculator implemented in #98"
+    }
+  },
+  "routes": [
+    {
+      "file": "app/api/admin/directory/users/route.ts",
+      "owner": "core",
+      "profile": "api",
+      "methods": {
+        "GET": "core.admin.directory.users.read"
+      }
+    },
+    {
+      "file": "app/api/admin/households/[householdId]/activation/route.ts",
+      "owner": "core",
+      "profile": "api",
+      "methods": {
+        "PATCH": "core.admin.households.by-householdid.activation.update"
+      }
+    },
+    {
+      "file": "app/api/admin/households/[householdId]/memberships/[identityId]/route.ts",
+      "owner": "core",
+      "profile": "api",
+      "methods": {
+        "DELETE": "core.admin.households.by-householdid.memberships.by-identityid.delete"
+      }
+    },
+    {
+      "file": "app/api/admin/households/[householdId]/memberships/route.ts",
+      "owner": "core",
+      "profile": "api",
+      "methods": {
+        "POST": "core.admin.households.by-householdid.memberships.create"
+      }
+    },
+    {
+      "file": "app/api/admin/households/[householdId]/modules/route.ts",
+      "owner": "core",
+      "profile": "api",
+      "methods": {
+        "PUT": "core.admin.households.by-householdid.modules.update"
+      }
+    },
+    {
+      "file": "app/api/admin/households/[householdId]/route.ts",
+      "owner": "core",
+      "profile": "api",
+      "methods": {
+        "GET": "core.admin.households.by-householdid.read",
+        "PATCH": "core.admin.households.by-householdid.update"
+      }
+    },
+    {
+      "file": "app/api/admin/households/route.ts",
+      "owner": "core",
+      "profile": "api",
+      "methods": {
+        "GET": "core.admin.households.read",
+        "POST": "core.admin.households.create"
+      }
+    },
+    {
+      "file": "app/api/admin/users/route.ts",
+      "owner": "core",
+      "profile": "api",
+      "methods": {
+        "POST": "core.admin.users.create"
+      }
+    },
+    {
+      "file": "app/api/auth-config/route.ts",
+      "owner": "core",
+      "profile": "auth",
+      "methods": {
+        "GET": "core.auth-config.read"
+      }
+    },
+    {
+      "file": "app/api/budget/accounts/[id]/route.ts",
+      "owner": "budget",
+      "profile": "api",
+      "methods": {
+        "DELETE": "budget.accounts.by-id.delete",
+        "PATCH": "budget.accounts.by-id.update",
+        "PUT": "budget.accounts.by-id.update"
+      }
+    },
+    {
+      "file": "app/api/budget/accounts/route.ts",
+      "owner": "budget",
+      "profile": "api",
+      "methods": {
+        "GET": "budget.accounts.read",
+        "POST": "budget.accounts.create"
+      }
+    },
+    {
+      "file": "app/api/budget/categories/[id]/route.ts",
+      "owner": "budget",
+      "profile": "api",
+      "methods": {
+        "DELETE": "budget.categories.by-id.delete",
+        "PATCH": "budget.categories.by-id.update",
+        "PUT": "budget.categories.by-id.update"
+      }
+    },
+    {
+      "file": "app/api/budget/categories/demo/route.ts",
+      "owner": "budget",
+      "profile": "api",
+      "methods": {
+        "POST": "budget.categories.demo.import"
+      }
+    },
+    {
+      "file": "app/api/budget/categories/recommended/route.ts",
+      "owner": "budget",
+      "profile": "api",
+      "methods": {
+        "POST": "budget.categories.recommended.import"
+      }
+    },
+    {
+      "file": "app/api/budget/categories/route.ts",
+      "owner": "budget",
+      "profile": "api",
+      "methods": {
+        "GET": "budget.categories.read",
+        "POST": "budget.categories.create"
+      }
+    },
+    {
+      "file": "app/api/budget/creditors/[id]/payments/route.ts",
+      "owner": "budget",
+      "profile": "api",
+      "methods": {
+        "POST": "budget.creditors.by-id.payments.create"
+      }
+    },
+    {
+      "file": "app/api/budget/creditors/[id]/route.ts",
+      "owner": "budget",
+      "profile": "api",
+      "methods": {
+        "PATCH": "budget.creditors.by-id.update",
+        "PUT": "budget.creditors.by-id.update"
+      }
+    },
+    {
+      "file": "app/api/budget/creditors/route.ts",
+      "owner": "budget",
+      "profile": "api",
+      "methods": {
+        "GET": "budget.creditors.read",
+        "POST": "budget.creditors.create"
+      }
+    },
+    {
+      "file": "app/api/budget/dashboard/route.ts",
+      "owner": "budget",
+      "profile": "api",
+      "methods": {
+        "GET": "budget.dashboard.read"
+      }
+    },
+    {
+      "file": "app/api/budget/export/route.ts",
+      "owner": "budget",
+      "profile": "api",
+      "methods": {
+        "GET": "budget.export"
+      }
+    },
+    {
+      "file": "app/api/budget/goals/[id]/contributions/route.ts",
+      "owner": "budget",
+      "profile": "api",
+      "methods": {
+        "POST": "budget.goals.by-id.contributions.create"
+      }
+    },
+    {
+      "file": "app/api/budget/goals/[id]/route.ts",
+      "owner": "budget",
+      "profile": "api",
+      "methods": {
+        "PATCH": "budget.goals.by-id.update",
+        "PUT": "budget.goals.by-id.update"
+      }
+    },
+    {
+      "file": "app/api/budget/goals/route.ts",
+      "owner": "budget",
+      "profile": "api",
+      "methods": {
+        "GET": "budget.goals.read",
+        "POST": "budget.goals.create"
+      }
+    },
+    {
+      "file": "app/api/budget/items/[id]/route.ts",
+      "owner": "budget",
+      "profile": "api",
+      "methods": {
+        "DELETE": "budget.items.by-id.delete",
+        "PATCH": "budget.items.by-id.update",
+        "PUT": "budget.items.by-id.update"
+      }
+    },
+    {
+      "file": "app/api/budget/items/route.ts",
+      "owner": "budget",
+      "profile": "api",
+      "methods": {
+        "GET": "budget.items.read",
+        "POST": "budget.items.create"
+      }
+    },
+    {
+      "file": "app/api/budget/period/route.ts",
+      "owner": "budget",
+      "profile": "api",
+      "methods": {
+        "GET": "budget.period.read",
+        "PATCH": "budget.period.update",
+        "PUT": "budget.period.update"
+      }
+    },
+    {
+      "file": "app/api/budget/receipts/[id]/confirm/route.ts",
+      "owner": "budget",
+      "profile": "api",
+      "methods": {
+        "POST": "budget.receipts.by-id.confirm"
+      }
+    },
+    {
+      "file": "app/api/budget/receipts/draft/route.ts",
+      "owner": "budget",
+      "profile": "api",
+      "methods": {
+        "POST": "budget.receipts.draft.preview"
+      }
+    },
+    {
+      "file": "app/api/budget/transactions/[id]/route.ts",
+      "owner": "budget",
+      "profile": "api",
+      "methods": {
+        "DELETE": "budget.transactions.by-id.delete",
+        "PATCH": "budget.transactions.by-id.update",
+        "PUT": "budget.transactions.by-id.update"
+      }
+    },
+    {
+      "file": "app/api/budget/transactions/route.ts",
+      "owner": "budget",
+      "profile": "api",
+      "methods": {
+        "GET": "budget.transactions.read",
+        "POST": "budget.transactions.create"
+      }
+    },
+    {
+      "file": "app/api/budget/yearly/route.ts",
+      "owner": "budget",
+      "profile": "api",
+      "methods": {
+        "GET": "budget.yearly.read",
+        "PATCH": "budget.yearly.update",
+        "PUT": "budget.yearly.update"
+      }
+    },
+    {
+      "file": "app/api/health/route.ts",
+      "owner": "core",
+      "profile": "api",
+      "methods": {
+        "GET": "core.health.read"
+      }
+    },
+    {
+      "file": "app/api/households/route.ts",
+      "owner": "core",
+      "profile": "auth",
+      "methods": {
+        "GET": "core.session.read"
+      },
+      "aliasOf": "app/api/session/route.ts"
+    },
+    {
+      "file": "app/api/households/select/route.ts",
+      "owner": "core",
+      "profile": "api",
+      "methods": {
+        "POST": "core.households.select"
+      }
+    },
+    {
+      "file": "app/api/items/[id]/adjust/route.ts",
+      "owner": "pantry",
+      "profile": "api",
+      "methods": {
+        "POST": "pantry.items.by-id.adjust"
+      }
+    },
+    {
+      "file": "app/api/items/[id]/route.ts",
+      "owner": "pantry",
+      "profile": "api",
+      "methods": {
+        "DELETE": "pantry.items.by-id.delete",
+        "PATCH": "pantry.items.by-id.update",
+        "PUT": "pantry.items.by-id.update"
+      }
+    },
+    {
+      "file": "app/api/items/route.ts",
+      "owner": "pantry",
+      "profile": "api",
+      "methods": {
+        "GET": "pantry.items.read",
+        "POST": "pantry.items.create"
+      }
+    },
+    {
+      "file": "app/api/modules/route.ts",
+      "owner": "core",
+      "profile": "api",
+      "methods": {
+        "GET": "core.modules.read"
+      }
+    },
+    {
+      "file": "app/api/overview/route.ts",
+      "owner": "pantry",
+      "profile": "api",
+      "methods": {
+        "GET": "pantry.overview.read"
+      }
+    },
+    {
+      "file": "app/api/pantry/stock-bookings/[id]/reverse/route.ts",
+      "owner": "pantry",
+      "profile": "api",
+      "methods": {
+        "POST": "pantry.stock-bookings.by-id.reverse.adjust"
+      }
+    },
+    {
+      "file": "app/api/pantry/stock-bookings/[id]/route.ts",
+      "owner": "pantry",
+      "profile": "api",
+      "methods": {
+        "GET": "pantry.stock-bookings.by-id.read",
+        "PUT": "pantry.stock-bookings.by-id.update"
+      }
+    },
+    {
+      "file": "app/api/pantry/stock-bookings/route.ts",
+      "owner": "pantry",
+      "profile": "api",
+      "methods": {
+        "GET": "pantry.stock-bookings.read"
+      }
+    },
+    {
+      "file": "app/api/pantry-standard-items/[id]/route.ts",
+      "owner": "pantry",
+      "profile": "api",
+      "methods": {
+        "DELETE": "pantry.pantry-standard-items.by-id.delete",
+        "PATCH": "pantry.pantry-standard-items.by-id.update",
+        "PUT": "pantry.pantry-standard-items.by-id.update"
+      }
+    },
+    {
+      "file": "app/api/pantry-standard-items/route.ts",
+      "owner": "pantry",
+      "profile": "api",
+      "methods": {
+        "GET": "pantry.pantry-standard-items.read",
+        "POST": "pantry.pantry-standard-items.create"
+      }
+    },
+    {
+      "file": "app/api/planning/ingredients/[id]/pantry-link/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "DELETE": "recipes.ingredients.by-id.pantry-link.delete",
+        "PUT": "recipes.ingredients.by-id.pantry-link.update"
+      },
+      "aliasOf": "app/api/recipes/ingredients/[id]/pantry-link/route.ts"
+    },
+    {
+      "file": "app/api/planning/ingredients/[id]/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "DELETE": "recipes.ingredients.by-id.delete",
+        "GET": "recipes.ingredients.by-id.read",
+        "PATCH": "recipes.ingredients.by-id.update"
+      },
+      "aliasOf": "app/api/recipes/ingredients/[id]/route.ts"
+    },
+    {
+      "file": "app/api/planning/ingredients/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "GET": "recipes.ingredients.read",
+        "POST": "recipes.ingredients.create"
+      },
+      "aliasOf": "app/api/recipes/ingredients/route.ts"
+    },
+    {
+      "file": "app/api/planning/meals/[id]/refresh-recipe/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "POST": "recipes.meals.by-id.refresh"
+      },
+      "aliasOf": "app/api/recipes/meals/[id]/refresh-recipe/route.ts"
+    },
+    {
+      "file": "app/api/planning/meals/[id]/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "DELETE": "recipes.meals.by-id.delete",
+        "GET": "recipes.meals.by-id.read",
+        "PATCH": "recipes.meals.by-id.update"
+      },
+      "aliasOf": "app/api/recipes/meals/[id]/route.ts"
+    },
+    {
+      "file": "app/api/planning/meals/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "GET": "recipes.meals.read",
+        "POST": "recipes.meals.create"
+      },
+      "aliasOf": "app/api/recipes/meals/route.ts"
+    },
+    {
+      "file": "app/api/planning/pantry-stock/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "GET": "recipes.pantry-stock.read"
+      },
+      "aliasOf": "app/api/recipes/pantry-stock/route.ts"
+    },
+    {
+      "file": "app/api/planning/procurement-runs/[id]/cancel/route.ts",
+      "owner": "planning",
+      "profile": "api",
+      "methods": {
+        "POST": "planning.procurement-runs.by-id.cancel"
+      }
+    },
+    {
+      "file": "app/api/planning/procurement-runs/[id]/close/route.ts",
+      "owner": "planning",
+      "profile": "api",
+      "methods": {
+        "POST": "planning.procurement-runs.by-id.close"
+      }
+    },
+    {
+      "file": "app/api/planning/procurement-runs/[id]/confirm/route.ts",
+      "owner": "planning",
+      "profile": "api",
+      "methods": {
+        "POST": "planning.procurement-runs.by-id.confirm"
+      }
+    },
+    {
+      "file": "app/api/planning/procurement-runs/[id]/preview/route.ts",
+      "owner": "planning",
+      "profile": "api",
+      "methods": {
+        "POST": "planning.procurement-runs.by-id.preview"
+      }
+    },
+    {
+      "file": "app/api/planning/procurement-runs/[id]/route.ts",
+      "owner": "planning",
+      "profile": "api",
+      "methods": {
+        "PATCH": "planning.procurement-runs.by-id.update"
+      }
+    },
+    {
+      "file": "app/api/planning/procurement-runs/route.ts",
+      "owner": "planning",
+      "profile": "api",
+      "methods": {
+        "GET": "planning.procurement-runs.read",
+        "POST": "planning.procurement-runs.create"
+      }
+    },
+    {
+      "file": "app/api/planning/recipe-import/confirm/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "POST": "recipes.import.confirm"
+      },
+      "aliasOf": "app/api/recipes/import/confirm/route.ts"
+    },
+    {
+      "file": "app/api/planning/recipe-import/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "POST": "recipes.import.preview"
+      },
+      "aliasOf": "app/api/recipes/import/route.ts"
+    },
+    {
+      "file": "app/api/planning/recipes/[id]/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "GET": "recipes.by-id.read",
+        "PATCH": "recipes.by-id.update"
+      },
+      "aliasOf": "app/api/recipes/[id]/route.ts"
+    },
+    {
+      "file": "app/api/planning/recipes/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "GET": "recipes.collection.read",
+        "POST": "recipes.collection.create"
+      },
+      "aliasOf": "app/api/recipes/route.ts"
+    },
+    {
+      "file": "app/api/planning/starter-recipes/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "GET": "recipes.starter-recipes.read",
+        "POST": "recipes.starter-recipes.import"
+      },
+      "aliasOf": "app/api/recipes/starter-recipes/route.ts"
+    },
+    {
+      "file": "app/api/planning/stock-bookings/route.ts",
+      "owner": "planning",
+      "profile": "api",
+      "methods": {
+        "GET": "planning.stock-bookings.read",
+        "POST": "planning.stock-bookings.confirm"
+      }
+    },
+    {
+      "file": "app/api/recipes/[id]/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "GET": "recipes.by-id.read",
+        "PATCH": "recipes.by-id.update"
+      }
+    },
+    {
+      "file": "app/api/recipes/import/confirm/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "POST": "recipes.import.confirm"
+      }
+    },
+    {
+      "file": "app/api/recipes/import/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "POST": "recipes.import.preview"
+      }
+    },
+    {
+      "file": "app/api/recipes/ingredients/[id]/pantry-link/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "DELETE": "recipes.ingredients.by-id.pantry-link.delete",
+        "PUT": "recipes.ingredients.by-id.pantry-link.update"
+      }
+    },
+    {
+      "file": "app/api/recipes/ingredients/[id]/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "DELETE": "recipes.ingredients.by-id.delete",
+        "GET": "recipes.ingredients.by-id.read",
+        "PATCH": "recipes.ingredients.by-id.update"
+      }
+    },
+    {
+      "file": "app/api/recipes/ingredients/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "GET": "recipes.ingredients.read",
+        "POST": "recipes.ingredients.create"
+      }
+    },
+    {
+      "file": "app/api/recipes/meals/[id]/refresh-recipe/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "POST": "recipes.meals.by-id.refresh"
+      }
+    },
+    {
+      "file": "app/api/recipes/meals/[id]/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "DELETE": "recipes.meals.by-id.delete",
+        "GET": "recipes.meals.by-id.read",
+        "PATCH": "recipes.meals.by-id.update"
+      }
+    },
+    {
+      "file": "app/api/recipes/meals/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "GET": "recipes.meals.read",
+        "POST": "recipes.meals.create"
+      }
+    },
+    {
+      "file": "app/api/recipes/pantry-stock/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "GET": "recipes.pantry-stock.read"
+      }
+    },
+    {
+      "file": "app/api/recipes/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "GET": "recipes.collection.read",
+        "POST": "recipes.collection.create"
+      }
+    },
+    {
+      "file": "app/api/recipes/starter-recipes/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "GET": "recipes.starter-recipes.read",
+        "POST": "recipes.starter-recipes.import"
+      }
+    },
+    {
+      "file": "app/api/recipes/stock-bookings/route.ts",
+      "owner": "recipes",
+      "profile": "api",
+      "methods": {
+        "GET": "recipes.stock-bookings.read",
+        "POST": "recipes.stock-bookings.confirm"
+      }
+    },
+    {
+      "file": "app/api/session/route.ts",
+      "owner": "core",
+      "profile": "auth",
+      "methods": {
+        "GET": "core.session.read"
+      }
+    },
+    {
+      "file": "app/api/shopping-items/[id]/route.ts",
+      "owner": "planning",
+      "profile": "api",
+      "methods": {
+        "DELETE": "planning.shopping-items.by-id.delete",
+        "PATCH": "planning.shopping-items.by-id.update",
+        "PUT": "planning.shopping-items.by-id.update"
+      }
+    },
+    {
+      "file": "app/api/shopping-lists/[id]/items/route.ts",
+      "owner": "planning",
+      "profile": "api",
+      "methods": {
+        "POST": "planning.shopping-lists.by-id.items.create"
+      }
+    },
+    {
+      "file": "app/api/shopping-lists/[id]/route.ts",
+      "owner": "planning",
+      "profile": "api",
+      "methods": {
+        "DELETE": "planning.shopping-lists.by-id.delete",
+        "PATCH": "planning.shopping-lists.by-id.update",
+        "PUT": "planning.shopping-lists.by-id.update"
+      }
+    },
+    {
+      "file": "app/api/shopping-lists/route.ts",
+      "owner": "planning",
+      "profile": "api",
+      "methods": {
+        "GET": "planning.shopping-lists.read",
+        "POST": "planning.shopping-lists.create"
+      }
+    },
+    {
+      "file": "app/api/vehicles/[id]/costs/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "GET": "vehicles.by-id.costs.read"
+      }
+    },
+    {
+      "file": "app/api/vehicles/[id]/documents/[documentId]/file/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "GET": "vehicles.by-id.documents.by-documentid.file.read"
+      }
+    },
+    {
+      "file": "app/api/vehicles/[id]/documents/[documentId]/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "DELETE": "vehicles.by-id.documents.by-documentid.delete",
+        "PATCH": "vehicles.by-id.documents.by-documentid.update",
+        "PUT": "vehicles.by-id.documents.by-documentid.update"
+      }
+    },
+    {
+      "file": "app/api/vehicles/[id]/documents/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "GET": "vehicles.by-id.documents.read",
+        "POST": "vehicles.by-id.documents.create"
+      }
+    },
+    {
+      "file": "app/api/vehicles/[id]/energy/[entryId]/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "DELETE": "vehicles.by-id.energy.by-entryid.delete",
+        "PATCH": "vehicles.by-id.energy.by-entryid.update",
+        "PUT": "vehicles.by-id.energy.by-entryid.update"
+      }
+    },
+    {
+      "file": "app/api/vehicles/[id]/energy/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "GET": "vehicles.by-id.energy.read",
+        "POST": "vehicles.by-id.energy.create"
+      }
+    },
+    {
+      "file": "app/api/vehicles/[id]/events/[eventId]/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "DELETE": "vehicles.by-id.events.by-eventid.delete",
+        "PATCH": "vehicles.by-id.events.by-eventid.update",
+        "PUT": "vehicles.by-id.events.by-eventid.update"
+      }
+    },
+    {
+      "file": "app/api/vehicles/[id]/events/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "GET": "vehicles.by-id.events.read",
+        "POST": "vehicles.by-id.events.create"
+      }
+    },
+    {
+      "file": "app/api/vehicles/[id]/lease/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "DELETE": "vehicles.by-id.lease.delete",
+        "GET": "vehicles.by-id.lease.read",
+        "PUT": "vehicles.by-id.lease.update"
+      }
+    },
+    {
+      "file": "app/api/vehicles/[id]/mileage/[entryId]/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "DELETE": "vehicles.by-id.mileage.by-entryid.delete",
+        "PATCH": "vehicles.by-id.mileage.by-entryid.update",
+        "PUT": "vehicles.by-id.mileage.by-entryid.update"
+      }
+    },
+    {
+      "file": "app/api/vehicles/[id]/mileage/analysis/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "GET": "vehicles.by-id.mileage.analysis.read"
+      }
+    },
+    {
+      "file": "app/api/vehicles/[id]/mileage/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "GET": "vehicles.by-id.mileage.read",
+        "POST": "vehicles.by-id.mileage.create"
+      }
+    },
+    {
+      "file": "app/api/vehicles/[id]/ocr-drafts/[draftId]/confirm/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "POST": "vehicles.by-id.ocr-drafts.by-draftid.confirm"
+      }
+    },
+    {
+      "file": "app/api/vehicles/[id]/ocr-drafts/[draftId]/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "DELETE": "vehicles.by-id.ocr-drafts.by-draftid.delete",
+        "PATCH": "vehicles.by-id.ocr-drafts.by-draftid.update",
+        "PUT": "vehicles.by-id.ocr-drafts.by-draftid.update"
+      }
+    },
+    {
+      "file": "app/api/vehicles/[id]/ocr-drafts/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "GET": "vehicles.by-id.ocr-drafts.read",
+        "POST": "vehicles.by-id.ocr-drafts.create"
+      }
+    },
+    {
+      "file": "app/api/vehicles/[id]/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "DELETE": "vehicles.by-id.delete",
+        "GET": "vehicles.by-id.read",
+        "PATCH": "vehicles.by-id.update",
+        "PUT": "vehicles.by-id.update"
+      }
+    },
+    {
+      "file": "app/api/vehicles/[id]/technical/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "GET": "vehicles.by-id.technical.read",
+        "PUT": "vehicles.by-id.technical.update"
+      }
+    },
+    {
+      "file": "app/api/vehicles/[id]/tires/[tireSetId]/mount/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "POST": "vehicles.by-id.tires.by-tiresetid.mount.confirm"
+      }
+    },
+    {
+      "file": "app/api/vehicles/[id]/tires/[tireSetId]/remove/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "POST": "vehicles.by-id.tires.by-tiresetid.remove.confirm"
+      }
+    },
+    {
+      "file": "app/api/vehicles/[id]/tires/[tireSetId]/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "DELETE": "vehicles.by-id.tires.by-tiresetid.delete",
+        "PATCH": "vehicles.by-id.tires.by-tiresetid.update",
+        "PUT": "vehicles.by-id.tires.by-tiresetid.update"
+      }
+    },
+    {
+      "file": "app/api/vehicles/[id]/tires/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "GET": "vehicles.by-id.tires.read",
+        "POST": "vehicles.by-id.tires.create"
+      }
+    },
+    {
+      "file": "app/api/vehicles/[id]/vignettes/[vignetteId]/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "DELETE": "vehicles.by-id.vignettes.by-vignetteid.delete",
+        "PATCH": "vehicles.by-id.vignettes.by-vignetteid.update",
+        "PUT": "vehicles.by-id.vignettes.by-vignetteid.update"
+      }
+    },
+    {
+      "file": "app/api/vehicles/[id]/vignettes/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "GET": "vehicles.by-id.vignettes.read",
+        "POST": "vehicles.by-id.vignettes.create"
+      }
+    },
+    {
+      "file": "app/api/vehicles/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "GET": "vehicles.collection.read",
+        "POST": "vehicles.collection.create"
+      }
+    },
+    {
+      "file": "app/api/vehicles/summary/route.ts",
+      "owner": "vehicles",
+      "profile": "api",
+      "methods": {
+        "GET": "vehicles.summary.read"
+      }
+    },
+    {
+      "file": "app/api/zones/[id]/route.ts",
+      "owner": "pantry",
+      "profile": "api",
+      "methods": {
+        "DELETE": "pantry.zones.by-id.delete",
+        "PATCH": "pantry.zones.by-id.update",
+        "PUT": "pantry.zones.by-id.update"
+      }
+    },
+    {
+      "file": "app/api/zones/route.ts",
+      "owner": "pantry",
+      "profile": "api",
+      "methods": {
+        "GET": "pantry.zones.read",
+        "POST": "pantry.zones.create"
+      }
+    },
+    {
+      "file": "app/auth/callback/route.ts",
+      "owner": "core",
+      "profile": "auth",
+      "methods": {
+        "GET": "core.auth.callback.authenticate"
+      }
+    },
+    {
+      "file": "app/auth/login/route.ts",
+      "owner": "core",
+      "profile": "auth",
+      "methods": {
+        "GET": "core.auth.login.authenticate"
+      }
+    },
+    {
+      "file": "app/auth/logout/route.ts",
+      "owner": "core",
+      "profile": "auth",
+      "methods": {
+        "GET": "core.auth.logout"
+      }
+    }
+  ],
+  "surfaces": [
+    {
+      "id": "core.page.admin",
+      "owner": "core",
+      "kind": "page",
+      "description": "Server-rendered entry, session/household selection or compatibility redirect; Home and login remain Core-owned",
+      "sources": [
+        "app/admin/page.tsx"
+      ],
+      "profile": "browser",
+      "evidence": [
+        "tests/core-administration.test.ts",
+        "tests/oidc-household-login.test.ts",
+        "tests/postgres-household-context.test.ts",
+        "tests/e2e/households.spec.ts"
+      ],
+      "actions": [
+        "core.page.admin.render"
+      ]
+    },
+    {
+      "id": "core.page.budget",
+      "owner": "core",
+      "kind": "page",
+      "description": "Server-rendered entry, session/household selection or compatibility redirect; Home and login remain Core-owned",
+      "sources": [
+        "app/budget/page.tsx"
+      ],
+      "profile": "browser",
+      "evidence": [
+        "tests/core-administration.test.ts",
+        "tests/oidc-household-login.test.ts",
+        "tests/postgres-household-context.test.ts",
+        "tests/e2e/households.spec.ts"
+      ],
+      "actions": [
+        "core.page.budget.render"
+      ]
+    },
+    {
+      "id": "core.page.households",
+      "owner": "core",
+      "kind": "page",
+      "description": "Server-rendered entry, session/household selection or compatibility redirect; Home and login remain Core-owned",
+      "sources": [
+        "app/households/page.tsx"
+      ],
+      "profile": "browser",
+      "evidence": [
+        "tests/core-administration.test.ts",
+        "tests/oidc-household-login.test.ts",
+        "tests/postgres-household-context.test.ts",
+        "tests/e2e/households.spec.ts"
+      ],
+      "actions": [
+        "core.page.households.render"
+      ]
+    },
+    {
+      "id": "core.page.login",
+      "owner": "core",
+      "kind": "page",
+      "description": "Server-rendered entry, session/household selection or compatibility redirect; Home and login remain Core-owned",
+      "sources": [
+        "app/login/page.tsx"
+      ],
+      "profile": "browser",
+      "evidence": [
+        "tests/core-administration.test.ts",
+        "tests/oidc-household-login.test.ts",
+        "tests/postgres-household-context.test.ts",
+        "tests/e2e/households.spec.ts"
+      ],
+      "actions": [
+        "core.page.login.render"
+      ]
+    },
+    {
+      "id": "core.page.home",
+      "owner": "core",
+      "kind": "page",
+      "description": "Server-rendered entry, session/household selection or compatibility redirect; Home and login remain Core-owned",
+      "sources": [
+        "app/page.tsx"
+      ],
+      "profile": "browser",
+      "evidence": [
+        "tests/core-administration.test.ts",
+        "tests/oidc-household-login.test.ts",
+        "tests/postgres-household-context.test.ts",
+        "tests/e2e/households.spec.ts"
+      ],
+      "actions": [
+        "core.page.home.render"
+      ]
+    },
+    {
+      "id": "core.workspace",
+      "owner": "core",
+      "kind": "browser",
+      "description": "Household login/selection, Home, navigation, appearance, tabs, draft disposal, focus refresh and request cancellation",
+      "sources": [
+        "components/household-access.tsx",
+        "components/monura-app.tsx",
+        "components/modules/module-host.tsx"
+      ],
+      "profile": "browser",
+      "evidence": [
+        "tests/core-administration.test.ts",
+        "tests/oidc-household-login.test.ts",
+        "tests/postgres-household-context.test.ts",
+        "tests/e2e/households.spec.ts"
+      ],
+      "actions": [
+        "core.workspace.render",
+        "core.navigation.select",
+        "core.draft.cancel",
+        "core.appearance.configure",
+        "core.tabs.reconcile"
+      ]
+    },
+    {
+      "id": "pantry.workspace",
+      "owner": "pantry",
+      "kind": "browser",
+      "description": "Inventory search/filter, item/standard-definition/zone CRUD, restock/consume, exact unit changes, expiry/reserve overview and booking history/corrections/reversal",
+      "sources": [
+        "components/modules/pantry/pantry-app.tsx"
+      ],
+      "profile": "browser",
+      "evidence": [
+        "tests/postgres-pantry-planning-tenancy.test.ts",
+        "tests/postgres-stock-bookings.test.ts",
+        "tests/pantry-ui-regressions.test.tsx"
+      ],
+      "actions": [
+        "pantry.workspace.render",
+        "pantry.navigation.select",
+        "pantry.filters.update",
+        "pantry.editor.update",
+        "pantry.draft.cancel"
+      ]
+    },
+    {
+      "id": "planning.workspace",
+      "owner": "planning",
+      "kind": "browser",
+      "description": "Shopping lists and items, purchase checkmarks, procurement create/change/preview/confirm/cancel/close, explicit purchase put-away; checkmarks alone never book stock",
+      "sources": [
+        "components/modules/planning/planning-app.tsx"
+      ],
+      "profile": "browser",
+      "evidence": [
+        "tests/postgres-recipes-procurement.test.ts",
+        "tests/postgres-stock-bookings.test.ts",
+        "tests/planning-ui-crud.test.tsx"
+      ],
+      "actions": [
+        "planning.workspace.render",
+        "planning.navigation.select",
+        "planning.filters.update",
+        "planning.editor.update",
+        "planning.draft.cancel"
+      ]
+    },
+    {
+      "id": "recipes.workspace",
+      "owner": "recipes",
+      "kind": "browser",
+      "description": "Recipe/ingredient CRUD, starter selection/copy, reviewed URL import, portion preview, week meals/snapshots/refresh, explicit Pantry links/stock and cooking confirmation",
+      "sources": [
+        "components/modules/recipes/recipes-app.tsx"
+      ],
+      "profile": "browser",
+      "evidence": [
+        "tests/postgres-recipes-api.test.ts",
+        "tests/postgres-recipes-integrations.test.ts",
+        "tests/recipes-module-ui.test.tsx"
+      ],
+      "actions": [
+        "recipes.workspace.render",
+        "recipes.navigation.select",
+        "recipes.filters.update",
+        "recipes.editor.update",
+        "recipes.draft.cancel",
+        "recipes.portions.preview",
+        "recipes.week.select"
+      ]
+    },
+    {
+      "id": "budget.workspace",
+      "owner": "budget",
+      "kind": "browser",
+      "description": "Dashboard, periods/yearly scenarios, accounts/categories/recommendations/demo, budget items/recurrence, income/expense transactions, creditors/payments, goals/contributions, receipt review/confirmation and JSON/CSV export",
+      "sources": [
+        "components/modules/budget/budget-app.tsx"
+      ],
+      "profile": "browser",
+      "evidence": [
+        "tests/postgres-budget-rules.test.ts",
+        "tests/postgres-budget-tenancy.test.ts",
+        "tests/budget-app-request-lifecycle.test.tsx"
+      ],
+      "actions": [
+        "budget.workspace.render",
+        "budget.navigation.select",
+        "budget.filters.update",
+        "budget.editor.update",
+        "budget.draft.cancel"
+      ]
+    },
+    {
+      "id": "vehicles.workspace",
+      "owner": "vehicles",
+      "kind": "browser",
+      "description": "Vehicle CRUD, technical data, leasing, costs/summary, manual mileage/analysis, fuel/charge, service/custom events, tires/mount/remove, vignettes, protected documents/download and OCR review/confirmation",
+      "sources": [
+        "components/modules/vehicles/vehicles-app.tsx"
+      ],
+      "profile": "browser",
+      "evidence": [
+        "tests/postgres-vehicles-service.test.ts",
+        "tests/postgres-vehicles-tenancy.test.ts",
+        "tests/vehicles-ui-crud.test.tsx"
+      ],
+      "actions": [
+        "vehicles.workspace.render",
+        "vehicles.navigation.select",
+        "vehicles.filters.update",
+        "vehicles.editor.update",
+        "vehicles.draft.cancel"
+      ]
+    },
+    {
+      "id": "core.authorization",
+      "owner": "core",
+      "kind": "service",
+      "description": "Authentication, membership/revision/CSRF admission, bounded household transaction and DB role/context overhead before domain work",
+      "sources": [
+        "lib/server/households/http.ts",
+        "lib/server/households/context.ts",
+        "lib/server/households/session-access.ts",
+        "lib/server/module-backend-loader.ts"
+      ],
+      "profile": "domain",
+      "evidence": [
+        "tests/core-administration.test.ts",
+        "tests/oidc-household-login.test.ts",
+        "tests/postgres-household-context.test.ts",
+        "tests/e2e/households.spec.ts"
+      ]
+    },
+    {
+      "id": "core.session",
+      "owner": "core",
+      "kind": "service",
+      "description": "In-memory pending auth/active sessions and single-flight token refresh; process restart loses sessions; no shared session store",
+      "sources": [
+        "lib/server/auth.ts",
+        "lib/server/oidc.ts"
+      ],
+      "profile": "auth",
+      "evidence": [
+        "tests/core-administration.test.ts",
+        "tests/oidc-household-login.test.ts",
+        "tests/postgres-household-context.test.ts",
+        "tests/e2e/households.spec.ts"
+      ]
+    },
+    {
+      "id": "core.administration",
+      "owner": "core",
+      "kind": "service",
+      "description": "Household creation/detail/activation/modules/membership/audited self-enrolment, directory and explicit user creation without implicit domain rights",
+      "sources": [
+        "lib/server/core/household-administration.ts",
+        "lib/server/core/user-provisioning.ts",
+        "lib/server/core/keycloak-directory.ts"
+      ],
+      "profile": "domain",
+      "evidence": [
+        "tests/core-administration.test.ts",
+        "tests/oidc-household-login.test.ts",
+        "tests/postgres-household-context.test.ts",
+        "tests/e2e/households.spec.ts"
+      ]
+    },
+    {
+      "id": "core.keycloak",
+      "owner": "core",
+      "kind": "dependency",
+      "description": "Keycloak discovery/JWKS/token/refresh/logout/directory/user-admin; conditional server credentials; role provisioning remains explicit",
+      "sources": [
+        "lib/server/auth.ts",
+        "lib/server/oidc.ts",
+        "lib/server/core/keycloak-directory.ts",
+        "lib/server/core/user-provisioning.ts",
+        "installation/compose.production.yml"
+      ],
+      "profile": "dependency",
+      "evidence": [
+        "tests/core-administration.test.ts",
+        "tests/oidc-household-login.test.ts",
+        "tests/postgres-household-context.test.ts",
+        "tests/e2e/households.spec.ts"
+      ]
+    },
+    {
+      "id": "recipes.url-transport",
+      "owner": "recipes",
+      "kind": "dependency",
+      "description": "Reviewed single-URL import delegates to bounded public-only pinned-DNS transport; explicit review before owning save; provider not exported",
+      "sources": [
+        "lib/server/modules/recipes/recipe-import-service.ts",
+        "lib/server/modules/planning/recipe-url-fetch.ts"
+      ],
+      "profile": "dependency",
+      "evidence": [
+        "tests/planning-recipe-url-transport.test.ts",
+        "tests/postgres-recipes-import.test.ts"
+      ]
+    },
+    {
+      "id": "vehicles.ocr",
+      "owner": "vehicles",
+      "kind": "dependency",
+      "description": "Optional configured OCR transport for protected document drafts; manual text works without external OCR; URL/token values never enter telemetry",
+      "sources": [
+        "lib/server/modules/vehicles/ocr-adapter.ts",
+        "lib/server/modules/vehicles/ocr-service.ts"
+      ],
+      "profile": "dependency",
+      "evidence": [
+        "tests/vehicles-ocr-ui.test.tsx",
+        "tests/postgres-vehicles-documents-service.test.ts"
+      ]
+    },
+    {
+      "id": "budget.receipt-parser",
+      "owner": "budget",
+      "kind": "service",
+      "description": "Parses supplied OCR/text into review rows; no central image/PDF OCR engine or automatic booking is provided by this path",
+      "sources": [
+        "lib/server/modules/budget/service.ts",
+        "app/api/budget/receipts/draft/route.ts",
+        "app/api/budget/receipts/[id]/confirm/route.ts"
+      ],
+      "profile": "domain",
+      "evidence": [
+        "tests/postgres-budget-rules.test.ts",
+        "tests/postgres-budget-tenancy.test.ts",
+        "tests/budget-app-request-lifecycle.test.tsx"
+      ]
+    },
+    {
+      "id": "budget.lazy-recurrence",
+      "owner": "budget",
+      "kind": "lazy",
+      "description": "Reading transactions/dashboard/year overview can ensure periods and materialize recurring transactions; distinguish first-read writes from warm reads",
+      "sources": [
+        "lib/server/modules/budget/service.ts"
+      ],
+      "profile": "domain",
+      "evidence": [
+        "tests/postgres-budget-rules.test.ts",
+        "tests/postgres-budget-tenancy.test.ts"
+      ]
+    },
+    {
+      "id": "core.schema-readiness",
+      "owner": "core",
+      "kind": "lazy",
+      "description": "Startup and first owner access verify/initialize owning schemas; do not force disabled module loading to produce telemetry",
+      "sources": [
+        "instrumentation.ts",
+        "lib/server/db.ts"
+      ],
+      "profile": "runtime",
+      "evidence": [
+        "tests/module-migrations.test.ts",
+        "tests/postgres-module-migrations.test.ts"
+      ]
+    },
+    {
+      "id": "planning.procurement-integration",
+      "owner": "planning",
+      "kind": "service",
+      "description": "Recipes snapshots and Pantry stock become a Planning-owned confirmed list/run/receipt under shared mutex and separate owner authorizations",
+      "sources": [
+        "lib/server/households/coordination.ts",
+        "lib/server/integrations/recipes.ts",
+        "lib/server/modules/planning/procurement-service.ts"
+      ],
+      "profile": "domain",
+      "evidence": [
+        "tests/postgres-recipes-integrations.test.ts",
+        "tests/postgres-recipes-procurement.test.ts"
+      ]
+    },
+    {
+      "id": "pantry.physical-bookings",
+      "owner": "pantry",
+      "kind": "service",
+      "description": "Explicit Planning/Pantry put-away and Recipes/Pantry cooking; source proofs, idempotent replay, immutable receipt, correction/reversal in one Pantry commit",
+      "sources": [
+        "lib/server/integrations/stock-bookings.ts",
+        "lib/server/integrations/stock-booking-proofs.ts",
+        "lib/server/modules/pantry/booking-service.ts"
+      ],
+      "profile": "domain",
+      "evidence": [
+        "tests/postgres-stock-bookings.test.ts",
+        "tests/e2e/recipes-ui/stock-bookings.browser.ts"
+      ]
+    },
+    {
+      "id": "vehicles.protected-files",
+      "owner": "vehicles",
+      "kind": "storage",
+      "description": "Owning upload/download and cleanup after commit/rollback; record byte counts and outcome, never filenames, document IDs, hashes or file content",
+      "sources": [
+        "lib/server/module-files.ts",
+        "lib/server/modules/vehicles/document-service.ts"
+      ],
+      "profile": "database",
+      "evidence": [
+        "tests/postgres-vehicles-documents-service.test.ts",
+        "tests/vehicles-download-ui.test.tsx"
+      ]
+    },
+    {
+      "id": "core.app-db",
+      "owner": "core",
+      "kind": "storage",
+      "description": "Application PostgreSQL: Core and all five owning schemas, restricted role, pools, locks, rows/heaps/indexes/TOAST/WAL and archive size",
+      "sources": [
+        "lib/server/db.ts",
+        "lib/server/module-data.ts",
+        "installation/compose.production.yml"
+      ],
+      "profile": "database",
+      "evidence": [
+        "tests/postgres-module-migrations.test.ts",
+        "tests/postgres-household-context.test.ts"
+      ]
+    },
+    {
+      "id": "core.auth-db",
+      "owner": "core",
+      "kind": "storage",
+      "description": "Separate Keycloak PostgreSQL: auth state, indexes/WAL and backups counted separately from application household data",
+      "sources": [
+        "installation/compose.production.yml",
+        "installation/backup.sh",
+        "installation/restore.sh"
+      ],
+      "profile": "database",
+      "evidence": [
+        "tests/installer-operations.test.ts",
+        "tests/e2e/recipes-restored.browser.ts"
+      ]
+    },
+    {
+      "id": "core.node",
+      "owner": "core",
+      "kind": "service",
+      "description": "Next production process on Node 24; current instrumentation.ts validates startup only, no OpenTelemetry SDK/exporter",
+      "sources": [
+        "Dockerfile",
+        "instrumentation.ts",
+        "scripts/start-standalone.mjs"
+      ],
+      "profile": "runtime",
+      "evidence": [
+        "tests/module-migrations.test.ts"
+      ]
+    },
+    {
+      "id": "core.host-containers",
+      "owner": "core",
+      "kind": "service",
+      "description": "Host OS/storage/network and four production services; real hardware/topology/other workloads unknown until #99; no exporter is installed",
+      "sources": [
+        "installation/compose.production.yml",
+        "Dockerfile"
+      ],
+      "profile": "infrastructure",
+      "evidence": [
+        "tests/installer-operations.test.ts"
+      ]
+    },
+    {
+      "id": "core.reverse-proxy",
+      "owner": "core",
+      "kind": "dependency",
+      "description": "Externally managed TLS proxy via external Docker network or loopback host ports; repo does not own a proxy container or its logs",
+      "sources": [
+        "installation/compose.docker-proxy.yml",
+        "installation/compose.host-proxy.yml"
+      ],
+      "profile": "infrastructure",
+      "evidence": [
+        "tests/installer-operations.test.ts"
+      ]
+    },
+    {
+      "id": "core.android",
+      "owner": "core",
+      "kind": "browser",
+      "description": "Stateless Android WebView, picker/download bridge and transient sessions; not Flutter, no native analytics, no persistent identity for telemetry",
+      "sources": [
+        "android-app/app/src/main/java/ch/snadro/monura/MainActivity.java",
+        "android-app/README.md"
+      ],
+      "profile": "browser",
+      "evidence": [
+        "tests/e2e/households.spec.ts"
+      ],
+      "actions": [
+        "core.android.render",
+        "core.android-server.select",
+        "core.android-storage.reconcile",
+        "core.android-document.import",
+        "core.android-document.export"
+      ]
+    },
+    {
+      "id": "core.legacy-errors",
+      "owner": "core",
+      "kind": "service",
+      "description": "Current console.error route/context paths lack a central structured redaction pipeline; inspect before central export",
+      "sources": [
+        "lib/server/http.ts",
+        "lib/server/households/context.ts"
+      ],
+      "profile": "logs",
+      "evidence": [
+        "tests/household-context.test.ts"
+      ]
+    },
+    {
+      "id": "core.operation.installer-install",
+      "owner": "core",
+      "kind": "job",
+      "description": "Fresh install and explicit initial provisioning",
+      "sources": [
+        "installation/install.sh"
+      ],
+      "profile": "operations",
+      "evidence": [
+        "tests/installer-operations.test.ts",
+        "tests/module-maintenance-cli.test.ts"
+      ]
+    },
+    {
+      "id": "core.operation.installer-update",
+      "owner": "core",
+      "kind": "job",
+      "description": "Controlled update with maintenance journal, backup and recovery",
+      "sources": [
+        "installation/update.sh"
+      ],
+      "profile": "operations",
+      "evidence": [
+        "tests/installer-operations.test.ts",
+        "tests/module-maintenance-cli.test.ts"
+      ]
+    },
+    {
+      "id": "core.operation.installer-upgrade-households",
+      "owner": "core",
+      "kind": "job",
+      "description": "Reviewed household backfill and restricted role provisioning",
+      "sources": [
+        "installation/upgrade-households.sh"
+      ],
+      "profile": "operations",
+      "evidence": [
+        "tests/installer-operations.test.ts",
+        "tests/module-maintenance-cli.test.ts"
+      ]
+    },
+    {
+      "id": "core.operation.installer-recipes-handover",
+      "owner": "core",
+      "kind": "job",
+      "description": "Reviewed offline Recipes owner handover, verify and resume",
+      "sources": [
+        "installation/recipes-handover.sh"
+      ],
+      "profile": "operations",
+      "evidence": [
+        "tests/installer-operations.test.ts",
+        "tests/module-maintenance-cli.test.ts"
+      ]
+    },
+    {
+      "id": "core.operation.installer-modules",
+      "owner": "core",
+      "kind": "job",
+      "description": "Module enable/disable/re-enable/plan/purge and immutable ownership",
+      "sources": [
+        "installation/modules.sh"
+      ],
+      "profile": "operations",
+      "evidence": [
+        "tests/installer-operations.test.ts",
+        "tests/module-maintenance-cli.test.ts"
+      ]
+    },
+    {
+      "id": "core.operation.installer-backup",
+      "owner": "core",
+      "kind": "job",
+      "description": "Consistent application/Keycloak DB, protected uploads and private configuration archive",
+      "sources": [
+        "installation/backup.sh"
+      ],
+      "profile": "operations",
+      "evidence": [
+        "tests/installer-operations.test.ts",
+        "tests/module-maintenance-cli.test.ts"
+      ]
+    },
+    {
+      "id": "core.operation.installer-restore",
+      "owner": "core",
+      "kind": "job",
+      "description": "Explicit verified archive restore and matching runtime/ownership recovery",
+      "sources": [
+        "installation/restore.sh"
+      ],
+      "profile": "operations",
+      "evidence": [
+        "tests/installer-operations.test.ts",
+        "tests/module-maintenance-cli.test.ts"
+      ]
+    },
+    {
+      "id": "core.operation.installer-status",
+      "owner": "core",
+      "kind": "job",
+      "description": "Operator status and recovery state; not a continuous monitoring daemon",
+      "sources": [
+        "installation/status.sh"
+      ],
+      "profile": "operations",
+      "evidence": [
+        "tests/installer-operations.test.ts",
+        "tests/module-maintenance-cli.test.ts"
+      ]
+    },
+    {
+      "id": "core.operation.installer-lib",
+      "owner": "core",
+      "kind": "support",
+      "description": "Shared installer lock, private journals, secrets and phase utilities",
+      "sources": [
+        "installation/lib.sh"
+      ],
+      "profile": "operations",
+      "evidence": [
+        "tests/installer-operations.test.ts",
+        "tests/module-maintenance-cli.test.ts"
+      ]
+    },
+    {
+      "id": "core.operation.cli-household-upgrade",
+      "owner": "core",
+      "kind": "job",
+      "description": "Household operator CLI phases",
+      "sources": [
+        "scripts/household-upgrade.ts"
+      ],
+      "profile": "operations",
+      "evidence": [
+        "tests/module-structure.test.ts"
+      ]
+    },
+    {
+      "id": "core.operation.cli-instance-admin",
+      "owner": "core",
+      "kind": "job",
+      "description": "Audited instance administrator CLI phases",
+      "sources": [
+        "scripts/instance-admin.ts"
+      ],
+      "profile": "operations",
+      "evidence": [
+        "tests/module-structure.test.ts"
+      ]
+    },
+    {
+      "id": "core.operation.cli-module-maintenance",
+      "owner": "core",
+      "kind": "job",
+      "description": "Owning module maintenance CLI phases",
+      "sources": [
+        "scripts/module-maintenance.ts"
+      ],
+      "profile": "operations",
+      "evidence": [
+        "tests/module-structure.test.ts"
+      ]
+    },
+    {
+      "id": "core.operation.cli-recipes-handover",
+      "owner": "core",
+      "kind": "job",
+      "description": "Owning handover CLI phases",
+      "sources": [
+        "scripts/recipes-handover.ts"
+      ],
+      "profile": "operations",
+      "evidence": [
+        "tests/module-structure.test.ts"
+      ]
+    },
+    {
+      "id": "core.operation.cli-start-standalone",
+      "owner": "core",
+      "kind": "job",
+      "description": "Production startup and lifecycle, not a task queue",
+      "sources": [
+        "scripts/start-standalone.mjs"
+      ],
+      "profile": "operations",
+      "evidence": [
+        "tests/module-structure.test.ts"
+      ]
+    },
+    {
+      "id": "core.operation.cli-validate-runtime-config",
+      "owner": "core",
+      "kind": "job",
+      "description": "Startup configuration/security preflight",
+      "sources": [
+        "scripts/validate-runtime-config.mjs"
+      ],
+      "profile": "operations",
+      "evidence": [
+        "tests/module-structure.test.ts"
+      ]
+    },
+    {
+      "id": "core.operation.cli-build-module-maintenance",
+      "owner": "core",
+      "kind": "tooling",
+      "description": "Build-time operator bundling, not production work",
+      "sources": [
+        "scripts/build-module-maintenance.mjs"
+      ],
+      "profile": "operations",
+      "evidence": [
+        "tests/module-structure.test.ts"
+      ]
+    },
+    {
+      "id": "core.operation.cli-check-installer",
+      "owner": "core",
+      "kind": "tooling",
+      "description": "Developer/CI syntax and ShellCheck verification",
+      "sources": [
+        "scripts/check-installer.sh"
+      ],
+      "profile": "operations",
+      "evidence": [
+        "tests/module-structure.test.ts"
+      ]
+    },
+    {
+      "id": "core.operation.cli-check-observability",
+      "owner": "core",
+      "kind": "tooling",
+      "description": "Developer/CI inventory and rendered-matrix drift guard; no runtime collector",
+      "sources": [
+        "scripts/check-observability.mjs"
+      ],
+      "profile": "operations",
+      "evidence": [
+        "tests/module-structure.test.ts"
+      ]
+    },
+    {
+      "id": "core.operation.cli-module-config",
+      "owner": "core",
+      "kind": "support",
+      "description": "Shared production module catalog library, not a scheduled job",
+      "sources": [
+        "scripts/module-config.mjs"
+      ],
+      "profile": "operations",
+      "evidence": [
+        "tests/module-structure.test.ts"
+      ]
+    },
+    {
+      "id": "core.operation.cli-run-tests",
+      "owner": "core",
+      "kind": "tooling",
+      "description": "Developer/CI test suite launcher, not live application traffic",
+      "sources": [
+        "scripts/run-tests.mjs"
+      ],
+      "profile": "operations",
+      "evidence": [
+        "tests/module-structure.test.ts"
+      ]
+    },
+    {
+      "id": "core.operation.cli-run-household-e2e",
+      "owner": "core",
+      "kind": "tooling",
+      "description": "Disposable synthetic PostgreSQL/Keycloak/browser/restore acceptance; no existing-data target",
+      "sources": [
+        "scripts/run-household-e2e.mjs"
+      ],
+      "profile": "operations",
+      "evidence": [
+        "tests/module-structure.test.ts"
+      ]
+    },
+    {
+      "id": "core.operation.cli-run-recipes-ui-e2e",
+      "owner": "core",
+      "kind": "tooling",
+      "description": "Synthetic component UI browser runner, not live application traffic",
+      "sources": [
+        "scripts/run-recipes-ui-e2e.mjs"
+      ],
+      "profile": "operations",
+      "evidence": [
+        "tests/module-structure.test.ts"
+      ]
+    },
+    {
+      "id": "core.operation.cli-ci",
+      "owner": "core",
+      "kind": "tooling",
+      "description": "Dependency audits, structural/unit/SQL checks, production build and full isolated browser/restore CI",
+      "sources": [
+        ".github/workflows/ci.yml"
+      ],
+      "profile": "operations",
+      "evidence": [
+        "tests/module-structure.test.ts"
+      ]
+    }
+  ]
+}

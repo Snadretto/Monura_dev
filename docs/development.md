@@ -11,7 +11,9 @@ are in [README](../README.md); deployment readiness is in [the checkpoint](featu
 | --- | --- |
 | `npm run typecheck` | TypeScript without emitting files or changing the incremental cache |
 | `npm run test:unit` | All non-PostgreSQL Vitest tests, including jsdom, security, installer and boundary tests |
-| `npm run check` | TypeScript plus the full non-PostgreSQL suite |
+| `npm run check` | Observability inventory/matrix gate, TypeScript and the full non-PostgreSQL suite |
+| `npm run check:observability` | Static endpoint/method/alias, page, operational-entry, owner, evidence and measurement-contract drift checks; no backend imports or network calls |
+| `npm run observability:matrix` | Validate the explicitly reviewed coverage manifest, then regenerate its Markdown matrix; never auto-add unknown endpoints |
 | `npm run test:postgres` | Only real PostgreSQL suites; an explicit disposable DB URL is required |
 | `npm run test:e2e` | Isolated Keycloak/PostgreSQL, Chromium desktop/mobile and all domain HTTP access boundaries; requires Docker and Playwright browser |
 | `npm run test:recipes:browser` | Real desktop/light and mobile/dark component browser including stock/run/shopping integrations, with synthetic APIs and test-only readiness; no database, Keycloak or production gate override |
@@ -32,6 +34,12 @@ run the shared boundary/network tests for changes to module loading or authoriza
 
 The current recipe-planning scope, expected migration/stock behavior and separate user
 approval are documented in [the #78 handover](planning-acceptance.md).
+
+For any new/changed endpoint, exported method/alias, page, action, integration or
+operator entry, review [the observability extension procedure](observability/README.md#extension-and-review-procedure).
+Edit the explicit manifest before regenerating the matrix. The gate runs through
+`npm run check` in CI; profiles are planned measurement definitions, not proof of
+live instrumentation. UI-only/service changes require semantic review of surface rows.
 
 Browser acceptance is separate from Vitest discovery. See
 [integrated household acceptance](household-acceptance.md) for setup, synthetic fixture

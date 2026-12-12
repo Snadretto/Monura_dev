@@ -22,7 +22,9 @@
     "test:vehicles": "node scripts/run-tests.mjs --suite=vehicles",
     "test:core": "node scripts/run-tests.mjs --suite=core",
     "typecheck": "tsc --noEmit --incremental false",
-    "check": "npm run typecheck && npm run test:unit",
+    "check": "npm run check:observability && npm run typecheck && npm run test:unit",
+    "check:observability": "node scripts/check-observability.mjs",
+    "observability:matrix": "node scripts/check-observability.mjs --write",
     "check:installer": "bash scripts/check-installer.sh"
   },
   "dependencies": {

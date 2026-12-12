@@ -29,13 +29,14 @@
 | API/DTO/schema contract | Owning `app/api/` route, module service, `lib/types.ts`, owning migrations | `docs/reference/api.md`, `docs/reference/data-model.md`, `docs/reference/validation.md`; `npm run test:postgres` |
 | Styling and editors | `app/globals.css`, then `app/workspace.css`, `components/ui/` | Workspace/autofill/UI tests; `docs/workspace-design.md` |
 | Deployment/module lifecycle | `installation/`, `scripts/module-maintenance.ts` | `npm run check:installer`; installer tests; `installation/README.md` |
+| Observability coverage / measurement contract | `docs/observability/`, `scripts/check-observability.mjs` | `npm run check:observability`; update route/action/owner and non-HTTP surfaces, then `npm run observability:matrix`; profiles remain planned until the owning follow-up implements telemetry |
 | Android or Keycloak theme | `android-app/README.md` or `keycloak/themes/monura/login/` | Owner's README and security/UI regression tests |
 
 ## Commands
 
 - Use Node 24 (`.nvmrc`, Docker and CI); `npm ci` installs locked dependencies.
 - `npm run dev` starts Next on port 3000; PostgreSQL/Keycloak configuration is in README.
-- `npm run check` runs TypeScript and every non-PostgreSQL Vitest test.
+- `npm run check` verifies observability inventory/matrix, TypeScript and every non-PostgreSQL Vitest test.
 - `npm run test:<owner>` is a focused iteration check, not replacement for shared boundary tests.
 - `npm run test:postgres` requires an explicitly configured disposable
   `MONURA_TEST_DATABASE_URL`; never point it at application data. See `docs/development.md`.
@@ -92,6 +93,10 @@
   from green tests; keep device/content evidence distinct from functional acceptance.
 - Real credentials, tokens and local tester accounts belong outside tracked files.
   Tests use synthetic identities and disposable fixtures.
+- New/changed routes, exported HTTP aliases, pages, actions, integrations and operator
+  entries need a reviewed mapping in `docs/observability/coverage.json`. The matrix
+  records planned signals, not installed telemetry. Keep raw URLs/SQL/payloads and
+  identity data out of future labels/logs/traces; see the measurement contract.
 - Preserve request cancellation, draft state, accessible editors and module error isolation.
   Do not change financial/date rules as a side effect of structural refactoring.
 - Do not edit generated `.next/`, `node_modules/`, build outputs or Docker data volumes.

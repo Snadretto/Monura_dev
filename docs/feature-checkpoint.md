@@ -1,5 +1,20 @@
 # Monura implementation and release checkpoint
 
+## Application-wide observability inventory (#98, 2026-12-12)
+
+The [architecture and measurement contract](observability/README.md) cover Core,
+all five modules, explicit HTTP exports/compatibility aliases, browser/WebView,
+lazy writes, external transports, both databases, uploads, host/container/proxy
+boundaries and installer/operator/CI tooling. The [versioned matrix](observability/coverage.md)
+links planned signals/dashboards and existing contract evidence without claiming
+installed telemetry. `npm run check:observability` gates endpoint/method/alias,
+page/operational-entry and owner/evidence/signal drift in the regular CI check.
+Metrics distinguish direct, sampled and derived measurements; privacy, bounded
+labels, trace correlation and uncertain CPU/RAM/storage attribution are explicit.
+#99 remains the operator-decision package; #100's SQL readiness/diagnostic/regression
+work is separate from #118's existing TCP probe fix. No runtime instrumentation,
+database changes, collector, benchmark, deployment or new user acceptance is implied.
+
 ## Confirmed physical stock bookings (#81, 2026-12-07)
 
 The [stock-booking contract](planning/stock-booking-contract.md) implements explicit

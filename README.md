@@ -25,6 +25,11 @@ The current standalone Recipes release is described in the
 accepted the extraction on 2026-11-10 and authorized closure of #94 / Epic #86.
 The reported shopping-list design concerns belong to a separate future user issue/order.
 
+Application-wide observability starts with the [architecture and measurement contract](docs/observability/README.md)
+and [coverage matrix](docs/observability/coverage.md). #98 provides an inventory and CI
+drift guard for Core and all five modules; the monitoring stack and instrumentation
+remain follow-up work in Epic #97. No telemetry service is enabled by this contract.
+
 ## Features
 
 - Add, edit, delete, restock, and consume pantry items
