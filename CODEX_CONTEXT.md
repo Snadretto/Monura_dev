@@ -26,7 +26,9 @@ Recipes extraction has a [review/merge handover (#94)](docs/planning/recipes-mod
 and [current operator guide](docs/planning/recipes-module-operator.md). Fresh owners
 initialize Recipes v1 / Planning v7 independently. Existing Planning v6 requires
 reviewed offline transfer; preparation stays blocked until complete, then explicit
-`resume` verifies startup. Prior #68/#78 user approval does not approve the new split.
+`resume` verifies startup. PR #95 is merged; the user explicitly accepted the split
+and authorized closure of #94 / Epic #86 on 2026-11-10. Shopping-list design concerns
+are reserved for a separate future user issue/order; see the review record.
 
 | Task | Documentation |
 | --- | --- |

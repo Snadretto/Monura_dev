@@ -85,9 +85,11 @@
   and the Next development acceptance server sequentially (shared `.next` output).
   Full desktop/mobile acceptance uses fresh app processes against the same fixture
   DB/realm and rejects memory restarts; never mask a lost session with retries.
-- #94 and Epic #86 remain open until explicit human acceptance. Historical #68/#79
-  approvals do not approve the Recipes extraction. Prepare a draft review and concrete
-  walkthrough first; never infer user approval, merge or deployment from green tests.
+- The user explicitly accepted Recipes extraction and authorized closure of #94 / Epic
+  #86 on 2026-11-10, after PR #95 and the separately requested local Docker update.
+  See `docs/planning/recipes-module-review.md`. Shopping-list design concerns are a
+  separate future user issue/order. Never infer new human approval, merge or deployment
+  from green tests; keep device/content evidence distinct from functional acceptance.
 - Real credentials, tokens and local tester accounts belong outside tracked files.
   Tests use synthetic identities and disposable fixtures.
 - Preserve request cancellation, draft state, accessible editors and module error isolation.

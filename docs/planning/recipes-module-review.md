@@ -1,10 +1,12 @@
 # Recipes extraction: review and human acceptance (#94)
 
-Date: 2026-11-09 · [Epic #86](https://github.com/Snadretto/Monura_dev/issues/86)
+Updated: 2026-11-10 · [Epic #86](https://github.com/Snadretto/Monura_dev/issues/86)
 · [Issue #94](https://github.com/Snadretto/Monura_dev/issues/94).
 
-The branch `feat/recipes-module-extraction` separates recipe books and weekly meals
-from Planning. Recipes is an independently selected fifth module. Planning retains
+The implementation from `feat/recipes-module-extraction` was merged through
+[PR #95](https://github.com/Snadretto/Monura_dev/pull/95) on 2026-11-09 at `061c5bb`.
+It separates recipe books and weekly meals from Planning. Recipes is an independently
+selected fifth module. Planning retains
 shopping lists, procurement runs and immutable shopping receipts; Pantry retains
 physical stock. Core retains identity, household selection, grants and coordination.
 See [current module boundaries](../module-backend-boundaries.md),
@@ -22,15 +24,24 @@ See [current module boundaries](../module-backend-boundaries.md),
 | #91 | `f84f824` | Recipe book / Week plan, editors/imports and protected drafts |
 | #92 | `c6758a1` | Authorized stable stock links and atomic shopping integration |
 | #93 | `8e29a6e` | Integrated fresh/legacy startup, verified resume and real restore/browser acceptance |
+| #94 | `f5b73e9` | Operator/review documentation, follow-up ownership and browser-runner stabilization; final user acceptance recorded below |
 
-The commit/PR and final #94 checks are recorded in Issue #94 and the draft review
-request. Technical completion does not imply human acceptance, merge or deployment.
-The user's 2026-10-25 approval concerned the earlier Planning release (#68/#78/#82),
-and the later #79 approval concerned URL import. Neither approves this extraction.
+The final documentation closeout PR is linked from Issue #94 / Epic #86. It records
+the user's explicit 2026-11-10 functional approval and instruction to close both
+issues. This is a new acceptance of the Recipes extraction, separate from the
+earlier #68/#79 approvals. The implementation merge, requested local deployment,
+automated results and human feedback each have their own evidence below.
 
-The existing local Docker application and real household data remain unchanged.
-This branch is not deployed or merged by this documentation task. Existing Planning
-v6 data requires explicit reviewed offline transfer; ordinary startup never moves it.
+After the original documentation handover, the user explicitly requested updating
+the existing local Docker instance on 2026-11-09. Its pinned `f5b73e9` source tree
+matches merge `061c5bb`. Both databases, protected uploads and private configuration
+were backed up with writers stopped. The canonical operator performed the reviewed
+Core v2 / Recipes v1 / Planning v7 transfer; complete data fingerprints, immutable
+history and schema/restricted-role checks passed before and after startup. Existing
+Recipes assignment and real login/API/desktop/mobile checks were subsequently
+verified without domain writes. Recovery paths and account details remain private.
+Existing Planning v6 installations still require that explicit offline transfer;
+ordinary startup never moves their data. This closeout changes documentation only.
 
 ## Follow-up ownership and scope
 
@@ -49,7 +60,25 @@ shopping review does not book physical stock. Names never establish stock identi
 No provider is selected, paid service booked or external-search implementation added
 by #94. No original Betty Bossi text/images become Monura content through this work.
 
-## Human acceptance protocol — pending
+## Explicit human acceptance — 2026-11-10
+
+The user reported: “Die Tests meiner Seite sind soweit okey” and explicitly
+instructed closing Issue #94 and Epic #86. They also reported that the shopping-list
+design was impractical and stated that this belongs to a separate future issue/order,
+outside this extraction's scope. Functional acceptance is recorded with that explicit
+scope boundary; the design concern is acknowledged and remains future work.
+
+The user supplied a general functional approval, not an itemized device/test report.
+The checklist below records the reviewed scope without inventing individual human
+results. Physical Android/WebView/Safari verification and #82's all-recipe culinary
+review retain their separate evidence requirements. The user will provide the new
+shopping-list design issue/order; this closeout implements no redesign or new scope.
+
+The user requested a separate documentation PR and will merge it themselves. Their
+approval authorizes closing #94 / Epic #86 now; it does not authorize merging that
+new PR or deploying another runtime update.
+
+## Reusable acceptance walkthrough
 
 Use an explicitly approved instance of the new branch, or the isolated synthetic
 workspace started by `npm run acceptance:serve`. The latter prints its own loopback
@@ -57,9 +86,9 @@ URL and private `fixture.json`; it creates no real accounts and never selects th
 user's running database. Login details stay outside tracked files. `both` has A/B
 and Empty access; `admin` can administer but has no implicit domain membership.
 
-Record the tested commit, date, environment, browser/device, tester, results and any
-blockers. A synthetic walkthrough does not establish preservation of the user's
-actual data or a production restore. Test the following in the selected environment:
+For future verification, record the tested commit, date, environment, browser/device,
+tester, results and any blockers. A synthetic walkthrough does not establish
+preservation of actual data or a production restore. The retained review scope is:
 
 For the isolated workspace:
 
@@ -79,23 +108,22 @@ For the isolated workspace:
 4. Record the results below and report any blockers. The temporary data may be
    discarded after review; none is copied into the existing Docker application.
 
-| Check | Expected result | Human result |
-| --- | --- | --- |
-| Recipes-only household | Own Recipe book / Week plan; no Planning/Pantry controls or hidden requests | Pending |
-| Recipe/editor | Create/edit, servings, notes, archive/restore; closed draft survives; switch/discard is explicit | Pending |
-| Swiss starter choices | Explicit single/selected import, no overwrite/duplicates on repeat; no stock/list write | Pending; full culinary review remains #82 |
-| Source import | Source/ingredient choices reviewed before save; private source rejected | Pending |
-| Weekly meals | Plan/change/move/remove; frozen snapshot changes only on explicit reviewed refresh | Pending |
-| Stable Pantry link | Explicit compatible catalog ID/UUID; names alone do not match; real stock remains unchanged | Pending |
-| Complete shopping flow | Select target list and run, review actual stock/demand/shortage, explicitly confirm; manual/checked entries retained | Pending |
-| Replay/reload | A saved shopping update does not duplicate on repeat; history remains visible in Planning | Pending |
-| Drafts/household switch | Cancel preserves draft; confirmed discard cancels old work and never retargets data to B | Pending |
-| Optional modules | Recipes + Pantry without Planning, Recipes + Planning without Pantry, and direct Pantry + Planning guidance behave independently | Pending |
-| Layout/accessibility | Keyboard/focus/Escape, narrow screen and light/dark drawers remain usable | Pending; physical Android/WebView/Safari unverified |
+| Check | Expected result |
+| --- | --- |
+| Recipes-only household | Own Recipe book / Week plan; no Planning/Pantry controls or hidden requests |
+| Recipe/editor | Create/edit, servings, notes, archive/restore; closed draft survives; switch/discard is explicit |
+| Swiss starter choices | Explicit single/selected import, no overwrite/duplicates on repeat; no stock/list write; culinary review remains #82 |
+| Source import | Source/ingredient choices reviewed before save; private source rejected |
+| Weekly meals | Plan/change/move/remove; frozen snapshot changes only on explicit reviewed refresh |
+| Stable Pantry link | Explicit compatible catalog ID/UUID; names alone do not match; real stock remains unchanged |
+| Complete shopping flow | Select target list and run, review actual stock/demand/shortage, explicitly confirm; manual/checked entries retained |
+| Replay/reload | A saved shopping update does not duplicate on repeat; history remains visible in Planning |
+| Drafts/household switch | Cancel preserves draft; confirmed discard cancels old work and never retargets data to B |
+| Optional modules | Recipes + Pantry without Planning, Recipes + Planning without Pantry, and direct Pantry + Planning guidance behave independently |
+| Layout/accessibility | Keyboard/focus/Escape, narrow screen and light/dark drawers remain usable; separate shopping-list design feedback is recorded above |
 
-Human sign-off must be explicit. Report the successful checks and any exceptions;
-do not mark this table passed from automated tests. Until feedback is recorded,
-Issue #94, its human criterion, Epic #86 and the draft PR remain open.
+Human sign-off was received explicitly on 2026-11-10. The dated technical checks
+below remain automated evidence; they are not the source of that user approval.
 
 ## Automated evidence and CI
 
@@ -120,7 +148,7 @@ status are recorded in Issue #94. No SQL, owning migration, dependency or domain
 handover/test-harness work. The full PostgreSQL baseline remains applicable; it is
 not represented as a new local run merely because documentation changed.
 
-### #94 verification record (2026-11-09)
+### #94 local verification record (2026-11-09)
 
 | Check | Result |
 | --- | --- |
@@ -130,8 +158,24 @@ not represented as a new local run merely because documentation changed.
 | Production and full npm audits | Both passed with zero findings |
 | `node --check scripts/run-household-e2e.mjs` | Passed |
 | Documentation | Relative file links resolve; operator image-preparation block passes `bash -n`; `git diff --check` passes |
-| New remote CI | Triggered by the review push/PR; consult the actual run linked in Issue #94, not the old failed runs |
-| Human acceptance / physical devices / actual-instance upgrade | Pending; no deployment or merge performed |
+| Remote CI at the original handover | Pending at that time; later verified result recorded below |
+| Human acceptance / actual-instance upgrade at the original handover | Pending at that time; subsequent explicit user approval and requested local upgrade recorded above |
+
+### Subsequent CI and documentation closeout
+
+[Main CI run 42675809092](https://github.com/Snadretto/Monura_dev/actions/runs/42675809092)
+passed on merge `061c5bb` (completed 2026-11-09). Its successful steps include regular
+and PostgreSQL tests, both audits, installer/Compose validation, production build,
+component-browser checks and full isolated browser/restore acceptance. Earlier failed
+runs remain failed historical evidence: the PR attempt also encountered a disposable
+PostgreSQL startup interruption before its browser cases. The successful main run is
+recorded separately; it does not turn those earlier runs into passes.
+
+The 2026-11-10 closeout changes Markdown documentation only. Relative links, the
+updated acceptance/scope statements and `git diff --check` are verified for its PR.
+No runtime, SQL, migration, dependency, UI or deployment change requires a new local
+functional/build/PostgreSQL run for this documentation update. Its own remote CI
+status remains visible on that PR.
 
 Private local command logs are in `data/issue-94-verification/`; real browser and
 restore artifacts are kept separately under this run's private synthetic directory.

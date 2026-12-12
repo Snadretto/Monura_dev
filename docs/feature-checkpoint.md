@@ -11,8 +11,8 @@ posting. Actual amounts/lots and omission reasons require explicit review.
 Pantry v5 appends empty history tables; existing inventory is preserved. This
 checkpoint does not deploy to the local or productive instance or imply acceptance.
 
-Feature commit `3c911e5` is published in [draft PR #119](https://github.com/Snadretto/Monura_dev/pull/119),
-based on #118. Local verification: TypeScript and 906 regular tests; 501 PostgreSQL
+Feature commit `3c911e5` is published in [PR #119](https://github.com/Snadretto/Monura_dev/pull/119).
+Its prerequisite #118 is merged. Local verification: TypeScript and 906 regular tests; 501 PostgreSQL
 tests plus both separately executed real-archive round-trips; 18 desktop/mobile
 component-browser cases; production build/operator CLIs and installer checks.
 The [evidence and pending human walkthrough](planning/stock-booking-contract.md#verification-and-release)
@@ -24,8 +24,12 @@ domain rows, uploads, historical migrations and the original recovery database a
 preserved. Real member/admin login, protected booking APIs and desktop/mobile
 booking dialogs were checked without posting any stock movement. The private local
 update journal is complete; this technical smoke does not imply human acceptance.
-#81 remains open for review/acceptance; merging #118 and retargeting #119 to `main`
-come before its merge.
+On 2026-12-12 the user explicitly requested merging #119 after #118. The PR now
+targets `main` and integrates #118's security/CI corrections and #96's accepted
+Recipes closeout. This is explicit merge authorization, without inventing an
+itemized human test report; the retained walkthrough remains useful for later
+verification. #81 is linked for closure on merge. This repository merge does not
+upgrade the local runtime or authorize a production deployment.
 
 ## Public recipe search deferred (#80, 2026-12-06)
 
@@ -50,7 +54,7 @@ Removal checks: TypeScript and 898 regular tests, seven disposable-PostgreSQL UR
 import tests, 14 component-browser checks, production app/operator builds and
 installer syntax/ShellCheck passed. Production/full audits reported zero findings.
 
-## Current status (2026-11-09)
+## Current status (2026-11-10)
 
 Epic #68/#70–#78 is merged through PR #83; the separate Vehicles #47 work is merged
 through PR #84. The [reviewed recipe URL import (#79)](planning-recipe-url-import.md)
@@ -72,9 +76,19 @@ lifecycle orders, real module matrix, database/role/HTTP boundaries and real
 Keycloak/Chromium recovery are part of the technical evidence. #94 provides the [review handover](planning/recipes-module-review.md) and current
 [operator upgrade/rollback guide](planning/recipes-module-operator.md), with follow-up
 #80 owned by Recipes, #81 split into Planning/Pantry put-away and Recipes/Pantry
-cooking, and #82 retaining its culinary review. Human acceptance of the new split
-is still pending; Epic #86 and #94 remain open. No repository-only
-work changes the user's local Docker application, merges or deploys a release.
+cooking, and #82 retaining its culinary review. Implementation PR #95 is merged at
+`061c5bb`. The user separately requested the local Docker update on 2026-11-09;
+the deployed `f5b73e9` tree matches that merge. Full backup, canonical ownership
+transfer, data comparisons, schema/role checks and subsequent real login/API/browser
+checks are recorded in the review handover; private recovery evidence stays local.
+
+On 2026-11-10 the user confirmed their functional tests were satisfactory and
+explicitly authorized closing #94 and Epic #86. Shopping-list design was reported
+as impractical and explicitly excluded from this scope; the user will provide a
+separate issue/order. This documentation closeout records that boundary. The
+[main CI run](https://github.com/Snadretto/Monura_dev/actions/runs/42675809092)
+passed on `061c5bb`. Physical-device evidence, #82's culinary review and any wider
+production rollout remain separate from this functional acceptance.
 
 ## Recipe-planning acceptance record (2026-10-25)
 

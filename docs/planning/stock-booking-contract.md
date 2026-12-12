@@ -221,3 +221,14 @@ was restored with v4 intact. After the regular release install/build and bytewis
 verification of tracked source against the commit, a fresh backup/retry completed.
 Both backups and the scoped recovery history remain private and retained. The
 local update journal is complete; no production rollout or PR merge was performed.
+
+### Explicit merge authorization (2026-12-12)
+
+After merging prerequisite PR #118, the user explicitly requested merging #119.
+The PR now targets `main` and incorporates the accepted #96 closeout, security
+patch and final-PostgreSQL-server readiness fix from #118. The merge request
+authorizes completing review/integration and merging #119; it supplies no separate
+itemized manual-test or physical-device report. Earlier pending statements above
+describe their dated checkpoints and are not inferred from automated green tests.
+The walkthrough is retained for future verification. #81 is linked for closure
+when the PR merges; no additional deployment follows from this request.
