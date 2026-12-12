@@ -1,6 +1,6 @@
 # Monura implementation and release checkpoint
 
-## Current status (2026-11-09)
+## Current status (2026-11-10)
 
 Epic #68/#70–#78 is merged through PR #83; the separate Vehicles #47 work is merged
 through PR #84. The [reviewed recipe URL import (#79)](planning-recipe-url-import.md)
@@ -22,9 +22,19 @@ lifecycle orders, real module matrix, database/role/HTTP boundaries and real
 Keycloak/Chromium recovery are part of the technical evidence. #94 provides the [review handover](planning/recipes-module-review.md) and current
 [operator upgrade/rollback guide](planning/recipes-module-operator.md), with follow-up
 #80 owned by Recipes, #81 split into Planning/Pantry put-away and Recipes/Pantry
-cooking, and #82 retaining its culinary review. Human acceptance of the new split
-is still pending; Epic #86 and #94 remain open. No repository-only
-work changes the user's local Docker application, merges or deploys a release.
+cooking, and #82 retaining its culinary review. Implementation PR #95 is merged at
+`061c5bb`. The user separately requested the local Docker update on 2026-11-09;
+the deployed `f5b73e9` tree matches that merge. Full backup, canonical ownership
+transfer, data comparisons, schema/role checks and subsequent real login/API/browser
+checks are recorded in the review handover; private recovery evidence stays local.
+
+On 2026-11-10 the user confirmed their functional tests were satisfactory and
+explicitly authorized closing #94 and Epic #86. Shopping-list design was reported
+as impractical and explicitly excluded from this scope; the user will provide a
+separate issue/order. This documentation closeout records that boundary. The
+[main CI run](https://github.com/Snadretto/Monura_dev/actions/runs/42675809092)
+passed on `061c5bb`. Physical-device evidence, #82's culinary review and any wider
+production rollout remain separate from this functional acceptance.
 
 ## Recipe-planning acceptance record (2026-10-25)
 
