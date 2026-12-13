@@ -92,12 +92,13 @@ Counter resets, gaps, cold starts and statistics-reset times must be explicit.
 ## Identity, activity and capacity populations
 
 - **Registered:** existing non-deleted accounts in the selected realm at snapshot
-  time, including accounts with no household. Report active/disabled eligibility
-  separately. Accounts are not households and registration is not use.
+  time, including accounts with no household. Count enabled and disabled accounts
+  separately. Label coverage if the source or eligibility policy restricts the view.
 - **MAU / DAU:** distinct eligible users with an agreed successful authenticated
   action in the trailing 30-day / UTC calendar-day window. Auto-refresh, health
-  probes, synthetic tests and pure token renewal are excluded. These are proposed
-  definitions; collection requires #99's explicit aggregate-method/privacy choice.
+  probes, synthetic tests and pure token renewal are excluded. The user selected
+  measured aggregates in #99. The exact windows and qualifying actions remain
+  proposals for the implementation.
 - **Concurrent active users:** distinct users with a qualifying action in an agreed
   activity window (proposal five minutes). This differs from simultaneously executing
   requests and k6 virtual users, which may be thinking/idle.
@@ -107,16 +108,22 @@ Counter resets, gaps, cold starts and statistics-reset times must be explicit.
 - **Households:** separate domain-sharing population. Registered-user and per-household
   data growth can differ substantially; household sharing must be an explicit scenario.
 
-No user IDs, hashed identities or long-lived browser identifiers are exported to
-Prometheus/logs/traces to implement these aggregates. Choose aggregate computation
-inside a protected operator boundary, or explicit manual planning assumptions, in
-#99; record which method generated each report. The activity window and telemetry
-retention are not permission to add hidden analytics to the Android shell.
+Count distinct eligible accounts on the server inside a protected boundary.
+Prometheus, logs and traces receive aggregate values with their window and freshness.
+The account-state source should reconcile new, disabled, deleted and re-enabled
+accounts. Time-window expiry handles inactivity. Keep earlier aggregate snapshots
+to show trends. An incomplete or stale account view is reported as such and a new
+installation starts with a visible observation gap until enough data is available.
+Account IDs, their hashes and persistent browser identifiers stay out of telemetry.
+The owning implementation must verify retention, access and removal of internal
+activity state.
 
 Capacity reports must record cohort, duration, cold/warm state, data age/volume,
 think times, action mix, errors, SLOs, quota/hardware, idle baseline, thermal/host
 load, generator limits and monitoring overhead. Registered/MAU/DAU/peak users remain
-distinct inputs. Cost inputs (including the initial 10 CHF/month, 100 GB assumptions)
+distinct inputs. Use observed population and resource load for the current instance
+and label future growth scenarios separately. Vary workload, data volume and
+available capacity in estimates. Cost inputs (including the initial 10 CHF/month, 100 GB assumptions)
 are versioned, editable scenarios, not measured capacity or current provider prices.
 No maximum users or upgrade date is asserted without #111–#114 evidence.
 

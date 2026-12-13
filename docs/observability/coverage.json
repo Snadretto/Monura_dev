@@ -505,9 +505,9 @@
     "capacity.users": {
       "unit": "users",
       "measurement": "derived",
-      "boundary": "Registered/MAU/DAU/peak concurrency from agreed aggregate definitions or explicit planning assumptions",
-      "aggregation": "Windowed anonymized aggregates; bounded cohort scope",
-      "uncertainty": "No user IDs/sessions exported; not inferable reliably from TCP/session totals; #99 must choose method",
+      "boundary": "Current account state and eligible activity on each installation. Future population scenarios use separate inputs.",
+      "aggregation": "Protected server-side reconciliation and deduplication. Export bounded registered, enabled and active totals.",
+      "uncertainty": "Report observation gaps and stale account state. Sessions and connections measure different populations.",
       "labels": [
         "service",
         "scope"
@@ -946,7 +946,7 @@
       ],
       "dashboard": "capacity-cost",
       "implementation": "#114",
-      "boundary": "Future scenario report from measured synthetic runs and explicit assumptions",
+      "boundary": "Current installation analysis uses measured host, workload and population data. Future scenarios add synthetic benchmark evidence and explicit assumptions.",
       "limit": "No users-per-server promise without workload, SLO and measured bottlenecks; no calculator implemented in #98"
     }
   },

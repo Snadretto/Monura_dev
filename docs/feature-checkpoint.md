@@ -5,11 +5,11 @@
 The [decision package](observability/decisions.md) and [versioned register](observability/decisions.json)
 prepare all ten operator/product topics with alternatives, rationale, candidate
 budgets and exact implementation/activation blockers. It is stacked on #98 / draft
-PR #120, which remains unmerged. User selections are pending; no candidate value
-is runtime configuration, measured capacity or deployment approval. Concrete host,
+PR #120, which remains unmerged. The user confirmed hardware-independent measurement
+and actual account and activity aggregates on the monitored instance. Technical
+starting values remain open. Concrete host,
 recipients, paid resources, high-load budgets and activation are handed to #110,
-#111 and #116 before they can take effect. #99 stays open until basic choices or
-explicit bounded delegation are recorded; other unrelated preparations can continue.
+#111 and #116 before they can take effect. #99 stays open pending the technical defaults.
 
 ## Application-wide observability inventory (#98, 2026-12-12)
 

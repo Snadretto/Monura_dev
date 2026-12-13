@@ -4,7 +4,7 @@
   "epic": 97,
   "preparedDate": "2026-12-13",
   "preparedTimezone": "Europe/Zurich",
-  "status": "awaiting-user-decisions",
+  "status": "partially-confirmed",
   "dependency": {
     "issue": 98,
     "pullRequest": 120,
@@ -35,54 +35,60 @@
     "decisionArtifactPrepared": true,
     "fundamentalChoicesConfirmed": false,
     "isolatedDesignPreparation": "requested in #99; does not select or provision a host",
-    "dependentRuntimeImplementation": "awaiting fundamental choices or explicitly scoped parameter delegation",
-    "productionActivation": "not-requested"
+    "dependentRuntimeImplementation": "Hardware discovery and aggregate account/activity semantics are confirmed. Technical defaults and concrete operating settings remain open.",
+    "productionActivation": "not-requested",
+    "hardwareIndependentMeasurementConfirmed": true,
+    "measuredInstanceActivityConfirmed": true
   },
   "decisions": [
     {
       "id": "OBS-D01",
-      "topic": "Target system",
-      "status": "proposed",
+      "topic": "Hardware-independent measurement and target selection",
+      "status": "confirmed",
       "options": [
-        "isolated-synthetic-first",
-        "named-existing-host",
-        "named-separate-host",
-        "named-cloud-host"
+        "hardware-independent-current-instance",
+        "hardware-specific-target"
       ],
-      "recommendation": "isolated-synthetic-first",
-      "rationale": "The actual target is unknown; the current development machine and the older installation discussed in chat are not implicitly the same target.",
+      "recommendation": "hardware-independent-current-instance",
+      "rationale": "Discover available resources and effective limits from each supported deployment. Keep physical placement and concrete access to the chosen target as separate operating choices.",
       "proposedValue": {
-        "planningMode": "isolated-synthetic-first",
         "targetSystemId": null,
-        "cpuModel": null,
-        "logicalCpus": null,
-        "memoryGiB": null,
-        "freeStorageGiB": null,
-        "cooling": null,
-        "coLocatedServices": null,
         "hardwareVerified": false,
-        "reportedHypothesis": {
-          "cpu": "Intel N150 (unverified)",
-          "memoryGiB": 16,
-          "cooling": "passive (unverified)"
-        }
+        "reportHardwareAndLimitsAtObservationTime": true,
+        "showCapacityChangesSeparatelyInHistory": true
       },
-      "selectedValue": null,
-      "selectedAt": null,
-      "selectedBy": null,
-      "evidence": null,
+      "selectedValue": {
+        "mode": "hardware-independent-current-instance",
+        "measure": [
+          "cpu",
+          "memory",
+          "storage",
+          "io",
+          "network"
+        ],
+        "scopes": [
+          "monura-service-or-container",
+          "host-when-observable"
+        ],
+        "normalization": "Use effective container or VM limits where applicable and report host capacity separately.",
+        "unavailableSignals": "unknown",
+        "specificHostOrPhysicalPlacementSelected": false
+      },
+      "selectedAt": "2026-12-13",
+      "selectedBy": "user",
+      "evidence": "User reply in the #99 conversation, 2026-12-13. Measure and analyze the load on the hardware the instance currently uses. Support different hardware without fixing a platform.",
       "blocks": [
         {
-          "issue": 101,
-          "step": "binding host paths/ports and choosing concrete resource allocations"
+          "issue": 102,
+          "step": "Collect optional host signals only where permissions and platform support are available. Mark missing measurements as unknown."
         },
         {
           "issue": 111,
-          "step": "creating/running a lab on a named host, especially 4 CPU / 16 GiB profiles"
+          "step": "Select a synthetic load target and executable profiles from measured resource headroom."
         },
         {
           "issue": 116,
-          "step": "activation on any existing installation"
+          "step": "Bind monitoring to the concrete installation with its reviewed access and limits."
         }
       ],
       "handoffTo": [
@@ -234,7 +240,7 @@
         "grafanaConfigAllocationGiB": 0.5,
         "compactionAndOtherHeadroomGiB": 1.5,
         "anonymousOperationalDailyAggregatesDays": 90,
-        "identityBearingActivityAggregation": "disabled-until-D09-choice",
+        "identityBearingActivityAggregation": "Protected server-side calculation planned in D09. Retention and scope remain subject to implementation review.",
         "seriesPerFamily": 5000,
         "seriesTotal": 30000,
         "routeTemplates": 256,
@@ -480,7 +486,7 @@
           "writeFraction": 0.4,
           "reportFraction": 0.1
         },
-        "coverage": "Core and all five modules; Budget-only is additional",
+        "coverage": "Core and all five modules. Budget-only is an additional comparison. Live observation of real utilization stays separate from synthetic load generation.",
         "deferredVUStages": [
           25,
           50,
@@ -558,7 +564,8 @@
         "otherServicesMonthlyCHF": null,
         "operatingSystemAndResourceReserve": "account-separately; no zero-cost assumption",
         "unknownCostIsZero": false,
-        "newPaidResourcesAuthorized": false
+        "newPaidResourcesAuthorized": false,
+        "activityBaseline": "Observed aggregate counts for the current instance when available. Editable assumptions are for future scenarios."
       },
       "selectedValue": null,
       "selectedAt": null,
@@ -583,15 +590,15 @@
     {
       "id": "OBS-D09",
       "topic": "User-activity population and privacy",
-      "status": "proposed",
+      "status": "confirmed",
       "options": [
-        "manual-configurable-assumptions-first",
-        "operator-side-anonymous-aggregates-after-review"
+        "measured-instance-aggregates",
+        "manual-configurable-assumptions-first"
       ],
-      "recommendation": "manual-configurable-assumptions-first",
-      "rationale": "The existing stateless WebView and app have no approved new activity tracking. MAU/DAU cannot be inferred from request/session totals.",
+      "recommendation": "measured-instance-aggregates",
+      "rationale": "Capacity analysis reflects account and activity changes on the measured instance. Server-side deduplication separates accounts from sessions or request volume without exporting identity.",
       "proposedValue": {
-        "mode": "manual-configurable-assumptions-first",
+        "mode": "measured-instance-aggregates",
         "newActivityTrackingEnabled": false,
         "exportedUserOrHouseholdIdentifiers": false,
         "exportedHashedIdentifiers": false,
@@ -605,30 +612,48 @@
           "token refresh",
           "background polling"
         ],
-        "aggregateMethodIfChosen": "protected operator computation; identity remains inside owning boundary; data/privacy review before implementation"
+        "proposedAggregateMethod": "Protected server-side account reconciliation and deduplication of qualifying actions. Review storage, retention, reconciliation cadence and failure behavior in the owning implementation."
       },
-      "selectedValue": null,
-      "selectedAt": null,
-      "selectedBy": null,
-      "evidence": null,
+      "selectedValue": {
+        "mode": "measured-instance-aggregates",
+        "registeredAccounts": "Count current accounts in the instance realm and distinguish enabled from disabled.",
+        "activeUsers": "Count distinct eligible accounts with qualifying authenticated actions in the measured time window.",
+        "populationChanges": [
+          "new accounts enter the current account count",
+          "disabled and deleted accounts leave current eligible activity totals",
+          "accounts without qualifying activity age out of active windows",
+          "reactivated or returning accounts re-enter active totals after qualifying activity"
+        ],
+        "history": "Keep already recorded aggregate observations at their original timestamps. Show observation gaps or stale account data explicitly.",
+        "identityBoundary": "Deduplicate inside the protected server boundary. Export aggregate values only.",
+        "forecastInputs": "Observed population and workload plus separately labelled growth scenarios."
+      },
+      "selectedAt": "2026-12-13",
+      "selectedBy": "user",
+      "evidence": "User reply in the #99 conversation, 2026-12-13. Use the instance population and account for newly added, removed and inactive users in the analysis.",
       "blocks": [
         {
-          "issue": 103,
-          "step": "adding activity state, identifier retention or cross-request user tracking"
+          "issue": 104,
+          "step": "Select and verify the authoritative current account-state source and its minimum privileges."
         },
         {
-          "issue": 106,
-          "step": "persistent browser/WebView analytics identifiers or telemetry endpoints"
+          "issue": 103,
+          "step": "Implement qualifying server-side activity and deduplication with reviewed retention and deletion behavior."
         },
         {
           "issue": 114,
-          "step": "presenting assumed MAU/DAU/concurrency as measured facts"
+          "step": "Use dated measured aggregates and expose stale or insufficient activity history in capacity reports."
+        },
+        {
+          "issue": 115,
+          "step": "Verify new, disabled, deleted, inactive and returning accounts and telemetry that contains no identity values."
         }
       ],
       "handoffTo": [
         103,
-        106,
+        104,
         114,
+        115,
         116
       ]
     },
@@ -672,7 +697,17 @@
       ]
     }
   ],
-  "changes": [],
+  "changes": [
+    {
+      "date": "2026-12-13",
+      "by": "user",
+      "decisions": [
+        "OBS-D01",
+        "OBS-D09"
+      ],
+      "summary": "Confirmed hardware-independent monitoring of the current instance and measured account/activity aggregates that reflect arrivals, departures and inactivity. Asked for an explanation of technical starting values."
+    }
+  ],
   "references": [
     {
       "title": "Prometheus storage",
