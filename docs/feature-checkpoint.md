@@ -1,5 +1,16 @@
 # Monura implementation and release checkpoint
 
+## Observability operating decision draft (#99, 2026-12-13)
+
+The [decision package](observability/decisions.md) and [versioned register](observability/decisions.json)
+prepare all ten operator/product topics with alternatives, rationale, candidate
+budgets and exact implementation/activation blockers. It is stacked on #98 / draft
+PR #120, which remains unmerged. The user confirmed hardware-independent measurement
+and actual account and activity aggregates on the monitored instance. Technical
+starting values remain open. Concrete host,
+recipients, paid resources, high-load budgets and activation are handed to #110,
+#111 and #116 before they can take effect. #99 stays open pending the technical defaults.
+
 ## Application-wide observability inventory (#98, 2026-12-12)
 
 The [architecture and measurement contract](observability/README.md) cover Core,

@@ -29,6 +29,8 @@ Application-wide observability starts with the [architecture and measurement con
 and [coverage matrix](docs/observability/coverage.md). #98 provides an inventory and CI
 drift guard for Core and all five modules; the monitoring stack and instrumentation
 remain follow-up work in Epic #97. No telemetry service is enabled by this contract.
+The [#99 decision draft](docs/observability/decisions.md) keeps proposed operating
+budgets, pending user choices and instance-specific activation approvals separate.
 
 ## Features
 

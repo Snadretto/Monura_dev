@@ -1,0 +1,738 @@
+{
+  "schemaVersion": 1,
+  "issue": 99,
+  "epic": 97,
+  "preparedDate": "2026-12-13",
+  "preparedTimezone": "Europe/Zurich",
+  "status": "partially-confirmed",
+  "dependency": {
+    "issue": 98,
+    "pullRequest": 120,
+    "branch": "feat/98-observability-contract",
+    "commit": "f47c538e5cfa74a4bc3effb95275460a4c41cbb5",
+    "mergeVerified": false
+  },
+  "purpose": "Decision record only. No application, installer, benchmark or collector reads this file as runtime configuration.",
+  "inheritedRequirements": {
+    "scope": [
+      "core",
+      "pantry",
+      "planning",
+      "recipes",
+      "budget",
+      "vehicles"
+    ],
+    "noUserContentsOrCredentialsInTelemetry": true,
+    "noImplicitHouseholdAccess": true,
+    "noProductionLoadTests": true,
+    "noAutomaticDeploymentPermission": true,
+    "sources": [
+      "GitHub #97/#99",
+      "docs/observability/measurement-contract.md"
+    ]
+  },
+  "readiness": {
+    "decisionArtifactPrepared": true,
+    "fundamentalChoicesConfirmed": false,
+    "isolatedDesignPreparation": "requested in #99; does not select or provision a host",
+    "dependentRuntimeImplementation": "Hardware discovery and aggregate account/activity semantics are confirmed. Technical defaults and concrete operating settings remain open.",
+    "productionActivation": "not-requested",
+    "hardwareIndependentMeasurementConfirmed": true,
+    "measuredInstanceActivityConfirmed": true
+  },
+  "decisions": [
+    {
+      "id": "OBS-D01",
+      "topic": "Hardware-independent measurement and target selection",
+      "status": "confirmed",
+      "options": [
+        "hardware-independent-current-instance",
+        "hardware-specific-target"
+      ],
+      "recommendation": "hardware-independent-current-instance",
+      "rationale": "Discover available resources and effective limits from each supported deployment. Keep physical placement and concrete access to the chosen target as separate operating choices.",
+      "proposedValue": {
+        "targetSystemId": null,
+        "hardwareVerified": false,
+        "reportHardwareAndLimitsAtObservationTime": true,
+        "showCapacityChangesSeparatelyInHistory": true
+      },
+      "selectedValue": {
+        "mode": "hardware-independent-current-instance",
+        "measure": [
+          "cpu",
+          "memory",
+          "storage",
+          "io",
+          "network"
+        ],
+        "scopes": [
+          "monura-service-or-container",
+          "host-when-observable"
+        ],
+        "normalization": "Use effective container or VM limits where applicable and report host capacity separately.",
+        "unavailableSignals": "unknown",
+        "specificHostOrPhysicalPlacementSelected": false
+      },
+      "selectedAt": "2026-12-13",
+      "selectedBy": "user",
+      "evidence": "User reply in the #99 conversation, 2026-12-13. Measure and analyze the load on the hardware the instance currently uses. Support different hardware without fixing a platform.",
+      "blocks": [
+        {
+          "issue": 102,
+          "step": "Collect optional host signals only where permissions and platform support are available. Mark missing measurements as unknown."
+        },
+        {
+          "issue": 111,
+          "step": "Select a synthetic load target and executable profiles from measured resource headroom."
+        },
+        {
+          "issue": 116,
+          "step": "Bind monitoring to the concrete installation with its reviewed access and limits."
+        }
+      ],
+      "handoffTo": [
+        111,
+        116
+      ]
+    },
+    {
+      "id": "OBS-D02",
+      "topic": "Topology and resource envelope",
+      "status": "proposed",
+      "options": [
+        "independent-stack-on-separate-host",
+        "independent-stack-co-located",
+        "isolated-lab-only-for-now"
+      ],
+      "recommendation": "isolated-lab-only-for-now",
+      "rationale": "Keep lifecycle/data/network ownership separate. Prefer physical separation for intensive measurements; co-location needs measured reserves.",
+      "proposedValue": {
+        "composeProject": "separate-from-application",
+        "monitoringPhysicalPlacement": "unselected",
+        "monitoringAggregateCeiling": {
+          "cpuCores": 2,
+          "memoryGiB": 3,
+          "persistentGiB": 12
+        },
+        "hostReserve": {
+          "minimumAvailableMemoryGiB": 2,
+          "minimumAvailableMemoryFraction": 0.2,
+          "minimumFreeStorageGiB": 10,
+          "minimumFreeStorageFraction": 0.2
+        },
+        "capacityProven": false,
+        "allMonitoringComponentsRequired": true,
+        "benchmarkGenerator": "separate-host-preferred"
+      },
+      "selectedValue": null,
+      "selectedAt": null,
+      "selectedBy": null,
+      "evidence": null,
+      "blocks": [
+        {
+          "issue": 101,
+          "step": "choosing production placement and enforceable per-service limits"
+        },
+        {
+          "issue": 102,
+          "step": "granting host/cgroup/container exporter access"
+        },
+        {
+          "issue": 111,
+          "step": "running resource profiles within actual available capacity"
+        }
+      ],
+      "handoffTo": [
+        101,
+        102,
+        111,
+        116
+      ]
+    },
+    {
+      "id": "OBS-D03",
+      "topic": "Operator access and privileges",
+      "status": "proposed",
+      "options": [
+        "loopback-and-SSH-tunnel-first",
+        "existing-private-VPN",
+        "reviewed-SSO-on-private-endpoint"
+      ],
+      "recommendation": "loopback-and-SSH-tunnel-first",
+      "rationale": "A private review surface works without publishing internal endpoints or equating household administration with infrastructure rights.",
+      "proposedValue": {
+        "grafanaAccess": "loopback-or-private-network",
+        "authentication": "dedicated-operator-credentials",
+        "viewerRole": "read-only",
+        "operatorRole": "configuration-write",
+        "anonymousAccess": false,
+        "publicMetricsLogsTraces": false,
+        "externalTelemetryTLSRequired": true,
+        "applicationExporterCredential": "separate-read-only-operator-scope",
+        "dockerSocketAccess": "not-approved",
+        "privilegedExporterAccess": "not-approved",
+        "keycloakSSO": "deferred-optional",
+        "secrets": "outside-repository-in-private-operator-store"
+      },
+      "selectedValue": null,
+      "selectedAt": null,
+      "selectedBy": null,
+      "evidence": null,
+      "blocks": [
+        {
+          "issue": 101,
+          "step": "binding an existing instance or installing its credentials/proxy route"
+        },
+        {
+          "issue": 102,
+          "step": "Docker socket, host mounts, privileged cgroup or container exporters"
+        },
+        {
+          "issue": 107,
+          "step": "DB monitoring roles/extensions or grants on existing databases"
+        },
+        {
+          "issue": 116,
+          "step": "any actual operator access rollout"
+        }
+      ],
+      "handoffTo": [
+        102,
+        107,
+        116
+      ]
+    },
+    {
+      "id": "OBS-D04",
+      "topic": "Retention, sampling, ingest and cardinality",
+      "status": "proposed",
+      "options": [
+        "short-bounded-configurable-retention",
+        "longer-retention-with-reviewed-capacity"
+      ],
+      "recommendation": "short-bounded-configurable-retention",
+      "rationale": "Establish finite storage and low cardinality before ingestion. Time retention alone is not a physical disk limit.",
+      "proposedValue": {
+        "metrics": {
+          "retentionDays": 14,
+          "allocationGiB": 5,
+          "retentionSizeGiB": 4,
+          "scrapeIntervalSeconds": 30
+        },
+        "logs": {
+          "retentionDays": 7,
+          "allocationGiB": 3,
+          "ingestKiBPerSecond": 32,
+          "burstKiB": 128,
+          "maximumEntryKiB": 8,
+          "debugEnabled": false
+        },
+        "traces": {
+          "retentionHours": 48,
+          "allocationGiB": 2,
+          "headSampleProbability": 0.05,
+          "verificationLabProbability": 1.0,
+          "verificationLabMaximumVUs": 5,
+          "tailSampling": "not-selected",
+          "allErrorTracesGuaranteed": false
+        },
+        "grafanaConfigAllocationGiB": 0.5,
+        "compactionAndOtherHeadroomGiB": 1.5,
+        "anonymousOperationalDailyAggregatesDays": 90,
+        "identityBearingActivityAggregation": "Protected server-side calculation planned in D09. Retention and scope remain subject to implementation review.",
+        "seriesPerFamily": 5000,
+        "seriesTotal": 30000,
+        "routeTemplates": 256,
+        "actionIds": 512,
+        "histogramBucketsSeconds": [
+          0.005,
+          0.01,
+          0.025,
+          0.05,
+          0.1,
+          0.25,
+          0.5,
+          1,
+          2.5,
+          5,
+          10,
+          30
+        ],
+        "diskProtection": "independent quota/budget plus ingest rejection/overflow counters; retention is not a quota",
+        "configurationActive": false
+      },
+      "selectedValue": null,
+      "selectedAt": null,
+      "selectedBy": null,
+      "evidence": null,
+      "blocks": [
+        {
+          "issue": 101,
+          "step": "selecting real volume quotas, compactor/retention and collector limits"
+        },
+        {
+          "issue": 103,
+          "step": "choosing a concrete sampling/series configuration instead of an explicit synthetic parameter"
+        },
+        {
+          "issue": 108,
+          "step": "retaining/exporting real logs or changing production logging"
+        },
+        {
+          "issue": 115,
+          "step": "privacy, overload and overhead acceptance with the selected settings"
+        }
+      ],
+      "handoffTo": [
+        101,
+        103,
+        108,
+        115,
+        116
+      ]
+    },
+    {
+      "id": "OBS-D05",
+      "topic": "Quality goals and measurement safety thresholds",
+      "status": "proposed",
+      "options": [
+        "proposed-lab-baseline-first",
+        "individually-confirmed-production-objectives"
+      ],
+      "recommendation": "proposed-lab-baseline-first",
+      "rationale": "Use action-class goals as falsifiable starting hypotheses. They are not measured results or a public SLA.",
+      "proposedValue": {
+        "windowDays": 30,
+        "availabilityTarget": 0.995,
+        "serviceErrorRateMaximum": 0.005,
+        "latencySeconds": {
+          "read": {
+            "p95": 0.5,
+            "p99": 1.5
+          },
+          "write": {
+            "p95": 0.75,
+            "p99": 2.0
+          },
+          "reportExport": {
+            "p95": 2.0,
+            "p99": 5.0
+          },
+          "dependencyImportOCR": {
+            "p95": 10.0,
+            "p99": 30.0
+          },
+          "browserLogin": {
+            "p95": 3.0,
+            "p99": 10.0
+          }
+        },
+        "denialsValidationCancellation": "count-separately-from-internal-service-errors",
+        "latencyEvaluationMinimumRequests": 100,
+        "coldWarmSeparate": true,
+        "capacityReserveFraction": 0.2,
+        "benchmarkAbort": {
+          "minimumSamplesForErrorAndLatency": 100,
+          "evaluationDelaySeconds": 30,
+          "serviceErrorRateAbove": 0.05,
+          "p95SecondsAbove": 5.0,
+          "sustainedSeconds": 30,
+          "hostCPUFractionAbove": 0.9,
+          "hostCPUSustainedSeconds": 120,
+          "monitoringBudgetUsedFractionAbove": 0.85,
+          "quotaOOMOrUnexpectedRestart": "immediate-abort",
+          "ownershipTargetAuthFailure": "immediate-abort",
+          "missingResourceSafetySignals": "do-not-start-or-stop-load",
+          "hostReserveBreach": "stop-load",
+          "thermalThrottling": "stop-load-if-detected; long stress needs verified cooling guard"
+        },
+        "productionSLA": null
+      },
+      "selectedValue": null,
+      "selectedAt": null,
+      "selectedBy": null,
+      "evidence": null,
+      "blocks": [
+        {
+          "issue": 110,
+          "step": "enabling production paging, burn-rate rules or changing probe schedules"
+        },
+        {
+          "issue": 112,
+          "step": "running a selected bounded workload under these thresholds"
+        },
+        {
+          "issue": 114,
+          "step": "publishing supported-user estimates under a claimed SLO"
+        },
+        {
+          "issue": 115,
+          "step": "declaring agreed SLO/overhead acceptance"
+        }
+      ],
+      "handoffTo": [
+        110,
+        111,
+        112,
+        115,
+        116
+      ]
+    },
+    {
+      "id": "OBS-D06",
+      "topic": "Alarms, recipients and maintenance",
+      "status": "proposed",
+      "options": [
+        "local-test-sink-first",
+        "approved-email",
+        "approved-webhook"
+      ],
+      "recommendation": "local-test-sink-first",
+      "rationale": "Alert rules can be tested with an isolated sink before any real person or service is contacted.",
+      "proposedValue": {
+        "initialDelivery": "synthetic-local-sink-only",
+        "realRecipients": [],
+        "externalDeliveryApproved": false,
+        "timezone": "Europe/Zurich",
+        "quietHours": "unselected",
+        "escalation": "unselected",
+        "maintenanceWindow": "explicit-per-activation",
+        "groupWaitSeconds": 30,
+        "groupIntervalSeconds": 300,
+        "repeatIntervalSeconds": 14400,
+        "availabilityProbeIntervalSeconds": 30,
+        "availabilityConsecutiveFailures": 3,
+        "latencyErrorMinimumRequests": 100,
+        "monitoringFailureDetection": "separate-failure-domain-preferred; same-host limitation must be explicit",
+        "alarmPayload": "static service/alert/severity/time/runbook; no user content or raw exceptions"
+      },
+      "selectedValue": null,
+      "selectedAt": null,
+      "selectedBy": null,
+      "evidence": null,
+      "blocks": [
+        {
+          "issue": 110,
+          "step": "sending outside the synthetic sink, applying quiet hours/escalation, external probes"
+        },
+        {
+          "issue": 116,
+          "step": "binding channels/recipients and approving a real test notification"
+        }
+      ],
+      "handoffTo": [
+        110,
+        116
+      ]
+    },
+    {
+      "id": "OBS-D07",
+      "topic": "Benchmark stages and execution budget",
+      "status": "proposed",
+      "options": [
+        "bounded-smoke-first",
+        "explicit-expanded-matrix"
+      ],
+      "recommendation": "bounded-smoke-first",
+      "rationale": "First prove target isolation, all-module signal delivery and automatic abort on a small workload. Higher stages need measured headroom.",
+      "proposedValue": {
+        "applicationProfileFirst": {
+          "cpuCores": 2,
+          "memoryGiB": 4,
+          "includes": [
+            "application",
+            "proxy",
+            "keycloak",
+            "application-db",
+            "keycloak-db"
+          ]
+        },
+        "profilesToPrepare": [
+          {
+            "cpuCores": 1,
+            "memoryGiB": 2
+          },
+          {
+            "cpuCores": 2,
+            "memoryGiB": 4
+          },
+          {
+            "cpuCores": 4,
+            "memoryGiB": 8
+          },
+          {
+            "cpuCores": 4,
+            "memoryGiB": 16
+          }
+        ],
+        "profilesGuaranteedRunnable": false,
+        "initialVUStages": [
+          1,
+          5,
+          10
+        ],
+        "eachStage": {
+          "warmupSeconds": 120,
+          "steadySeconds": 180
+        },
+        "firstRunWallBudgetMinutes": 30,
+        "thinkTimeSeconds": {
+          "minimum": 2,
+          "maximum": 8
+        },
+        "mixedActions": {
+          "readFraction": 0.5,
+          "writeFraction": 0.4,
+          "reportFraction": 0.1
+        },
+        "coverage": "Core and all five modules. Budget-only is an additional comparison. Live observation of real utilization stays separate from synthetic load generation.",
+        "deferredVUStages": [
+          25,
+          50,
+          100,
+          250,
+          500,
+          1000
+        ],
+        "deferredLongRuns": "burst/soak need explicit host/run budget after smoke",
+        "massDataCohort": {
+          "budgetTransactions": 10000,
+          "otherModules": "representative synthetic cohorts; separate budget in #113"
+        },
+        "benchmarkExecutionAuthorized": false,
+        "freshSyntheticOnly": true,
+        "externalRealProviders": false
+      },
+      "selectedValue": null,
+      "selectedAt": null,
+      "selectedBy": null,
+      "evidence": null,
+      "blocks": [
+        {
+          "issue": 111,
+          "step": "selecting and launching a named host/profile with verified reserves"
+        },
+        {
+          "issue": 112,
+          "step": "any actual load run, especially expanded stages or soak"
+        },
+        {
+          "issue": 113,
+          "step": "mass-data runs and growth measurement with explicit fixture/run budget"
+        }
+      ],
+      "handoffTo": [
+        111,
+        112,
+        113
+      ]
+    },
+    {
+      "id": "OBS-D08",
+      "topic": "Capacity and total-cost assumptions",
+      "status": "proposed",
+      "options": [
+        "configurable-planning-assumptions",
+        "verified-provider-and-invoice-values"
+      ],
+      "recommendation": "configurable-planning-assumptions",
+      "rationale": "Keep the user-provided initial assumptions editable and distinct from current prices, purchases and measured capacity.",
+      "proposedValue": {
+        "currency": "CHF",
+        "serverMonthlyCHF": 10,
+        "storageDecimalGB": 100,
+        "registeredUserScenarios": [
+          100,
+          500,
+          1000,
+          5000,
+          10000,
+          25000,
+          50000
+        ],
+        "monthlyActiveFraction": null,
+        "dailyActiveFraction": null,
+        "peakConcurrentFraction": null,
+        "householdSharing": null,
+        "monitoringMonthlyCHF": null,
+        "backupMonthlyCHF": null,
+        "emailMonthlyCHF": null,
+        "domainIPMonthlyCHF": null,
+        "includedTrafficGB": null,
+        "extraTrafficCHFPerGB": null,
+        "otherServicesMonthlyCHF": null,
+        "operatingSystemAndResourceReserve": "account-separately; no zero-cost assumption",
+        "unknownCostIsZero": false,
+        "newPaidResourcesAuthorized": false,
+        "activityBaseline": "Observed aggregate counts for the current instance when available. Editable assumptions are for future scenarios."
+      },
+      "selectedValue": null,
+      "selectedAt": null,
+      "selectedBy": null,
+      "evidence": null,
+      "blocks": [
+        {
+          "issue": 114,
+          "step": "numerical capacity/cost forecast without measured workloads and explicit unknown inputs"
+        },
+        {
+          "issue": 111,
+          "step": "provisioning paid cloud/hardware or assuming the 16 GiB profile fits"
+        }
+      ],
+      "handoffTo": [
+        111,
+        114,
+        116
+      ]
+    },
+    {
+      "id": "OBS-D09",
+      "topic": "User-activity population and privacy",
+      "status": "confirmed",
+      "options": [
+        "measured-instance-aggregates",
+        "manual-configurable-assumptions-first"
+      ],
+      "recommendation": "measured-instance-aggregates",
+      "rationale": "Capacity analysis reflects account and activity changes on the measured instance. Server-side deduplication separates accounts from sessions or request volume without exporting identity.",
+      "proposedValue": {
+        "mode": "measured-instance-aggregates",
+        "newActivityTrackingEnabled": false,
+        "exportedUserOrHouseholdIdentifiers": false,
+        "exportedHashedIdentifiers": false,
+        "registeredPopulation": "realm accounts; eligible/disabled separate",
+        "MAU": "qualifying authenticated action in trailing 30 days; proposal only",
+        "DAU": "qualifying authenticated action in UTC calendar day; proposal only",
+        "concurrentActivityWindowSeconds": 300,
+        "exclude": [
+          "health probes",
+          "synthetic fixtures",
+          "token refresh",
+          "background polling"
+        ],
+        "proposedAggregateMethod": "Protected server-side account reconciliation and deduplication of qualifying actions. Review storage, retention, reconciliation cadence and failure behavior in the owning implementation."
+      },
+      "selectedValue": {
+        "mode": "measured-instance-aggregates",
+        "registeredAccounts": "Count current accounts in the instance realm and distinguish enabled from disabled.",
+        "activeUsers": "Count distinct eligible accounts with qualifying authenticated actions in the measured time window.",
+        "populationChanges": [
+          "new accounts enter the current account count",
+          "disabled and deleted accounts leave current eligible activity totals",
+          "accounts without qualifying activity age out of active windows",
+          "reactivated or returning accounts re-enter active totals after qualifying activity"
+        ],
+        "history": "Keep already recorded aggregate observations at their original timestamps. Show observation gaps or stale account data explicitly.",
+        "identityBoundary": "Deduplicate inside the protected server boundary. Export aggregate values only.",
+        "forecastInputs": "Observed population and workload plus separately labelled growth scenarios."
+      },
+      "selectedAt": "2026-12-13",
+      "selectedBy": "user",
+      "evidence": "User reply in the #99 conversation, 2026-12-13. Use the instance population and account for newly added, removed and inactive users in the analysis.",
+      "blocks": [
+        {
+          "issue": 104,
+          "step": "Select and verify the authoritative current account-state source and its minimum privileges."
+        },
+        {
+          "issue": 103,
+          "step": "Implement qualifying server-side activity and deduplication with reviewed retention and deletion behavior."
+        },
+        {
+          "issue": 114,
+          "step": "Use dated measured aggregates and expose stale or insufficient activity history in capacity reports."
+        },
+        {
+          "issue": 115,
+          "step": "Verify new, disabled, deleted, inactive and returning accounts and telemetry that contains no identity values."
+        }
+      ],
+      "handoffTo": [
+        103,
+        104,
+        114,
+        115,
+        116
+      ]
+    },
+    {
+      "id": "OBS-D10",
+      "topic": "Activation and rollback",
+      "status": "proposed",
+      "options": [
+        "separate-instance-specific-approval"
+      ],
+      "recommendation": "separate-instance-specific-approval",
+      "rationale": "A repository change or merged PR is not permission to alter running services or contact recipients.",
+      "proposedValue": {
+        "status": "not-requested",
+        "targetInstance": null,
+        "servicesPortsVolumesPlan": null,
+        "credentialsAndPrivilegesPlan": null,
+        "maintenanceWindow": null,
+        "allowedRestarts": null,
+        "verifiedBackupAndMatchingImage": null,
+        "rollbackPlan": null,
+        "approvedAt": null,
+        "approvedBy": null,
+        "activeDeploymentChange": false,
+        "householdDomainDataAccess": "never-inferred-from-operator-or-instance-admin-role"
+      },
+      "selectedValue": null,
+      "selectedAt": null,
+      "selectedBy": null,
+      "evidence": null,
+      "blocks": [
+        {
+          "issue": 116,
+          "step": "any application/Keycloak/database/proxy/host activation, privileged exporter, notification or service restart"
+        }
+      ],
+      "handoffTo": [
+        110,
+        111,
+        116
+      ]
+    }
+  ],
+  "changes": [
+    {
+      "date": "2026-12-13",
+      "by": "user",
+      "decisions": [
+        "OBS-D01",
+        "OBS-D09"
+      ],
+      "summary": "Confirmed hardware-independent monitoring of the current instance and measured account/activity aggregates that reflect arrivals, departures and inactivity. Asked for an explanation of technical starting values."
+    }
+  ],
+  "references": [
+    {
+      "title": "Prometheus storage",
+      "url": "https://prometheus.io/docs/prometheus/latest/storage/",
+      "checkedDate": "2026-12-13"
+    },
+    {
+      "title": "Loki filesystem retention",
+      "url": "https://grafana.com/docs/loki/latest/operations/storage/filesystem/",
+      "checkedDate": "2026-12-13"
+    },
+    {
+      "title": "Loki retention",
+      "url": "https://grafana.com/docs/loki/latest/operations/storage/retention/",
+      "checkedDate": "2026-12-13"
+    },
+    {
+      "title": "OpenTelemetry sampling",
+      "url": "https://opentelemetry.io/docs/concepts/sampling/",
+      "checkedDate": "2026-12-13"
+    },
+    {
+      "title": "k6 thresholds",
+      "url": "https://grafana.com/docs/k6/latest/using-k6/thresholds/",
+      "checkedDate": "2026-12-13"
+    }
+  ]
+}
